@@ -1,0 +1,12 @@
+packages:
+- packages/backend/libraries/*
+enablePrePostScripts: true
+strictPeerDependencies: false
+provenance: true
+allowBuilds:
+
+minimumReleaseAge: 1440
+
+minimumReleaseAgeExclude:
+  - '@inversifyjs/*'
+  - inversify

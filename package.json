@@ -1,0 +1,38 @@
+{
+  "name": "pimiento",
+  "description": "",
+  "devDependencies": {
+    "@changesets/cli": "3.0.3",
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/prompt-cli": "21.2.4",
+    "@inversifyjs/foundation-changelog-generator": "0.2.2",
+    "husky": "9.1.7",
+    "knip": "6.48.0",
+    "lint-staged": "17.6.2",
+    "turbo": "2.11.13"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "commit": "commit",
+    "format": "turbo run format",
+    "lint": "turbo run lint",
+    "prepare": "husky && turbo telemetry disable",
+    "prerelease": "pnpm run build",
+    "release": "changeset publish",
+    "test:integration": "turbo test:integration",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "test:coverage": "turbo run test:coverage",
+    "test:mutation": "turbo run test:mutation --concurrency=25%",
+    "test:uncommitted": "turbo run test:uncommitted --filter [HEAD]",
+    "test:unit": "turbo run test:unit",
+    "unused": "knip"
+  },
+  "keywords": [],
+  "author": "Roberto Pintos López",
+  "license": "MIT",
+  "packageManager": "pnpm@12.26.0",
+  "private": true,
+  "type": "module"
+}
