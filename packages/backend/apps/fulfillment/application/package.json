@@ -1,0 +1,43 @@
+{
+  "author": "Roberto Pintos López",
+  "description": "Pimiento fulfillment backend application package",
+  "devDependencies": {
+    "@inversifyjs/foundation-oxfmt-config": "0.2.1",
+    "@inversifyjs/foundation-oxlint-config": "0.2.1",
+    "@inversifyjs/foundation-typescript-config": "0.2.2",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "rimraf": "6.1.4",
+    "typescript": "7.0.2"
+  },
+  "devEngines": {
+    "node": "^26.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "keywords": [
+    "application",
+    "fulfillment",
+    "javascript",
+    "node",
+    "typescript"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "name": "@pimiento/backend-fulfillment-application",
+  "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:clean": "rimraf lib",
+    "format": "oxfmt --write ./src",
+    "lint": "oxlint ./src",
+    "prebuild": "pnpm run build:clean"
+  },
+  "version": "0.0.0"
+}

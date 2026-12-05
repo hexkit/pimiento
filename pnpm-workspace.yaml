@@ -1,4 +1,5 @@
 packages:
+- packages/backend/apps/*/*
 - packages/backend/libraries/*
 enablePrePostScripts: true
 strictPeerDependencies: false
