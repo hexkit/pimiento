@@ -5,11 +5,15 @@
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",
     "@inversifyjs/foundation-oxlint-config": "0.2.1",
     "@inversifyjs/foundation-typescript-config": "0.2.2",
+    "@inversifyjs/foundation-vitest-config": "0.2.5",
+    "@pimiento/backend-patterns": "workspace:*",
+    "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "rimraf": "6.1.4",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "devEngines": {
     "node": "^26.0.0",
@@ -27,6 +31,10 @@
     ".": "./lib/index.js"
   },
   "name": "@pimiento/backend-fulfillment-application",
+  "peerDependencies": {
+    "@inversifyjs/config": "^1.0.2",
+    "inversify": "^8.3.0"
+  },
   "type": "module",
   "publishConfig": {
     "access": "public",
@@ -37,7 +45,12 @@
     "build:clean": "rimraf lib",
     "format": "oxfmt --write ./src",
     "lint": "oxlint ./src",
-    "prebuild": "pnpm run build:clean"
+    "prebuild": "pnpm run build:clean",
+    "test": "vitest run",
+    "test:coverage": "pnpm run test:unit --coverage",
+    "test:integration": "pnpm run test --project Integration",
+    "test:uncommitted": "pnpm run test --changed=HEAD",
+    "test:unit": "pnpm run test --project Unit"
   },
   "version": "0.0.0"
 }

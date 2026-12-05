@@ -1,3 +1,6 @@
+export type { Environment } from './env/application/models/Environment.js';
+export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
+export { EnvironmentService } from './env/application/services/EnvironmentService.js';
 export type { GeoZone } from './serviceZones/domain/models/GeoZone.js';
 export type { CityGeoZone } from './serviceZones/domain/models/CityGeoZone.js';
 export type { CountryGeoZone } from './serviceZones/domain/models/CountryGeoZone.js';
