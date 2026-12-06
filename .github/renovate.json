@@ -25,7 +25,7 @@
       "versioningTemplate": "npm"
     }
   ],
-  "constraints": { "pnpm": "12.23.0" },
+  "constraints": { "pnpm": "12.26.0" },
   "dependencyDashboard": false,
   "extends": [
     ":disableRateLimiting",
