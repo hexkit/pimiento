@@ -1,0 +1,104 @@
+# CQRS
+
+CQRS comes from `@inversifyjs/framework-cqrs`. Commands change state and return nothing. Queries read state and return a result. Handlers are the only classes the buses call.
+
+In-process dispatch uses `SyncTransportDeclaration` on the command handler. `CqrsProvider` installs that transport. Add another transport only when the task asks for it.
+
+Import `reflect-metadata` from the command or query module so the decorators can record metadata.
+
+## Commands
+
+A command dispatched on the command bus is a class with `@Command`. The identifier is stable and names the use case.
+
+`CreateManyServiceZoneCommand` carries the service zones to create. The nested `CreateServiceZoneCommand` and `CreateGeoZoneCommand` are an interface and a type alias. They ride inside the command. They are not separate bus messages.
+
+```ts
+@Command({
+  identifier: 'fulfillment.serviceZone.createMany',
+})
+export class CreateManyServiceZoneCommand {
+  public readonly serviceZones: readonly CreateServiceZoneCommand[];
+
+  constructor(serviceZones: readonly CreateServiceZoneCommand[]) {
+    this.serviceZones = serviceZones;
+  }
+}
+```
+
+The handler is `@CommandHandler` plus `@injectable()`. `handle` receives the command and calls an output port.
+
+```ts
+@CommandHandler({
+  command: CreateManyServiceZoneCommand,
+  transports: [new SyncTransportDeclaration()],
+})
+@injectable()
+export class CreateManyServiceZoneCommandHandler {
+  constructor(
+    @inject(serviceZonePersistenceOutputPortIdentifier)
+    private readonly serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
+  ) {}
+
+  public async handle(command: CreateManyServiceZoneCommand): Promise<void> {
+    await this.serviceZonePersistenceOutputPort.createMany(command);
+  }
+}
+```
+
+Bind the handler to itself:
+
+```ts
+options
+  .bind(CreateManyServiceZoneCommandHandler)
+  .toSelf()
+  .inSingletonScope();
+```
+
+Callers send `new CreateManyServiceZoneCommand(...)` through `provider.getCommandBus().send(...)`. The bus resolves this handler because of the decorator and the binding.
+
+## Queries
+
+A query dispatched on the query bus is a class with `@Query`. Optional fields are constructor properties. Assign them as `T | undefined` so a missing value stays representable under `exactOptionalPropertyTypes`.
+
+```ts
+@Query({
+  identifier: 'fulfillment.serviceZone.find',
+})
+export class ServiceZoneFindQuery {
+  public readonly ids: readonly string[] | undefined;
+  public readonly includeGeoZones: GeoZoneInclusionFilter | undefined;
+
+  constructor(
+    properties: {
+      ids?: readonly string[];
+      includeGeoZones?: GeoZoneInclusionFilter;
+    } = {},
+  ) {
+    this.ids = properties.ids;
+    this.includeGeoZones = properties.includeGeoZones;
+  }
+}
+```
+
+The handler implements `CqrsQueryHandler<ServiceZoneFindQuery, ServiceZone[]>` and returns the port result:
+
+```ts
+@QueryHandler({
+  query: ServiceZoneFindQuery,
+})
+@injectable()
+export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
+  ServiceZoneFindQuery,
+  ServiceZone[]
+> {
+  public async handle(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
+    return this.serviceZonePersistenceOutputPort.findMany(query);
+  }
+}
+```
+
+Bind the query handler the same way as a command handler. Callers send the query through `provider.getQueryBus().send(...)`.
+
+## Identifiers
+
+Command and query identifiers are strings scoped by application and use case, for example `fulfillment.serviceZone.createMany` and `fulfillment.serviceZone.find`. Keep the identifier on the class that the bus routes. Nested payload types do not get identifiers.
