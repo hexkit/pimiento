@@ -1,0 +1,31 @@
+{
+  "author": "Roberto Pintos López",
+  "bin": {
+    "foundation-get-affected-project-chunks": "./bin/getAffectedProjectsChunks.js",
+    "foundation-get-affected-projects": "./bin/getAffectedProjects.js"
+  },
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
+  "description": "Common scripts for monorepo packages",
+  "devDependencies": {
+    "@inversifyjs/foundation-oxfmt-config": "0.2.1",
+    "oxfmt": "0.81.0"
+  },
+  "devEngines": {
+    "node": "^26.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "license": "MIT",
+  "name": "@pimiento/foundation-scripts",
+  "private": true,
+  "repository": {
+    "directory": "packages/foundation/tools/scripts",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
+  },
+  "scripts": {
+    "format": "oxfmt --write ./bin ./src"
+  },
+  "type": "module"
+}

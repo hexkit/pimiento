@@ -1,0 +1,62 @@
+name: Setup action
+description: Reusable action to setup node and install packages
+
+inputs:
+  registry-url:
+    description: Optional npm registry URL. When set, configures auth for NODE_AUTH_TOKEN via actions/setup-node.
+    required: false
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Node.js
+      uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+        registry-url: ${{ inputs.registry-url }}
+
+    - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+      name: Install pnpm
+      with:
+        run_install: false
+        standalone: true
+
+    - name: Get pnpm store directory
+      id: pnpm-cache
+      run: |
+        pnpm_cache_dir="$(pnpm store path)"
+        echo "pnpm_cache_dir=${pnpm_cache_dir}" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      name: Setup pnpm cache
+      with:
+        path: ${{ steps.pnpm-cache.outputs.pnpm_cache_dir }}
+        key: pnpm-store-${{ hashFiles('**/package.json') }}
+        restore-keys: |
+          pnpm-store-
+
+    - name: Install dependencies
+      run: pnpm install
+      shell: bash
+
+    - name: Cache turbo
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: .turbo
+        key: ${{ runner.os }}-turbo-${{ github.sha }}
+        restore-keys: |
+          ${{ runner.os }}-turbo-
+
+    - name: Create environment files
+      run: |
+        find packages -name '.env.example' -exec sh -c 'cp "$1" "$(dirname "$1")/.env"' _ {} \;
+        # Package scripts load .env from their own directory. Knip loads
+        # prisma.config.ts from the repo root, so those variables must also be
+        # present in the job environment.
+        while IFS= read -r env_file; do
+          cat "$env_file" >> "$GITHUB_ENV"
+          echo >> "$GITHUB_ENV"
+        done < <(find packages -name '.env' -type f | sort)
+      shell: bash

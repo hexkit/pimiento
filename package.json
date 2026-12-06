@@ -7,6 +7,7 @@
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/prompt-cli": "21.3.0",
     "@inversifyjs/foundation-changelog-generator": "0.2.2",
+    "@pimiento/foundation-scripts": "workspace:*",
     "husky": "9.1.7",
     "knip": "6.50.0",
     "lint-staged": "17.6.3",

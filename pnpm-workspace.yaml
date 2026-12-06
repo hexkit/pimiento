@@ -1,6 +1,7 @@
 packages:
 - packages/backend/apps/*/*
 - packages/backend/libraries/*
+- packages/foundation/tools/*
 enablePrePostScripts: true
 strictPeerDependencies: false
 provenance: true
