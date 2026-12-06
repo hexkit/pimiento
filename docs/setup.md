@@ -6,7 +6,7 @@ Welcome aboard! In this doc you will be provided with all the relevant knowledge
 
 A few software tools are required to set develop environment:
 
-- NodeJS 24. (we strongly suggest using [nvm](https://github.com/nvm-sh/nvm)).
+- NodeJS 26. (we strongly suggest using [nvm](https://github.com/nvm-sh/nvm)).
 - [pnpm](https://pnpm.io/) is used as package manager, so be sure you have it globally installed.
 
 ## Steps to set up the monorepo
@@ -14,13 +14,13 @@ A few software tools are required to set develop environment:
 1. Clone this repo
 
 ```
-git clone https://github.com/inversify/monorepo.git inversify-monorepo
+git clone https://github.com/hexkit/pimiento.git pimiento
 ```
 
 2. Go to the root package
 
 ```
-cd inversify-monorepo
+cd pimiento
 ```
 
 3. Install dependencies
@@ -29,7 +29,13 @@ cd inversify-monorepo
 pnpm i
 ```
 
-4. Build project
+4. Copy each package `.env.example` to `.env` in the same folder
+
+```
+find packages -name '.env.example' -exec sh -c 'cp "$1" "$(dirname "$1")/.env"' _ {} \;
+```
+
+5. Build project
 
 ```
 pnpm run build
