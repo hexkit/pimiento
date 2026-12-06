@@ -5,6 +5,8 @@ enablePrePostScripts: true
 strictPeerDependencies: false
 provenance: true
 allowBuilds:
+  '@prisma/engines': true
+  prisma: true
 
 minimumReleaseAge: 1440
 

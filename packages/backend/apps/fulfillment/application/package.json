@@ -7,10 +7,14 @@
     "@inversifyjs/foundation-typescript-config": "0.2.2",
     "@inversifyjs/foundation-vitest-config": "0.2.5",
     "@pimiento/backend-patterns": "workspace:*",
+    "@prisma/config": "7.10.1",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
+    "dotenv": "18.0.10",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
+    "prisma": "7.10.1",
     "rimraf": "6.1.4",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
@@ -41,7 +45,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc",
+    "build": "prisma generate && tsc",
     "build:clean": "rimraf lib",
     "format": "oxfmt --write ./src",
     "lint": "oxlint ./src",

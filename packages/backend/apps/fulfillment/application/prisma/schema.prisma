@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GeoZoneType {
+  country
+  province
+  city
+  zip
+}
+
+model ServiceZone {
+  id       String    @id @default(uuid()) @db.Uuid
+  name     String
+  geoZones GeoZone[]
+}
+
+model GeoZone {
+  id              String      @id @default(uuid()) @db.Uuid
+  type            GeoZoneType
+  country_code    String
+  province_code   String?
+  city            String?
+  zip             String?
+  service_zone_id String      @db.Uuid
+  serviceZone     ServiceZone @relation(fields: [service_zone_id], references: [id])
+
+  @@index([service_zone_id])
+}

@@ -18,7 +18,7 @@ CHANGELOG.md
 .lintstagedrc.json
 oxfmt.config.ts
 oxlint.config.ts
-vitest.config.mjs
+vitest.config.js
 vitest.config.stryker.mjs
 vitest.workspace.mjs
 stryker.config.mjs
