@@ -1,6 +1,9 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
 }
 
 datasource db {
@@ -15,9 +18,11 @@ enum GeoZoneType {
 }
 
 model ServiceZone {
-  id       String    @id @default(uuid()) @db.Uuid
-  name     String
-  geoZones GeoZone[]
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  geoZones   GeoZone[]
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
 }
 
 model GeoZone {
@@ -29,6 +34,8 @@ model GeoZone {
   zip             String?
   service_zone_id String      @db.Uuid
   serviceZone     ServiceZone @relation(fields: [service_zone_id], references: [id])
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
 
   @@index([service_zone_id])
 }

@@ -8,3 +8,7 @@ export { GeoZoneType } from './serviceZones/domain/models/GeoZoneType.js';
 export type { ProvinceGeoCode } from './serviceZones/domain/models/ProvinceGeoCode.js';
 export type { ServiceZone } from './serviceZones/domain/models/ServiceZone.js';
 export type { ZipGeoZone } from './serviceZones/domain/models/ZipGeoZone.js';
+export type { CreateGeoZoneCommand } from './serviceZones/application/models/CreateGeoZoneCommand.js';
+export { CreateManyServiceZoneCommand } from './serviceZones/application/models/CreateManyServiceZoneCommand.js';
+export type { CreateServiceZoneCommand } from './serviceZones/application/models/CreateServiceZoneCommand.js';
+export { ServiceZoneContainerModule } from './serviceZones/adapter/inversify/modules/ServiceZoneContainerModule.js';

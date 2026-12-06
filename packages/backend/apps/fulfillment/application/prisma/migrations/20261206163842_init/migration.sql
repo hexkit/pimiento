@@ -8,6 +8,8 @@ CREATE TYPE "GeoZoneType" AS ENUM ('country', 'province', 'city', 'zip');
 CREATE TABLE "ServiceZone" (
     "id" UUID NOT NULL,
     "name" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "ServiceZone_pkey" PRIMARY KEY ("id")
 );
@@ -21,6 +23,8 @@ CREATE TABLE "GeoZone" (
     "city" TEXT,
     "zip" TEXT,
     "service_zone_id" UUID NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "GeoZone_pkey" PRIMARY KEY ("id")
 );

@@ -3,4 +3,5 @@ import { defineConfig } from 'oxlint';
 
 export default defineConfig({
   extends: [baseConfig],
+  ignorePatterns: ['src/generated/**'],
 });
