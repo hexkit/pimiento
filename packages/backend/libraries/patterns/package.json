@@ -1,5 +1,8 @@
 {
   "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
   "description": "Patterns library",
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",
@@ -30,6 +33,11 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "repository": {
+    "directory": "packages/backend/libraries/patterns",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
   },
   "scripts": {
     "build": "tsc",

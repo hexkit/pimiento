@@ -1,5 +1,8 @@
 {
   "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
   "description": "Pimiento fulfillment backend application package",
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",
@@ -43,6 +46,11 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "repository": {
+    "directory": "packages/backend/apps/fulfillment/application",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
   },
   "scripts": {
     "build": "prisma generate && tsc",

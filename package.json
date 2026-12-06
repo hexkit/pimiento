@@ -31,7 +31,14 @@
   },
   "keywords": [],
   "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
+  },
   "packageManager": "pnpm@12.26.0",
   "private": true,
   "type": "module"
