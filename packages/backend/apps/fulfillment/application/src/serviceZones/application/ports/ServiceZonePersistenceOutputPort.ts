@@ -1,0 +1,13 @@
+import { type ServiceIdentifier } from 'inversify';
+
+import { type ServiceZone } from '../../domain/models/ServiceZone.js';
+import { type CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
+import { type ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
+
+export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<ServiceZonePersistenceOutputPort> =
+  Symbol.for('fulfillment.ServiceZonePersistenceOutputPort');
+
+export interface ServiceZonePersistenceOutputPort {
+  createMany(command: CreateManyServiceZoneCommand): Promise<void>;
+  findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]>;
+}

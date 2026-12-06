@@ -5,7 +5,7 @@ import { Command } from '@inversifyjs/framework-cqrs';
 import { type CreateServiceZoneCommand } from './CreateServiceZoneCommand.js';
 
 @Command({
-  identifier: 'serviceZone.createMany',
+  identifier: 'fulfillment.serviceZone.createMany',
 })
 export class CreateManyServiceZoneCommand {
   public readonly serviceZones: readonly CreateServiceZoneCommand[];

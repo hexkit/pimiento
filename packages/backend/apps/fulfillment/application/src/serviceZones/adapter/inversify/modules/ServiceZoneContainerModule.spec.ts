@@ -3,8 +3,14 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import { CqrsProvider } from '@inversifyjs/framework-cqrs';
 import { Container } from 'inversify';
 
+import { CreateManyServiceZoneCommandHandler } from '../../../application/handlers/CreateManyServiceZoneCommandHandler.js';
+import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
-import { ServiceZoneDbService } from '../../prisma/services/ServiceZoneDbService.js';
+import {
+  type ServiceZonePersistenceOutputPort,
+  serviceZonePersistenceOutputPortIdentifier,
+} from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
+import { ServiceZonePersistencePrismaAdapter } from '../../prisma/adapters/ServiceZonePersistencePrismaAdapter.js';
 import { ServiceZoneContainerModule } from './ServiceZoneContainerModule.js';
 
 const prismaClientServiceIdentifier: symbol = Symbol.for(
@@ -27,13 +33,42 @@ describe(ServiceZoneContainerModule, () => {
         container.unbindAll();
       });
 
-      it('should bind ServiceZoneDbService as a singleton', () => {
-        const firstBinding: ServiceZoneDbService =
-          container.get(ServiceZoneDbService);
-        const secondBinding: ServiceZoneDbService =
-          container.get(ServiceZoneDbService);
+      it('should bind CreateManyServiceZoneCommandHandler as a singleton', () => {
+        const firstBinding: CreateManyServiceZoneCommandHandler = container.get(
+          CreateManyServiceZoneCommandHandler,
+        );
+        const secondBinding: CreateManyServiceZoneCommandHandler =
+          container.get(CreateManyServiceZoneCommandHandler);
 
-        expect(firstBinding).toBeInstanceOf(ServiceZoneDbService);
+        expect(firstBinding).toBeInstanceOf(
+          CreateManyServiceZoneCommandHandler,
+        );
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind ServiceZoneFindQueryHandler as a singleton', () => {
+        const firstBinding: ServiceZoneFindQueryHandler = container.get(
+          ServiceZoneFindQueryHandler,
+        );
+        const secondBinding: ServiceZoneFindQueryHandler = container.get(
+          ServiceZoneFindQueryHandler,
+        );
+
+        expect(firstBinding).toBeInstanceOf(ServiceZoneFindQueryHandler);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind ServiceZonePersistenceOutputPort as a singleton', () => {
+        const firstBinding: ServiceZonePersistenceOutputPort = container.get(
+          serviceZonePersistenceOutputPortIdentifier,
+        );
+        const secondBinding: ServiceZonePersistenceOutputPort = container.get(
+          serviceZonePersistenceOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(
+          ServiceZonePersistencePrismaAdapter,
+        );
         expect(secondBinding).toBe(firstBinding);
       });
     });
