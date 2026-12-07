@@ -102,3 +102,7 @@ Bind the query handler the same way as a command handler. Callers send the query
 ## Identifiers
 
 Command and query identifiers are strings scoped by application and use case, for example `fulfillment.serviceZone.createMany` and `fulfillment.serviceZone.find`. Keep the identifier on the class that the bus routes. Nested payload types do not get identifiers.
+
+## Callers
+
+Callers use the command bus to call commands and the query bus to call queries.

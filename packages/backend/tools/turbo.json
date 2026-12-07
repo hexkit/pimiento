@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "start:dev": {
+      "cache": false,
+      "dependsOn": [],
+      "persistent": false
+    }
+  }
+}

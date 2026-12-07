@@ -44,10 +44,14 @@ describe(EnvironmentService, () => {
         processEnvironmentFixture = {
           PIMIENTO_FULFULLMENT_DATABASE_URL:
             'postgres://localhost:5432/fulfillment',
+          PIMIENTO_FULFULLMENT_GRPC_HOST: '0.0.0.0',
+          PIMIENTO_FULFULLMENT_GRPC_PORT: '50051',
         };
         environmentFixture = {
           databaseUrl:
             processEnvironmentFixture.PIMIENTO_FULFULLMENT_DATABASE_URL,
+          grpcHost: processEnvironmentFixture.PIMIENTO_FULFULLMENT_GRPC_HOST,
+          grpcPort: processEnvironmentFixture.PIMIENTO_FULFULLMENT_GRPC_PORT,
         };
 
         configServiceMock.get.mockReturnValueOnce(processEnvironmentFixture);

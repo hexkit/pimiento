@@ -6,6 +6,7 @@ A use case enters as a command or a query. A handler in the application layer pe
 
 ```mermaid
 flowchart LR
+  grpc[gRPC service]
   commandBus[Command bus]
   queryBus[Query bus]
   commandHandler[Command handler]
@@ -13,6 +14,8 @@ flowchart LR
   port[Output port]
   adapter[Prisma adapter]
 
+  grpc --> commandBus
+  grpc --> queryBus
   commandBus --> commandHandler
   queryBus --> queryHandler
   commandHandler --> port
@@ -26,4 +29,4 @@ Each feature keeps the same layers:
 - **Application** holds commands, queries, handlers, and ports.
 - **Adapter** holds infrastructure, including persistence and composition.
 
-A command handler and a query handler both depend on ports. An output port is how the application calls outward. An adapter implements that port. Input ports, added later, are how an outside actor drives a use case. The [hexagonal](./hexagonal.md) doc describes both directions. The [CQRS](./cqrs.md) doc describes how to declare commands, queries, and handlers.
+A command handler and a query handler both depend on ports. An output port is how the application calls outward. An adapter implements that port. A driving service calls an input port or sends commands and queries on the buses. The [hexagonal](./hexagonal.md) doc describes both directions. The [CQRS](./cqrs.md) doc describes how to declare commands, queries, and handlers. The [gRPC](./grpc.md) doc describes a driving gRPC service.

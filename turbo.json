@@ -18,6 +18,16 @@
         "oxlint.config.{mts,ts}"
       ]
     },
+    "start": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "persistent": true
+    },
+    "start:dev": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "persistent": true
+    },
     "test": {
       "dependsOn": ["^build"],
       "inputs": ["src/**/*.{cts,mts,ts}"],

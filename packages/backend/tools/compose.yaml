@@ -1,0 +1,23 @@
+services:
+  fulfillment-database:
+    container_name: pimiento-fulfillment-database
+    environment:
+      POSTGRES_DB: pimiento_fulfillment
+      POSTGRES_PASSWORD: pimiento
+      POSTGRES_USER: pimiento
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 5s
+      test:
+        - CMD-SHELL
+        - pg_isready -U pimiento -d pimiento_fulfillment
+      timeout: 5s
+    image: postgres:19.0-alpine
+    ports:
+      - "5432:5432"
+    volumes:
+      - fulfillment-database:/var/lib/postgresql
+
+volumes:
+  fulfillment-database:
