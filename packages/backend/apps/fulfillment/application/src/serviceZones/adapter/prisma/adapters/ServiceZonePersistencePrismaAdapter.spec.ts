@@ -312,117 +312,390 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         expect(geoZoneCreateManyMock).not.toHaveBeenCalled();
       });
     });
+
+    describe('having one service zone with a geo zone', () => {
+      let commandFixture: CreateManyServiceZoneCommand;
+
+      beforeAll(() => {
+        const serviceZone: ServiceZone = {
+          id: '10000000-0000-4000-8000-000000000001',
+          name: 'Iberia',
+        };
+        const countryGeoZone: CountryGeoZone = {
+          country_code: 'ES',
+          id: '20000000-0000-4000-8000-000000000001',
+          serviceZone,
+          type: GeoZoneType.country,
+        };
+
+        commandFixture = new CreateManyServiceZoneCommand([
+          {
+            geoZones: [countryGeoZone],
+            id: serviceZone.id,
+            name: serviceZone.name,
+          },
+        ]);
+      });
+
+      describe('when called, and the service zone write is rejected', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('service zone write rejected');
+          serviceZoneCreateManyMock.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await serviceZonePersistencePrismaAdapter.createMany(
+              commandFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the write error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+
+        it('should leave the geo zones unwritten', () => {
+          expect(transactionMock).toHaveBeenCalledExactlyOnceWith(
+            expect.any(Function),
+          );
+          expect(serviceZoneCreateManyMock).toHaveBeenCalledTimes(1);
+          expect(geoZoneCreateManyMock).not.toHaveBeenCalled();
+        });
+      });
+    });
   });
 
   describe('.findMany', () => {
     describe('having ids and a Madrid city inclusion filter', () => {
-      let result: unknown;
+      let queryFixture: ServiceZoneFindQuery;
 
-      beforeAll(async () => {
-        findManyMock.mockResolvedValueOnce([
-          {
-            created_at: new Date('2026-01-01T00:00:00.000Z'),
-            id: '10000000-0000-4000-8000-000000000001',
-            name: 'Iberia',
-            updated_at: new Date('2026-01-02T00:00:00.000Z'),
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          ids: ['10000000-0000-4000-8000-000000000001'],
+          includeGeoZones: {
+            city: 'Madrid',
+            country_code: 'ES',
+            province_code: 'M',
+            type: GeoZoneType.city,
           },
-        ]);
+        });
+      });
 
-        result = await serviceZonePersistencePrismaAdapter.findMany(
-          new ServiceZoneFindQuery({
-            ids: ['10000000-0000-4000-8000-000000000001'],
-            includeGeoZones: {
-              city: 'Madrid',
-              country_code: 'ES',
-              province_code: 'M',
-              type: GeoZoneType.city,
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([
+            {
+              created_at: new Date('2026-01-01T00:00:00.000Z'),
+              id: '10000000-0000-4000-8000-000000000001',
+              name: 'Iberia',
+              updated_at: new Date('2026-01-02T00:00:00.000Z'),
             },
-          }),
-        );
-      });
+          ]);
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+          result =
+            await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
 
-      it('should query service zones whose geo zones include Madrid', () => {
-        const expected: Prisma.ServiceZoneFindManyArgs = {
-          where: {
-            geoZones: {
-              some: {
-                OR: [
-                  {
-                    country_code: 'ES',
-                    type: 'country',
-                  },
-                  {
-                    country_code: 'ES',
-                    province_code: 'M',
-                    type: 'province',
-                  },
-                  {
-                    city: 'Madrid',
-                    country_code: 'ES',
-                    province_code: 'M',
-                    type: 'city',
-                  },
-                ],
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query service zones whose geo zones include Madrid', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              geoZones: {
+                some: {
+                  OR: [
+                    {
+                      country_code: 'ES',
+                      type: 'country',
+                    },
+                    {
+                      country_code: 'ES',
+                      province_code: 'M',
+                      type: 'province',
+                    },
+                    {
+                      city: 'Madrid',
+                      country_code: 'ES',
+                      province_code: 'M',
+                      type: 'city',
+                    },
+                  ],
+                },
+              },
+              id: {
+                in: ['10000000-0000-4000-8000-000000000001'],
               },
             },
-            id: {
-              in: ['10000000-0000-4000-8000-000000000001'],
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+
+        it('should return service zones', () => {
+          const expected: ServiceZone[] = [
+            {
+              id: '10000000-0000-4000-8000-000000000001',
+              name: 'Iberia',
             },
-          },
-        };
+          ];
 
-        expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
-      });
-
-      it('should return service zones', () => {
-        const expected: ServiceZone[] = [
-          {
-            id: '10000000-0000-4000-8000-000000000001',
-            name: 'Iberia',
-          },
-        ];
-
-        expect(result).toStrictEqual(expected);
+          expect(result).toStrictEqual(expected);
+        });
       });
     });
 
     describe('having a Spain country inclusion filter', () => {
-      beforeAll(async () => {
-        await serviceZonePersistencePrismaAdapter.findMany(
-          new ServiceZoneFindQuery({
-            includeGeoZones: {
-              country_code: 'ES',
-              type: GeoZoneType.country,
-            },
-          }),
-        );
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          includeGeoZones: {
+            country_code: 'ES',
+            type: GeoZoneType.country,
+          },
+        });
       });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
 
-      it('should query country geo zones for Spain', () => {
-        const expected: Prisma.ServiceZoneFindManyArgs = {
-          where: {
-            geoZones: {
-              some: {
-                OR: [
-                  {
-                    country_code: 'ES',
-                    type: 'country',
-                  },
-                ],
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query country geo zones for Spain', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              geoZones: {
+                some: {
+                  OR: [
+                    {
+                      country_code: 'ES',
+                      type: 'country',
+                    },
+                  ],
+                },
               },
             },
-          },
-        };
+          };
 
-        expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+    });
+
+    describe('having a Madrid province inclusion filter', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          includeGeoZones: {
+            country_code: 'ES',
+            province_code: 'M',
+            type: GeoZoneType.province,
+          },
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query country and province geo zones for Madrid', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              geoZones: {
+                some: {
+                  OR: [
+                    {
+                      country_code: 'ES',
+                      type: 'country',
+                    },
+                    {
+                      country_code: 'ES',
+                      province_code: 'M',
+                      type: 'province',
+                    },
+                  ],
+                },
+              },
+            },
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+    });
+
+    describe('having a Sol zip inclusion filter', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          includeGeoZones: {
+            city: 'Madrid',
+            country_code: 'ES',
+            province_code: 'M',
+            type: GeoZoneType.zip,
+            zip: '28013',
+          },
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query geo zones that include Sol, including zip equality', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              geoZones: {
+                some: {
+                  OR: [
+                    {
+                      country_code: 'ES',
+                      type: 'country',
+                    },
+                    {
+                      country_code: 'ES',
+                      province_code: 'M',
+                      type: 'province',
+                    },
+                    {
+                      city: 'Madrid',
+                      country_code: 'ES',
+                      province_code: 'M',
+                      type: 'city',
+                    },
+                    {
+                      city: 'Madrid',
+                      country_code: 'ES',
+                      province_code: 'M',
+                      type: 'zip',
+                      zip: '28013',
+                    },
+                  ],
+                },
+              },
+            },
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+    });
+
+    describe('having ids and no inclusion filter', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          ids: ['10000000-0000-4000-8000-000000000001'],
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query service zones by id without a geo zone filter', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              id: {
+                in: ['10000000-0000-4000-8000-000000000001'],
+              },
+            },
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+    });
+
+    describe('having explicit empty ids', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          ids: [],
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query service zones with an empty id list', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              id: {
+                in: [],
+              },
+            },
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+    });
+
+    describe('having no ids and no inclusion filter', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery();
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query service zones without an id or geo zone filter', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {},
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
       });
     });
   });
