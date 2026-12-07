@@ -1,3 +1,7 @@
-import config from '@inversifyjs/foundation-oxfmt-config';
+import baseConfig from '@inversifyjs/foundation-oxfmt-config';
+import { defineConfig } from 'oxfmt';
 
-export default config;
+export default defineConfig({
+  ...baseConfig,
+  ignorePatterns: ['src/generated/**'],
+});

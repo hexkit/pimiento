@@ -1,0 +1,216 @@
+import 'reflect-metadata';
+
+import { injectPrismaClient } from '@inversifyjs/prisma';
+import { injectable } from 'inversify';
+
+import {
+  type Prisma,
+  type PrismaClient,
+  type ServiceZone as PrismaServiceZone,
+} from '../../../../generated/prisma/client.js';
+import { type CreateGeoZoneCommand } from '../../../application/models/CreateGeoZoneCommand.js';
+import { type CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
+import { type CreateServiceZoneCommand } from '../../../application/models/CreateServiceZoneCommand.js';
+import { type ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
+import { type ServiceZonePersistenceOutputPort } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
+import { type GeoZoneInclusionFilter } from '../../../domain/models/GeoZoneInclusionFilter.js';
+import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
+import { type ServiceZone } from '../../../domain/models/ServiceZone.js';
+
+@injectable()
+export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersistenceOutputPort {
+  constructor(
+    @injectPrismaClient
+    private readonly prismaClient: PrismaClient,
+  ) {}
+
+  public async createMany(
+    command: CreateManyServiceZoneCommand,
+  ): Promise<void> {
+    const serviceZones: Prisma.ServiceZoneCreateManyInput[] =
+      this.#toServiceZoneCreateManyInputs(command.serviceZones);
+    const geoZones: Prisma.GeoZoneCreateManyInput[] =
+      this.#toGeoZoneCreateManyInputs(command.serviceZones);
+
+    await this.prismaClient.$transaction(
+      async (transactionClient): Promise<void> => {
+        if (serviceZones.length > 0) {
+          await transactionClient.serviceZone.createMany({
+            data: serviceZones,
+          });
+        }
+
+        if (geoZones.length > 0) {
+          await transactionClient.geoZone.createMany({
+            data: geoZones,
+          });
+        }
+      },
+    );
+  }
+
+  public async findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
+    const where: Prisma.ServiceZoneWhereInput =
+      this.#toServiceZoneWhereInput(query);
+    const serviceZones: PrismaServiceZone[] =
+      await this.prismaClient.serviceZone.findMany({
+        where,
+      });
+
+    return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone => ({
+      id: serviceZone.id,
+      name: serviceZone.name,
+    }));
+  }
+
+  #toGeoZoneCreateManyInput(
+    serviceZone: CreateServiceZoneCommand,
+    geoZone: CreateGeoZoneCommand,
+  ): Prisma.GeoZoneCreateManyInput {
+    switch (geoZone.type) {
+      case GeoZoneType.country:
+        return {
+          country_code: geoZone.country_code,
+          id: geoZone.id,
+          service_zone_id: serviceZone.id,
+          type: 'country',
+        };
+      case GeoZoneType.province:
+        return {
+          country_code: geoZone.country_code,
+          id: geoZone.id,
+          province_code: geoZone.province_code,
+          service_zone_id: serviceZone.id,
+          type: 'province',
+        };
+      case GeoZoneType.city:
+        return {
+          city: geoZone.city,
+          country_code: geoZone.country_code,
+          id: geoZone.id,
+          province_code: geoZone.province_code,
+          service_zone_id: serviceZone.id,
+          type: 'city',
+        };
+      case GeoZoneType.zip:
+        return {
+          city: geoZone.city,
+          country_code: geoZone.country_code,
+          id: geoZone.id,
+          province_code: geoZone.province_code,
+          service_zone_id: serviceZone.id,
+          type: 'zip',
+          zip: geoZone.zip,
+        };
+    }
+  }
+
+  #toGeoZoneCreateManyInputs(
+    serviceZones: readonly CreateServiceZoneCommand[],
+  ): Prisma.GeoZoneCreateManyInput[] {
+    return serviceZones.flatMap(
+      (
+        serviceZone: CreateServiceZoneCommand,
+      ): Prisma.GeoZoneCreateManyInput[] =>
+        serviceZone.geoZones.map(
+          (geoZone: CreateGeoZoneCommand): Prisma.GeoZoneCreateManyInput =>
+            this.#toGeoZoneCreateManyInput(serviceZone, geoZone),
+        ),
+    );
+  }
+
+  #toServiceZoneCreateManyInputs(
+    serviceZones: readonly CreateServiceZoneCommand[],
+  ): Prisma.ServiceZoneCreateManyInput[] {
+    return serviceZones.map(
+      (
+        serviceZone: CreateServiceZoneCommand,
+      ): Prisma.ServiceZoneCreateManyInput => ({
+        id: serviceZone.id,
+        name: serviceZone.name,
+      }),
+    );
+  }
+
+  #toIncludedGeoZoneWhereInputs(
+    filter: GeoZoneInclusionFilter,
+  ): Prisma.GeoZoneWhereInput[] {
+    const countryGeoZone: Prisma.GeoZoneWhereInput = {
+      country_code: filter.country_code,
+      type: 'country',
+    };
+
+    switch (filter.type) {
+      case GeoZoneType.country:
+        return [countryGeoZone];
+      case GeoZoneType.province:
+        return [
+          countryGeoZone,
+          {
+            country_code: filter.country_code,
+            province_code: filter.province_code,
+            type: 'province',
+          },
+        ];
+      case GeoZoneType.city:
+        return [
+          countryGeoZone,
+          {
+            country_code: filter.country_code,
+            province_code: filter.province_code,
+            type: 'province',
+          },
+          {
+            city: filter.city,
+            country_code: filter.country_code,
+            province_code: filter.province_code,
+            type: 'city',
+          },
+        ];
+      case GeoZoneType.zip:
+        return [
+          countryGeoZone,
+          {
+            country_code: filter.country_code,
+            province_code: filter.province_code,
+            type: 'province',
+          },
+          {
+            city: filter.city,
+            country_code: filter.country_code,
+            province_code: filter.province_code,
+            type: 'city',
+          },
+          {
+            city: filter.city,
+            country_code: filter.country_code,
+            province_code: filter.province_code,
+            type: 'zip',
+            zip: filter.zip,
+          },
+        ];
+    }
+  }
+
+  #toServiceZoneWhereInput(
+    query: ServiceZoneFindQuery,
+  ): Prisma.ServiceZoneWhereInput {
+    const where: Prisma.ServiceZoneWhereInput = {};
+
+    if (query.ids !== undefined) {
+      where.id = {
+        in: [...query.ids],
+      };
+    }
+
+    if (query.includeGeoZones !== undefined) {
+      where.geoZones = {
+        some: {
+          OR: this.#toIncludedGeoZoneWhereInputs(query.includeGeoZones),
+        },
+      };
+    }
+
+    return where;
+  }
+}

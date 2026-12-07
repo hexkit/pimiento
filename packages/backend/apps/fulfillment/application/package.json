@@ -4,6 +4,12 @@
     "url": "https://github.com/hexkit/pimiento/issues"
   },
   "description": "Pimiento fulfillment backend application package",
+  "dependencies": {
+    "@inversifyjs/framework-cqrs": "0.0.2",
+    "@inversifyjs/prisma": "1.0.0",
+    "@prisma/client": "7.10.1",
+    "reflect-metadata": "0.2.2"
+  },
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",
     "@inversifyjs/foundation-oxlint-config": "0.2.1",

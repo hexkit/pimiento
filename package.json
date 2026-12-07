@@ -6,10 +6,11 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/prompt-cli": "21.3.0",
+    "@dotenvx/dotenvx": "2.38.2",
     "@inversifyjs/foundation-changelog-generator": "0.2.2",
     "@pimiento/foundation-scripts": "workspace:*",
     "husky": "9.1.7",
-    "knip": "6.50.0",
+    "knip": "6.52.0",
     "lint-staged": "17.6.3",
     "turbo": "2.11.13"
   },
@@ -28,7 +29,7 @@
     "test:mutation": "turbo run test:mutation --concurrency=25%",
     "test:uncommitted": "turbo run test:uncommitted --filter [HEAD]",
     "test:unit": "turbo run test:unit",
-    "unused": "knip"
+    "unused": "dotenvx run -f knip.env -- knip"
   },
   "keywords": [],
   "author": "Roberto Pintos López",
