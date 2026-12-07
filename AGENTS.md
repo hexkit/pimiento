@@ -36,8 +36,8 @@ Persistence is an output port: the application calls outward. Input ports will b
 From the repository root, for the fulfillment application:
 
 ```bash
-pnpm --filter @pimiento/backend-fulfillment-application lint
-pnpm --filter @pimiento/backend-fulfillment-application test:unit
+pnpm run lint --filter=@pimiento/backend-fulfillment-application
+pnpm run test:unit --filter=@pimiento/backend-fulfillment-application
 ```
 
-`test` and `lint` in that package depend on `build`, which runs `prisma generate`.
+Turbo runs `build` before `lint` and `test:unit`. `build` runs `prisma generate` and TypeScript checks.
