@@ -1,6 +1,7 @@
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
 import { CreateManyServiceZoneCommandHandler } from '../../../application/handlers/CreateManyServiceZoneCommandHandler.js';
+import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { ServiceZoneManagementInputPort } from '../../../application/ports/ServiceZoneManagementInputPort.js';
 import { serviceZonePersistenceOutputPortIdentifier } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
@@ -12,6 +13,11 @@ export class ServiceZoneContainerModule extends ContainerModule {
     super((options: ContainerModuleLoadOptions) => {
       options
         .bind(CreateManyServiceZoneCommandHandler)
+        .toSelf()
+        .inSingletonScope();
+
+      options
+        .bind(DeleteManyServiceZoneCommandHandler)
         .toSelf()
         .inSingletonScope();
 

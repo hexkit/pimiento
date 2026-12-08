@@ -4,6 +4,7 @@ package fulfillment.service_zone.v1;
 
 service ServiceZoneService {
   rpc CreateMany(CreateManyServiceZoneRequest) returns (CreateManyServiceZoneResponse);
+  rpc DeleteMany(DeleteManyServiceZoneRequest) returns (DeleteManyServiceZoneResponse);
   rpc Find(FindServiceZoneRequest) returns (FindServiceZoneResponse);
 }
 
@@ -14,6 +15,12 @@ message CreateManyServiceZoneRequest {
 message CreateManyServiceZoneResponse {
   repeated ServiceZone service_zones = 1;
 }
+
+message DeleteManyServiceZoneRequest {
+  repeated string ids = 1;
+}
+
+message DeleteManyServiceZoneResponse {}
 
 message CreateServiceZone {
   string name = 1;

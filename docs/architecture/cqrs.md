@@ -54,7 +54,7 @@ options
   .inSingletonScope();
 ```
 
-Callers send `new CreateManyServiceZoneCommand(...)` through `provider.getCommandBus().send(...)`. The bus resolves this handler because of the decorator and the binding.
+The input port sends `new CreateManyServiceZoneCommand(...)` through the command bus. The bus resolves this handler because of the decorator and the binding.
 
 ## Queries
 
@@ -97,7 +97,7 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
 }
 ```
 
-Bind the query handler the same way as a command handler. Callers send the query through `provider.getQueryBus().send(...)`.
+Bind the query handler the same way as a command handler. The input port sends the query through the query bus. `ServiceZoneManagementInputPort.find` sends `ServiceZoneFindQuery`.
 
 ## Identifiers
 
@@ -105,4 +105,4 @@ Command and query identifiers are strings scoped by application and use case, fo
 
 ## Callers
 
-Callers use the command bus to call commands and the query bus to call queries.
+The input port uses the command bus to call commands and the query bus to call queries. A driving adapter calls the input port. It does not use the command bus, the query bus, or an event bus.

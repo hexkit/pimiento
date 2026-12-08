@@ -8,10 +8,12 @@ import {
   startFulfillmentGrpcServer,
 } from './server/startFulfillmentGrpcServer.js';
 
+const LOGGER_CONTEXT: string = 'fulfillment-grpc';
+
 async function main(): Promise<void> {
-  const logger: ConsoleLogger = new ConsoleLogger();
+  const logger: ConsoleLogger = new ConsoleLogger(LOGGER_CONTEXT);
   const started: StartedFulfillmentGrpcServer =
-    await startFulfillmentGrpcServer();
+    await startFulfillmentGrpcServer(logger);
 
   logger.info(
     `gRPC server is listening on ${started.host}:${started.port.toString()}`,

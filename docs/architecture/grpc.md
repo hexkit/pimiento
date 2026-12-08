@@ -1,6 +1,6 @@
 # gRPC
 
-A gRPC service is a driving adapter. It uses the application package for types, commands, queries, input ports, and container modules. It does not own domain models or persistence.
+A gRPC service is a driving adapter. It calls an input port from the application package. It does not use the command bus, the query bus, or an event bus. It uses the application package for domain types, application models, and container modules. It does not own domain models or persistence.
 
 The protobuf file is the contract. `build` generates the TypeScript. Do not commit the generated code.
 

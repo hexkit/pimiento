@@ -8,43 +8,36 @@ import {
   vitest,
 } from 'vitest';
 
-import { type QueryBus } from '@inversifyjs/framework-cqrs';
 import { InvalidArgumentGrpcError } from '@inversifyjs/grpc-core';
 import {
   type ServiceZoneManagementInputPort,
   GeoZoneType,
   type ServiceZone,
-  ServiceZoneFindQuery,
   type ServiceZoneToCreate,
 } from '@pimiento/backend-fulfillment-application';
 
 import {
   type CreateManyServiceZoneRequest,
+  type DeleteManyServiceZoneRequest,
   type FindServiceZoneRequest,
 } from '../../../../generated/fulfillment/service_zone/v1/service_zone.js';
 import { ServiceZoneGrpcService } from './ServiceZoneGrpcService.js';
 
 describe(ServiceZoneGrpcService, () => {
   let serviceZoneManagementInputPortMock: Mocked<
-    Pick<ServiceZoneManagementInputPort, 'createMany'>
+    Pick<ServiceZoneManagementInputPort, 'createMany' | 'deleteMany' | 'find'>
   >;
-  let queryBusMock: Mocked<QueryBus>;
   let serviceZoneGrpcService: ServiceZoneGrpcService;
 
   beforeAll(() => {
     serviceZoneManagementInputPortMock = {
       createMany: vitest.fn(async (): Promise<ServiceZone[]> => []),
-    };
-    queryBusMock = {
-      send: vitest.fn(
-        async <TResult = unknown>(_query: object): Promise<TResult> =>
-          [] as TResult,
-      ) as Mocked<QueryBus>['send'],
+      deleteMany: vitest.fn(),
+      find: vitest.fn(async (): Promise<ServiceZone[]> => []),
     };
 
     serviceZoneGrpcService = new ServiceZoneGrpcService(
       serviceZoneManagementInputPortMock as unknown as ServiceZoneManagementInputPort,
-      queryBusMock,
     );
   });
 
@@ -308,6 +301,66 @@ describe(ServiceZoneGrpcService, () => {
     });
   });
 
+  describe('.deleteMany', () => {
+    describe('having ids', () => {
+      let requestFixture: DeleteManyServiceZoneRequest;
+      let result: unknown;
+
+      beforeAll(async () => {
+        requestFixture = {
+          ids: [
+            '10000000-0000-4000-8000-000000000001',
+            '10000000-0000-4000-8000-000000000002',
+          ],
+        };
+
+        result = await serviceZoneGrpcService.deleteMany({
+          request: requestFixture,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should delete the service zones', () => {
+        expect(
+          serviceZoneManagementInputPortMock.deleteMany,
+        ).toHaveBeenCalledExactlyOnceWith(requestFixture.ids);
+      });
+
+      it('should return an empty response', () => {
+        expect(result).toStrictEqual({});
+      });
+    });
+
+    describe('having no ids', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        result = await serviceZoneGrpcService.deleteMany({
+          request: {
+            ids: [],
+          },
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should delete no service zones', () => {
+        expect(
+          serviceZoneManagementInputPortMock.deleteMany,
+        ).toHaveBeenCalledExactlyOnceWith([]);
+      });
+
+      it('should return an empty response', () => {
+        expect(result).toStrictEqual({});
+      });
+    });
+  });
+
   describe('.find', () => {
     let serviceZonesFixture: ServiceZone[];
 
@@ -329,7 +382,9 @@ describe(ServiceZoneGrpcService, () => {
           ids: [],
         };
 
-        queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
+          serviceZonesFixture,
+        );
 
         result = await serviceZoneGrpcService.find({
           request: requestFixture,
@@ -340,10 +395,10 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should send a ServiceZoneFindQuery', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new ServiceZoneFindQuery(),
-        );
+      it('should find service zones without criteria', () => {
+        expect(
+          serviceZoneManagementInputPortMock.find,
+        ).toHaveBeenCalledExactlyOnceWith({});
       });
 
       it('should return the service zones', () => {
@@ -362,7 +417,9 @@ describe(ServiceZoneGrpcService, () => {
           ids: ['10000000-0000-4000-8000-000000000001'],
         };
 
-        queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
+          serviceZonesFixture,
+        );
 
         result = await serviceZoneGrpcService.find({
           request: requestFixture,
@@ -373,12 +430,12 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should send a ServiceZoneFindQuery with ids', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new ServiceZoneFindQuery({
-            ids: requestFixture.ids,
-          }),
-        );
+      it('should find service zones with ids', () => {
+        expect(
+          serviceZoneManagementInputPortMock.find,
+        ).toHaveBeenCalledExactlyOnceWith({
+          ids: requestFixture.ids,
+        });
       });
 
       it('should return the service zones', () => {
@@ -392,7 +449,9 @@ describe(ServiceZoneGrpcService, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
+          serviceZonesFixture,
+        );
 
         result = await serviceZoneGrpcService.find({
           request: {
@@ -413,15 +472,15 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should send a ServiceZoneFindQuery with a country filter', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new ServiceZoneFindQuery({
-            includeGeoZones: {
-              country_code: 'ES',
-              type: GeoZoneType.country,
-            },
-          }),
-        );
+      it('should find service zones with a country filter', () => {
+        expect(
+          serviceZoneManagementInputPortMock.find,
+        ).toHaveBeenCalledExactlyOnceWith({
+          includeGeoZones: {
+            country_code: 'ES',
+            type: GeoZoneType.country,
+          },
+        });
       });
 
       it('should return the service zones', () => {
@@ -435,7 +494,9 @@ describe(ServiceZoneGrpcService, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
+          serviceZonesFixture,
+        );
 
         result = await serviceZoneGrpcService.find({
           request: {
@@ -457,16 +518,16 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should send a ServiceZoneFindQuery with a province filter', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new ServiceZoneFindQuery({
-            includeGeoZones: {
-              country_code: 'ES',
-              province_code: 'M',
-              type: GeoZoneType.province,
-            },
-          }),
-        );
+      it('should find service zones with a province filter', () => {
+        expect(
+          serviceZoneManagementInputPortMock.find,
+        ).toHaveBeenCalledExactlyOnceWith({
+          includeGeoZones: {
+            country_code: 'ES',
+            province_code: 'M',
+            type: GeoZoneType.province,
+          },
+        });
       });
 
       it('should return the service zones', () => {
@@ -480,7 +541,9 @@ describe(ServiceZoneGrpcService, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
+          serviceZonesFixture,
+        );
 
         result = await serviceZoneGrpcService.find({
           request: {
@@ -503,17 +566,17 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should send a ServiceZoneFindQuery with a city filter', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new ServiceZoneFindQuery({
-            includeGeoZones: {
-              city: 'Madrid',
-              country_code: 'ES',
-              province_code: 'M',
-              type: GeoZoneType.city,
-            },
-          }),
-        );
+      it('should find service zones with a city filter', () => {
+        expect(
+          serviceZoneManagementInputPortMock.find,
+        ).toHaveBeenCalledExactlyOnceWith({
+          includeGeoZones: {
+            city: 'Madrid',
+            country_code: 'ES',
+            province_code: 'M',
+            type: GeoZoneType.city,
+          },
+        });
       });
 
       it('should return the service zones', () => {
@@ -527,7 +590,9 @@ describe(ServiceZoneGrpcService, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
+          serviceZonesFixture,
+        );
 
         result = await serviceZoneGrpcService.find({
           request: {
@@ -551,18 +616,18 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should send a ServiceZoneFindQuery with a zip filter', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new ServiceZoneFindQuery({
-            includeGeoZones: {
-              city: 'Madrid',
-              country_code: 'ES',
-              province_code: 'M',
-              type: GeoZoneType.zip,
-              zip: '28013',
-            },
-          }),
-        );
+      it('should find service zones with a zip filter', () => {
+        expect(
+          serviceZoneManagementInputPortMock.find,
+        ).toHaveBeenCalledExactlyOnceWith({
+          includeGeoZones: {
+            city: 'Madrid',
+            country_code: 'ES',
+            province_code: 'M',
+            type: GeoZoneType.zip,
+            zip: '28013',
+          },
+        });
       });
 
       it('should return the service zones', () => {
@@ -600,8 +665,8 @@ describe(ServiceZoneGrpcService, () => {
         );
       });
 
-      it('should not send a query', () => {
-        expect(queryBusMock.send).not.toHaveBeenCalled();
+      it('should not find service zones', () => {
+        expect(serviceZoneManagementInputPortMock.find).not.toHaveBeenCalled();
       });
     });
   });

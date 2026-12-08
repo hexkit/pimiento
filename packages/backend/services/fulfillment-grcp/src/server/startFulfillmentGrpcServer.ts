@@ -1,5 +1,6 @@
 import { type Server, ServerCredentials } from '@grpc/grpc-js';
 import { InversifyGrpcJsAdapter } from '@inversifyjs/grpc-js';
+import { type Logger } from '@inversifyjs/logger';
 import {
   type Environment,
   EnvironmentService,
@@ -14,13 +15,15 @@ export interface StartedFulfillmentGrpcServer {
   server: Server;
 }
 
-export async function startFulfillmentGrpcServer(): Promise<StartedFulfillmentGrpcServer> {
+export async function startFulfillmentGrpcServer(
+  logger?: Logger,
+): Promise<StartedFulfillmentGrpcServer> {
   const container: Container = await buildFulfillmentGrpcContainer();
   const environment: Environment = container.get(EnvironmentService).get();
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
-      logger: false,
+      logger: logger ?? false,
     },
   );
   const server: Server = await adapter.build();

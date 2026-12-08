@@ -12,11 +12,13 @@ import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
+import { type CountryGeoZoneInclusionFilter } from '../../domain/models/CountryGeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../../domain/models/ProvinceGeoCode.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { type ZipGeoZone } from '../../domain/models/ZipGeoZone.js';
 import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
+import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
@@ -338,6 +340,154 @@ describe(ServiceZoneManagementInputPort, () => {
               ids: [],
             }),
           );
+        });
+
+        it('should return the service zones', () => {
+          expect(result).toBe(serviceZonesFixture);
+        });
+      });
+    });
+  });
+
+  describe('.deleteMany', () => {
+    describe('having ids', () => {
+      describe('when called', () => {
+        let idsFixture: readonly string[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          idsFixture = [
+            '10000000-0000-4000-8000-000000000001',
+            '10000000-0000-4000-8000-000000000002',
+          ];
+
+          result = await serviceZoneManagementInputPort.deleteMany(idsFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a DeleteManyServiceZoneCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new DeleteManyServiceZoneCommand(idsFixture),
+          );
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
+
+    describe('having no ids', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await serviceZoneManagementInputPort.deleteMany([]);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send an empty DeleteManyServiceZoneCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new DeleteManyServiceZoneCommand([]),
+          );
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
+  });
+
+  describe('.find', () => {
+    describe('having ids and a geo zone inclusion filter', () => {
+      describe('when called', () => {
+        let includeGeoZonesFixture: CountryGeoZoneInclusionFilter;
+        let serviceZonesFixture: ServiceZone[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          includeGeoZonesFixture = {
+            country_code: 'ES',
+            type: GeoZoneType.country,
+          };
+          serviceZonesFixture = [
+            {
+              id: '10000000-0000-4000-8000-000000000001',
+              name: 'Iberia',
+            },
+          ];
+
+          queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+
+          result = await serviceZoneManagementInputPort.find({
+            ids: ['10000000-0000-4000-8000-000000000001'],
+            includeGeoZones: includeGeoZonesFixture,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a ServiceZoneFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new ServiceZoneFindQuery({
+              ids: ['10000000-0000-4000-8000-000000000001'],
+              includeGeoZones: includeGeoZonesFixture,
+            }),
+          );
+        });
+
+        it('should not send a command', () => {
+          expect(commandBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return the service zones', () => {
+          expect(result).toBe(serviceZonesFixture);
+        });
+      });
+    });
+
+    describe('having no criteria', () => {
+      describe('when called', () => {
+        let serviceZonesFixture: ServiceZone[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          serviceZonesFixture = [];
+
+          queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+
+          result = await serviceZoneManagementInputPort.find();
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send an empty ServiceZoneFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new ServiceZoneFindQuery(),
+          );
+        });
+
+        it('should not send a command', () => {
+          expect(commandBusMock.send).not.toHaveBeenCalled();
         });
 
         it('should return the service zones', () => {

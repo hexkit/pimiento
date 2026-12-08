@@ -7,6 +7,7 @@ import { commandBusIdentifier } from '../../../cqrs/application/ports/commandBus
 import { queryBusIdentifier } from '../../../cqrs/application/ports/queryBusIdentifier.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
+import { type GeoZoneInclusionFilter } from '../../domain/models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../../domain/models/ProvinceGeoCode.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
@@ -16,6 +17,7 @@ import { type CountryGeoZoneToCreate } from '../models/CountryGeoZoneToCreate.js
 import { type CreateGeoZoneCommand } from '../models/CreateGeoZoneCommand.js';
 import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
 import { type CreateServiceZoneCommand } from '../models/CreateServiceZoneCommand.js';
+import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { type GeoZoneToCreate } from '../models/GeoZoneToCreate.js';
 import { type ProvinceGeoCodeToCreate } from '../models/ProvinceGeoCodeToCreate.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
@@ -48,6 +50,21 @@ export class ServiceZoneManagementInputPort {
           (serviceZone: CreateServiceZoneCommand): string => serviceZone.id,
         ),
       }),
+    );
+  }
+
+  public async deleteMany(ids: readonly string[]): Promise<void> {
+    await this.commandBus.send(new DeleteManyServiceZoneCommand(ids));
+  }
+
+  public async find(
+    properties: {
+      ids?: readonly string[];
+      includeGeoZones?: GeoZoneInclusionFilter;
+    } = {},
+  ): Promise<ServiceZone[]> {
+    return this.queryBus.send<ServiceZone[]>(
+      new ServiceZoneFindQuery(properties),
     );
   }
 

@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 
-import { type QueryBus } from '@inversifyjs/framework-cqrs';
 import { InvalidArgumentGrpcError, RPC, Service } from '@inversifyjs/grpc-core';
 import {
   type CityGeoZoneInclusionFilter,
@@ -13,9 +12,7 @@ import {
   GeoZoneType,
   type ProvinceGeoCodeInclusionFilter,
   type ProvinceGeoCodeToCreate,
-  queryBusIdentifier,
   type ServiceZone,
-  ServiceZoneFindQuery,
   type ServiceZoneToCreate,
   type ZipGeoZoneInclusionFilter,
   type ZipGeoZoneToCreate,
@@ -31,6 +28,8 @@ import {
   type CreateManyServiceZoneRequest,
   type CreateManyServiceZoneResponse,
   type CreateServiceZone,
+  type DeleteManyServiceZoneRequest,
+  type DeleteManyServiceZoneResponse,
   type FindServiceZoneRequest,
   type FindServiceZoneResponse,
   type GeoZoneInclusionFilter as GeoZoneInclusionFilterMessage,
@@ -47,8 +46,6 @@ export class ServiceZoneGrpcService {
   constructor(
     @inject(ServiceZoneManagementInputPort)
     private readonly serviceZoneManagementInputPort: ServiceZoneManagementInputPort,
-    @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
   ) {}
 
   @RPC('createMany')
@@ -71,13 +68,23 @@ export class ServiceZoneGrpcService {
     };
   }
 
+  @RPC('deleteMany')
+  public async deleteMany(call: {
+    request: DeleteManyServiceZoneRequest;
+  }): Promise<DeleteManyServiceZoneResponse> {
+    await this.serviceZoneManagementInputPort.deleteMany(call.request.ids);
+
+    return {};
+  }
+
   @RPC('find')
   public async find(call: {
     request: FindServiceZoneRequest;
   }): Promise<FindServiceZoneResponse> {
-    const serviceZones: ServiceZone[] = await this.queryBus.send(
-      this.#toServiceZoneFindQuery(call.request),
-    );
+    const serviceZones: ServiceZone[] =
+      await this.serviceZoneManagementInputPort.find(
+        this.#toServiceZoneFindProperties(call.request),
+      );
 
     return {
       serviceZones: serviceZones.map(
@@ -186,9 +193,10 @@ export class ServiceZoneGrpcService {
     };
   }
 
-  #toServiceZoneFindQuery(
-    request: FindServiceZoneRequest,
-  ): ServiceZoneFindQuery {
+  #toServiceZoneFindProperties(request: FindServiceZoneRequest): {
+    ids?: readonly string[];
+    includeGeoZones?: GeoZoneInclusionFilter;
+  } {
     const properties: {
       ids?: readonly string[];
       includeGeoZones?: GeoZoneInclusionFilter;
@@ -204,7 +212,7 @@ export class ServiceZoneGrpcService {
       );
     }
 
-    return new ServiceZoneFindQuery(properties);
+    return properties;
   }
 
   #toServiceZoneMessage(serviceZone: ServiceZone): ServiceZoneMessage {

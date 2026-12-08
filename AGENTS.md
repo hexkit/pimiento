@@ -14,13 +14,13 @@ Read these before changing code:
 
 ## Application shape
 
-Backend features are split into `domain`, `application`, and `adapter`. Handlers depend on ports. Adapters implement ports. The fulfillment service zones are the working example: `CreateManyServiceZoneCommand`, `ServiceZoneFindQuery`, their handlers, `ServiceZonePersistenceOutputPort`, and `ServiceZonePersistencePrismaAdapter`.
+Backend features are split into `domain`, `application`, and `adapter`. Handlers depend on ports. Adapters implement ports. The fulfillment service zones are the working example: `CreateManyServiceZoneCommand`, `ServiceZoneFindQuery`, their handlers, `ServiceZoneManagementInputPort`, `ServiceZonePersistenceOutputPort`, and `ServiceZonePersistencePrismaAdapter`.
 
-Persistence is an output port: the application calls outward. The gRPC service drives those use cases by sending commands and queries. Add an input port when a driving adapter should depend on the application instead of the buses. An input port the application fulfills is that class. Name every port for its direction (`OutputPort` or `InputPort`).
+Persistence is an output port: the application calls outward. The gRPC service drives those use cases through an input port. The input port sends commands and queries. An input port the application fulfills is that class. Name every port for its direction (`OutputPort` or `InputPort`).
 
 ## Services
 
-A driving service uses the application package: domain types, commands, queries, and container modules. Adapters and handlers stay inside the application. The service calls input ports and buses. It does not reimplement the use cases.
+A driving service uses the application package: domain types, application models, and container modules. Adapters and handlers stay inside the application. The service calls input ports. It does not use the command bus, the query bus, or an event bus, and it does not reimplement the use cases.
 
 Configuration comes from the environment. Do not hardcode infrastructure addresses.
 

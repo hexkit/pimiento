@@ -20,6 +20,7 @@ export type { CityGeoZoneToCreate } from './serviceZones/application/models/City
 export type { CountryGeoZoneToCreate } from './serviceZones/application/models/CountryGeoZoneToCreate.js';
 export type { CreateGeoZoneCommand } from './serviceZones/application/models/CreateGeoZoneCommand.js';
 export { CreateManyServiceZoneCommand } from './serviceZones/application/models/CreateManyServiceZoneCommand.js';
+export { DeleteManyServiceZoneCommand } from './serviceZones/application/models/DeleteManyServiceZoneCommand.js';
 export type { CreateServiceZoneCommand } from './serviceZones/application/models/CreateServiceZoneCommand.js';
 export type { GeoZoneToCreate } from './serviceZones/application/models/GeoZoneToCreate.js';
 export type { ProvinceGeoCodeToCreate } from './serviceZones/application/models/ProvinceGeoCodeToCreate.js';

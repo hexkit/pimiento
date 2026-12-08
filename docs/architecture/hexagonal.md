@@ -33,11 +33,27 @@ export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<Servi
 
 export interface ServiceZonePersistenceOutputPort {
   createMany(command: CreateManyServiceZoneCommand): Promise<void>;
+  deleteMany(command: DeleteManyServiceZoneCommand): Promise<void>;
   findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]>;
 }
 ```
 
-A driving service sends commands and queries. Add an input port when that service should depend on the application instead of the buses. Put it under `application/ports` and name it `InputPort`. An input port the application fulfills is that class. The driving adapter depends on the class. The class sends a command, a query, or a command and then a query when the caller needs the saved state. A feature can have an input port and an output port at the same time.
+A driving adapter calls an input port. It does not use the command bus, the query bus, or an event bus. Put the input port under `application/ports` and name it `InputPort`. An input port the application fulfills is that class. The class sends a command, a query, or a command and then a query when the caller needs the saved state. A feature can have an input port and an output port at the same time.
+
+`ServiceZoneManagementInputPort.find` is the application method a driving adapter calls. The method sends `ServiceZoneFindQuery` on the query bus:
+
+```ts
+public async find(
+  properties: {
+    ids?: readonly string[];
+    includeGeoZones?: GeoZoneInclusionFilter;
+  } = {},
+): Promise<ServiceZone[]> {
+  return this.queryBus.send<ServiceZone[]>(
+    new ServiceZoneFindQuery(properties),
+  );
+}
+```
 
 Port methods speak in domain and application types. Prisma types stay inside the Prisma adapter.
 
@@ -57,6 +73,12 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     command: CreateManyServiceZoneCommand,
   ): Promise<void> {
     // Map the command to infrastructure input and persist it.
+  }
+
+  public async deleteMany(
+    command: DeleteManyServiceZoneCommand,
+  ): Promise<void> {
+    // Delete the service zones and their geo zones in one transaction.
   }
 
   public async findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
