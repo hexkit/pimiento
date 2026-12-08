@@ -59,12 +59,28 @@
       "description": "auto merge on patch or minor",
       "groupName": "auto merge on patch or minor",
       "matchUpdateTypes": ["patch", "minor"],
-      "matchPackageNames": ["!turbo", "!typescript"]
+      "matchPackageNames": ["!turbo", "!typescript", "!@fission-ai/openspec"]
     },
     {
       "description": "Group GitHub Actions updates",
       "groupName": "GitHub Actions",
       "matchManagers": ["github-actions"]
+    },
+    {
+      "description": "Regenerate OpenSpec skills after @fission-ai/openspec is bumped",
+      "groupName": "openspec",
+      "matchPackageNames": ["@fission-ai/openspec"],
+      "postUpgradeTasks": {
+        "commands": [
+          "pnpm dlx @fission-ai/openspec@{{{newVersion}}} update --force"
+        ],
+        "executionMode": "update",
+        "fileFilters": ["**/.agents/skills/**", "**/.cursor/**"],
+        "installTools": {
+          "node": {},
+          "pnpm": {}
+        }
+      }
     }
   ],
   "rangeStrategy": "bump",

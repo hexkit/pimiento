@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  Express each concept with this repository's hexagonal layers, CQRS buses, Prisma adapters, and gRPC driving services, as AGENTS.md describes.
+  The fulfillment application at packages/backend/apps/fulfillment/application is the reference for a backend package. The fulfillment gRPC service at packages/backend/services/fulfillment-grcp is the reference for a driving service.
+  Run OpenSpec as `pnpm exec openspec` so the CLI is the @fission-ai/openspec version pinned in the root package.json.
+
+rules:
+  proposal:
+    - Cover one concept, or one concept plus the child records that have no
+      meaning without it.
+    - Name the application package that will own the concept.
+  specs:
+    - Describe observable behavior.
+    - Keep class names, Prisma, Inversify, and file paths out of the spec.
+  design:
+    - Place each new type in domain, application, or adapter, following the
+      fulfillment application.
+    - Add new interfaces and type aliases. Leave existing domain models
+      unchanged.
+    - Handlers depend on ports. Prisma stays in the adapter.
+    - A gRPC service is a driving adapter and calls an input port. Add one only
+      when a process outside the application calls the concept.
+    - In-process commands use SyncTransportDeclaration.
+  tasks:
+    - Colocate *.spec.ts with the source and cover each input and code path with
+      the nested describe structure in docs/testing/unit-testing.md.
+    - Shared test data goes in fixture classes, as docs/testing/fixtures.md
+      describes.
+    - Each task says how to verify it.
+    - Do not add tasks that apply or archive the change.
+skillsScope: project

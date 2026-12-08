@@ -22,7 +22,10 @@ export default {
   workspaces: {
     ".": {
       entry: [],
-      ignoreDependencies: defaultWorkspaceProjectConfig.ignoreDependencies,
+      ignoreDependencies: [
+        // OpenSpec CLI for agents. Renovate bumps it and regenerates .agents/skills.
+        "@fission-ai/openspec",
+      ],
       project: [],
     },
     "packages/backend/services/fulfillment-grcp": {
