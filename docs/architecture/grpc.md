@@ -6,4 +6,4 @@ The protobuf file is the contract. `build` generates the TypeScript. Do not comm
 
 The listen address comes from the environment.
 
-`start` runs the service. `start:dev` also starts the dev dependencies declared for that service. Those dependencies live in `packages/backend/tools`.
+`start` runs the service. `start:dev` also starts the dev dependencies declared for that service. Those dependencies live in `packages/backend/tools`. After they are up, startup runs the root `db:migrate` task.

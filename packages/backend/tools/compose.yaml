@@ -15,7 +15,7 @@ services:
       timeout: 5s
     image: postgres:19.0-alpine
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - fulfillment-database:/var/lib/postgresql
 

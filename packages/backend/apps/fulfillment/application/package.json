@@ -62,6 +62,7 @@
   "scripts": {
     "build": "prisma generate && tsc",
     "build:clean": "rimraf lib",
+    "db:migrate": "prisma migrate deploy",
     "format": "oxfmt --write ./src",
     "lint": "oxlint ./src",
     "prebuild": "pnpm run build:clean",

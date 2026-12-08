@@ -6,6 +6,9 @@
       "inputs": ["src/**/*.{cts,mts,ts,tsx}"],
       "outputs": ["dist/**", "lib/**"]
     },
+    "db:migrate": {
+      "cache": false
+    },
     "format": {
       "inputs": ["src/**/*.{cts,mts,ts}", "oxfmt.config.{mts,ts}"],
       "outputs": ["src/**/*.{cts,mts,ts}"]

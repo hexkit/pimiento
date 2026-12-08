@@ -16,6 +16,7 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "db:migrate": "turbo run db:migrate",
     "commit": "commit",
     "format": "turbo run format",
     "lint": "turbo run lint",
