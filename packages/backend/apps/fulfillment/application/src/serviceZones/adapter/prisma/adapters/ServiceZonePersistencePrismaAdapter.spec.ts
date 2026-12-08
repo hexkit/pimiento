@@ -5,6 +5,7 @@ import {
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
+import { DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
 import { type CityGeoZone } from '../../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../../domain/models/CountryGeoZone.js';
@@ -19,10 +20,16 @@ interface TransactionClient {
     createMany: (
       args: Prisma.GeoZoneCreateManyArgs,
     ) => Promise<Prisma.BatchPayload>;
+    deleteMany: (
+      args: Prisma.GeoZoneDeleteManyArgs,
+    ) => Promise<Prisma.BatchPayload>;
   };
   serviceZone: {
     createMany: (
       args: Prisma.ServiceZoneCreateManyArgs,
+    ) => Promise<Prisma.BatchPayload>;
+    deleteMany: (
+      args: Prisma.ServiceZoneDeleteManyArgs,
     ) => Promise<Prisma.BatchPayload>;
   };
 }
@@ -39,8 +46,14 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
   let geoZoneCreateManyMock: ReturnType<
     typeof vitest.fn<TransactionClient['geoZone']['createMany']>
   >;
+  let geoZoneDeleteManyMock: ReturnType<
+    typeof vitest.fn<TransactionClient['geoZone']['deleteMany']>
+  >;
   let serviceZoneCreateManyMock: ReturnType<
     typeof vitest.fn<TransactionClient['serviceZone']['createMany']>
+  >;
+  let serviceZoneDeleteManyMock: ReturnType<
+    typeof vitest.fn<TransactionClient['serviceZone']['deleteMany']>
   >;
   let findManyMock: ReturnType<typeof vitest.fn>;
   let transactionMock: ReturnType<typeof vitest.fn>;
@@ -50,16 +63,24 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
     geoZoneCreateManyMock = vitest.fn<
       TransactionClient['geoZone']['createMany']
     >(async () => ({ count: 0 }));
+    geoZoneDeleteManyMock = vitest.fn<
+      TransactionClient['geoZone']['deleteMany']
+    >(async () => ({ count: 0 }));
     serviceZoneCreateManyMock = vitest.fn<
       TransactionClient['serviceZone']['createMany']
+    >(async () => ({ count: 0 }));
+    serviceZoneDeleteManyMock = vitest.fn<
+      TransactionClient['serviceZone']['deleteMany']
     >(async () => ({ count: 0 }));
 
     const transactionClient: TransactionClient = {
       geoZone: {
         createMany: geoZoneCreateManyMock,
+        deleteMany: geoZoneDeleteManyMock,
       },
       serviceZone: {
         createMany: serviceZoneCreateManyMock,
+        deleteMany: serviceZoneDeleteManyMock,
       },
     };
 
@@ -368,6 +389,143 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
           );
           expect(serviceZoneCreateManyMock).toHaveBeenCalledTimes(1);
           expect(geoZoneCreateManyMock).not.toHaveBeenCalled();
+        });
+      });
+    });
+  });
+
+  describe('.deleteMany', () => {
+    describe('having service zone ids', () => {
+      let commandFixture: DeleteManyServiceZoneCommand;
+
+      beforeAll(() => {
+        commandFixture = new DeleteManyServiceZoneCommand([
+          '10000000-0000-4000-8000-000000000001',
+          '10000000-0000-4000-8000-000000000002',
+        ]);
+      });
+
+      describe('when called', () => {
+        let geoZonesDeletedBeforeServiceZones: boolean;
+        let result: unknown;
+
+        beforeAll(async () => {
+          result =
+            await serviceZonePersistencePrismaAdapter.deleteMany(
+              commandFixture,
+            );
+
+          const geoZoneCallOrder: number | undefined =
+            geoZoneDeleteManyMock.mock.invocationCallOrder[0];
+          const serviceZoneCallOrder: number | undefined =
+            serviceZoneDeleteManyMock.mock.invocationCallOrder[0];
+
+          geoZonesDeletedBeforeServiceZones =
+            geoZoneCallOrder !== undefined &&
+            serviceZoneCallOrder !== undefined &&
+            geoZoneCallOrder < serviceZoneCallOrder;
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+
+        it('should delete the geo zones and service zones in one transaction', () => {
+          expect(transactionMock).toHaveBeenCalledExactlyOnceWith(
+            expect.any(Function),
+          );
+
+          const expectedGeoZones: Prisma.GeoZoneDeleteManyArgs = {
+            where: {
+              service_zone_id: {
+                in: [
+                  '10000000-0000-4000-8000-000000000001',
+                  '10000000-0000-4000-8000-000000000002',
+                ],
+              },
+            },
+          };
+          const expectedServiceZones: Prisma.ServiceZoneDeleteManyArgs = {
+            where: {
+              id: {
+                in: [
+                  '10000000-0000-4000-8000-000000000001',
+                  '10000000-0000-4000-8000-000000000002',
+                ],
+              },
+            },
+          };
+
+          expect(geoZoneDeleteManyMock).toHaveBeenCalledExactlyOnceWith(
+            expectedGeoZones,
+          );
+          expect(serviceZoneDeleteManyMock).toHaveBeenCalledExactlyOnceWith(
+            expectedServiceZones,
+          );
+          expect(geoZonesDeletedBeforeServiceZones).toBe(true);
+        });
+      });
+
+      describe('when called, and the geo zone delete is rejected', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('geo zone delete rejected');
+          geoZoneDeleteManyMock.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await serviceZonePersistencePrismaAdapter.deleteMany(
+              commandFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the delete error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+
+        it('should leave the service zones in place', () => {
+          expect(transactionMock).toHaveBeenCalledExactlyOnceWith(
+            expect.any(Function),
+          );
+          expect(geoZoneDeleteManyMock).toHaveBeenCalledTimes(1);
+          expect(serviceZoneDeleteManyMock).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    describe('having no service zone ids', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await serviceZonePersistencePrismaAdapter.deleteMany(
+            new DeleteManyServiceZoneCommand([]),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should open one transaction and delete nothing', () => {
+          expect(result).toBeUndefined();
+          expect(transactionMock).toHaveBeenCalledExactlyOnceWith(
+            expect.any(Function),
+          );
+          expect(geoZoneDeleteManyMock).not.toHaveBeenCalled();
+          expect(serviceZoneDeleteManyMock).not.toHaveBeenCalled();
         });
       });
     });

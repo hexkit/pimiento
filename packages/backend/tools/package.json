@@ -1,0 +1,23 @@
+{
+  "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
+  "description": "Docker development tools for backend services",
+  "devEngines": {
+    "node": "^26.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "license": "MIT",
+  "name": "@pimiento/backend-tools",
+  "private": true,
+  "repository": {
+    "directory": "packages/backend/tools",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
+  },
+  "scripts": {
+    "start:dev": "docker compose up --wait && pnpm -w run db:migrate"
+  },
+  "type": "module"
+}

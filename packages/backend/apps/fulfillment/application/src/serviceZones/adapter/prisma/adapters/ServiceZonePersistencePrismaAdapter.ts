@@ -11,6 +11,7 @@ import {
 import { type CreateGeoZoneCommand } from '../../../application/models/CreateGeoZoneCommand.js';
 import { type CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
 import { type CreateServiceZoneCommand } from '../../../application/models/CreateServiceZoneCommand.js';
+import { type DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { type ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
 import { type ServiceZonePersistenceOutputPort } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
 import { type GeoZoneInclusionFilter } from '../../../domain/models/GeoZoneInclusionFilter.js';
@@ -43,6 +44,34 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
         if (geoZones.length > 0) {
           await transactionClient.geoZone.createMany({
             data: geoZones,
+          });
+        }
+      },
+    );
+  }
+
+  public async deleteMany(
+    command: DeleteManyServiceZoneCommand,
+  ): Promise<void> {
+    const ids: string[] = [...command.ids];
+
+    await this.prismaClient.$transaction(
+      async (transactionClient): Promise<void> => {
+        if (ids.length > 0) {
+          await transactionClient.geoZone.deleteMany({
+            where: {
+              service_zone_id: {
+                in: ids,
+              },
+            },
+          });
+
+          await transactionClient.serviceZone.deleteMany({
+            where: {
+              id: {
+                in: ids,
+              },
+            },
           });
         }
       },

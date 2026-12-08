@@ -2,6 +2,7 @@ import { type ServiceIdentifier } from 'inversify';
 
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { type CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
+import { type DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { type ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 
 export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<ServiceZonePersistenceOutputPort> =
@@ -9,5 +10,6 @@ export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<Servi
 
 export interface ServiceZonePersistenceOutputPort {
   createMany(command: CreateManyServiceZoneCommand): Promise<void>;
+  deleteMany(command: DeleteManyServiceZoneCommand): Promise<void>;
   findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]>;
 }

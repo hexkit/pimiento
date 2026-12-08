@@ -1,13 +1,17 @@
 packages:
-- packages/backend/apps/*/*
-- packages/backend/libraries/*
-- packages/foundation/tools/*
+  - packages/backend/apps/*/*
+  - packages/backend/libraries/*
+  - packages/backend/services/*
+  - packages/backend/tools
+  - packages/foundation/tools/*
 enablePrePostScripts: true
 strictPeerDependencies: false
 provenance: true
 allowBuilds:
   '@prisma/engines': true
+  grpc-tools: true
   prisma: true
+  protobufjs: true
 
 minimumReleaseAge: 1440
 

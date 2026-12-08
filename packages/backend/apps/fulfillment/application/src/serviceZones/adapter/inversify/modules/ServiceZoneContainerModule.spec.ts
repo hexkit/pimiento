@@ -1,15 +1,26 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
-import { CqrsProvider } from '@inversifyjs/framework-cqrs';
+import 'reflect-metadata';
+
+import {
+  type CommandBus,
+  CqrsProvider,
+  type QueryBus,
+} from '@inversifyjs/framework-cqrs';
 import { Container } from 'inversify';
 
+import { commandBusIdentifier } from '../../../../cqrs/application/ports/commandBusIdentifier.js';
+import { queryBusIdentifier } from '../../../../cqrs/application/ports/queryBusIdentifier.js';
 import { CreateManyServiceZoneCommandHandler } from '../../../application/handlers/CreateManyServiceZoneCommandHandler.js';
+import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
+import { ServiceZoneManagementInputPort } from '../../../application/ports/ServiceZoneManagementInputPort.js';
 import {
   type ServiceZonePersistenceOutputPort,
   serviceZonePersistenceOutputPortIdentifier,
 } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
+import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { ServiceZonePersistencePrismaAdapter } from '../../prisma/adapters/ServiceZonePersistencePrismaAdapter.js';
 import { ServiceZoneContainerModule } from './ServiceZoneContainerModule.js';
 
@@ -23,8 +34,18 @@ describe(ServiceZoneContainerModule, () => {
       let container: Container;
 
       beforeAll(() => {
+        const commandBus: CommandBus = {
+          send: async (): Promise<void> => undefined,
+        };
+        const queryBus: QueryBus = {
+          send: async <TResult = unknown>(): Promise<TResult> =>
+            undefined as TResult,
+        };
+
         container = new Container();
 
+        container.bind(commandBusIdentifier).toConstantValue(commandBus);
+        container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
         container.load(new ServiceZoneContainerModule());
       });
@@ -46,6 +67,19 @@ describe(ServiceZoneContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
+      it('should bind DeleteManyServiceZoneCommandHandler as a singleton', () => {
+        const firstBinding: DeleteManyServiceZoneCommandHandler = container.get(
+          DeleteManyServiceZoneCommandHandler,
+        );
+        const secondBinding: DeleteManyServiceZoneCommandHandler =
+          container.get(DeleteManyServiceZoneCommandHandler);
+
+        expect(firstBinding).toBeInstanceOf(
+          DeleteManyServiceZoneCommandHandler,
+        );
+        expect(secondBinding).toBe(firstBinding);
+      });
+
       it('should bind ServiceZoneFindQueryHandler as a singleton', () => {
         const firstBinding: ServiceZoneFindQueryHandler = container.get(
           ServiceZoneFindQueryHandler,
@@ -58,7 +92,27 @@ describe(ServiceZoneContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should bind ServiceZonePersistenceOutputPort as a singleton', () => {
+      it('should bind ServiceZoneManagementInputPort as a singleton', () => {
+        const firstBinding: ServiceZoneManagementInputPort = container.get(
+          ServiceZoneManagementInputPort,
+        );
+        const secondBinding: ServiceZoneManagementInputPort = container.get(
+          ServiceZoneManagementInputPort,
+        );
+
+        expect(firstBinding).toBeInstanceOf(ServiceZoneManagementInputPort);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind UuidV4Generator as a singleton', () => {
+        const firstBinding: UuidV4Generator = container.get(UuidV4Generator);
+        const secondBinding: UuidV4Generator = container.get(UuidV4Generator);
+
+        expect(firstBinding).toBeInstanceOf(UuidV4Generator);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind serviceZonePersistenceOutputPortIdentifier as a singleton', () => {
         const firstBinding: ServiceZonePersistenceOutputPort = container.get(
           serviceZonePersistenceOutputPortIdentifier,
         );

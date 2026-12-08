@@ -21,6 +21,8 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         processEnvironmentFixture = {
           PIMIENTO_FULFULLMENT_DATABASE_URL:
             'postgres://localhost:5432/fulfillment',
+          PIMIENTO_FULFULLMENT_GRPC_HOST: '0.0.0.0',
+          PIMIENTO_FULFULLMENT_GRPC_PORT: '50051',
         };
 
         result = environmentFromProcessEnvironmentBuilder.build(
@@ -32,6 +34,8 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         const expected: Environment = {
           databaseUrl:
             processEnvironmentFixture.PIMIENTO_FULFULLMENT_DATABASE_URL,
+          grpcHost: processEnvironmentFixture.PIMIENTO_FULFULLMENT_GRPC_HOST,
+          grpcPort: processEnvironmentFixture.PIMIENTO_FULFULLMENT_GRPC_PORT,
         };
 
         expect(result).toStrictEqual(expected);

@@ -1,3 +1,5 @@
 export interface ProcessEnvironment {
   PIMIENTO_FULFULLMENT_DATABASE_URL: string;
+  PIMIENTO_FULFULLMENT_GRPC_HOST: string;
+  PIMIENTO_FULFULLMENT_GRPC_PORT: string;
 }

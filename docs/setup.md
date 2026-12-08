@@ -8,6 +8,7 @@ A few software tools are required to set develop environment:
 
 - NodeJS 26. (we strongly suggest using [nvm](https://github.com/nvm-sh/nvm)).
 - [pnpm](https://pnpm.io/) is used as package manager, so be sure you have it globally installed.
+- [Docker](https://www.docker.com/) runs local dev dependencies.
 
 ## Steps to set up the monorepo
 
@@ -40,5 +41,13 @@ find packages -name '.env.example' -exec sh -c 'cp "$1" "$(dirname "$1")/.env"' 
 ```
 pnpm run build
 ```
+
+6. Start the services
+
+```
+pnpm start:dev
+```
+
+`pnpm start:dev` starts dev dependencies, runs `pnpm db:migrate`, and then starts the services. `pnpm db:migrate` runs the `db:migrate` script in every package that defines one. `pnpm start` starts the services only. Each service reads its own `.env`.
 
 Now you're all set. Enjoy coding!

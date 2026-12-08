@@ -6,6 +6,9 @@
       "inputs": ["src/**/*.{cts,mts,ts,tsx}"],
       "outputs": ["dist/**", "lib/**"]
     },
+    "db:migrate": {
+      "cache": false
+    },
     "format": {
       "inputs": ["src/**/*.{cts,mts,ts}", "oxfmt.config.{mts,ts}"],
       "outputs": ["src/**/*.{cts,mts,ts}"]
@@ -17,6 +20,16 @@
         "eslint.config.{cjs,mjs,js,json}",
         "oxlint.config.{mts,ts}"
       ]
+    },
+    "start": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "persistent": true
+    },
+    "start:dev": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "persistent": true
     },
     "test": {
       "dependsOn": ["^build"],

@@ -23,9 +23,9 @@ src/<feature>/
 
 ## Ports
 
-A port is an interface the application owns, plus a `ServiceIdentifier` symbol. Handlers inject the symbol. The container binds that symbol to an adapter.
+An output port is an interface the application owns, plus a `ServiceIdentifier` symbol. Handlers inject the symbol. The container binds that symbol to an adapter.
 
-Today the ports in this repository are output ports. An output port is how the application calls outward: persistence, another service, or any driven dependency. `ServiceZonePersistenceOutputPort` is the persistence output port for service zones.
+An output port is how the application calls outward: persistence, another service, or any driven dependency. For example:
 
 ```ts
 export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<ServiceZonePersistenceOutputPort> =
@@ -33,21 +33,59 @@ export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<Servi
 
 export interface ServiceZonePersistenceOutputPort {
   createMany(command: CreateManyServiceZoneCommand): Promise<void>;
+  deleteMany(command: DeleteManyServiceZoneCommand): Promise<void>;
   findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]>;
 }
 ```
 
-Input ports come later. An input port is how an outside actor drives a use case: an HTTP adapter, a message adapter, or a test driver calls into the application. When that arrives, put the interface under `application/ports` and name it `InputPort`. The driving adapter depends on the input port. The application fulfills it, usually by sending a command or query. Keep both kinds of ports. A feature can have an input port and an output port at the same time.
+A driving adapter calls an input port. It does not use the command bus, the query bus, or an event bus. Put the input port under `application/ports` and name it `InputPort`. An input port the application fulfills is that class. The class sends a command, a query, or a command and then a query when the caller needs the saved state. A feature can have an input port and an output port at the same time.
+
+`ServiceZoneManagementInputPort.find` is the application method a driving adapter calls. The method sends `ServiceZoneFindQuery` on the query bus:
+
+```ts
+public async find(
+  properties: {
+    ids?: readonly string[];
+    includeGeoZones?: GeoZoneInclusionFilter;
+  } = {},
+): Promise<ServiceZone[]> {
+  return this.queryBus.send<ServiceZone[]>(
+    new ServiceZoneFindQuery(properties),
+  );
+}
+```
 
 Port methods speak in domain and application types. Prisma types stay inside the Prisma adapter.
 
 ## Adapters
 
-An adapter is `@injectable()` and `implements` the port. `ServiceZonePersistencePrismaAdapter` implements `ServiceZonePersistenceOutputPort`. The Prisma client is a constructor dependency decorated with `@injectPrismaClient` from `@inversifyjs/prisma`.
+An adapter is `@injectable()` and implements the port. Infrastructure clients are constructor dependencies. Mapping between infrastructure and domain types stays in the adapter.
 
-`createMany` writes service zones and geo zones in one `prisma.$transaction`. `findMany` builds a `ServiceZoneWhereInput` and calls `serviceZone.findMany`. Mapping between Prisma rows and `ServiceZone` happens in the adapter.
+```ts
+@injectable()
+export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersistenceOutputPort {
+  constructor(
+    @injectPrismaClient
+    private readonly prismaClient: PrismaClient,
+  ) {}
 
-`includeGeoZones` is a `GeoZoneInclusionFilter`: a place, built from its own interfaces, at country, province, city, or zip level. Inclusion is coverage. A country geo zone for Spain covers Madrid, so a Madrid filter matches that service zone. A city geo zone covers a zip in that city. A zip geo zone covers that zip. The adapter encodes those cases in the Prisma `where` (`geoZones.some.OR`), including the broader levels that contain the requested place.
+  public async createMany(
+    command: CreateManyServiceZoneCommand,
+  ): Promise<void> {
+    // Map the command to infrastructure input and persist it.
+  }
+
+  public async deleteMany(
+    command: DeleteManyServiceZoneCommand,
+  ): Promise<void> {
+    // Delete the service zones and their geo zones in one transaction.
+  }
+
+  public async findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
+    // Query infrastructure and map the rows back to domain models.
+  }
+}
+```
 
 The container binds the port symbol to the adapter:
 

@@ -20,6 +20,7 @@ describe(ServiceZoneFindQueryHandler, () => {
   beforeAll(() => {
     serviceZonePersistenceOutputPortMock = {
       createMany: vitest.fn(),
+      deleteMany: vitest.fn(),
       findMany: vitest.fn(),
     };
 

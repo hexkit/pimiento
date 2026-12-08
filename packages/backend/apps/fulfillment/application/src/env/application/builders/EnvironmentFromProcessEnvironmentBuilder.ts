@@ -12,6 +12,8 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
   public build(processEnvironment: ProcessEnvironment): Environment {
     return {
       databaseUrl: processEnvironment.PIMIENTO_FULFULLMENT_DATABASE_URL,
+      grpcHost: processEnvironment.PIMIENTO_FULFULLMENT_GRPC_HOST,
+      grpcPort: processEnvironment.PIMIENTO_FULFULLMENT_GRPC_PORT,
     };
   }
 }
