@@ -8,7 +8,7 @@
     "@commitlint/prompt-cli": "21.3.0",
     "@dotenvx/dotenvx": "2.38.2",
     "@fission-ai/openspec": "2.3.0",
-    "@inversifyjs/foundation-changelog-generator": "0.2.2",
+    "@inversifyjs/foundation-changelog-generator": "0.2.3",
     "@pimiento/foundation-scripts": "workspace:*",
     "husky": "9.1.7",
     "knip": "6.52.0",
@@ -45,7 +45,7 @@
     "type": "git",
     "url": "git+https://github.com/hexkit/pimiento.git"
   },
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.27.0",
   "private": true,
   "type": "module"
 }
