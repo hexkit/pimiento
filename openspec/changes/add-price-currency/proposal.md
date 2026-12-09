@@ -9,7 +9,7 @@ Later prices, price lists, and exchange rates need a currency they can name. A c
 - Add the price application package `@pimiento/backend-price-application` at `packages/backend/apps/price/application`, with currency as its first feature.
 - Add create, search by code, update, and delete. Each use case takes one currency.
 - `code` is unique and does not change after create. `symbol` is unique on its own. `native_symbol` and `name` can repeat. A currency's `code` may match another currency's `symbol`, and a currency's own `code` and `symbol` may match each other.
-- A valid `code` is one or more lowercase letters `a-z`, stored as submitted. An empty `symbol`, `native_symbol`, or `name` is rejected. `decimal_digits` is an integer greater than or equal to `0`.
+- A valid `code` is 1 through 32 lowercase letters `a-z`, stored as submitted. A longer code is rejected and stores nothing. An empty `symbol`, `native_symbol`, or `name` is rejected. `decimal_digits` is an integer from 0 through 2147483647. Any other count is rejected and leaves stored currencies unchanged.
 - Update or delete of an id that is not stored fails. A create that repeats a stored `code`, or a create or update that repeats a stored `symbol`, fails and leaves the stored row as it was. An update that keeps the current `symbol` succeeds.
 - The write and any following read are separate. A read that overlaps an update can see the previous or the new mutable fields. `code` still identifies the same currency.
 

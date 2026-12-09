@@ -24,15 +24,24 @@ The system SHALL store one currency, assign it a new UUID version 4, and keep th
 - **AND** the stored code, symbol, native symbol, decimal-digit count, and name are the submitted values
 
 ### Requirement: Currency code
-The system SHALL accept a code of one or more lowercase letters from a to z, of any length, and SHALL store that code unchanged. Any other code SHALL be an invalid-currency failure, and the system SHALL store no currency.
+The system SHALL accept a code of 1 through 32 lowercase letters from a to z, and SHALL store that code unchanged. Any other code SHALL be an invalid-currency failure, and the system SHALL store no currency.
 
 #### Scenario: A one-letter code is stored
 - **WHEN** a caller creates a currency with code a
 - **THEN** the system stores the code a
 
-#### Scenario: A long lowercase code is stored unchanged
+#### Scenario: A lowercase code within the maximum is stored unchanged
 - **WHEN** a caller creates a currency with code unitedstates
 - **THEN** the system stores the code unitedstates
+
+#### Scenario: A code of the maximum length is stored
+- **WHEN** a caller creates a currency with a code of 32 lowercase letters
+- **THEN** the system stores that code
+
+#### Scenario: A code longer than the maximum is rejected
+- **WHEN** a caller creates a currency with a code of 2693 lowercase letters
+- **THEN** the caller receives an invalid-currency failure
+- **AND** the system stores no currency
 
 #### Scenario: An empty code is rejected
 - **WHEN** a caller creates a currency with an empty code
@@ -104,7 +113,7 @@ The system SHALL store a non-empty symbol, native symbol, and name as submitted,
 - **THEN** a later find of that code returns symbol US$ and name US Dollar
 
 ### Requirement: Decimal digits
-The system SHALL accept a decimal-digit count that is an integer greater than or equal to 0, and SHALL NOT add a tighter upper bound. Any count that is not an integer greater than or equal to 0 SHALL be an invalid-currency failure on create and on update, and the system SHALL leave stored currencies unchanged.
+The system SHALL accept a decimal-digit count that is an integer from 0 through 2147483647. Any other count SHALL be an invalid-currency failure on create and on update, and the system SHALL leave stored currencies unchanged.
 
 #### Scenario: Zero decimal digits
 - **WHEN** a caller creates a currency with 0 decimal digits
@@ -113,6 +122,15 @@ The system SHALL accept a decimal-digit count that is an integer greater than or
 #### Scenario: A large decimal-digit count
 - **WHEN** a caller creates a currency with 18 decimal digits
 - **THEN** the system stores 18 decimal digits
+
+#### Scenario: The maximum decimal-digit count is stored
+- **WHEN** a caller creates a currency with 2147483647 decimal digits
+- **THEN** the system stores 2147483647 decimal digits
+
+#### Scenario: A count above the maximum is rejected
+- **WHEN** a caller creates a currency with 2147483648 decimal digits
+- **THEN** the caller receives an invalid-currency failure
+- **AND** the system stores no currency
 
 #### Scenario: A negative count is rejected
 - **WHEN** a caller creates a currency with -1 decimal digits
@@ -126,6 +144,11 @@ The system SHALL accept a decimal-digit count that is an integer greater than or
 
 #### Scenario: Update with a negative count
 - **WHEN** a caller updates a stored currency with -1 decimal digits
+- **THEN** the caller receives an invalid-currency failure
+- **AND** the stored currency is unchanged
+
+#### Scenario: Update with a count above the maximum
+- **WHEN** a caller updates a stored currency with 2147483648 decimal digits
 - **THEN** the caller receives an invalid-currency failure
 - **AND** the stored currency is unchanged
 
@@ -230,7 +253,7 @@ The system SHALL reject a delete of an identifier that is not stored as a missin
 - **AND** stored currencies stay as they were
 
 ### Requirement: Find one currency by code
-The system SHALL return the one currency with the given code, or no currency when no currency has that code. A search SHALL NOT fail because the code is empty, uppercase, or otherwise not a lowercase letter sequence.
+The system SHALL return the one currency with the given code, or no currency when no currency has that code. A search SHALL NOT fail because the code is empty, uppercase, longer than 32 letters, or otherwise not a valid code.
 
 #### Scenario: Find a stored code
 - **WHEN** a caller searches for a code that is stored
@@ -242,6 +265,11 @@ The system SHALL return the one currency with the given code, or no currency whe
 
 #### Scenario: Search does not reject an uppercase code
 - **WHEN** a caller searches for code USD and no currency has that code
+- **THEN** the caller receives no currency
+- **AND** the caller receives no invalid-currency failure
+
+#### Scenario: Search does not reject a code longer than the maximum
+- **WHEN** a caller searches for a code of 2693 lowercase letters and no currency has that code
 - **THEN** the caller receives no currency
 - **AND** the caller receives no invalid-currency failure
 

@@ -52,12 +52,14 @@ Command bus identifier: `Symbol.for('price.CommandBus')`. Query bus identifier: 
 ```ts
 export class CurrencyService {
   public isValidCode(code: string): boolean {
-    return /^[a-z]+$/.test(code);
+    return /^[a-z]{1,32}$/.test(code);
   }
 }
 ```
 
-`isValidCode('usd')` is true. `isValidCode('')`, `isValidCode('USD')`, `isValidCode('us d')`, `isValidCode('usd1')`, and `isValidCode('us-d')` are false. The application stores a valid code as submitted. It does not lowercase the value.
+`isValidCode('usd')` and `isValidCode` of 32 `a` characters are true. `isValidCode('')`, `isValidCode('USD')`, `isValidCode('us d')`, `isValidCode('usd1')`, `isValidCode('us-d')`, and `isValidCode` of 2693 `a` characters are false. The application stores a valid code as submitted. It does not lowercase the value.
+
+32 is the longest text value a single-column btree index can store on PostgreSQL's default 8 kB page. A 2693-byte text value exceeds that index row. A code is lowercase `a-z`, one byte per letter, so 32 letters fit the unique index and 2693 letters do not. Rejecting the longer code in `isValidCode` makes the failure `CurrencyInvalidError` and leaves the table unchanged. A hash unique index would store longer codes, and it would stop Prisma from reporting the `code` target the adapter maps. The length bound keeps that unique index on `code`.
 
 `CreateCurrencyCommandHandler` constructs `CurrencyService` and calls `isValidCode` with the command `code`. A false result throws `CurrencyInvalidError` and does not call the persistence port. Update, search, and delete do not call it. Checking only in the input port would let a command sent on the bus store an invalid code. Lowercasing would change a value the spec stores as submitted.
 
@@ -81,7 +83,7 @@ A batch command, like service zones, fits a parent with child rows. A currency i
 
 `CurrencyManagementInputPort` is the class a future driving adapter depends on. It injects the command bus, the query bus, and a `UuidV4Generator` owned by this feature (`randomUUID()`, same role as the service-zone generator).
 
-- `create` rejects an empty `symbol`, `native_symbol`, or `name`, and a `decimal_digits` that is not an integer greater than or equal to `0`, with `CurrencyInvalidError`, and sends nothing. Otherwise it generates one id, sends one `CreateCurrencyCommand`, then sends `CurrencyFindByCodeQuery` for that code and returns the query result, including `null`. It does not call `isValidCode`. It sends the command even when that check would reject the code.
+- `create` rejects an empty `symbol`, `native_symbol`, or `name`, and a `decimal_digits` that is not an integer from 0 through 2147483647, with `CurrencyInvalidError`, and sends nothing. Otherwise it generates one id, sends one `CreateCurrencyCommand`, then sends `CurrencyFindByCodeQuery` for that code and returns the query result, including `null`. It does not call `isValidCode`. It sends the command even when that check would reject the code.
 - `update` applies those same checks, sends one `UpdateCurrencyCommand` without a `code`, then sends `CurrencyFindByIdQuery` for that id and returns the query result, including `null`.
 - `delete` sends one `DeleteCurrencyCommand`.
 - `findByCode` sends `CurrencyFindByCodeQuery` and returns the handler result, including `null`. It does not reject a code that fails `isValidCode`.
@@ -123,7 +125,7 @@ Prisma model:
 ```prisma
 model Currency {
   id             String   @id @default(uuid()) @db.Uuid
-  code           String   @unique
+  code           String   @unique @db.VarChar(32)
   symbol         String   @unique
   native_symbol  String
   decimal_digits Int
@@ -133,7 +135,7 @@ model Currency {
 }
 ```
 
-Commit the initial migration under `prisma/migrations`. It creates the table, the primary key, and the two unique indexes. The generated client stays untracked. `decimal_digits` is a Prisma `Int`. The application does not add a smaller upper bound. A value outside that column fails at the database rather than as `CurrencyInvalidError`.
+Commit the initial migration under `prisma/migrations`. It creates the table, the primary key, and the two unique indexes. `code` is `varchar(32)`, so the column and its unique index accept every code `isValidCode` accepts. The generated client stays untracked. `decimal_digits` is a Prisma `Int`. The accepted count is an integer from 0 through 2147483647, the full non-negative range of that column. The input port rejects any other count as `CurrencyInvalidError` and does not send, so an out-of-range count does not reach the database and stored currencies stay unchanged.
 
 ### The write and the following read are separate dispatches
 
@@ -160,7 +162,7 @@ A future driving service loads `EnvContainerModule`, `PricePrismaContainerModule
 - [A write that hits both unique indexes reports only one target] → The adapter maps the target Prisma returns. The other conflict remains for the next write. The spec covers that case.
 - [Unique indexes are not exercised against Postgres in this change] → The migration creates both indexes. Unit tests mock `P2002` and `P2025`. The follow-up database issue adds the integration test.
 - [The input port dispatches a code `isValidCode` would reject] → The create handler throws `CurrencyInvalidError` before the port call. The handler spec covers that path.
-- [A decimal-digit count can exceed the Prisma `Int` column] → The application rejects only a non-integer or a negative count. The column is the upper bound named in the issue.
+- [A decimal-digit count outside a Prisma `Int` cannot be stored] → Create and update reject a count below 0 or above 2147483647 as `CurrencyInvalidError` before dispatch. The column and the spec use that same range.
 
 ## Migration Plan
 
