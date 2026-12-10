@@ -835,7 +835,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
       let queryFixture: ServiceZoneFindQuery;
 
       beforeAll(() => {
-        queryFixture = new ServiceZoneFindQuery();
+        queryFixture = new ServiceZoneFindQuery({});
       });
 
       describe('when called', () => {

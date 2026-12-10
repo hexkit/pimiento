@@ -571,15 +571,19 @@ describe(ServiceZoneManagementInputPort, () => {
 
     describe('having no criteria', () => {
       describe('when called', () => {
+        let queryPropertiesFixture: Partial<ServiceZoneFindQuery>;
         let serviceZonesFixture: ServiceZone[];
         let result: unknown;
 
         beforeAll(async () => {
+          queryPropertiesFixture = {};
           serviceZonesFixture = [];
 
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          result = await serviceZoneManagementInputPort.find();
+          result = await serviceZoneManagementInputPort.find(
+            queryPropertiesFixture,
+          );
         });
 
         afterAll(() => {
@@ -588,7 +592,7 @@ describe(ServiceZoneManagementInputPort, () => {
 
         it('should send an empty ServiceZoneFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new ServiceZoneFindQuery(),
+            new ServiceZoneFindQuery(queryPropertiesFixture),
           );
         });
 

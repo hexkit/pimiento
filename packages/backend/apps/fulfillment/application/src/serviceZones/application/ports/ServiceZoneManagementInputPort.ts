@@ -1,13 +1,14 @@
 import 'reflect-metadata';
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
+import {
+  commandBusIdentifier,
+  queryBusIdentifier,
+} from '@pimiento/backend-common';
 import { inject, injectable } from 'inversify';
 
-import { commandBusIdentifier } from '../../../cqrs/application/ports/commandBusIdentifier.js';
-import { queryBusIdentifier } from '../../../cqrs/application/ports/queryBusIdentifier.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
-import { type GeoZoneInclusionFilter } from '../../domain/models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../../domain/models/ProvinceGeoCode.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
@@ -58,10 +59,7 @@ export class ServiceZoneManagementInputPort {
   }
 
   public async find(
-    properties: {
-      ids?: readonly string[];
-      includeGeoZones?: GeoZoneInclusionFilter;
-    } = {},
+    properties: Partial<ServiceZoneFindQuery>,
   ): Promise<ServiceZone[]> {
     return this.queryBus.send<ServiceZone[]>(
       new ServiceZoneFindQuery(properties),
