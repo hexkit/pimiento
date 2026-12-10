@@ -1,0 +1,111 @@
+import 'reflect-metadata';
+
+import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
+import {
+  commandBusIdentifier,
+  queryBusIdentifier,
+} from '@pimiento/backend-common';
+import { inject, injectable } from 'inversify';
+
+import { type Currency } from '../../domain/models/Currency.js';
+import { type CreateCurrencyCommand } from '../models/CreateCurrencyCommand.js';
+import { CreateManyCurrencyCommand } from '../models/CreateManyCurrencyCommand.js';
+import { CurrencyFindQuery } from '../models/CurrencyFindQuery.js';
+import { CurrencyInvalidError } from '../models/CurrencyInvalidError.js';
+import { type CurrencyToCreate } from '../models/CurrencyToCreate.js';
+import { type CurrencyToUpdate } from '../models/CurrencyToUpdate.js';
+import { DeleteCurrencyCommand } from '../models/DeleteCurrencyCommand.js';
+import { UpdateCurrencyCommand } from '../models/UpdateCurrencyCommand.js';
+import { UuidV4Generator } from '../services/UuidV4Generator.js';
+
+@injectable()
+export class CurrencyManagementInputPort {
+  constructor(
+    @inject(commandBusIdentifier)
+    private readonly commandBus: CommandBus,
+    @inject(queryBusIdentifier)
+    private readonly queryBus: QueryBus,
+    @inject(UuidV4Generator)
+    private readonly uuidV4Generator: UuidV4Generator,
+  ) {}
+
+  public async createMany(
+    currencies: readonly CurrencyToCreate[],
+  ): Promise<Currency[]> {
+    for (const currency of currencies) {
+      this.#assertText(currency);
+    }
+
+    const command: CreateManyCurrencyCommand =
+      this.#toCreateManyCurrencyCommand(currencies);
+
+    await this.commandBus.send(command);
+
+    return this.queryBus.send<Currency[]>(
+      new CurrencyFindQuery({
+        codes: command.currencies.map(
+          (currency: CreateCurrencyCommand): string => currency.code,
+        ),
+      }),
+    );
+  }
+
+  public async delete(id: string): Promise<void> {
+    await this.commandBus.send(new DeleteCurrencyCommand(id));
+  }
+
+  public async find(
+    properties: Partial<CurrencyFindQuery>,
+  ): Promise<Currency[]> {
+    return this.queryBus.send<Currency[]>(new CurrencyFindQuery(properties));
+  }
+
+  public async update(currency: CurrencyToUpdate): Promise<Currency | null> {
+    this.#assertText(currency);
+
+    const query: CurrencyFindQuery = new CurrencyFindQuery({
+      codes: [currency.code],
+    });
+
+    await this.commandBus.send(new UpdateCurrencyCommand(query, currency));
+
+    const currencies: Currency[] = await this.queryBus.send<Currency[]>(query);
+
+    return currencies.at(0) ?? null;
+  }
+
+  #assertText(currency: {
+    name?: string;
+    native_symbol?: string;
+    symbol?: string;
+  }): void {
+    if (
+      currency.name === '' ||
+      currency.native_symbol === '' ||
+      currency.symbol === ''
+    ) {
+      throw new CurrencyInvalidError();
+    }
+  }
+
+  #toCreateCurrencyCommand(currency: CurrencyToCreate): CreateCurrencyCommand {
+    return {
+      code: currency.code,
+      decimal_digits: currency.decimal_digits,
+      id: this.uuidV4Generator.generate(),
+      name: currency.name,
+      native_symbol: currency.native_symbol,
+      symbol: currency.symbol,
+    };
+  }
+
+  #toCreateManyCurrencyCommand(
+    currencies: readonly CurrencyToCreate[],
+  ): CreateManyCurrencyCommand {
+    return new CreateManyCurrencyCommand(
+      currencies.map((currency: CurrencyToCreate): CreateCurrencyCommand =>
+        this.#toCreateCurrencyCommand(currency),
+      ),
+    );
+  }
+}
