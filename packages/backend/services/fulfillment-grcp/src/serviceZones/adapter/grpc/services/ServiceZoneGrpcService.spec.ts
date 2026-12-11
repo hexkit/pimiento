@@ -15,12 +15,12 @@ import {
   type ServiceZone,
   type ServiceZoneToCreate,
 } from '@pimiento/backend-fulfillment-application';
-
 import {
   type CreateManyServiceZoneRequest,
   type DeleteManyServiceZoneRequest,
   type FindServiceZoneRequest,
-} from '../../../../generated/fulfillment/service_zone/v1/service_zone.js';
+} from '@pimiento/backend-fulfillment-service-zone-grpc';
+
 import { ServiceZoneGrpcService } from './ServiceZoneGrpcService.js';
 
 describe(ServiceZoneGrpcService, () => {

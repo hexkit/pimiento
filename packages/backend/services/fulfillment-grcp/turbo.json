@@ -2,19 +2,6 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
-    "build": {
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!src/generated/**",
-        "proto/**",
-        "tsconfig.json"
-      ],
-      "outputs": ["$TURBO_EXTENDS$", "src/generated/**"]
-    },
-    "lint": {
-      "dependsOn": ["$TURBO_EXTENDS$", "build"],
-      "inputs": ["$TURBO_EXTENDS$", "!src/generated/**", "proto/**"]
-    },
     "start": {
       "env": [
         "PIMIENTO_FULFULLMENT_DATABASE_URL",
@@ -28,51 +15,6 @@
         "PIMIENTO_FULFULLMENT_DATABASE_URL",
         "PIMIENTO_FULFULLMENT_GRPC_HOST",
         "PIMIENTO_FULFULLMENT_GRPC_PORT"
-      ]
-    },
-    "test": {
-      "dependsOn": ["build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!src/generated/**",
-        "proto/**",
-        "vitest.config.js"
-      ]
-    },
-    "test:coverage": {
-      "dependsOn": ["build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!src/generated/**",
-        "proto/**",
-        "vitest.config.js"
-      ]
-    },
-    "test:integration": {
-      "dependsOn": ["build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!src/generated/**",
-        "proto/**",
-        "vitest.config.js"
-      ]
-    },
-    "test:uncommitted": {
-      "dependsOn": ["build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!src/generated/**",
-        "proto/**",
-        "vitest.config.js"
-      ]
-    },
-    "test:unit": {
-      "dependsOn": ["build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!src/generated/**",
-        "proto/**",
-        "vitest.config.js"
       ]
     }
   }

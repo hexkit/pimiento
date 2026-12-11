@@ -8,8 +8,6 @@ import {
   type CurrencyToCreate,
   type CurrencyToUpdate,
 } from '@pimiento/backend-price-application';
-import { inject } from 'inversify';
-
 import {
   type Currency as CurrencyMessage,
   type CreateCurrency,
@@ -22,7 +20,8 @@ import {
   type FindCurrencyResponse,
   type UpdateCurrencyRequest,
   type UpdateCurrencyResponse,
-} from '../../../../generated/price/currency/v1/currency.js';
+} from '@pimiento/backend-price-currency-grpc';
+import { inject } from 'inversify';
 
 @Service(CurrencyServiceService)
 export class CurrencyGrpcService {

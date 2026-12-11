@@ -20,9 +20,7 @@ import { type UpdateCurrencyCommand } from '../../../application/models/UpdateCu
 import { type CurrencyPersistenceOutputPort } from '../../../application/ports/CurrencyPersistenceOutputPort.js';
 import { type Currency } from '../../../domain/models/Currency.js';
 
-const CURRENCY_UNIQUE_CONSTRAINT_INDEXES: Readonly<
-  Record<'code' | 'symbol', string>
-> = {
+const CURRENCY_UNIQUE_CONSTRAINT_INDEXES = {
   code: 'Currency_code_key',
   symbol: 'Currency_symbol_key',
 };

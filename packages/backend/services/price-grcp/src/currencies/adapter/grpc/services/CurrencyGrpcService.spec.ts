@@ -14,13 +14,13 @@ import {
   type CurrencyToCreate,
   type CurrencyToUpdate,
 } from '@pimiento/backend-price-application';
-
 import {
   type CreateManyCurrencyRequest,
   type DeleteCurrencyRequest,
   type FindCurrencyRequest,
   type UpdateCurrencyRequest,
-} from '../../../../generated/price/currency/v1/currency.js';
+} from '@pimiento/backend-price-currency-grpc';
+
 import { CurrencyGrpcService } from './CurrencyGrpcService.js';
 
 describe(CurrencyGrpcService, () => {
