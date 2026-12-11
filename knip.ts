@@ -36,5 +36,13 @@ export default {
         "ts-proto",
       ],
     },
+    "packages/backend/services/price-grcp": {
+      ignoreDependencies: [
+        // Imported by ts-proto output in gitignored src/generated.
+        "@bufbuild/protobuf",
+        // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.
+        "ts-proto",
+      ],
+    },
   }
 } satisfies KnipConfig;

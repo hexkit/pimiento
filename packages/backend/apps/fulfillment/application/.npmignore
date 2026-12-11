@@ -12,6 +12,10 @@
 **/*.spec-d.d.ts
 **/*.spec-d.js.map
 **/*.spec-d.d.ts.map
+**/fixtures/*.d.ts
+**/fixtures/*.js
+**/fixtures/*.js.map
+**/fixtures/*.d.ts.map
 
 AGENTS.md
 CHANGELOG.md
