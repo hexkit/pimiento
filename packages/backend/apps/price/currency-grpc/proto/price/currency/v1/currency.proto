@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package price.currency.v1;
+
+service CurrencyService {
+  rpc CreateMany(CreateManyCurrencyRequest) returns (CreateManyCurrencyResponse);
+  rpc Delete(DeleteCurrencyRequest) returns (DeleteCurrencyResponse);
+  rpc Find(FindCurrencyRequest) returns (FindCurrencyResponse);
+  rpc Update(UpdateCurrencyRequest) returns (UpdateCurrencyResponse);
+}
+
+message CreateManyCurrencyRequest {
+  repeated CreateCurrency currencies = 1;
+}
+
+message CreateManyCurrencyResponse {
+  repeated Currency currencies = 1;
+}
+
+message CreateCurrency {
+  string code = 1;
+  string symbol = 2;
+  string native_symbol = 3;
+  int32 decimal_digits = 4;
+  string name = 5;
+}
+
+message DeleteCurrencyRequest {
+  string id = 1;
+}
+
+message DeleteCurrencyResponse {}
+
+message FindCurrencyRequest {
+  repeated string codes = 1;
+}
+
+message FindCurrencyResponse {
+  repeated Currency currencies = 1;
+}
+
+message UpdateCurrencyRequest {
+  string code = 1;
+  optional string symbol = 2;
+  optional string native_symbol = 3;
+  optional int32 decimal_digits = 4;
+  optional string name = 5;
+}
+
+message UpdateCurrencyResponse {
+  Currency currency = 1;
+}
+
+message Currency {
+  string id = 1;
+  string code = 2;
+  string symbol = 3;
+  string native_symbol = 4;
+  int32 decimal_digits = 5;
+  string name = 6;
+}
