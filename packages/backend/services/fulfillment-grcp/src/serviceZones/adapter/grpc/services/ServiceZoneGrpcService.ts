@@ -17,8 +17,6 @@ import {
   type ZipGeoZoneInclusionFilter,
   type ZipGeoZoneToCreate,
 } from '@pimiento/backend-fulfillment-application';
-import { inject } from 'inversify';
-
 import {
   type CityGeoZone as CityGeoZoneMessage,
   type CityGeoZoneInclusionFilter as CityGeoZoneInclusionFilterMessage,
@@ -39,7 +37,8 @@ import {
   ServiceZoneServiceService,
   type ZipGeoZone as ZipGeoZoneMessage,
   type ZipGeoZoneInclusionFilter as ZipGeoZoneInclusionFilterMessage,
-} from '../../../../generated/fulfillment/service_zone/v1/service_zone.js';
+} from '@pimiento/backend-fulfillment-service-zone-grpc';
+import { inject } from 'inversify';
 
 @Service(ServiceZoneServiceService)
 export class ServiceZoneGrpcService {

@@ -28,21 +28,17 @@ export default {
       ],
       project: [],
     },
-    "packages/backend/services/fulfillment-grcp": {
+    "packages/backend/apps/fulfillment/service-zone-grpc": {
       ignoreDependencies: [
-        // Imported by ts-proto output in gitignored src/generated.
-        "@bufbuild/protobuf",
         // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.
         "ts-proto",
       ],
     },
-    "packages/backend/services/price-grcp": {
+    "packages/backend/apps/price/currency-grpc": {
       ignoreDependencies: [
-        // Imported by ts-proto output in gitignored src/generated.
-        "@bufbuild/protobuf",
         // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.
         "ts-proto",
       ],
     },
-  }
+  },
 } satisfies KnipConfig;

@@ -5,7 +5,6 @@
   },
   "description": "Pimiento fulfillment gRPC service",
   "dependencies": {
-    "@bufbuild/protobuf": "2.17.0",
     "@grpc/grpc-js": "1.14.7",
     "@inversifyjs/config": "1.0.2",
     "@inversifyjs/config-dotenv": "1.0.2",
@@ -15,6 +14,7 @@
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-fulfillment-application": "workspace:*",
+    "@pimiento/backend-fulfillment-service-zone-grpc": "workspace:*",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
     "winston": "3.19.0"
@@ -26,12 +26,10 @@
     "@inversifyjs/foundation-vitest-config": "0.2.5",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
-    "grpc-tools": "1.13.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "rimraf": "6.1.4",
-    "ts-proto": "2.23.13",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
@@ -62,10 +60,9 @@
     "url": "git+https://github.com/hexkit/pimiento.git"
   },
   "scripts": {
-    "build": "pnpm run generate:proto && tsc",
+    "build": "tsc",
     "build:clean": "rimraf lib",
     "format": "oxfmt --write ./src",
-    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,outputClientImpl=false,oneof=unions --proto_path=./proto ./proto/fulfillment/service_zone/v1/service_zone.proto",
     "lint": "oxlint ./src",
     "prebuild": "pnpm run build:clean",
     "start": "node ./lib/index.js",
