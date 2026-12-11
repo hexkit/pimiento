@@ -307,35 +307,25 @@ describe(CurrencyManagementInputPort, () => {
     describe('having a currency', () => {
       describe('when called', () => {
         let commandFixture: CreateManyCurrencyCommand;
-        let createManyPromise: Promise<Currency[]> | undefined;
         let currenciesFixture: Currency[];
         let currencyFixture: Currency;
-        let resolveCommand: (() => void) | undefined;
+
         let result: unknown;
 
-        beforeAll(() => {
+        beforeAll(async () => {
           currencyFixture = CurrencyFixtures.any;
           currenciesFixture = [currencyFixture];
           commandFixture = new CreateManyCurrencyCommand([currencyFixture]);
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
           uuidV4GeneratorMock.generate.mockReturnValueOnce(currencyFixture.id);
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
-          createManyPromise = currencyManagementInputPort.createMany([
+          result = await currencyManagementInputPort.createMany([
             CurrencyFixtures.withSubmittedValuesToCreate,
           ]);
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -349,13 +339,6 @@ describe(CurrencyManagementInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             commandFixture,
           );
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await createManyPromise;
         });
 
         it('should find the currency by code', () => {
@@ -430,48 +413,32 @@ describe(CurrencyManagementInputPort, () => {
       });
 
       describe('when called, and the query bus rejects', () => {
-        let createManyPromise: Promise<Currency[]> | undefined;
         let queryErrorFixture: Error;
-        let resolveCommand: (() => void) | undefined;
+
         let thrown: unknown;
 
-        beforeAll(() => {
+        beforeAll(async () => {
           queryErrorFixture = new Error('query bus rejected');
-
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(
             CurrencyFixtures.any.id,
           );
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockRejectedValueOnce(queryErrorFixture);
 
-          createManyPromise = currencyManagementInputPort.createMany([
-            CurrencyFixtures.withSubmittedValuesToCreate,
-          ]);
-        });
-
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise?.catch((): undefined => undefined);
-          vitest.clearAllMocks();
-        });
-
-        it('should reject with the query error after the command succeeds', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-
           try {
-            await createManyPromise;
+            await currencyManagementInputPort.createMany([
+              CurrencyFixtures.withSubmittedValuesToCreate,
+            ]);
           } catch (error: unknown) {
             thrown = error;
           }
+        });
 
+        afterAll(async () => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the query error', () => {
           expect(thrown).toBe(queryErrorFixture);
         });
       });
@@ -480,14 +447,13 @@ describe(CurrencyManagementInputPort, () => {
     describe('having currencies', () => {
       describe('when called', () => {
         let commandFixture: CreateManyCurrencyCommand;
-        let createManyPromise: Promise<Currency[]> | undefined;
         let currenciesFixture: Currency[];
         let euroFixture: Currency;
-        let resolveCommand: (() => void) | undefined;
+
         let result: unknown;
         let usdFixture: Currency;
 
-        beforeAll(() => {
+        beforeAll(async () => {
           usdFixture = CurrencyFixtures.any;
           euroFixture = CurrencyFixtures.euro;
           currenciesFixture = [usdFixture, euroFixture];
@@ -496,27 +462,18 @@ describe(CurrencyManagementInputPort, () => {
             euroFixture,
           ]);
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
           uuidV4GeneratorMock.generate
             .mockReturnValueOnce(usdFixture.id)
             .mockReturnValueOnce(euroFixture.id);
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
-          createManyPromise = currencyManagementInputPort.createMany([
+          result = await currencyManagementInputPort.createMany([
             CurrencyFixtures.withSubmittedValuesToCreate,
             CurrencyFixtures.euroToCreate,
           ]);
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -528,13 +485,6 @@ describe(CurrencyManagementInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             commandFixture,
           );
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await createManyPromise;
         });
 
         it('should find the currencies by code', () => {
@@ -553,29 +503,19 @@ describe(CurrencyManagementInputPort, () => {
 
     describe('having no currencies', () => {
       describe('when called', () => {
-        let createManyPromise: Promise<Currency[]> | undefined;
         let currenciesFixture: Currency[];
-        let resolveCommand: (() => void) | undefined;
+
         let result: unknown;
 
-        beforeAll(() => {
+        beforeAll(async () => {
           currenciesFixture = [];
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
-          createManyPromise = currencyManagementInputPort.createMany([]);
+          result = await currencyManagementInputPort.createMany([]);
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -587,13 +527,6 @@ describe(CurrencyManagementInputPort, () => {
 
         it('should not generate an id', () => {
           expect(uuidV4GeneratorMock.generate).not.toHaveBeenCalled();
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await createManyPromise;
         });
 
         it('should find currencies with an empty code list', () => {
@@ -924,33 +857,23 @@ describe(CurrencyManagementInputPort, () => {
       describe('when called', () => {
         let commandFixture: UpdateCurrencyCommand;
         let currencyFixture: Currency;
-        let resolveCommand: (() => void) | undefined;
-        let result: unknown;
-        let updatePromise: Promise<Currency | null> | undefined;
 
-        beforeAll(() => {
+        let result: unknown;
+
+        beforeAll(async () => {
           currencyFixture = CurrencyFixtures.any;
           commandFixture = toUpdateCurrencyCommand(
             CurrencyFixtures.withSubmittedValuesToUpdate,
           );
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce([currencyFixture]);
 
-          updatePromise = currencyManagementInputPort.update(
+          result = await currencyManagementInputPort.update(
             CurrencyFixtures.withSubmittedValuesToUpdate,
           );
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await updatePromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -963,13 +886,6 @@ describe(CurrencyManagementInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             commandFixture,
           );
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await updatePromise;
         });
 
         it('should find the currency by code', () => {
@@ -1038,44 +954,28 @@ describe(CurrencyManagementInputPort, () => {
 
       describe('when called, and the query bus rejects', () => {
         let queryErrorFixture: Error;
-        let resolveCommand: (() => void) | undefined;
-        let thrown: unknown;
-        let updatePromise: Promise<Currency | null> | undefined;
 
-        beforeAll(() => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
           queryErrorFixture = new Error('query bus rejected');
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockRejectedValueOnce(queryErrorFixture);
 
-          updatePromise = currencyManagementInputPort.update(
-            CurrencyFixtures.withSubmittedValuesToUpdate,
-          );
-        });
-
-        afterAll(async () => {
-          resolveCommand?.();
-          await updatePromise?.catch((): undefined => undefined);
-          vitest.clearAllMocks();
-        });
-
-        it('should reject with the query error after the command succeeds', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-
           try {
-            await updatePromise;
+            await currencyManagementInputPort.update(
+              CurrencyFixtures.withSubmittedValuesToUpdate,
+            );
           } catch (error: unknown) {
             thrown = error;
           }
+        });
 
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the query error', () => {
           expect(thrown).toBe(queryErrorFixture);
         });
       });

@@ -12,6 +12,8 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
   public build(processEnvironment: ProcessEnvironment): Environment {
     return {
       databaseUrl: processEnvironment.PIMIENTO_PRICE_DATABASE_URL,
+      grpcHost: processEnvironment.PIMIENTO_PRICE_GRPC_HOST,
+      grpcPort: processEnvironment.PIMIENTO_PRICE_GRPC_PORT,
     };
   }
 }

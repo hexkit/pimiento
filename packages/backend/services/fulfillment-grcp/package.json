@@ -15,7 +15,6 @@
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-fulfillment-application": "workspace:*",
-    "dotenv": "18.0.10",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
     "winston": "3.19.0"

@@ -17,7 +17,8 @@
     "url": "git+https://github.com/hexkit/pimiento.git"
   },
   "scripts": {
-    "start:dev": "docker compose up --wait && pnpm -w run db:migrate"
+    "start:dev": "docker compose up --wait && pnpm -w run db:migrate",
+    "poststart:dev": "docker compose down"
   },
   "type": "module"
 }

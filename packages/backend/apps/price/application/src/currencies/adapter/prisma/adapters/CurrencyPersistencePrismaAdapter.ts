@@ -20,6 +20,13 @@ import { type UpdateCurrencyCommand } from '../../../application/models/UpdateCu
 import { type CurrencyPersistenceOutputPort } from '../../../application/ports/CurrencyPersistenceOutputPort.js';
 import { type Currency } from '../../../domain/models/Currency.js';
 
+const CURRENCY_UNIQUE_CONSTRAINT_INDEXES: Readonly<
+  Record<'code' | 'symbol', string>
+> = {
+  code: 'Currency_code_key',
+  symbol: 'Currency_symbol_key',
+};
+
 interface PersistenceErrorMapping {
   notFound: boolean;
   uniqueCode: boolean;
@@ -133,8 +140,38 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
       return false;
     }
 
-    const target: unknown = error.meta?.['target'];
+    const constraint: unknown = this.#toDriverAdapterConstraint(error);
 
+    if (constraint !== undefined) {
+      return this.#matchesUniqueConstraint(constraint, field);
+    }
+
+    return this.#matchesUniqueTarget(error.meta?.['target'], field);
+  }
+
+  #matchesUniqueConstraint(
+    constraint: unknown,
+    field: 'code' | 'symbol',
+  ): boolean {
+    if (typeof constraint !== 'object' || constraint === null) {
+      return false;
+    }
+
+    const { fields, index }: { fields?: unknown; index?: unknown } =
+      constraint as { fields?: unknown; index?: unknown };
+
+    if (this.#isStringArray(fields)) {
+      return fields.includes(field);
+    }
+
+    if (typeof index === 'string') {
+      return index === CURRENCY_UNIQUE_CONSTRAINT_INDEXES[field];
+    }
+
+    return false;
+  }
+
+  #matchesUniqueTarget(target: unknown, field: 'code' | 'symbol'): boolean {
     if (typeof target === 'string') {
       return target === field;
     }
@@ -144,6 +181,30 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
     }
 
     return target.includes(field);
+  }
+
+  #toDriverAdapterConstraint(
+    error: Prisma.PrismaClientKnownRequestError,
+  ): unknown {
+    const driverAdapterError: unknown = error.meta?.['driverAdapterError'];
+
+    if (typeof driverAdapterError !== 'object' || driverAdapterError === null) {
+      return undefined;
+    }
+
+    const { cause }: { cause?: unknown } = driverAdapterError as {
+      cause?: unknown;
+    };
+
+    if (typeof cause !== 'object' || cause === null) {
+      return undefined;
+    }
+
+    const { constraint }: { constraint?: unknown } = cause as {
+      constraint?: unknown;
+    };
+
+    return constraint;
   }
 
   #toCurrency(row: PrismaCurrency): Currency {

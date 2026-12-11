@@ -28,6 +28,19 @@ function knownRequestError(
   });
 }
 
+function uniqueConstraintError(
+  constraint: Record<string, unknown>,
+): Prisma.PrismaClientKnownRequestError {
+  return knownRequestError('P2002', {
+    driverAdapterError: {
+      cause: {
+        constraint,
+        kind: 'UniqueConstraintViolation',
+      },
+    },
+  });
+}
+
 function currencyRow(currency: Currency): {
   code: string;
   created_at: Date;
@@ -271,6 +284,118 @@ describe(CurrencyPersistencePrismaAdapter, () => {
       beforeAll(async () => {
         prismaErrorFixture = knownRequestError('P2002', {
           target: 1,
+        });
+        createManyMock.mockRejectedValueOnce(prismaErrorFixture);
+
+        try {
+          await currencyPersistencePrismaAdapter.createMany(
+            new CreateManyCurrencyCommand([CurrencyFixtures.any]),
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reject with the prisma error', () => {
+        expect(thrown).toBe(prismaErrorFixture);
+      });
+    });
+
+    describe('when called, and prisma rejects P2002 with a driver adapter code index', () => {
+      let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        prismaErrorFixture = uniqueConstraintError({
+          index: 'Currency_code_key',
+        });
+        createManyMock.mockRejectedValueOnce(prismaErrorFixture);
+
+        try {
+          await currencyPersistencePrismaAdapter.createMany(
+            new CreateManyCurrencyCommand([CurrencyFixtures.any]),
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw CurrencyCodeAlreadyUsedError', () => {
+        expect(thrown).toBeInstanceOf(CurrencyCodeAlreadyUsedError);
+      });
+    });
+
+    describe('when called, and prisma rejects P2002 with a driver adapter symbol index', () => {
+      let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        prismaErrorFixture = uniqueConstraintError({
+          index: 'Currency_symbol_key',
+        });
+        createManyMock.mockRejectedValueOnce(prismaErrorFixture);
+
+        try {
+          await currencyPersistencePrismaAdapter.createMany(
+            new CreateManyCurrencyCommand([CurrencyFixtures.any]),
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw CurrencySymbolAlreadyUsedError', () => {
+        expect(thrown).toBeInstanceOf(CurrencySymbolAlreadyUsedError);
+      });
+    });
+
+    describe('when called, and prisma rejects P2002 with driver adapter constrained fields', () => {
+      let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        prismaErrorFixture = uniqueConstraintError({
+          fields: ['symbol'],
+        });
+        createManyMock.mockRejectedValueOnce(prismaErrorFixture);
+
+        try {
+          await currencyPersistencePrismaAdapter.createMany(
+            new CreateManyCurrencyCommand([CurrencyFixtures.any]),
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw CurrencySymbolAlreadyUsedError', () => {
+        expect(thrown).toBeInstanceOf(CurrencySymbolAlreadyUsedError);
+      });
+    });
+
+    describe('when called, and prisma rejects P2002 with a driver adapter distinct index', () => {
+      let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        prismaErrorFixture = uniqueConstraintError({
+          index: 'Currency_native_symbol_key',
         });
         createManyMock.mockRejectedValueOnce(prismaErrorFixture);
 
