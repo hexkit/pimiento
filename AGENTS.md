@@ -22,6 +22,8 @@ Persistence is an output port: the application calls outward. The gRPC service d
 
 A driving service uses the application package: domain types, application models, and container modules. Adapters and handlers stay inside the application. The service calls input ports. It does not use the command bus, the query bus, or an event bus, and it does not reimplement the use cases.
 
+The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, and the currency protobuf contract is `@pimiento/backend-price-currency-grpc`. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
+
 Configuration comes from the environment. Do not hardcode infrastructure addresses.
 
 `start` runs a service. `start:dev` also starts that service's dev dependencies. Those dependencies live in `packages/backend/tools`.
