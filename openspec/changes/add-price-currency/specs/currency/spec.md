@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Records the currencies a price can name, and lets callers create one currency, find it by code, update its mutable fields, and delete it.
+Records the currencies a price can name, and lets callers create currencies, find them by code, update the mutable fields of one, and delete one.
 
 ## ADDED Requirements
 
@@ -14,14 +14,19 @@ The system SHALL return a currency as its identifier, code, symbol, native symbo
 - **THEN** the result contains that identifier, code, symbol, native symbol, decimal-digit count, and name
 - **AND** the result does not include a created time or an updated time
 
-### Requirement: Create one currency
-The system SHALL store one currency, assign it a new UUID version 4, and keep the submitted code, symbol, native symbol, decimal-digit count, and name.
+### Requirement: Create currencies
+The system SHALL store the currencies a caller submits, assign each a new UUID version 4, and keep the submitted code, symbol, native symbol, decimal-digit count, and name.
 
 #### Scenario: Create a currency
 - **WHEN** a caller creates a currency with code usd, symbol $, native symbol $, 2 decimal digits, and name US Dollar
 - **THEN** the system stores that one currency
 - **AND** the identifier is a new UUID version 4
 - **AND** the stored code, symbol, native symbol, decimal-digit count, and name are the submitted values
+
+#### Scenario: Create two currencies at once
+- **WHEN** a caller creates a currency with code usd and another currency with code eur
+- **THEN** the system stores both currencies
+- **AND** each identifier is a new UUID version 4
 
 ### Requirement: Currency code
 The system SHALL accept a code of 1 through 32 lowercase letters from a to z, and SHALL store that code unchanged. Any other code SHALL be an invalid-currency failure, and the system SHALL store no currency.
@@ -113,22 +118,18 @@ The system SHALL store a non-empty symbol, native symbol, and name as submitted,
 - **THEN** a later find of that code returns symbol US$ and name US Dollar
 
 ### Requirement: Decimal digits
-The system SHALL accept a decimal-digit count that is an integer from 0 through 2147483647. Any other count SHALL be an invalid-currency failure on create and on update, and the system SHALL leave stored currencies unchanged.
+The system SHALL accept a decimal-digit count that is an integer from 0 through 8. Any other count SHALL be an invalid-currency failure on create and on update, and the system SHALL leave stored currencies unchanged.
 
 #### Scenario: Zero decimal digits
 - **WHEN** a caller creates a currency with 0 decimal digits
 - **THEN** the system stores 0 decimal digits
 
-#### Scenario: A large decimal-digit count
-- **WHEN** a caller creates a currency with 18 decimal digits
-- **THEN** the system stores 18 decimal digits
-
 #### Scenario: The maximum decimal-digit count is stored
-- **WHEN** a caller creates a currency with 2147483647 decimal digits
-- **THEN** the system stores 2147483647 decimal digits
+- **WHEN** a caller creates a currency with 8 decimal digits
+- **THEN** the system stores 8 decimal digits
 
 #### Scenario: A count above the maximum is rejected
-- **WHEN** a caller creates a currency with 2147483648 decimal digits
+- **WHEN** a caller creates a currency with 9 decimal digits
 - **THEN** the caller receives an invalid-currency failure
 - **AND** the system stores no currency
 
@@ -148,7 +149,7 @@ The system SHALL accept a decimal-digit count that is an integer from 0 through 
 - **AND** the stored currency is unchanged
 
 #### Scenario: Update with a count above the maximum
-- **WHEN** a caller updates a stored currency with 2147483648 decimal digits
+- **WHEN** a caller updates a stored currency with 9 decimal digits
 - **THEN** the caller receives an invalid-currency failure
 - **AND** the stored currency is unchanged
 
@@ -208,7 +209,7 @@ The system SHALL allow one currency's code to equal another currency's symbol. T
 - **THEN** the system stores that currency with code usd and symbol usd
 
 ### Requirement: Code does not change
-An update SHALL leave the identifier and the code unchanged, and SHALL write the symbol, native symbol, decimal-digit count, and name.
+An update SHALL leave the identifier and the code unchanged, and SHALL write the symbol, native symbol, decimal-digit count, and name the caller submits.
 
 #### Scenario: Update writes the mutable fields
 - **WHEN** a caller updates a stored currency's symbol, native symbol, decimal-digit count, and name
@@ -216,10 +217,15 @@ An update SHALL leave the identifier and the code unchanged, and SHALL write the
 - **AND** the identifier is unchanged
 - **AND** the code is unchanged
 
-### Requirement: Update one currency
-The system SHALL update one stored currency. After the update is stored, the system SHALL read that currency by its identifier in a separate step and return that read.
+#### Scenario: Update submits no mutable field
+- **WHEN** a caller updates a stored currency and submits no mutable field
+- **THEN** the stored symbol, native symbol, decimal-digit count, and name are unchanged
+- **AND** the identifier and the code are unchanged
 
-#### Scenario: Update is followed by a read of that identifier
+### Requirement: Update one currency
+The system SHALL update one stored currency, naming it by its code. After the update is stored, the system SHALL read that currency by its code in a separate step and return that read.
+
+#### Scenario: Update is followed by a read of that code
 - **WHEN** a caller updates a stored currency and the following read finds it
 - **THEN** the caller receives that currency
 
@@ -227,12 +233,12 @@ The system SHALL update one stored currency. After the update is stored, the sys
 - **WHEN** a caller updates a stored currency and the following read finds no currency
 - **THEN** the caller receives no currency
 
-### Requirement: Missing currency on update
-The system SHALL reject an update of an identifier that is not stored as a missing-currency failure, and SHALL leave every stored currency unchanged.
+### Requirement: Update a code that is not stored
+The system SHALL store nothing for an update of a code that matches no currency, SHALL leave every stored currency unchanged, and SHALL return no currency.
 
-#### Scenario: Update an unknown identifier
-- **WHEN** a caller updates an identifier that matches no currency
-- **THEN** the caller receives a missing-currency failure
+#### Scenario: Update an unknown code
+- **WHEN** a caller updates a code that matches no currency
+- **THEN** the caller receives no currency
 - **AND** stored currencies stay as they were
 
 ### Requirement: Delete one currency
@@ -252,12 +258,16 @@ The system SHALL reject a delete of an identifier that is not stored as a missin
 - **THEN** the caller receives a missing-currency failure
 - **AND** stored currencies stay as they were
 
-### Requirement: Find one currency by code
-The system SHALL return the one currency with the given code, or no currency when no currency has that code. A search SHALL NOT fail because the code is empty, uppercase, longer than 32 letters, or otherwise not a valid code.
+### Requirement: Find currencies by code
+The system SHALL return the currencies with the given codes, or no currency when no currency has them. A search SHALL NOT fail because a code is empty, uppercase, longer than 32 letters, or otherwise not a valid code.
 
 #### Scenario: Find a stored code
 - **WHEN** a caller searches for a code that is stored
 - **THEN** the caller receives that currency
+
+#### Scenario: Find two stored codes
+- **WHEN** a caller searches for codes usd and eur and both are stored
+- **THEN** the caller receives both currencies
 
 #### Scenario: Find a code that is not stored
 - **WHEN** a caller searches for a code that no currency has
@@ -274,7 +284,7 @@ The system SHALL return the one currency with the given code, or no currency whe
 - **AND** the caller receives no invalid-currency failure
 
 ### Requirement: Read after create
-After storing a create, the system SHALL read that currency by the submitted code in a separate step and return that read.
+After storing a create, the system SHALL read the created currencies by the submitted codes in a separate step and return that read.
 
 #### Scenario: Create is followed by a read of that code
 - **WHEN** a caller creates a currency and the following read finds it
