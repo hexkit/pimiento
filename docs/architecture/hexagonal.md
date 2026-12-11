@@ -44,10 +44,7 @@ A driving adapter calls an input port. It does not use the command bus, the quer
 
 ```ts
 public async find(
-  properties: {
-    ids?: readonly string[];
-    includeGeoZones?: GeoZoneInclusionFilter;
-  } = {},
+  properties: Partial<ServiceZoneFindQuery>,
 ): Promise<ServiceZone[]> {
   return this.queryBus.send<ServiceZone[]>(
     new ServiceZoneFindQuery(properties),

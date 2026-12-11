@@ -1,5 +1,3 @@
-export { commandBusIdentifier } from './cqrs/application/ports/commandBusIdentifier.js';
-export { queryBusIdentifier } from './cqrs/application/ports/queryBusIdentifier.js';
 export type { Environment } from './env/application/models/Environment.js';
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';

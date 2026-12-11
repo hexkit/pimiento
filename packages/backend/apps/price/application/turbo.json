@@ -1,0 +1,75 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts",
+        "tsconfig.json"
+      ],
+      "outputs": ["$TURBO_EXTENDS$", "src/generated/**"]
+    },
+    "lint": {
+      "dependsOn": ["$TURBO_EXTENDS$", "build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts"
+      ]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts",
+        "vitest.config.js"
+      ]
+    },
+    "test:coverage": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts",
+        "vitest.config.js"
+      ]
+    },
+    "test:integration": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts",
+        "vitest.config.js"
+      ]
+    },
+    "test:uncommitted": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts",
+        "vitest.config.js"
+      ]
+    },
+    "test:unit": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        "prisma/**",
+        "prisma.config.ts",
+        "vitest.config.js"
+      ]
+    }
+  }
+}

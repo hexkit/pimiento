@@ -7,10 +7,12 @@ import {
   CqrsProvider,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import {
+  commandBusIdentifier,
+  queryBusIdentifier,
+} from '@pimiento/backend-common';
 import { Container } from 'inversify';
 
-import { commandBusIdentifier } from '../../../../cqrs/application/ports/commandBusIdentifier.js';
-import { queryBusIdentifier } from '../../../../cqrs/application/ports/queryBusIdentifier.js';
 import { CreateManyServiceZoneCommandHandler } from '../../../application/handlers/CreateManyServiceZoneCommandHandler.js';
 import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';

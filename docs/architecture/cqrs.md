@@ -69,10 +69,7 @@ export class ServiceZoneFindQuery {
   public readonly includeGeoZones: GeoZoneInclusionFilter | undefined;
 
   constructor(
-    properties: {
-      ids?: readonly string[];
-      includeGeoZones?: GeoZoneInclusionFilter;
-    } = {},
+    properties: Partial<ServiceZoneFindQuery>,
   ) {
     this.ids = properties.ids;
     this.includeGeoZones = properties.includeGeoZones;
@@ -102,6 +99,10 @@ Bind the query handler the same way as a command handler. The input port sends t
 ## Identifiers
 
 Command and query identifiers are strings scoped by application and use case, for example `fulfillment.serviceZone.createMany` and `fulfillment.serviceZone.find`. Keep the identifier on the class that the bus routes. Nested payload types do not get identifiers.
+
+## Process buses
+
+A process has one command bus, one query bus, and one event bus. `@pimiento/backend-common` exports `commandBusIdentifier`, `queryBusIdentifier`, and `eventBusIdentifier` for those buses. Application code injects those identifiers. It does not declare a bus identifier of its own. A driving service binds the buses from one `CqrsProvider` onto those identifiers.
 
 ## Callers
 

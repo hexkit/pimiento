@@ -11,12 +11,7 @@ export class ServiceZoneFindQuery {
   public readonly ids: readonly string[] | undefined;
   public readonly includeGeoZones: GeoZoneInclusionFilter | undefined;
 
-  constructor(
-    properties: {
-      ids?: readonly string[];
-      includeGeoZones?: GeoZoneInclusionFilter;
-    } = {},
-  ) {
+  constructor(properties: Partial<ServiceZoneFindQuery>) {
     this.ids = properties.ids;
     this.includeGeoZones = properties.includeGeoZones;
   }

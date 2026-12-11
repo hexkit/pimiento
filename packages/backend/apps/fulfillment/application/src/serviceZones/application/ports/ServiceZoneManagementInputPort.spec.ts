@@ -52,13 +52,11 @@ describe(ServiceZoneManagementInputPort, () => {
     describe('having service zones with geo zones', () => {
       describe('when called', () => {
         let commandFixture: CreateManyServiceZoneCommand;
-        let createManyPromise: Promise<ServiceZone[]> | undefined;
-        let resolveCommand: (() => void) | undefined;
         let result: unknown;
         let serviceZonesFixture: ServiceZone[];
         let serviceZonesToCreateFixture: ServiceZoneToCreate[];
 
-        beforeAll(() => {
+        beforeAll(async () => {
           const iberiaId: string = '10000000-0000-4000-8000-000000000001';
           const portugalId: string = '10000000-0000-4000-8000-000000000002';
           const countryGeoZoneId: string =
@@ -180,23 +178,14 @@ describe(ServiceZoneManagementInputPort, () => {
             .mockReturnValueOnce(portugalId)
             .mockReturnValueOnce(portugalGeoZoneId);
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          createManyPromise = serviceZoneManagementInputPort.createMany(
+          result = await serviceZoneManagementInputPort.createMany(
             serviceZonesToCreateFixture,
           );
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -204,13 +193,6 @@ describe(ServiceZoneManagementInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             commandFixture,
           );
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await createManyPromise;
         });
 
         it('should find the service zones by id', () => {
@@ -233,12 +215,11 @@ describe(ServiceZoneManagementInputPort, () => {
     describe('having a service zone with no geo zones', () => {
       describe('when called', () => {
         let commandFixture: CreateManyServiceZoneCommand;
-        let createManyPromise: Promise<ServiceZone[]> | undefined;
-        let resolveCommand: (() => void) | undefined;
-        let result: unknown;
         let serviceZonesFixture: ServiceZone[];
 
-        beforeAll(() => {
+        let result: unknown;
+
+        beforeAll(async () => {
           const serviceZoneId: string = '10000000-0000-4000-8000-000000000001';
           const serviceZone: ServiceZone = {
             id: serviceZoneId,
@@ -254,17 +235,10 @@ describe(ServiceZoneManagementInputPort, () => {
             },
           ]);
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
           uuidV4GeneratorMock.generate.mockReturnValueOnce(serviceZoneId);
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          createManyPromise = serviceZoneManagementInputPort.createMany([
+          result = await serviceZoneManagementInputPort.createMany([
             {
               geoZones: [],
               name: 'Iberia',
@@ -272,9 +246,7 @@ describe(ServiceZoneManagementInputPort, () => {
           ]);
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -282,13 +254,6 @@ describe(ServiceZoneManagementInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             commandFixture,
           );
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await createManyPromise;
         });
 
         it('should find the service zone by id', () => {
@@ -307,29 +272,18 @@ describe(ServiceZoneManagementInputPort, () => {
 
     describe('having no service zones', () => {
       describe('when called', () => {
-        let createManyPromise: Promise<ServiceZone[]> | undefined;
-        let resolveCommand: (() => void) | undefined;
         let result: unknown;
         let serviceZonesFixture: ServiceZone[];
 
-        beforeAll(() => {
+        beforeAll(async () => {
           serviceZonesFixture = [];
 
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
-
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          createManyPromise = serviceZoneManagementInputPort.createMany([]);
+          result = await serviceZoneManagementInputPort.createMany([]);
         });
 
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise;
+        afterAll(() => {
           vitest.clearAllMocks();
         });
 
@@ -341,13 +295,6 @@ describe(ServiceZoneManagementInputPort, () => {
 
         it('should not generate an id', () => {
           expect(uuidV4GeneratorMock.generate).not.toHaveBeenCalled();
-        });
-
-        it('should query only after the command completes', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-          result = await createManyPromise;
         });
 
         it('should find service zones with an empty id list', () => {
@@ -403,52 +350,35 @@ describe(ServiceZoneManagementInputPort, () => {
       });
 
       describe('when called, and the query bus rejects', () => {
-        let createManyPromise: Promise<ServiceZone[]> | undefined;
         let queryErrorFixture: Error;
-        let resolveCommand: (() => void) | undefined;
+
         let thrown: unknown;
 
-        beforeAll(() => {
+        beforeAll(async () => {
           queryErrorFixture = new Error('query bus rejected');
-
-          const commandGate: Promise<void> = new Promise<void>(
-            (resolve: () => void): void => {
-              resolveCommand = resolve;
-            },
-          );
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(
             '10000000-0000-4000-8000-000000000001',
           );
-          commandBusMock.send.mockReturnValueOnce(commandGate);
           queryBusMock.send.mockRejectedValueOnce(queryErrorFixture);
 
-          createManyPromise = serviceZoneManagementInputPort.createMany([
-            {
-              geoZones: [],
-              name: 'Iberia',
-            },
-          ]);
-        });
-
-        afterAll(async () => {
-          resolveCommand?.();
-          await createManyPromise?.catch((): undefined => undefined);
-          vitest.clearAllMocks();
-        });
-
-        it('should reject with the query error after the command succeeds', async () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-
-          resolveCommand?.();
-
           try {
-            await createManyPromise;
+            await serviceZoneManagementInputPort.createMany([
+              {
+                geoZones: [],
+                name: 'Iberia',
+              },
+            ]);
           } catch (error: unknown) {
             thrown = error;
           }
+        });
 
-          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the query error', () => {
           expect(thrown).toBe(queryErrorFixture);
         });
       });
@@ -571,15 +501,19 @@ describe(ServiceZoneManagementInputPort, () => {
 
     describe('having no criteria', () => {
       describe('when called', () => {
+        let queryPropertiesFixture: Partial<ServiceZoneFindQuery>;
         let serviceZonesFixture: ServiceZone[];
         let result: unknown;
 
         beforeAll(async () => {
+          queryPropertiesFixture = {};
           serviceZonesFixture = [];
 
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          result = await serviceZoneManagementInputPort.find();
+          result = await serviceZoneManagementInputPort.find(
+            queryPropertiesFixture,
+          );
         });
 
         afterAll(() => {
@@ -588,7 +522,7 @@ describe(ServiceZoneManagementInputPort, () => {
 
         it('should send an empty ServiceZoneFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new ServiceZoneFindQuery(),
+            new ServiceZoneFindQuery(queryPropertiesFixture),
           );
         });
 

@@ -1,0 +1,66 @@
+{
+  "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
+  "description": "Common backend service identifiers",
+  "devDependencies": {
+    "@inversifyjs/foundation-oxfmt-config": "0.2.1",
+    "@inversifyjs/foundation-oxlint-config": "0.2.1",
+    "@inversifyjs/foundation-typescript-config": "0.2.2",
+    "@inversifyjs/foundation-vitest-config": "0.2.5",
+    "@inversifyjs/framework-cqrs": "0.0.2",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "inversify": "8.3.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "rimraf": "6.1.4",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "devEngines": {
+    "node": "^26.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "keywords": [
+    "common",
+    "cqrs",
+    "javascript",
+    "node",
+    "typescript"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "name": "@pimiento/backend-common",
+  "peerDependencies": {
+    "@inversifyjs/framework-cqrs": "0.0.2",
+    "inversify": "^8.3.1"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "directory": "packages/backend/libraries/common",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:clean": "rimraf lib",
+    "format": "oxfmt --write ./src",
+    "lint": "oxlint ./src",
+    "prebuild": "pnpm run build:clean",
+    "test": "vitest run",
+    "test:coverage": "pnpm run test:unit --coverage",
+    "test:integration": "pnpm run test --project Integration",
+    "test:uncommitted": "pnpm run test --changed=HEAD",
+    "test:unit": "pnpm run test --project Unit"
+  },
+  "version": "0.0.0"
+}
