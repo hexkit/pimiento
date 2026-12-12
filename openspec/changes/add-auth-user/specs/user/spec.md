@@ -41,7 +41,7 @@ The system SHALL keep at least one role on every user, SHALL accept only `admin`
 - **AND** the system stores no user
 
 ### Requirement: Email
-The system SHALL remove leading and trailing spaces, store the remaining email in lowercase, and accept only a value of 1 through 254 Unicode code points with one `@`, a non-empty local part, no spaces, and a domain that contains a dot. Any other email SHALL be an invalid-user failure, and the system SHALL store no user.
+The system SHALL remove leading and trailing spaces, store the remaining email in lowercase, and accept only a value of 1 through 254 Unicode code points with one `@`, a non-empty local part, no spaces, no U+0000, and a domain that contains a dot. Any other email SHALL be an invalid-user failure, and the system SHALL store no user.
 
 #### Scenario: Mixed case is stored in lowercase
 - **WHEN** a caller creates a user with email `JSmith@Example.com`
@@ -68,6 +68,11 @@ The system SHALL remove leading and trailing spaces, store the remaining email i
 
 #### Scenario: An email whose domain has no dot is rejected
 - **WHEN** a caller creates a user with email `jsmith@example`
+- **THEN** the caller receives an invalid-user failure
+- **AND** the system stores no user
+
+#### Scenario: An email with U+0000 is rejected
+- **WHEN** a caller creates a user with email `js\u0000mith@example.com`, which contains U+0000
 - **THEN** the caller receives an invalid-user failure
 - **AND** the system stores no user
 
@@ -362,7 +367,7 @@ When the shared store for reused provider data is unavailable, the system SHALL 
 - **AND** the result is that user
 
 ### Requirement: ID token signature and time
-The system SHALL accept an ID token only when its signature validates with one of the issuer's signing keys under an asymmetric algorithm (`RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, or `EdDSA`). The system SHALL allow 60 seconds of clock difference on the `exp` and `nbf` claims. Any other token SHALL be an oauth-provider failure, and the system SHALL store nothing.
+The system SHALL accept an ID token only when its signature validates with one of the issuer's signing keys under an asymmetric algorithm (`RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, or `EdDSA`). The token SHALL carry `exp` and `iat` claims. The system SHALL allow 60 seconds of clock difference on the `exp` and `nbf` claims. Any other token SHALL be an oauth-provider failure, and the system SHALL store nothing.
 
 #### Scenario: An invalid signature is rejected
 - **WHEN** a caller submits an ID token whose signature does not validate
@@ -384,6 +389,16 @@ The system SHALL accept an ID token only when its signature validates with one o
 - **THEN** the caller receives an oauth-provider failure
 - **AND** the system stores nothing
 
+#### Scenario: A token without exp is rejected
+- **WHEN** a caller submits an otherwise valid ID token that has no `exp` claim
+- **THEN** the caller receives an oauth-provider failure
+- **AND** the system stores nothing
+
+#### Scenario: A token without iat is rejected
+- **WHEN** a caller submits an otherwise valid ID token that has no `iat` claim
+- **THEN** the caller receives an oauth-provider failure
+- **AND** the system stores nothing
+
 #### Scenario: A token within the clock difference is accepted
 - **WHEN** a caller authenticates with an otherwise valid ID token whose expiration time is 30 seconds in the past
 - **THEN** the token is accepted
@@ -394,7 +409,7 @@ The system SHALL accept an ID token only when its signature validates with one o
 - **AND** the system stores nothing
 
 ### Requirement: ID token subject
-The system SHALL store a `sub` of 1 through 255 ASCII characters and SHALL reject a token whose `sub` is missing, empty, longer than 255 characters, or not ASCII, as an oauth-provider failure. The system SHALL store nothing on that failure.
+The system SHALL store a `sub` of 1 through 255 ASCII characters other than U+0000 and SHALL reject a token whose `sub` is missing, empty, longer than 255 characters, not ASCII, or contains U+0000, as an oauth-provider failure. The system SHALL store nothing on that failure.
 
 #### Scenario: A subject of 255 characters is stored
 - **WHEN** a caller creates a user from a valid ID token whose `sub` is 255 ASCII characters
@@ -402,6 +417,11 @@ The system SHALL store a `sub` of 1 through 255 ASCII characters and SHALL rejec
 
 #### Scenario: A subject of 256 characters is rejected
 - **WHEN** a caller submits an ID token whose `sub` is 256 characters
+- **THEN** the caller receives an oauth-provider failure
+- **AND** the system stores nothing
+
+#### Scenario: A subject with U+0000 is rejected
+- **WHEN** a caller submits an ID token whose `sub` is `107691\u000050350`, which contains U+0000
 - **THEN** the caller receives an oauth-provider failure
 - **AND** the system stores nothing
 

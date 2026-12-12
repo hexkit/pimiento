@@ -20,7 +20,8 @@ People need an account before they can use the app. An account is a user with an
 
 The auth gRPC service is internal, as the trust boundary in `docs/architecture/grpc.md` describes. It does not authenticate or authorize its caller: whoever reaches the port can create an admin, set any user's password, link any identity, and find any user. The caller is an internal backend process, such as a public API gateway. That caller performs these checks before each call:
 
-- `CreateWithPassword` and `CreateWithOAuthIdentity`: the end user may sign up, and only an authenticated admin may request the `admin` role.
+- `CreateWithPassword`: the end user may sign up, and only an authenticated admin may request the `admin` role.
+- `CreateWithOAuthIdentity`: the end user may sign up, only an authenticated admin may request the `admin` role, and the ID token comes from an authorization-code redirect the caller ran, with its `nonce` checked.
 - `SetPassword`: the end user is authenticated as that user and has confirmed the current password when one is set, or has completed a password reset that the caller owns.
 - `LinkOAuthIdentity`: the end user is authenticated as that user, and the ID token comes from an authorization-code redirect the caller ran, with its `nonce` checked.
 - `AuthenticateWithPassword`: the caller limits attempts per email and per client.

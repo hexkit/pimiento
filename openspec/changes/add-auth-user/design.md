@@ -57,13 +57,13 @@ Scaffold the package from the fulfillment application:
 
 ```dotenv
 PIMIENTO_AUTH_DATABASE_URL=postgresql://pimiento:pimiento@localhost:5432/pimiento_auth
-PIMIENTO_AUTH_GRPC_HOST=0.0.0.0
+PIMIENTO_AUTH_GRPC_HOST=127.0.0.1
 PIMIENTO_AUTH_GRPC_PORT=50053
 PIMIENTO_AUTH_OAUTH_ISSUERS=
 PIMIENTO_AUTH_REDIS_URL=redis://localhost:6379
 ```
 
-Fulfillment uses port `50051` and price uses `50052`. The example configures no issuer, so a fresh checkout starts and password sign-in works. A developer adds `https://accounts.google.com|<their client id>` to try a provider.
+Fulfillment uses port `50051` and price uses `50052`. The host is `127.0.0.1`, not the `0.0.0.0` the other services use, because the auth service runs every RPC for anyone who reaches it: a developer machine should not offer it to the local network. A deployment sets the private interface it listens on. The example configures no issuer, so a fresh checkout starts and password sign-in works. A developer adds `https://accounts.google.com|<their client id>` to try a provider.
 
 ### The environment fails fast on bad issuers
 
@@ -112,7 +112,7 @@ export interface User {
 `UserService`:
 
 - `normalizeEmail` trims and lowercases.
-- `isValidEmail` is true when the normalized value matches `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` and has 1 through 254 code points (`[...value].length`).
+- `isValidEmail` is true when the normalized value matches `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`, contains no U+0000, and has 1 through 254 code points (`[...value].length`). PostgreSQL text cannot store U+0000, so the check rejects it as an invalid user instead of letting the insert fail.
 - `normalizePassword` returns `password.normalize('NFKC')`. It does not trim.
 - `isValidPassword` is true when the normalized password has 8 through 128 code points. It counts code points, not UTF-16 code units, so `'😀'.repeat(100)` is 100.
 - `isValidRoles` is true when the list is non-empty, every entry is `UserRole.admin` or `UserRole.member`, and no entry repeats. Order is kept.
@@ -124,7 +124,7 @@ NFKC follows NIST SP 800-63B. Without it, the same password typed on two keyboar
 - `isValidIssuer` is true when the value is an `https` URL with a host and with an empty username, password, query, and fragment.
 - `openIdConfigurationUrl` removes one trailing slash from the issuer and appends `/.well-known/openid-configuration`, per OpenID Connect Discovery section 4. `https://accounts.google.com` becomes `https://accounts.google.com/.well-known/openid-configuration`. `https://example.com/issuer1/` becomes `https://example.com/issuer1/.well-known/openid-configuration`.
 - `authorizationServerMetadataUrl` inserts `/.well-known/oauth-authorization-server` between the host and the path, after removing one trailing slash from the path, per RFC 8414 section 3.1. `https://accounts.google.com` becomes `https://accounts.google.com/.well-known/oauth-authorization-server`. `https://example.com/issuer1/` becomes `https://example.com/.well-known/oauth-authorization-server/issuer1`.
-- `isValidSubject` is true for 1 through 255 characters whose code points are all in `0x00` through `0x7F`.
+- `isValidSubject` is true for 1 through 255 characters whose code points are all in `0x01` through `0x7F`. U+0000 is excluded because PostgreSQL text cannot store it.
 
 Handlers construct these services and call them. A failed check throws and does not call the persistence port. Checking only in the input port would let a command sent on the bus skip the rule.
 
@@ -161,8 +161,8 @@ Command handlers use `@CommandHandler` and `transports: [new SyncTransportDeclar
 2. `findByOAuthIdentity(issuer, subject)`. A stored pair returns without a write.
 3. Require `emailVerified === true`, a string `email`, and `isValidEmail(normalizeEmail(email))`. Otherwise throw `AuthenticationFailedError`.
 4. `findByEmail(normalizedEmail)`. No user throws `AuthenticationFailedError`.
-5. A user who already has an identity at that issuer throws `AuthenticationFailedError`.
-6. `linkOAuthIdentity(user.id, identityId, issuer, subject)`. `OAuthIdentityAlreadyUsedError` means a concurrent sign-in linked the pair first, so the handler returns without a failure. `OAuthIssuerAlreadyLinkedError` means a concurrent write gave the user another subject at that issuer, so the handler throws `AuthenticationFailedError`. Other errors propagate.
+5. When the user already has an identity at that issuer, compare its subject with the verified subject. The same subject means a concurrent sign-in linked the pair after step 2, so the handler returns without a write. A different subject throws `AuthenticationFailedError`.
+6. `linkOAuthIdentity(user.id, identityId, issuer, subject)`. On `OAuthIdentityAlreadyUsedError` or `OAuthIssuerAlreadyLinkedError`, re-read `findByOAuthIdentity(issuer, subject)`. A stored pair means a concurrent sign-in linked it first, so the handler returns without a failure. No stored pair throws `AuthenticationFailedError`. A concurrent insert of the same pair violates both unique indexes, and PostgreSQL reports whichever it checks first, so the error class alone cannot tell a duplicate sign-in from another subject at that issuer. Other errors propagate.
 
 Sign-in has one failure for every refused case. Returning `OAuthIssuerAlreadyLinkedError` from sign-in would tell an anonymous caller that this email has another account at that provider.
 
@@ -175,9 +175,9 @@ Sign-in has one failure for every refused case. Returning `OAuthIssuerAlreadyLin
 `UserManagementInputPort` injects the command bus, the query bus, `UuidV4Generator`, and `IdTokenClaimsReader`. It does not inject an output port.
 
 - `createWithPassword` generates one user id, sends one `CreateUserWithPasswordCommand`, then sends one `UserFindQuery` for that id and returns the user.
-- `createWithOAuthIdentity` generates one user id and one identity id, sends one `CreateUserWithOAuthIdentityCommand`, then finds that id and returns the user.
-- `setPassword` sends one `SetUserPasswordCommand`, then finds that id and returns the user.
-- `linkOAuthIdentity` generates one identity id, sends one `LinkOAuthIdentityCommand`, then finds that id and returns the user.
+- `createWithOAuthIdentity` generates one user id and one identity id, sends one `CreateUserWithOAuthIdentityCommand`, then finds the user id, not the identity id, and returns the user.
+- `setPassword` sends one `SetUserPasswordCommand`, then sends one `UserFindQuery` for the supplied `userId` and returns the user.
+- `linkOAuthIdentity` generates one identity id, sends one `LinkOAuthIdentityCommand`, then sends one `UserFindQuery` for the supplied `userId`, not the identity id, and returns the user. This also holds when the link was already present and the command wrote nothing.
 - `authenticateWithPassword` sends one `AuthenticateWithPasswordQuery` and returns the user.
 - `authenticateWithOAuth` generates one identity id and sends one `AuthenticateWithOAuthCommand`. When the command returns, it reads `iss` and `sub` with `IdTokenClaimsReader`, sends one `UserFindByOAuthIdentityQuery`, and returns that user. No user throws `AuthenticationFailedError`.
 - `find` sends one `UserFindQuery` and returns the user or no user.
@@ -225,7 +225,7 @@ Three adapter types do the work. Only the first implements a port. The other two
 1. Decode the header and payload without trusting the signature. A malformed token fails. An `iss` that is not a string, fails `isValidIssuer`, or is not code-point identical to a configured issuer fails without any request. This covers `http`, a query, a fragment, an unconfigured issuer, and a difference in case.
 2. Get the metadata `{ issuer, jwksUri }` for `iss`: from the cache, or else from `OAuthProviderHttpClient.fetchMetadata(iss)` and then into the cache.
 3. Get the key set `{ fetchedAt, keys }` for `jwksUri`: from the cache, or else from `OAuthProviderHttpClient.fetchKeySet(jwksUri)` and then into the cache.
-4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider.
+4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `requiredClaims: ['exp', 'iat']`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. OpenID Connect Core section 2 requires `exp` and `iat` in an ID token; without `requiredClaims`, `jose` would accept a token with no `exp` as one that never expires. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider.
 5. When `aud` is an array of more than one entry, `azp` must be present. When `azp` is present, it must equal the client id. This is OpenID Connect Core section 3.1.3.7.
 6. A `sub` that fails `isValidSubject` fails.
 
