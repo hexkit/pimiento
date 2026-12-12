@@ -21,7 +21,7 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         processEnvironmentFixture = {
           PIMIENTO_FULFULLMENT_DATABASE_URL:
             'postgres://localhost:5432/fulfillment',
-          PIMIENTO_FULFULLMENT_GRPC_HOST: '0.0.0.0',
+          PIMIENTO_FULFULLMENT_GRPC_HOST: '127.0.0.1',
           PIMIENTO_FULFULLMENT_GRPC_PORT: '50051',
         };
 

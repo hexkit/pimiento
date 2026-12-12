@@ -24,6 +24,8 @@ A driving service uses the application package: domain types, application models
 
 The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, and the currency protobuf contract is `@pimiento/backend-price-currency-grpc`. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
 
+gRPC services are internal. They do not authenticate or authorize their callers. The calling process does that, as the trust boundary in [gRPC](docs/architecture/grpc.md) describes.
+
 Configuration comes from the environment. Do not hardcode infrastructure addresses.
 
 `start` runs a service. `start:dev` also starts that service's dev dependencies. Those dependencies live in `packages/backend/tools`.
