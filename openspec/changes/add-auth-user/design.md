@@ -1,0 +1,339 @@
+# Design
+
+## Context
+
+See `proposal.md` for why. The requirements are `specs/user/spec.md`.
+
+`@pimiento/backend-fulfillment-application` is the reference for layout, CQRS, ports, Prisma, and tests. `@pimiento/backend-fulfillment-grcp` is the reference for a driving service. `@pimiento/backend-price-application` is the reference for mapping Prisma unique violations. The protobuf contract is a separate package, as `docs/architecture/grpc.md` describes for service zones and currencies: `@pimiento/backend-fulfillment-service-zone-grpc` and `@pimiento/backend-price-currency-grpc`. `pnpm-workspace.yaml` already includes `packages/backend/apps/*/*` and `packages/backend/services/*`.
+
+Application code injects `commandBusIdentifier` and `queryBusIdentifier` from `@pimiento/backend-common`. It does not declare a bus identifier of its own. The driving service binds one `CqrsProvider` onto those identifiers.
+
+There is no user model in the repo today. The `User` and `UserRole` names in `docs/testing/fixtures.md` are a fixture example (`commoner`, `lord`). This change does not use that example.
+
+The auth gRPC service is internal. It runs every RPC it receives. The trust boundary in `docs/architecture/grpc.md` and the checks listed in `proposal.md` put authentication and authorization of the end user on the calling process.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Put the user feature in a new `@pimiento/backend-auth-application`, split into domain, application, and adapter.
+- Dispatch creates, set-password, link, and OpenID authenticate on the in-process command bus with `SyncTransportDeclaration`. Dispatch password authenticate and find on the query bus.
+- Keep email, password normalization and length, roles, issuer shape, and the two provider-document URLs in domain services. Handlers enforce them.
+- Store the password only as a scrypt hash of its NFKC form.
+- Validate an ID token in an adapter behind a port. Find the provider through OpenID Connect Discovery, fall back to RFC 8414, and keep provider documents and signing keys in Redis.
+- Fail startup on a malformed issuer configuration.
+- Expose the use cases through a gRPC driving service that calls the input port.
+
+**Non-Goals:**
+
+- Authenticating or authorizing the gRPC caller. The caller owns that.
+- Limiting sign-in attempts. The caller owns that.
+- A session, a refresh token, or any token this application issues.
+- The authorization-code redirect and the code-for-token exchange. The caller submits the ID token.
+- Checking `nonce`. The caller that performed the redirect owns that check.
+- A provider that does not issue an ID token.
+- Provider display names, provider CRUD, and a stored provider row.
+- Password reset, a change of email, a change of roles, and deletion of a user.
+- An auth Postgres service under `packages/backend/tools`.
+- Caching a failed provider read.
+- A second transport, or one transaction around a write and the read that follows it.
+
+## Decisions
+
+### A new application package owns the user
+
+Create `packages/backend/apps/auth/application` as `@pimiento/backend-auth-application`. Users live in `src/users`. Putting them in the fulfillment application would mix accounts into fulfillment.
+
+Scaffold the package from the fulfillment application:
+
+- `package.json` uses the same CQRS, Inversify, and Prisma dependency set, plus `jose` for ID token verification and `redis` for the provider cache. Peer dependencies stay `inversify` and `@inversifyjs/config`. Description is the auth application. Repository directory is `packages/backend/apps/auth/application`. Scripts match the fulfillment application, `db:migrate` (`prisma migrate deploy`) included, so the root `db:migrate` migrates the auth database.
+- Copy `tsconfig.json`, `turbo.json`, `vitest.config.js`, `oxlint.config.ts`, `oxfmt.config.ts`, `.gitignore`, and `.npmignore`.
+- `src/generated/**` stays gitignored and ignored by lint and format. `build` runs `prisma generate` and then `tsc`.
+- Local imports use a `.js` extension.
+- `AuthPrismaContainerModule` follows `FulfillmentPrismaContainerModule`. The connection string comes from `EnvironmentService.get().databaseUrl`.
+- `prisma.config.ts` follows the fulfillment one: it reads `PIMIENTO_AUTH_DATABASE_URL`, an optional `PIMIENTO_AUTH_SHADOW_DATABASE_URL`, and points schema and migrations at `prisma/`.
+
+`.env.example`:
+
+```dotenv
+PIMIENTO_AUTH_DATABASE_URL=postgresql://pimiento:pimiento@localhost:5432/pimiento_auth
+PIMIENTO_AUTH_GRPC_HOST=0.0.0.0
+PIMIENTO_AUTH_GRPC_PORT=50053
+PIMIENTO_AUTH_OAUTH_ISSUERS=
+PIMIENTO_AUTH_REDIS_URL=redis://localhost:6379
+```
+
+Fulfillment uses port `50051` and price uses `50052`. The example configures no issuer, so a fresh checkout starts and password sign-in works. A developer adds `https://accounts.google.com|<their client id>` to try a provider.
+
+### The environment fails fast on bad issuers
+
+`Environment` is `{ databaseUrl, grpcHost, grpcPort, oauthIssuers, redisUrl }`. `oauthIssuers` is `readonly OAuthIssuerConfiguration[]`, and `OAuthIssuerConfiguration` is `{ clientId, issuer }`, an interface under `src/env/application/models`. `ProcessEnvironment` carries the five variables. `EnvironmentFromProcessEnvironmentBuilder`, `EnvironmentService`, and `EnvContainerModule` follow the fulfillment env feature.
+
+`PIMIENTO_AUTH_OAUTH_ISSUERS` is a comma-separated list. Each entry is `issuer|clientId`. The builder:
+
+1. Splits on `,`, trims each entry, and drops an empty entry, so a trailing comma is harmless.
+2. Splits each remaining entry on the first `|` and trims both sides. An entry without `|`, or with an empty client id, is invalid.
+3. Keeps the issuer string as submitted. An issuer that fails `OAuthIssuerService.isValidIssuer` is invalid.
+4. Compares issuers code point by code point. An issuer equal to an earlier entry's issuer is invalid.
+
+An invalid entry throws `EnvironmentInvalidError` (under `src/env/application/models`) whose message names `PIMIENTO_AUTH_OAUTH_ISSUERS`, the 1-based entry position, and the reason. The builder does not drop it. `startAuthGrpcServer` reads `EnvironmentService.get()` before it binds the port, as the fulfillment and price servers do, so the service exits without listening. An empty variable builds an empty list.
+
+Dropping a bad entry would leave a provider silently unusable until someone notices failed sign-ins. Failing at startup surfaces the mistake at deploy time.
+
+### The domain is interfaces plus pure checks
+
+No existing domain model changes. `created_at` and `updated_at` stay on the Prisma user row.
+
+```ts
+export enum UserRole {
+  admin = 'admin',
+  member = 'member',
+}
+
+export interface OAuthIdentity {
+  id: string;
+  issuer: string;
+  subject: string;
+}
+
+export interface User {
+  email: string;
+  id: string;
+  oauthIdentities: readonly OAuthIdentity[];
+  passwordSet: boolean;
+  roles: readonly UserRole[];
+}
+```
+
+`UserRole` is this closed set because the spec names `admin` and `member`. A stored role catalog would be a second concept. The password hash is not a field of `User`.
+
+`UserService` and `OAuthIssuerService` live under `src/users/domain/services`. They have no Inversify, Prisma, or CQRS decorators.
+
+`UserService`:
+
+- `normalizeEmail` trims and lowercases.
+- `isValidEmail` is true when the normalized value matches `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` and has 1 through 254 code points (`[...value].length`).
+- `normalizePassword` returns `password.normalize('NFKC')`. It does not trim.
+- `isValidPassword` is true when the normalized password has 8 through 128 code points. It counts code points, not UTF-16 code units, so `'😀'.repeat(100)` is 100.
+- `isValidRoles` is true when the list is non-empty, every entry is `UserRole.admin` or `UserRole.member`, and no entry repeats. Order is kept.
+
+NFKC follows NIST SP 800-63B. Without it, the same password typed on two keyboards can produce different bytes and fail to match. No user exists yet, so no stored hash needs rehashing.
+
+`OAuthIssuerService`:
+
+- `isValidIssuer` is true when the value is an `https` URL with a host and with an empty username, password, query, and fragment.
+- `openIdConfigurationUrl` removes one trailing slash from the issuer and appends `/.well-known/openid-configuration`, per OpenID Connect Discovery section 4. `https://accounts.google.com` becomes `https://accounts.google.com/.well-known/openid-configuration`. `https://example.com/issuer1/` becomes `https://example.com/issuer1/.well-known/openid-configuration`.
+- `authorizationServerMetadataUrl` inserts `/.well-known/oauth-authorization-server` between the host and the path, after removing one trailing slash from the path, per RFC 8414 section 3.1. `https://accounts.google.com` becomes `https://accounts.google.com/.well-known/oauth-authorization-server`. `https://example.com/issuer1/` becomes `https://example.com/.well-known/oauth-authorization-server/issuer1`.
+- `isValidSubject` is true for 1 through 255 characters whose code points are all in `0x00` through `0x7F`.
+
+Handlers construct these services and call them. A failed check throws and does not call the persistence port. Checking only in the input port would let a command sent on the bus skip the rule.
+
+### Commands carry the secret the handler checks
+
+Decorate only the classes the buses route. Import `reflect-metadata` from each command and query module.
+
+| Class | Identifier | Carries |
+| --- | --- | --- |
+| `CreateUserWithPasswordCommand` | `auth.user.createWithPassword` | `id`, `email`, `password`, `roles` |
+| `CreateUserWithOAuthIdentityCommand` | `auth.user.createWithOAuthIdentity` | `id`, `identityId`, `idToken`, `roles` |
+| `SetUserPasswordCommand` | `auth.user.setPassword` | `userId`, `password` |
+| `LinkOAuthIdentityCommand` | `auth.user.linkOAuthIdentity` | `userId`, `identityId`, `idToken` |
+| `AuthenticateWithOAuthCommand` | `auth.user.authenticateWithOAuth` | `identityId`, `idToken` |
+| `AuthenticateWithPasswordQuery` | `auth.user.authenticateWithPassword` | `email`, `password` |
+| `UserFindQuery` | `auth.user.find` | optional `id`, optional `email` |
+| `UserFindByOAuthIdentityQuery` | `auth.user.findByOAuthIdentity` | `issuer`, `subject` |
+
+The plaintext password and the ID token stay on the in-process message. The persistence port receives the hash, never the plaintext. Nested payloads that are not dispatched on their own stay interfaces.
+
+Command handlers use `@CommandHandler` and `transports: [new SyncTransportDeclaration()]`. Query handlers use `@QueryHandler` and implement `CqrsQueryHandler`. Each handler is `@injectable()`.
+
+### Handlers own every decision
+
+`CreateUserWithPasswordCommandHandler` normalizes the email and the password, rejects an invalid email, password, or role list with `UserInvalidError`, hashes the normalized password, and calls `createWithPassword`. `SetUserPasswordCommandHandler` normalizes and checks the password the same way, hashes, and calls `setPassword`. An invalid replacement does not call the port, so the stored hash stays.
+
+`CreateUserWithOAuthIdentityCommandHandler` calls the ID token port, requires `emailVerified === true`, normalizes the email, checks it and the roles, and calls `createWithOAuthIdentity` with the verified issuer and subject. A false or missing `emailVerified`, including the string `"true"`, a missing email, or an invalid email throws `UserInvalidError` and does not call the persistence port.
+
+`LinkOAuthIdentityCommandHandler` verifies the token and calls `linkOAuthIdentity`. It does not require `emailVerified`. An explicit link is the caller attaching a provider to a user it has already authenticated.
+
+`AuthenticateWithOAuthCommandHandler` makes the whole sign-in decision. The persistence port has no sign-in method; it only stores what the handler asks for.
+
+1. Verify the token. `OAuthProviderError` propagates.
+2. `findByOAuthIdentity(issuer, subject)`. A stored pair returns without a write.
+3. Require `emailVerified === true`, a string `email`, and `isValidEmail(normalizeEmail(email))`. Otherwise throw `AuthenticationFailedError`.
+4. `findByEmail(normalizedEmail)`. No user throws `AuthenticationFailedError`.
+5. A user who already has an identity at that issuer throws `AuthenticationFailedError`.
+6. `linkOAuthIdentity(user.id, identityId, issuer, subject)`. `OAuthIdentityAlreadyUsedError` means a concurrent sign-in linked the pair first, so the handler returns without a failure. `OAuthIssuerAlreadyLinkedError` means a concurrent write gave the user another subject at that issuer, so the handler throws `AuthenticationFailedError`. Other errors propagate.
+
+Sign-in has one failure for every refused case. Returning `OAuthIssuerAlreadyLinkedError` from sign-in would tell an anonymous caller that this email has another account at that provider.
+
+`AuthenticateWithPasswordQueryHandler` normalizes the email and the password and calls `findPasswordCredentialByEmail`. No credential, whether the email is unknown or the user has no password, calls `verify` against `dummyHash()` and then throws `AuthenticationFailedError`. A failed `verify` throws that same error. A match returns the credential's user. The handler does not tell the cases apart.
+
+`UserFindQueryHandler` returns no user when `id` and `email` are both absent. With one criterion it calls `findById` or `findByEmail` with the normalized email. With both it calls `findById` and returns the user only when its email equals the normalized email. `UserFindByOAuthIdentityQueryHandler` returns the port result.
+
+### The input port dispatches, then reads
+
+`UserManagementInputPort` injects the command bus, the query bus, `UuidV4Generator`, and `IdTokenClaimsReader`. It does not inject an output port.
+
+- `createWithPassword` generates one user id, sends one `CreateUserWithPasswordCommand`, then sends one `UserFindQuery` for that id and returns the user.
+- `createWithOAuthIdentity` generates one user id and one identity id, sends one `CreateUserWithOAuthIdentityCommand`, then finds that id and returns the user.
+- `setPassword` sends one `SetUserPasswordCommand`, then finds that id and returns the user.
+- `linkOAuthIdentity` generates one identity id, sends one `LinkOAuthIdentityCommand`, then finds that id and returns the user.
+- `authenticateWithPassword` sends one `AuthenticateWithPasswordQuery` and returns the user.
+- `authenticateWithOAuth` generates one identity id and sends one `AuthenticateWithOAuthCommand`. When the command returns, it reads `iss` and `sub` with `IdTokenClaimsReader`, sends one `UserFindByOAuthIdentityQuery`, and returns that user. No user throws `AuthenticationFailedError`.
+- `find` sends one `UserFindQuery` and returns the user or no user.
+
+After a create, set-password, or link command, the follow-up find that returns no user throws `UserNotFoundError`. With the sync transport and one database the read follows the committed write, so this path is a guard, not an expected outcome.
+
+`IdTokenClaimsReader` lives under `src/users/application/services`. `readIssuerAndSubject(idToken)` splits the token on `.`, requires three segments, decodes the middle one as base64url JSON, and returns its string `iss` and `sub`. Anything else throws `AuthenticationFailedError`. It does not check the signature and does not import `jose`. Reading without verification is safe here only because the command handler has just verified that exact string: a token the handler refused never reaches the reader. The reader is not exported, and the input port is its only user.
+
+Commands return nothing, so the input port needs the issuer and subject from somewhere. The previous design called the ID token port from the input port, which broke the rule that input ports only send commands and queries, and verified every token twice. Reading the already-verified claims keeps one verification and keeps the input port on the buses.
+
+`UuidV4Generator` uses `node:crypto` `randomUUID()`, the same role as the currency generator.
+
+### Failures
+
+Error classes live under `src/users/application/models/` and are part of the package export:
+
+- `UserInvalidError` is the invalid-user failure.
+- `UserEmailAlreadyUsedError` is the email-already-used failure.
+- `UserNotFoundError` is the user-not-found failure.
+- `OAuthIdentityAlreadyUsedError` is the oauth-identity-already-used failure.
+- `OAuthIssuerAlreadyLinkedError` is the oauth-issuer-already-linked failure.
+- `OAuthProviderError` is the oauth-provider failure.
+- `AuthenticationFailedError` is the authentication failure.
+
+`EnvironmentInvalidError` lives under `src/env/application/models/` and is exported too. The ID token port throws `OAuthProviderError`. Handlers do not catch persistence errors, except the two the OpenID sign-in handler maps above.
+
+### Password hashing is a port
+
+`PasswordHasherOutputPort` has `hash(password)`, `verify(password, passwordHash)`, and `dummyHash()`. The identifier is `Symbol.for('auth.PasswordHasherOutputPort')`. The handlers pass the normalized password. `dummyHash()` returns the fixed hash a missing credential is checked against.
+
+`PasswordHasherNodeAdapter` uses `node:crypto` `scrypt`. The salt is 16 random bytes. Parameters are `N = 16384`, `r = 8`, `p = 1`, and key length 64. The stored string is `scrypt$16384$8$1$<base64url salt>$<base64url hash>`. `verify` compares with `timingSafeEqual` and returns false when the string does not parse. It does not throw. The dummy hash uses those same parameters so a missing credential still pays for one scrypt. The dummy hash is not a password a caller set.
+
+### ID token validation is a port
+
+`OAuthIdTokenOutputPort.verify` returns `{ email, emailVerified, issuer, subject }`. The identifier is `Symbol.for('auth.OAuthIdTokenOutputPort')`. `email` is the raw claim when it is a string, otherwise `undefined`. `emailVerified` is true only when the claim is the boolean `true`.
+
+Three adapter types do the work. Only the first implements a port. The other two are collaborators of that adapter, bound to themselves, because no handler calls them.
+
+- `OAuthIdTokenJoseAdapter` (`src/users/adapter/jose/adapters`) implements the port and is the only type that imports `jose`. It receives the configured issuers from `EnvironmentService`.
+- `OAuthProviderHttpClient` (`src/users/adapter/http/services`) reads provider documents with `fetch` and `AbortSignal.timeout(5000)`.
+- `OAuthProviderRedisCache` (`src/users/adapter/redis/services`) stores provider documents and signing keys in Redis.
+
+`OAuthIdTokenJoseAdapter.verify` runs in this order. Every failure throws `OAuthProviderError` with the original error as `cause`.
+
+1. Decode the header and payload without trusting the signature. A malformed token fails. An `iss` that is not a string, fails `isValidIssuer`, or is not code-point identical to a configured issuer fails without any request. This covers `http`, a query, a fragment, an unconfigured issuer, and a difference in case.
+2. Get the metadata `{ issuer, jwksUri }` for `iss`: from the cache, or else from `OAuthProviderHttpClient.fetchMetadata(iss)` and then into the cache.
+3. Get the key set `{ fetchedAt, keys }` for `jwksUri`: from the cache, or else from `OAuthProviderHttpClient.fetchKeySet(jwksUri)` and then into the cache.
+4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider.
+5. When `aud` is an array of more than one entry, `azp` must be present. When `azp` is present, it must equal the client id. This is OpenID Connect Core section 3.1.3.7.
+6. A `sub` that fails `isValidSubject` fails.
+
+`OAuthProviderHttpClient.fetchMetadata(issuer)`:
+
+1. `GET openIdConfigurationUrl(issuer)`. A network error or the 5 second timeout fails without a second request.
+2. When that response's status is not 200, `GET authorizationServerMetadataUrl(issuer)`. A network error, a timeout, or a status other than 200 fails.
+3. The body of the 200 response must be a JSON object whose `issuer` is code-point identical to the issuer, with no Unicode normalization, and whose `jwks_uri` is an `https` URL. Otherwise fail. A 200 document that fails this check does not fall back. A wrong `issuer` signals a misconfigured or hostile provider, not a missing document.
+
+`fetchKeySet(jwksUri)` does `GET jwksUri` with the same timeout, requires 200 and a JSON object with a `keys` array, and returns `{ fetchedAt: Date.now(), keys }`.
+
+The fallback runs on a non-200 status only. Google answers both paths, while Microsoft Entra and Apple answer only the OpenID one; an authorization server that is not an OpenID provider may answer only RFC 8414. A timeout does not fall back, because a provider that is not answering would make the caller wait twice.
+
+### Provider documents live in Redis
+
+`OAuthProviderRedisCache` has `getMetadata(issuer)`, `setMetadata(issuer, metadata)`, `getKeySet(jwksUri)`, and `setKeySet(jwksUri, keySet)`. It stores JSON:
+
+| Key | Value | Expiry |
+| --- | --- | --- |
+| `auth:oauth:metadata:<issuer>` | `{ issuer, jwksUri }` | 24 hours |
+| `auth:oauth:jwks:<jwksUri>` | `{ fetchedAt, keys }` | 1 hour |
+
+A failed provider read is never stored. A read that throws, takes longer than 250 ms, or returns JSON of the wrong shape is a miss. A write that throws or takes longer than 250 ms is ignored. Redis is a cache: its outage costs latency, not sign-in.
+
+Redis instead of memory in the process: every instance shares one read per expiry, a restart does not empty the cache, and key rotation fetched by one instance reaches all of them. The cost is a new service to run.
+
+`AuthRedisContainerModule` lives under `src/redis/adapter/inversify/modules`. It binds `authRedisClientIdentifier` (`Symbol.for('auth.RedisClient')`) in singleton scope to a `redis` client built from `EnvironmentService.get().redisUrl`. The client sets `disableOfflineQueue: true`, so a command fails at once while disconnected instead of waiting. It has an `error` listener, so a lost connection does not crash the process, and it starts `connect()` without awaiting it, so the service starts while Redis is down. Deactivation closes the client.
+
+### Persistence
+
+`UserPersistenceOutputPort` is the port the handlers call. The identifier is `Symbol.for('auth.UserPersistenceOutputPort')`. Methods are `createWithPassword`, `createWithOAuthIdentity`, `setPassword`, `linkOAuthIdentity`, `findById`, `findByEmail`, `findByOAuthIdentity`, and `findPasswordCredentialByEmail`. `findPasswordCredentialByEmail` returns `{ passwordHash, user }` or `null`, in one read, so the hash and the user cannot come from different moments. The other finds return `User` or `null`, with `passwordSet` true when a credential row exists, and with identities and no hash.
+
+`UserPersistencePrismaAdapter` implements the port, receives `PrismaClient` through `@injectPrismaClient`, and is the only type that imports the generated Prisma client.
+
+```prisma
+enum UserRole {
+  admin
+  member
+}
+
+model User {
+  id                  String             @id @db.Uuid
+  email               String             @unique @db.VarChar(254)
+  roles               UserRole[]
+  passwordCredential  PasswordCredential?
+  oauthIdentities     OAuthIdentity[]
+  created_at          DateTime           @default(now())
+  updated_at          DateTime           @updatedAt
+}
+
+model PasswordCredential {
+  userId       String @id @db.Uuid
+  passwordHash String
+  user         User   @relation(fields: [userId], references: [id])
+}
+
+model OAuthIdentity {
+  id      String @id @db.Uuid
+  issuer  String
+  subject String @db.VarChar(255)
+  userId  String @db.Uuid
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@unique([issuer, subject])
+  @@unique([userId, issuer])
+}
+```
+
+Creating a user and its password row, or a user and its identity row, is one Prisma transaction. A password replace is one upsert. `setPassword` throws `UserNotFoundError` when the user id is not stored.
+
+`linkOAuthIdentity(userId, identityId, issuer, subject)` runs in one transaction. A missing user throws `UserNotFoundError`. When that user already has that issuer and subject, it writes nothing. Otherwise it inserts the identity.
+
+The adapter maps `P2002` on `email` to `UserEmailAlreadyUsedError`, on `(issuer, subject)` to `OAuthIdentityAlreadyUsedError`, and on `(userId, issuer)` to `OAuthIssuerAlreadyLinkedError`. It reads the constraint fields the way `CurrencyPersistencePrismaAdapter` does, from `meta.target` and from `meta.driverAdapterError`, because the Prisma Postgres driver adapter reports them there.
+
+### Composition and the driving service
+
+`UserContainerModule` binds each handler, the input port, `UuidV4Generator`, `IdTokenClaimsReader`, `OAuthProviderHttpClient`, and `OAuthProviderRedisCache` with `.toSelf().inSingletonScope()`. It binds the persistence port to the Prisma adapter, the hasher port to the Node adapter, and the ID token port to the Jose adapter. It does not bind `UserService` or `OAuthIssuerService`.
+
+The package `index.ts` exports the domain types, the commands, the queries, the error types, `EnvironmentInvalidError`, `Environment`, `EnvironmentService`, the input port, `EnvContainerModule`, `AuthPrismaContainerModule`, `AuthRedisContainerModule`, and `UserContainerModule`. Handlers, adapters, the adapter collaborators, and `IdTokenClaimsReader` stay unexported.
+
+The contract package `@pimiento/backend-auth-user-grpc` is `packages/backend/apps/auth/user-grpc`, scaffolded from `@pimiento/backend-price-currency-grpc`. `proto/auth/user/v1/user.proto` uses `package auth.user.v1` and `service UserService` with `CreateWithPassword`, `CreateWithOAuthIdentity`, `SetPassword`, `LinkOAuthIdentity`, `AuthenticateWithPassword`, `AuthenticateWithOAuth`, and `Find`. The user message carries `id`, `email`, `roles`, `password_set`, and identities of `issuer` and `subject`. `Find` takes an optional id and an optional email. A comment on `service UserService` states that the service is internal and that callers authorize each RPC. Generate the contract in that package. Do not generate it in the service.
+
+The driving service `@pimiento/backend-auth-grcp` is `packages/backend/services/auth-grcp`, scaffolded from `@pimiento/backend-fulfillment-grcp`. It depends on the application and on the contract. `UserGrpcService` is `@Service` and one `@RPC` per method, and it injects `UserManagementInputPort`. It does not use a bus. Application errors propagate, as they do in the price service. `buildAuthGrpcContainer` loads the config module from `.env` and the five process variables, then env, Prisma, Redis, the user module, and the buses from one `CqrsProvider`. `startAuthGrpcServer` reads the environment before it binds, so a bad issuer configuration stops startup. `turbo.json` lists the five `PIMIENTO_AUTH_*` variables on `start` and on `start:dev`, as fulfillment does. `start:dev` depends on `@pimiento/backend-tools#start:dev`. `.env.example` matches the application's.
+
+`knip.ts` gains a `packages/backend/apps/auth/user-grpc` entry that ignores `ts-proto`, as the currency contract entry does.
+
+### Dev tools
+
+`packages/backend/tools/compose.yaml` gains an `auth-cache` service: a pinned `redis` alpine image, container name `pimiento-auth-cache`, port `127.0.0.1:6379:6379`, and a `redis-cli ping` healthcheck with the timing the Postgres service uses. It has no volume, because a cache can start empty. `start:dev` already runs `docker compose up --wait`, so the service starts with the database.
+
+## Risks / Trade-offs
+
+- [Write access to Redis can forge sign-ins] → A process that writes a key set or a `jwks_uri` into Redis makes the service accept tokens it signs. Redis stays on the private network, and production URLs carry credentials. Treat Redis access like the issuer configuration.
+- [Auto-linking trusts the provider's verified email] → Sign-in links a new subject to the user with that email when `email_verified` is true. Configure only issuers that are authoritative for the emails they mark verified. Microsoft Entra omits `email_verified`, so its tokens never auto-link.
+- [The input port reads claims without a signature check] → Only after the command handler verified the same string, and the reader is not exported.
+- [A provider outage blocks first reads] → Cached documents and keys keep sign-in working for up to their expiry. Past that, each sign-in through that provider waits up to 5 seconds and fails. Failures are not cached, so recovery is picked up on the next request.
+- [A Redis outage adds latency] → Each sign-in reads the provider directly, two requests, until Redis returns.
+- [Key rotation inside the 30 second window] → A token signed with a key published less than 30 seconds after the last key fetch fails once. The caller can retry.
+- [Google documents `email_verified` as the string `"true"` in one sample] → The spec requires the JSON boolean. A string does not create or link. Widen the check only if a real token needs it.
+- [Google sometimes puts `accounts.google.com` in `iss` without the scheme] → The check is exact against the configured issuer and the metadata `issuer`, which Google publishes as `https://accounts.google.com`. The scheme-less value fails.
+- [scrypt on sign-in is slow by design] → Parameters stay at the Node defaults (`N = 16384`). A missing credential still runs one verify so the failure matches a wrong password. The caller limits attempts.
+- [NFKC changes a few passwords] → A ligature such as `ﬁ` becomes `fi`. Normalization runs on set and on sign-in, so the user signs in with what they typed.
+- [No local auth database container] → `.env.example` points at `pimiento_auth` on the shared dev Postgres. An operator provisions production.
+
+## Migration Plan
+
+This is a new package set. Provision Redis and the auth database, deploy the migration that creates `User`, `PasswordCredential`, and `OAuthIdentity`, then start the auth gRPC service with the five environment variables set. Rollback is stopping the service and dropping those tables. No existing table changes. The Redis keys expire on their own.
+
+## Open Questions
+
+None.
