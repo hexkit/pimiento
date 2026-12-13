@@ -28,6 +28,12 @@ export default {
       ],
       project: [],
     },
+    "packages/backend/apps/auth/user-grpc": {
+      ignoreDependencies: [
+        // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.
+        "ts-proto",
+      ],
+    },
     "packages/backend/apps/fulfillment/service-zone-grpc": {
       ignoreDependencies: [
         // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.

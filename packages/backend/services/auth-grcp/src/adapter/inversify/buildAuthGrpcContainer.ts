@@ -1,0 +1,82 @@
+import 'reflect-metadata';
+
+import { env } from 'node:process';
+
+import { ConfigContainerModule, type ConfigObject } from '@inversifyjs/config';
+import { envFile } from '@inversifyjs/config-dotenv';
+import {
+  type CommandBus,
+  CqrsProvider,
+  type EventBus,
+  type QueryBus,
+} from '@inversifyjs/framework-cqrs';
+import {
+  EnvContainerModule,
+  AuthPrismaContainerModule,
+  AuthRedisContainerModule,
+  UserContainerModule,
+} from '@pimiento/backend-auth-application';
+import {
+  commandBusIdentifier,
+  eventBusIdentifier,
+  queryBusIdentifier,
+} from '@pimiento/backend-common';
+import { Container } from 'inversify';
+
+import { UserGrpcContainerModule } from '../../users/adapter/inversify/modules/UserGrpcContainerModule.js';
+
+const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_AUTH_DATABASE_URL',
+  'PIMIENTO_AUTH_GRPC_HOST',
+  'PIMIENTO_AUTH_GRPC_PORT',
+  'PIMIENTO_AUTH_OAUTH_ISSUERS',
+  'PIMIENTO_AUTH_REDIS_URL',
+];
+
+export async function buildAuthGrpcContainer(): Promise<Container> {
+  const container: Container = new Container();
+
+  await container.loadAsync(
+    ConfigContainerModule.fromOptions({
+      source: {
+        load: async (): Promise<ConfigObject> => {
+          const config: ConfigObject = await envFile({
+            path: ['.env'],
+          }).load();
+
+          for (const name of PROCESS_ENVIRONMENT_NAMES) {
+            const value: string | undefined = env[name];
+
+            if (value !== undefined) {
+              config[name] = value;
+            }
+          }
+
+          return config;
+        },
+      },
+    }),
+    new EnvContainerModule(),
+    new AuthPrismaContainerModule(),
+    new AuthRedisContainerModule(),
+    new UserContainerModule(),
+  );
+
+  const provider: CqrsProvider = new CqrsProvider([], {
+    logger: false,
+  });
+
+  await provider.provide(container);
+
+  const commandBus: CommandBus = provider.getCommandBus();
+  const eventBus: EventBus = provider.getEventBus();
+  const queryBus: QueryBus = provider.getQueryBus();
+
+  container.bind(commandBusIdentifier).toConstantValue(commandBus);
+  container.bind(eventBusIdentifier).toConstantValue(eventBus);
+  container.bind(queryBusIdentifier).toConstantValue(queryBus);
+
+  await container.loadAsync(new UserGrpcContainerModule());
+
+  return container;
+}
