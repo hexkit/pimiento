@@ -70,7 +70,6 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     user: UserWithOAuthIdentityToPersist,
   ): Promise<void> {
     try {
-      // A nested create writes the user and its identity in one transaction.
       await this.prismaClient.user.create({
         data: {
           email: user.email,
@@ -94,7 +93,6 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     user: UserWithPasswordToPersist,
   ): Promise<void> {
     try {
-      // A nested create writes the user and its credential in one transaction.
       await this.prismaClient.user.create({
         data: {
           email: user.email,

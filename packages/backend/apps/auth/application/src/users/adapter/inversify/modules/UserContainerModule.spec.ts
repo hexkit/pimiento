@@ -12,10 +12,11 @@ import {
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import { Container } from 'inversify';
+import { type RedisClientType } from 'redis';
 
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
-import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/AuthRedisClient.js';
+import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommandHandler } from '../../../application/handlers/AuthenticateWithOAuthCommandHandler.js';
 import { AuthenticateWithPasswordQueryHandler } from '../../../application/handlers/AuthenticateWithPasswordQueryHandler.js';
@@ -56,12 +57,9 @@ const prismaClientServiceIdentifier: symbol = Symbol.for(
 
 function bindInfrastructure(container: Container, prismaClient: object): void {
   container.bind(prismaClientServiceIdentifier).toConstantValue(prismaClient);
-  container.bind(authRedisClientIdentifier).toConstantValue({
-    close: vitest.fn(),
-    get: vitest.fn(),
-    isOpen: false,
-    set: vitest.fn(),
-  });
+  container
+    .bind(authRedisClientIdentifier)
+    .toConstantValue({} as RedisClientType);
   container.bind(EnvironmentService).toConstantValue({
     get: () => EnvironmentFixtures.any,
   } as unknown as EnvironmentService);

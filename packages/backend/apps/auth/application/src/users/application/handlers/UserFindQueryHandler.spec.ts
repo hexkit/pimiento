@@ -248,6 +248,79 @@ describe(UserFindQueryHandler, () => {
       });
     });
 
+    describe('having a malformed id', () => {
+      let queryFixture: UserFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new UserFindQuery({
+          id: UserFixtures.withIdMalformed,
+        });
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await userFindQueryHandler.handle(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userPersistenceOutputPort.findById()', () => {
+          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.findByEmail()', () => {
+          expect(
+            userPersistenceOutputPortMock.findByEmail,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
+      });
+    });
+
+    describe('having a malformed id and an email', () => {
+      let queryFixture: UserFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new UserFindQuery({
+          email: UserFixtures.any.email,
+          id: UserFixtures.withIdMalformed,
+        });
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await userFindQueryHandler.handle(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userPersistenceOutputPort.findById()', () => {
+          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.findByEmail()', () => {
+          expect(
+            userPersistenceOutputPortMock.findByEmail,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
+      });
+    });
+
     describe('having no criteria', () => {
       describe('when called', () => {
         let result: unknown;

@@ -45,7 +45,6 @@ export class UserManagementInputPort {
       ),
     );
 
-    // The command handler has just verified this exact token.
     const { issuer, subject }: OAuthIssuerSubject =
       this.idTokenClaimsReader.readIssuerAndSubject(idToken);
 

@@ -20,6 +20,6 @@ export class CreateUserWithOAuthIdentityCommand {
     this.id = id;
     this.identityId = identityId;
     this.idToken = idToken;
-    this.roles = roles;
+    this.roles = [...roles];
   }
 }

@@ -64,7 +64,6 @@ export class AuthenticateWithOAuthCommandHandler {
   }
 
   async #findUserByVerifiedEmail(claims: OAuthIdTokenClaims): Promise<User> {
-    // Only the boolean true counts, even from an adapter that breaks the port type.
     if (
       typeof claims.emailVerified !== 'boolean' ||
       !claims.emailVerified ||
@@ -118,10 +117,9 @@ export class AuthenticateWithOAuthCommandHandler {
         throw error;
       }
 
-      // A concurrent insert of the same pair breaks both unique indexes, so
-      // the error class alone cannot tell a duplicate sign-in from another
-      // subject at that issuer.
-      if (!(await this.#isLinked(claims))) {
+      const wasLinkedByConcurrentSignIn: boolean = await this.#isLinked(claims);
+
+      if (!wasLinkedByConcurrentSignIn) {
         throw new AuthenticationFailedError(error);
       }
     }

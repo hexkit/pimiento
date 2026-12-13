@@ -123,6 +123,72 @@ describe(IdTokenClaimsReader, () => {
       });
     });
 
+    describe('having a token whose payload is JSON null', () => {
+      let idTokenFixture: string;
+
+      beforeAll(() => {
+        idTokenFixture = UserFixtures.idTokenWithPayload(null);
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = captureError(() =>
+            idTokenClaimsReader.readIssuerAndSubject(idTokenFixture),
+          );
+        });
+
+        it('should throw an AuthenticationFailedError', () => {
+          expect(result).toStrictEqual(new AuthenticationFailedError());
+        });
+      });
+    });
+
+    describe('having a token whose payload is a JSON string', () => {
+      let idTokenFixture: string;
+
+      beforeAll(() => {
+        idTokenFixture = UserFixtures.idTokenWithPayload('text');
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = captureError(() =>
+            idTokenClaimsReader.readIssuerAndSubject(idTokenFixture),
+          );
+        });
+
+        it('should throw an AuthenticationFailedError', () => {
+          expect(result).toStrictEqual(new AuthenticationFailedError());
+        });
+      });
+    });
+
+    describe('having a token whose payload is a JSON number', () => {
+      let idTokenFixture: string;
+
+      beforeAll(() => {
+        idTokenFixture = UserFixtures.idTokenWithPayload(42);
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = captureError(() =>
+            idTokenClaimsReader.readIssuerAndSubject(idTokenFixture),
+          );
+        });
+
+        it('should throw an AuthenticationFailedError', () => {
+          expect(result).toStrictEqual(new AuthenticationFailedError());
+        });
+      });
+    });
+
     describe('having a token with no iss', () => {
       let idTokenFixture: string;
 

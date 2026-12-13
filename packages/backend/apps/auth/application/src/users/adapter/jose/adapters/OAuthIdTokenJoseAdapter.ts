@@ -35,11 +35,13 @@ const ALGORITHMS: string[] = [
 ];
 const CLOCK_TOLERANCE_SECONDS: number = 60;
 const KEY_SET_REFETCH_INTERVAL_MS: number = 30_000;
-// OpenID Connect Core section 2.
-const REQUIRED_CLAIMS: string[] = ['exp', 'iat'];
+const ID_TOKEN_REQUIRED_CLAIMS: string[] = ['exp', 'iat'];
 
 @injectable()
 export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
+  readonly #keySetRefreshes: Map<string, Promise<OAuthProviderKeySet>> =
+    new Map();
+  readonly #keySetRefreshStartedAt: Map<string, number> = new Map();
   readonly #oauthIssuerService: OAuthIssuerService = new OAuthIssuerService();
 
   constructor(
@@ -66,7 +68,6 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
   #assertAuthorizedParty(payload: JWTPayload, clientId: string): void {
     const { azp }: { azp?: unknown } = payload as { azp?: unknown };
 
-    // OpenID Connect Core section 3.1.3.7.
     if (
       Array.isArray(payload.aud) &&
       payload.aud.length > 1 &&
@@ -107,7 +108,7 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     const cachedKeySet: OAuthProviderKeySet | undefined =
       await this.oauthProviderRedisCache.getKeySet(jwksUri);
 
-    return cachedKeySet ?? this.#refreshKeySet(jwksUri);
+    return cachedKeySet ?? this.#joinOrStartKeySetRefresh(jwksUri);
   }
 
   async #getMetadata(issuer: string): Promise<OAuthProviderMetadata> {
@@ -126,13 +127,49 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     return metadata;
   }
 
-  async #refreshKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
+  async #fetchAndStoreKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
     const keySet: OAuthProviderKeySet =
       await this.oauthProviderHttpClient.fetchKeySet(jwksUri);
 
     await this.oauthProviderRedisCache.setKeySet(jwksUri, keySet);
 
     return keySet;
+  }
+
+  #mayRefreshKeySet(jwksUri: string, keySet: OAuthProviderKeySet): boolean {
+    if (this.#keySetRefreshes.has(jwksUri)) {
+      return true;
+    }
+
+    const lastRefreshAt: number = Math.max(
+      keySet.fetchedAt,
+      this.#keySetRefreshStartedAt.get(jwksUri) ?? 0,
+    );
+
+    return Date.now() - lastRefreshAt >= KEY_SET_REFETCH_INTERVAL_MS;
+  }
+
+  async #joinOrStartKeySetRefresh(
+    jwksUri: string,
+  ): Promise<OAuthProviderKeySet> {
+    const inFlightRefresh: Promise<OAuthProviderKeySet> | undefined =
+      this.#keySetRefreshes.get(jwksUri);
+
+    if (inFlightRefresh !== undefined) {
+      return inFlightRefresh;
+    }
+
+    this.#keySetRefreshStartedAt.set(jwksUri, Date.now());
+
+    const refresh: Promise<OAuthProviderKeySet> = this.#fetchAndStoreKeySet(
+      jwksUri,
+    ).finally((): void => {
+      this.#keySetRefreshes.delete(jwksUri);
+    });
+
+    this.#keySetRefreshes.set(jwksUri, refresh);
+
+    return refresh;
   }
 
   async #verify(idToken: string): Promise<OAuthIdTokenClaims> {
@@ -148,16 +185,14 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     try {
       payload = await this.#verifySignature(idToken, keySet, configuration);
     } catch (error: unknown) {
-      // A rotated key: fetch again, but at most once per interval, so tokens
-      // with made-up key ids cannot make the service hammer the provider.
       if (
         !(error instanceof errors.JWKSNoMatchingKey) ||
-        Date.now() - keySet.fetchedAt < KEY_SET_REFETCH_INTERVAL_MS
+        !this.#mayRefreshKeySet(metadata.jwksUri, keySet)
       ) {
         throw error;
       }
 
-      keySet = await this.#refreshKeySet(metadata.jwksUri);
+      keySet = await this.#joinOrStartKeySetRefresh(metadata.jwksUri);
       payload = await this.#verifySignature(idToken, keySet, configuration);
     }
 
@@ -195,7 +230,7 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
         audience: configuration.clientId,
         clockTolerance: CLOCK_TOLERANCE_SECONDS,
         issuer: configuration.issuer,
-        requiredClaims: REQUIRED_CLAIMS,
+        requiredClaims: ID_TOKEN_REQUIRED_CLAIMS,
       },
     );
 

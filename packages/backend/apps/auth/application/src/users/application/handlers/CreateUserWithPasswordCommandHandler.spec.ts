@@ -130,6 +130,46 @@ describe(CreateUserWithPasswordCommandHandler, () => {
       });
     });
 
+    describe('having a password of 8 code points with an unpaired surrogate', () => {
+      describe('when called', () => {
+        let commandFixture: CreateUserWithPasswordCommand;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          commandFixture = new CreateUserWithPasswordCommand(
+            UserFixtures.any.id,
+            UserFixtures.any.email,
+            UserFixtures.withPasswordLoneSurrogate,
+            UserFixtures.withRolesMember,
+          );
+
+          try {
+            await createUserWithPasswordCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw UserInvalidError', () => {
+          expect(thrown).toBeInstanceOf(UserInvalidError);
+        });
+
+        it('should not call passwordHasherOutputPort.hash()', () => {
+          expect(passwordHasherOutputPortMock.hash).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.createWithPassword()', () => {
+          expect(
+            userPersistenceOutputPortMock.createWithPassword,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
     describe('having an empty role list', () => {
       describe('when called', () => {
         let commandFixture: CreateUserWithPasswordCommand;

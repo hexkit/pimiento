@@ -110,6 +110,66 @@ describe(OAuthIssuerService, () => {
       });
     });
 
+    describe('having an issuer with a password-only userinfo', () => {
+      let issuerFixture: string;
+
+      beforeAll(() => {
+        issuerFixture = 'https://:secret@accounts.google.com';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = oauthIssuerService.isValidIssuer(issuerFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having an issuer with an empty query delimiter', () => {
+      let issuerFixture: string;
+
+      beforeAll(() => {
+        issuerFixture = 'https://accounts.google.com?';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = oauthIssuerService.isValidIssuer(issuerFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having an issuer with an empty fragment delimiter', () => {
+      let issuerFixture: string;
+
+      beforeAll(() => {
+        issuerFixture = 'https://accounts.google.com#';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = oauthIssuerService.isValidIssuer(issuerFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
     describe('having an issuer that is not a URL', () => {
       let issuerFixture: string;
 

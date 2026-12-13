@@ -41,6 +41,10 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
       return this.userPersistenceOutputPort.findByEmail(email);
     }
 
+    if (!this.#userService.isValidId(query.id)) {
+      return null;
+    }
+
     const user: User | null = await this.userPersistenceOutputPort.findById(
       query.id,
     );

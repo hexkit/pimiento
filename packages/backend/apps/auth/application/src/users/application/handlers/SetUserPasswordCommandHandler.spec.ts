@@ -83,6 +83,44 @@ describe(SetUserPasswordCommandHandler, () => {
       });
     });
 
+    describe('having a password of 8 code points with an unpaired surrogate', () => {
+      describe('when called', () => {
+        let commandFixture: SetUserPasswordCommand;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          commandFixture = new SetUserPasswordCommand(
+            UserFixtures.any.id,
+            UserFixtures.withPasswordLoneSurrogate,
+          );
+
+          try {
+            await setUserPasswordCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw UserInvalidError', () => {
+          expect(thrown).toBeInstanceOf(UserInvalidError);
+        });
+
+        it('should not call passwordHasherOutputPort.hash()', () => {
+          expect(passwordHasherOutputPortMock.hash).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.setPassword()', () => {
+          expect(
+            userPersistenceOutputPortMock.setPassword,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
     describe('having a valid password', () => {
       let commandFixture: SetUserPasswordCommand;
 

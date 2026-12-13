@@ -20,9 +20,7 @@ const SALT_LENGTH: number = 16;
 const SEPARATOR: string = '$';
 const HASH_SEGMENTS: number = 6;
 
-// A hash of a random password no caller knows, with the same parameters, so a
-// missing credential still pays for one scrypt.
-const DUMMY_HASH: string =
+const HASH_OF_UNKNOWN_PASSWORD: string =
   'scrypt$16384$8$1$i1oszQAIMl2ubQHUBnR8Cw$rvSTzZukArGR8OwSVtjHcWKfjZu94ObduHBJRPwVub8Bj41l8cS46dRho76V8TtwSu3McMd92LLp5nDzX_K3Fw';
 
 const SCRYPT_OPTIONS: ScryptOptions = {
@@ -39,7 +37,7 @@ interface ParsedHash {
 @injectable()
 export class PasswordHasherNodeAdapter implements PasswordHasherOutputPort {
   public dummyHash(): string {
-    return DUMMY_HASH;
+    return HASH_OF_UNKNOWN_PASSWORD;
   }
 
   public async hash(password: string): Promise<string> {

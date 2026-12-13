@@ -378,6 +378,190 @@ describe(UserService, () => {
         });
       });
     });
+
+    describe('having a password of 8 code points with an unpaired surrogate', () => {
+      let passwordFixture: string;
+
+      beforeAll(() => {
+        passwordFixture = 'abcdefg\uD800';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidPassword(passwordFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+  });
+
+  describe('.isWellFormedPassword', () => {
+    describe('having a password of surrogate pairs', () => {
+      let passwordFixture: string;
+
+      beforeAll(() => {
+        passwordFixture = '😀'.repeat(4);
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isWellFormedPassword(passwordFixture);
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+    });
+
+    describe('having a password ending in an unpaired high surrogate', () => {
+      let passwordFixture: string;
+
+      beforeAll(() => {
+        passwordFixture = 'abcdefg\uD800';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isWellFormedPassword(passwordFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having a password starting with an unpaired low surrogate', () => {
+      let passwordFixture: string;
+
+      beforeAll(() => {
+        passwordFixture = '\uDC00abcdefgh';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isWellFormedPassword(passwordFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+  });
+
+  describe('.isValidId', () => {
+    describe('having a v4 UUID', () => {
+      let idFixture: string;
+
+      beforeAll(() => {
+        idFixture = '20000000-0000-4000-8000-000000000001';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidId(idFixture);
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+    });
+
+    describe('having an uppercase UUID', () => {
+      let idFixture: string;
+
+      beforeAll(() => {
+        idFixture = '6A920DEA-CCE7-4360-AB93-1DFE2B7477A2';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidId(idFixture);
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+    });
+
+    describe('having an empty id', () => {
+      let idFixture: string;
+
+      beforeAll(() => {
+        idFixture = '';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidId(idFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having an id that is not a UUID', () => {
+      let idFixture: string;
+
+      beforeAll(() => {
+        idFixture = 'not-a-uuid';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidId(idFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having a UUID without hyphens', () => {
+      let idFixture: string;
+
+      beforeAll(() => {
+        idFixture = '6a920deacce74360ab931dfe2b7477a2';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidId(idFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
   });
 
   describe('.isValidRoles', () => {
@@ -466,6 +650,27 @@ describe(UserService, () => {
 
       beforeAll(() => {
         rolesFixture = [UserRole.member, UserRole.member];
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.isValidRoles(rolesFixture);
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having a sparse array with a hole and "member"', () => {
+      let rolesFixture: string[];
+
+      beforeAll(() => {
+        rolesFixture = new Array<string>(2);
+        rolesFixture[1] = UserRole.member;
       });
 
       describe('when called', () => {

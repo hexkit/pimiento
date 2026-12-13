@@ -121,9 +121,55 @@ describe(UserManagementInputPort, () => {
           );
         });
 
-        it('should send the query after the command', () => {
-          expect(commandBusMock.send.mock.invocationCallOrder[0]).toBeLessThan(
-            queryBusMock.send.mock.invocationCallOrder[0] as number,
+        it('should return the user', () => {
+          expect(result).toBe(userFixture);
+        });
+      });
+
+      describe('when called, and the command is pending', () => {
+        let queryCallCountBeforeCommandResolved: number;
+        let userFixture: User;
+        let result: unknown;
+
+        beforeAll(async () => {
+          userFixture = UserFixtures.any;
+
+          let resolveCommand: () => void = (): void => undefined;
+
+          uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
+          commandBusMock.send.mockReturnValueOnce(
+            new Promise<void>((resolve: () => void): void => {
+              resolveCommand = resolve;
+            }),
+          );
+          queryBusMock.send.mockResolvedValueOnce(userFixture);
+
+          const resultPromise: Promise<User> =
+            userManagementInputPort.createWithPassword(userToCreateFixture);
+
+          await flushPromises();
+
+          queryCallCountBeforeCommandResolved =
+            queryBusMock.send.mock.calls.length;
+
+          resolveCommand();
+
+          result = await resultPromise;
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not send a query before the command resolves', () => {
+          expect(queryCallCountBeforeCommandResolved).toBe(0);
+        });
+
+        it('should send a UserFindQuery for the generated id after the command resolves', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new UserFindQuery({
+              id: userFixture.id,
+            }),
           );
         });
 

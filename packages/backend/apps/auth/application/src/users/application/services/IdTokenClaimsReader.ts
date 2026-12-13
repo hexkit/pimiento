@@ -8,11 +8,6 @@ import { type OAuthIssuerSubject } from '../models/OAuthIssuerSubject.js';
 const JWT_SEGMENTS: number = 3;
 const PAYLOAD_SEGMENT_INDEX: number = 1;
 
-/**
- * Reads `iss` and `sub` from an ID token without checking its signature.
- *
- * Use it only on a token a command handler has just verified.
- */
 @injectable()
 export class IdTokenClaimsReader {
   public readIssuerAndSubject(idToken: string): OAuthIssuerSubject {

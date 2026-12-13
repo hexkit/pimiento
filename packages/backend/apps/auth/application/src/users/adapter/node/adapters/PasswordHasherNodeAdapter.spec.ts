@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { PasswordHasherNodeAdapter } from './PasswordHasherNodeAdapter.js';
@@ -6,6 +6,36 @@ import { PasswordHasherNodeAdapter } from './PasswordHasherNodeAdapter.js';
 const HASH_PATTERN: RegExp =
   /^scrypt\$16384\$8\$1\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{86}$/;
 const OTHER_PASSWORD: string = 'wrong horse battery staple';
+
+const scryptState: { error: Error | undefined } = vitest.hoisted(() => ({
+  error: undefined as Error | undefined,
+}));
+
+vitest.mock(import('node:crypto'), async (importOriginal) => {
+  const actual: Awaited<ReturnType<typeof importOriginal>> =
+    await importOriginal();
+
+  function scrypt(...args: Parameters<(typeof actual)['scrypt']>): void {
+    const error: Error | undefined = scryptState.error;
+
+    if (error === undefined) {
+      actual.scrypt(...args);
+
+      return;
+    }
+
+    const callback: (error: Error | null, derivedKey: Buffer) => void = args[
+      args.length - 1
+    ] as (error: Error | null, derivedKey: Buffer) => void;
+
+    callback(error, Buffer.alloc(0));
+  }
+
+  return {
+    ...actual,
+    scrypt: scrypt as (typeof actual)['scrypt'],
+  };
+});
 
 describe(PasswordHasherNodeAdapter, () => {
   let passwordHasherNodeAdapter: PasswordHasherNodeAdapter;
@@ -63,6 +93,32 @@ describe(PasswordHasherNodeAdapter, () => {
 
         it('should return different hashes', () => {
           expect(secondResult).not.toBe(firstResult);
+        });
+      });
+
+      describe('when called, and scrypt fails', () => {
+        let errorFixture: Error;
+
+        let result: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('scrypt failed');
+
+          scryptState.error = errorFixture;
+
+          try {
+            await passwordHasherNodeAdapter.hash(passwordFixture);
+          } catch (error: unknown) {
+            result = error;
+          }
+        });
+
+        afterAll(() => {
+          scryptState.error = undefined;
+        });
+
+        it('should throw the scrypt error', () => {
+          expect(result).toBe(errorFixture);
         });
       });
     });
@@ -176,8 +232,10 @@ describe(PasswordHasherNodeAdapter, () => {
       let shortKeyHashFixture: string;
 
       beforeAll(() => {
-        // A 16-byte salt and a 4-byte key.
-        shortKeyHashFixture = 'scrypt$16384$8$1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaA';
+        const salt: string = Buffer.alloc(16).toString('base64url');
+        const shortKey: string = Buffer.alloc(4).toString('base64url');
+
+        shortKeyHashFixture = `scrypt$16384$8$1$${salt}$${shortKey}`;
       });
 
       describe('when called', () => {
@@ -215,6 +273,43 @@ describe(PasswordHasherNodeAdapter, () => {
 
         it('should return false', () => {
           expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having the dummy hash', () => {
+      let dummyHashFixture: string;
+
+      beforeAll(() => {
+        dummyHashFixture = passwordHasherNodeAdapter.dummyHash();
+      });
+
+      describe('when called, and scrypt fails', () => {
+        let errorFixture: Error;
+
+        let result: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('scrypt failed');
+
+          scryptState.error = errorFixture;
+
+          try {
+            await passwordHasherNodeAdapter.verify(
+              UserFixtures.anyPassword,
+              dummyHashFixture,
+            );
+          } catch (error: unknown) {
+            result = error;
+          }
+        });
+
+        afterAll(() => {
+          scryptState.error = undefined;
+        });
+
+        it('should throw the scrypt error', () => {
+          expect(result).toBe(errorFixture);
         });
       });
     });

@@ -18,6 +18,7 @@ const EXPECTED_REQUEST_INIT: RequestInit = {
   headers: {
     accept: 'application/json',
   },
+  redirect: 'manual',
   signal: expect.any(AbortSignal),
 };
 
@@ -26,6 +27,16 @@ function buildJsonResponse(body: unknown, status: number = 200): Response {
     headers: {
       'content-type': 'application/json',
     },
+    status,
+  });
+}
+
+function buildRedirectResponse(
+  location?: string,
+  status: number = 302,
+): Response {
+  return new Response(null, {
+    headers: location === undefined ? {} : { location },
     status,
   });
 }
@@ -521,8 +532,7 @@ describe(OAuthProviderHttpClient, () => {
       let issuerFixture: string;
 
       beforeAll(() => {
-        // U+00E9. The document names its NFD form, `e` plus U+0301.
-        issuerFixture = 'https://example.com/café';
+        issuerFixture = 'https://example.com/caf\u00e9';
       });
 
       describe('when called, and the OpenID configuration answers 200 with the decomposed issuer', () => {
@@ -531,7 +541,7 @@ describe(OAuthProviderHttpClient, () => {
         beforeAll(async () => {
           fetchMock.mockResolvedValueOnce(
             buildJsonResponse({
-              issuer: 'https://example.com/café',
+              issuer: 'https://example.com/cafe\u0301',
               jwks_uri: 'https://example.com/jwks',
             }),
           );
@@ -721,6 +731,142 @@ describe(OAuthProviderHttpClient, () => {
         it('should throw an OAuthProviderError', () => {
           expect(result).toBeInstanceOf(OAuthProviderError);
           expect(result).toHaveProperty('cause', timeoutErrorFixture);
+        });
+      });
+
+      describe('when called, and the key set redirects to a relative https location', () => {
+        let keysFixture: Record<string, unknown>[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          keysFixture = [
+            {
+              kid: 'key-1',
+              kty: 'RSA',
+            },
+          ];
+
+          fetchMock
+            .mockResolvedValueOnce(buildRedirectResponse('/oauth2/v3/certs-2'))
+            .mockResolvedValueOnce(
+              buildJsonResponse({
+                keys: keysFixture,
+              }),
+            );
+
+          result = await oauthProviderHttpClient.fetchKeySet(jwksUriFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fetch() twice', () => {
+          expect(fetchMock).toHaveBeenCalledTimes(2);
+        });
+
+        it('should call fetch() with the redirect location', () => {
+          expect(fetchMock).toHaveBeenNthCalledWith(
+            2,
+            'https://www.googleapis.com/oauth2/v3/certs-2',
+            EXPECTED_REQUEST_INIT,
+          );
+        });
+
+        it('should return the keys of the redirect target', () => {
+          expect(result).toStrictEqual({
+            fetchedAt: expect.any(Number),
+            keys: keysFixture,
+          });
+        });
+      });
+
+      describe('when called, and the key set redirects to http', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          fetchMock.mockResolvedValueOnce(
+            buildRedirectResponse(
+              'http://www.googleapis.com/oauth2/v3/certs',
+              301,
+            ),
+          );
+
+          result = await catchError(async () =>
+            oauthProviderHttpClient.fetchKeySet(jwksUriFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fetch() once', () => {
+          expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toStrictEqual(
+            new OAuthProviderError(
+              `${jwksUriFixture} redirects away from https`,
+            ),
+          );
+        });
+      });
+
+      describe('when called, and the key set redirects without a location', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          fetchMock.mockResolvedValueOnce(buildRedirectResponse());
+
+          result = await catchError(async () =>
+            oauthProviderHttpClient.fetchKeySet(jwksUriFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toStrictEqual(
+            new OAuthProviderError(
+              `${jwksUriFixture} redirects without a location`,
+            ),
+          );
+        });
+      });
+
+      describe('when called, and the key set redirects more than 5 times', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          fetchMock.mockImplementation(async (): Promise<Response> =>
+            buildRedirectResponse(jwksUriFixture),
+          );
+
+          result = await catchError(async () =>
+            oauthProviderHttpClient.fetchKeySet(jwksUriFixture),
+          );
+
+          fetchMock.mockRejectedValue(new Error('Unexpected fetch() call'));
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fetch() 6 times', () => {
+          expect(fetchMock).toHaveBeenCalledTimes(6);
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toStrictEqual(
+            new OAuthProviderError(
+              `${jwksUriFixture} redirects more than 5 times`,
+            ),
+          );
         });
       });
     });

@@ -1,11 +1,10 @@
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
-import { createClient } from 'redis';
+import { createClient, type RedisClientType } from 'redis';
 
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
-import {
-  type AuthRedisClient,
-  authRedisClientIdentifier,
-} from '../models/AuthRedisClient.js';
+import { authRedisClientIdentifier } from '../models/authRedisClientIdentifier.js';
+
+const COMMANDS_QUEUE_MAX_LENGTH: number = 1000;
 
 export class AuthRedisContainerModule extends ContainerModule {
   constructor() {
@@ -13,32 +12,30 @@ export class AuthRedisContainerModule extends ContainerModule {
       options
         .bind(authRedisClientIdentifier)
         .toResolvedValue(
-          (environmentService: EnvironmentService): AuthRedisClient =>
-            this.#buildClient(environmentService.get().redisUrl),
+          (environmentService: EnvironmentService): RedisClientType =>
+            this.#connectInBackground(environmentService.get().redisUrl),
           [EnvironmentService],
         )
         .inSingletonScope()
-        .onDeactivation(async (client: AuthRedisClient): Promise<void> => {
-          if (client.isOpen) {
-            await client.close();
-          }
+        .onDeactivation((client: RedisClientType): void => {
+          client.destroy();
         });
     });
   }
 
-  #buildClient(url: string): AuthRedisClient {
-    const client: ReturnType<typeof createClient> = createClient({
-      // Fail a command at once while disconnected: the cache falls back to the provider.
+  #connectInBackground(url: string): RedisClientType {
+    const client: RedisClientType = createClient({
+      commandsQueueMaxLength: COMMANDS_QUEUE_MAX_LENGTH,
       disableOfflineQueue: true,
       url,
     });
 
-    // Without a listener, a lost connection would crash the process.
-    client.on('error', (): void => undefined);
+    client.on('error', ignoreError);
 
-    // Do not wait: the service starts while Redis is down.
-    void client.connect().catch((): void => undefined);
+    void client.connect().catch(ignoreError);
 
     return client;
   }
 }
+
+function ignoreError(): void {}

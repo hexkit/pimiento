@@ -109,6 +109,10 @@ export class UserFixtures {
     return fixture;
   }
 
+  public static get withIdMalformed(): string {
+    return 'not-a-uuid';
+  }
+
   public static get withOAuthIdentity(): User {
     const fixture: User = {
       ...UserFixtures.any,
@@ -133,16 +137,19 @@ export class UserFixtures {
   }
 
   public static get withPasswordDecomposed(): string {
-    // `e` plus U+0301, which NFKC composes into U+00E9.
-    return 'café-password';
+    return 'cafe\u0301-password';
   }
 
   public static get withPasswordComposed(): string {
-    return 'café-password';
+    return 'caf\u00e9-password';
   }
 
   public static get withPasswordOf7CodePoints(): string {
     return 'abcdefg';
+  }
+
+  public static get withPasswordLoneSurrogate(): string {
+    return 'abcdefg\uD800';
   }
 
   public static get withPasswordSetFalse(): User {

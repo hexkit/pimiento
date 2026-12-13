@@ -289,6 +289,196 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
       });
     });
 
+    describe('having a password with an unpaired surrogate', () => {
+      describe('when called', () => {
+        let result: unknown;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            result = await authenticateWithPasswordQueryHandler.handle(
+              new AuthenticateWithPasswordQuery(
+                UserFixtures.any.email,
+                UserFixtures.withPasswordLoneSurrogate,
+              ),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userPersistenceOutputPort.findPasswordCredentialByEmail()', () => {
+          expect(
+            userPersistenceOutputPortMock.findPasswordCredentialByEmail,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call passwordHasherOutputPort.dummyHash()', () => {
+          expect(passwordHasherOutputPortMock.dummyHash).not.toHaveBeenCalled();
+        });
+
+        it('should not call passwordHasherOutputPort.verify()', () => {
+          expect(passwordHasherOutputPortMock.verify).not.toHaveBeenCalled();
+        });
+
+        it('should not return a user', () => {
+          expect(result).toBeUndefined();
+        });
+
+        it('should throw AuthenticationFailedError', () => {
+          expect(thrown).toBeInstanceOf(AuthenticationFailedError);
+        });
+      });
+    });
+
+    describe('having an email and a password', () => {
+      describe('when called, and userPersistenceOutputPort.findPasswordCredentialByEmail() rejects', () => {
+        let errorFixture: Error;
+        let result: unknown;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('database unavailable');
+
+          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            result = await authenticateWithPasswordQueryHandler.handle(
+              new AuthenticateWithPasswordQuery(
+                UserFixtures.any.email,
+                UserFixtures.anyPassword,
+              ),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call passwordHasherOutputPort.verify()', () => {
+          expect(passwordHasherOutputPortMock.verify).not.toHaveBeenCalled();
+        });
+
+        it('should not return a user', () => {
+          expect(result).toBeUndefined();
+        });
+
+        it('should throw the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.findPasswordCredentialByEmail() resolves a credential, and passwordHasherOutputPort.verify() rejects', () => {
+        let errorFixture: Error;
+        let result: unknown;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('hasher failed');
+
+          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+            UserFixtures.anyPasswordCredential,
+          );
+          passwordHasherOutputPortMock.verify.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            result = await authenticateWithPasswordQueryHandler.handle(
+              new AuthenticateWithPasswordQuery(
+                UserFixtures.any.email,
+                UserFixtures.anyPassword,
+              ),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call passwordHasherOutputPort.verify()', () => {
+          expect(
+            passwordHasherOutputPortMock.verify,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyPassword,
+            UserFixtures.anyPasswordHash,
+          );
+        });
+
+        it('should not return a user', () => {
+          expect(result).toBeUndefined();
+        });
+
+        it('should throw the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.findPasswordCredentialByEmail() resolves null, and passwordHasherOutputPort.verify() rejects', () => {
+        let errorFixture: Error;
+        let result: unknown;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('hasher failed');
+
+          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+            null,
+          );
+          passwordHasherOutputPortMock.dummyHash.mockReturnValueOnce(
+            DUMMY_HASH_FIXTURE,
+          );
+          passwordHasherOutputPortMock.verify.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            result = await authenticateWithPasswordQueryHandler.handle(
+              new AuthenticateWithPasswordQuery(
+                UNKNOWN_EMAIL_FIXTURE,
+                UserFixtures.anyPassword,
+              ),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call passwordHasherOutputPort.verify() with the dummy hash', () => {
+          expect(
+            passwordHasherOutputPortMock.verify,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyPassword,
+            DUMMY_HASH_FIXTURE,
+          );
+        });
+
+        it('should not return a user', () => {
+          expect(result).toBeUndefined();
+        });
+
+        it('should throw the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+
     describe('having an unknown email, the email of a user with no password, and a wrong password', () => {
       describe('when called for each', () => {
         let thrownList: unknown[];

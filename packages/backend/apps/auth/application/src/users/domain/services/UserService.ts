@@ -1,10 +1,13 @@
 import { UserRole } from '../models/UserRole.js';
 
 const EMAIL_PATTERN: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LONE_SURROGATE_PATTERN: RegExp = /\p{Cs}/u;
 const MAXIMUM_EMAIL_CODE_POINTS: number = 254;
 const MAXIMUM_PASSWORD_CODE_POINTS: number = 128;
 const MINIMUM_PASSWORD_CODE_POINTS: number = 8;
 const NULL_CHARACTER: string = '\u0000';
+const UUID_PATTERN: RegExp =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class UserService {
   readonly #roles: ReadonlySet<string> = new Set<string>(
@@ -22,21 +25,36 @@ export class UserService {
     );
   }
 
+  public isValidId(id: string): boolean {
+    return UUID_PATTERN.test(id);
+  }
+
   public isValidPassword(normalizedPassword: string): boolean {
     const codePoints: number = this.#countCodePoints(normalizedPassword);
 
     return (
+      this.isWellFormedPassword(normalizedPassword) &&
       codePoints >= MINIMUM_PASSWORD_CODE_POINTS &&
       codePoints <= MAXIMUM_PASSWORD_CODE_POINTS
     );
   }
 
   public isValidRoles(roles: readonly string[]): roles is readonly UserRole[] {
+    const rolesWithHolesAsUndefined: (string | undefined)[] = Array.from(roles);
+
     return (
-      roles.length > 0 &&
-      roles.every((role: string): boolean => this.#roles.has(role)) &&
-      new Set(roles).size === roles.length
+      rolesWithHolesAsUndefined.length > 0 &&
+      rolesWithHolesAsUndefined.every(
+        (role: string | undefined): boolean =>
+          role !== undefined && this.#roles.has(role),
+      ) &&
+      new Set(rolesWithHolesAsUndefined).size ===
+        rolesWithHolesAsUndefined.length
     );
+  }
+
+  public isWellFormedPassword(password: string): boolean {
+    return !LONE_SURROGATE_PATTERN.test(password);
   }
 
   public normalizeEmail(email: string): string {
@@ -48,13 +66,6 @@ export class UserService {
   }
 
   #countCodePoints(value: string): number {
-    let codePoints: number = 0;
-
-    // A string iterates by code point, so a surrogate pair counts once.
-    for (const _codePoint of value) {
-      codePoints += 1;
-    }
-
-    return codePoints;
+    return Array.from(value).length;
   }
 }

@@ -2,6 +2,10 @@
 /coverage
 /reports
 
+.env
+.env.*
+!.env.example
+
 **/*.ts
 !lib/**/*.d.ts
 **/*.spec.d.ts

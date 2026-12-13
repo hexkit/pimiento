@@ -8,7 +8,8 @@ import {
   vitest,
 } from 'vitest';
 
-import { type AuthRedisClient } from '../../../../redis/adapter/inversify/models/AuthRedisClient.js';
+import { type RedisClientType } from 'redis';
+
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
 import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
@@ -44,18 +45,18 @@ async function buildPendingPromise<T>(): Promise<T> {
 }
 
 describe(OAuthProviderRedisCache, () => {
-  let redisClientMock: Mocked<AuthRedisClient>;
+  let redisClientMock: Mocked<Pick<RedisClientType, 'get' | 'set'>>;
   let oauthProviderRedisCache: OAuthProviderRedisCache;
 
   beforeAll(() => {
     redisClientMock = {
-      close: vitest.fn(),
       get: vitest.fn(),
-      isOpen: true,
       set: vitest.fn(),
     };
 
-    oauthProviderRedisCache = new OAuthProviderRedisCache(redisClientMock);
+    oauthProviderRedisCache = new OAuthProviderRedisCache(
+      redisClientMock as unknown as RedisClientType,
+    );
   });
 
   describe('.getMetadata', () => {
@@ -509,7 +510,9 @@ describe(OAuthProviderRedisCache, () => {
       beforeAll(async () => {
         vitest.useFakeTimers();
 
-        redisClientMock.set.mockReturnValueOnce(buildPendingPromise<unknown>());
+        redisClientMock.set.mockReturnValueOnce(
+          buildPendingPromise<string | null>(),
+        );
 
         const resultPromise: Promise<void> =
           oauthProviderRedisCache.setMetadata(issuerFixture, metadataFixture);
@@ -603,7 +606,9 @@ describe(OAuthProviderRedisCache, () => {
       beforeAll(async () => {
         vitest.useFakeTimers();
 
-        redisClientMock.set.mockReturnValueOnce(buildPendingPromise<unknown>());
+        redisClientMock.set.mockReturnValueOnce(
+          buildPendingPromise<string | null>(),
+        );
 
         const resultPromise: Promise<void> = oauthProviderRedisCache.setKeySet(
           jwksUriFixture,

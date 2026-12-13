@@ -20,6 +20,6 @@ export class CreateUserWithPasswordCommand {
     this.email = email;
     this.id = id;
     this.password = password;
-    this.roles = roles;
+    this.roles = [...roles];
   }
 }

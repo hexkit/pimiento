@@ -45,7 +45,6 @@ export class CreateUserWithOAuthIdentityCommandHandler {
       command.idToken,
     );
 
-    // Only the boolean true counts, even from an adapter that breaks the port type.
     if (
       typeof claims.emailVerified !== 'boolean' ||
       !claims.emailVerified ||

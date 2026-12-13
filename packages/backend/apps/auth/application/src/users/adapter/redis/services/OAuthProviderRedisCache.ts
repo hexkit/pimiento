@@ -1,11 +1,9 @@
 import 'reflect-metadata';
 
 import { inject, injectable } from 'inversify';
+import { type RedisClientType } from 'redis';
 
-import {
-  type AuthRedisClient,
-  authRedisClientIdentifier,
-} from '../../../../redis/adapter/inversify/models/AuthRedisClient.js';
+import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
 import { isOAuthProviderKeys } from '../../oauth/calculations/isOAuthProviderKeys.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
 import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
@@ -16,14 +14,11 @@ const METADATA_EXPIRY_SECONDS: number = 86400;
 const METADATA_KEY_PREFIX: string = 'auth:oauth:metadata:';
 const REDIS_CALL_TIMEOUT_MS: number = 250;
 
-/**
- * Redis is a cache here: an outage or a slow call is a miss, never a failure.
- */
 @injectable()
 export class OAuthProviderRedisCache {
   constructor(
     @inject(authRedisClientIdentifier)
-    private readonly redisClient: AuthRedisClient,
+    private readonly redisClient: RedisClientType,
   ) {}
 
   public async getKeySet(
@@ -79,7 +74,7 @@ export class OAuthProviderRedisCache {
     jwksUri: string,
     keySet: OAuthProviderKeySet,
   ): Promise<void> {
-    await this.#write(
+    await this.#writeIgnoringFailure(
       `${KEY_SET_KEY_PREFIX}${jwksUri}`,
       {
         fetchedAt: keySet.fetchedAt,
@@ -93,7 +88,7 @@ export class OAuthProviderRedisCache {
     issuer: string,
     metadata: OAuthProviderMetadata,
   ): Promise<void> {
-    await this.#write(
+    await this.#writeIgnoringFailure(
       `${METADATA_KEY_PREFIX}${issuer}`,
       {
         issuer: metadata.issuer,
@@ -137,22 +132,20 @@ export class OAuthProviderRedisCache {
     }
   }
 
-  async #write(
+  async #writeIgnoringFailure(
     key: string,
     value: object,
     expirySeconds: number,
   ): Promise<void> {
-    try {
-      await this.#withTimeout(
-        this.redisClient.set(key, JSON.stringify(value), {
-          expiration: {
-            type: 'EX',
-            value: expirySeconds,
-          },
-        }),
-      );
-    } catch {
-      // A failed write only costs a later provider read.
-    }
+    await this.#withTimeout(
+      this.redisClient.set(key, JSON.stringify(value), {
+        expiration: {
+          type: 'EX',
+          value: expirySeconds,
+        },
+      }),
+    ).catch(ignoreFailure);
   }
 }
+
+function ignoreFailure(): void {}

@@ -41,15 +41,15 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
       query.password,
     );
 
+    if (!this.#userService.isWellFormedPassword(password)) {
+      throw new AuthenticationFailedError();
+    }
+
     const credential: PasswordCredential | null =
       await this.userPersistenceOutputPort.findPasswordCredentialByEmail(email);
 
     if (credential === null) {
-      // Pay for one scrypt so a missing credential fails like a wrong password.
-      await this.passwordHasherOutputPort.verify(
-        password,
-        this.passwordHasherOutputPort.dummyHash(),
-      );
+      await this.#takeAsLongAsAWrongPassword(password);
 
       throw new AuthenticationFailedError();
     }
@@ -64,5 +64,12 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
     }
 
     return credential.user;
+  }
+
+  async #takeAsLongAsAWrongPassword(password: string): Promise<void> {
+    await this.passwordHasherOutputPort.verify(
+      password,
+      this.passwordHasherOutputPort.dummyHash(),
+    );
   }
 }

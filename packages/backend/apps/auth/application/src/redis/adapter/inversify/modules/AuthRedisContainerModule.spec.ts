@@ -12,20 +12,17 @@ import {
 import 'reflect-metadata';
 
 import { Container } from 'inversify';
+import { type RedisClientType } from 'redis';
 
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { type Environment } from '../../../../env/application/models/Environment.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
-import {
-  type AuthRedisClient,
-  authRedisClientIdentifier,
-} from '../models/AuthRedisClient.js';
+import { authRedisClientIdentifier } from '../models/authRedisClientIdentifier.js';
 import { AuthRedisContainerModule } from './AuthRedisContainerModule.js';
 
 interface RedisClientFake {
-  close: Mock<() => Promise<void>>;
   connect: Mock<() => Promise<unknown>>;
-  isOpen: boolean;
+  destroy: Mock<() => void>;
   on: Mock<(event: string, listener: (error: unknown) => unknown) => unknown>;
 }
 
@@ -48,12 +45,10 @@ const ENVIRONMENT_FIXTURE: Environment = EnvironmentFixtures.any;
 
 function buildRedisClientFake(
   connectResult: () => Promise<unknown>,
-  isOpen: boolean,
 ): RedisClientFake {
   return {
-    close: vitest.fn<() => Promise<void>>().mockResolvedValue(undefined),
     connect: vitest.fn<() => Promise<unknown>>(connectResult),
-    isOpen,
+    destroy: vitest.fn<() => void>(),
     on: vitest.fn(),
   };
 }
@@ -96,7 +91,6 @@ describe(AuthRedisContainerModule, () => {
       beforeAll(() => {
         redisClientFake = buildRedisClientFake(
           async (): Promise<unknown> => new Promise<unknown>(() => undefined),
-          true,
         );
 
         environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
@@ -119,6 +113,7 @@ describe(AuthRedisContainerModule, () => {
 
       it('should call createClient()', () => {
         expect(createClientMock).toHaveBeenCalledExactlyOnceWith({
+          commandsQueueMaxLength: 1000,
           disableOfflineQueue: true,
           url: ENVIRONMENT_FIXTURE.redisUrl,
         });
@@ -162,7 +157,7 @@ describe(AuthRedisContainerModule, () => {
       beforeAll(async () => {
         redisClientFake = buildRedisClientFake(async (): Promise<unknown> => {
           throw new Error('Connection refused');
-        }, false);
+        });
 
         environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
         createClientMock.mockReturnValueOnce(redisClientFake);
@@ -193,14 +188,13 @@ describe(AuthRedisContainerModule, () => {
       });
     });
 
-    describe('when called, and the client is unbound while open', () => {
+    describe('when called, and the client is unbound', () => {
       let container: Container;
       let redisClientFake: RedisClientFake;
 
-      beforeAll(async () => {
+      beforeAll(() => {
         redisClientFake = buildRedisClientFake(
           async (): Promise<unknown> => undefined,
-          true,
         );
 
         environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
@@ -208,10 +202,8 @@ describe(AuthRedisContainerModule, () => {
 
         container = buildContainer(environmentServiceMock);
 
-        container.get<AuthRedisClient>(authRedisClientIdentifier);
-        await container.unbindAsync(authRedisClientIdentifier);
-
-        await flushPromises();
+        container.get<RedisClientType>(authRedisClientIdentifier);
+        container.unbind(authRedisClientIdentifier);
       });
 
       afterAll(() => {
@@ -219,39 +211,8 @@ describe(AuthRedisContainerModule, () => {
         environmentServiceMock.get.mockReset();
       });
 
-      it('should call client.close()', () => {
-        expect(redisClientFake.close).toHaveBeenCalledExactlyOnceWith();
-      });
-    });
-
-    describe('when called, and the client is unbound while closed', () => {
-      let container: Container;
-      let redisClientFake: RedisClientFake;
-
-      beforeAll(async () => {
-        redisClientFake = buildRedisClientFake(
-          async (): Promise<unknown> => undefined,
-          false,
-        );
-
-        environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
-        createClientMock.mockReturnValueOnce(redisClientFake);
-
-        container = buildContainer(environmentServiceMock);
-
-        container.get<AuthRedisClient>(authRedisClientIdentifier);
-        await container.unbindAsync(authRedisClientIdentifier);
-
-        await flushPromises();
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-        environmentServiceMock.get.mockReset();
-      });
-
-      it('should not call client.close()', () => {
-        expect(redisClientFake.close).not.toHaveBeenCalled();
+      it('should call client.destroy()', () => {
+        expect(redisClientFake.destroy).toHaveBeenCalledExactlyOnceWith();
       });
     });
   });

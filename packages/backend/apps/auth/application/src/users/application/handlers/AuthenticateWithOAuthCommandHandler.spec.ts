@@ -406,6 +406,57 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
         });
       });
 
+      describe('when called, and the claims have no email, and userPersistenceOutputPort.findByOAuthIdentity() resolves a user', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.withEmailUndefinedIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+            UserFixtures.withOAuthIdentity,
+          );
+
+          result =
+            await authenticateWithOAuthCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.findByOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyIssuer,
+            UserFixtures.anySubject,
+          );
+        });
+
+        it('should not call userPersistenceOutputPort.findByEmail()', () => {
+          expect(
+            userPersistenceOutputPortMock.findByEmail,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.createWithOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.createWithOAuthIdentity,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
       describe('when called, and the claims have an invalid email', () => {
         let thrown: unknown;
 
