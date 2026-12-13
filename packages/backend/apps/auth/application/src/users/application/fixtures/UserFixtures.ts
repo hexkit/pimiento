@@ -113,6 +113,10 @@ export class UserFixtures {
     return 'not-a-uuid';
   }
 
+  public static get withIdWithoutHyphens(): string {
+    return UserFixtures.any.id.replaceAll('-', '');
+  }
+
   public static get withOAuthIdentity(): User {
     const fixture: User = {
       ...UserFixtures.any,

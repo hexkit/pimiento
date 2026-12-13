@@ -47,6 +47,45 @@ describe(LinkOAuthIdentityCommandHandler, () => {
   });
 
   describe('.handle', () => {
+    describe('having a command with a user id without hyphens', () => {
+      describe('when called', () => {
+        let commandFixture: LinkOAuthIdentityCommand;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          commandFixture = new LinkOAuthIdentityCommand(
+            UserFixtures.withIdWithoutHyphens,
+            UserFixtures.anyIdentityId,
+            UserFixtures.anyIdToken,
+          );
+
+          try {
+            await linkOAuthIdentityCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw UserNotFoundError', () => {
+          expect(thrown).toBeInstanceOf(UserNotFoundError);
+        });
+
+        it('should not call oauthIdTokenOutputPort.verify()', () => {
+          expect(oauthIdTokenOutputPortMock.verify).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
     describe('having a command', () => {
       let commandFixture: LinkOAuthIdentityCommand;
 

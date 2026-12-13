@@ -7,6 +7,7 @@ import { inject, injectable } from 'inversify';
 import { UserService } from '../../domain/services/UserService.js';
 import { SetUserPasswordCommand } from '../models/SetUserPasswordCommand.js';
 import { UserInvalidError } from '../models/UserInvalidError.js';
+import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import {
   type PasswordHasherOutputPort,
   passwordHasherOutputPortIdentifier,
@@ -32,6 +33,10 @@ export class SetUserPasswordCommandHandler {
   ) {}
 
   public async handle(command: SetUserPasswordCommand): Promise<void> {
+    if (!this.#userService.isValidId(command.userId)) {
+      throw new UserNotFoundError();
+    }
+
     const password: string = this.#userService.normalizePassword(
       command.password,
     );

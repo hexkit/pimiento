@@ -34,11 +34,14 @@ const ALGORITHMS: string[] = [
   'EdDSA',
 ];
 const CLOCK_TOLERANCE_SECONDS: number = 60;
+const KEY_SET_MAXIMUM_AGE_MS: number = 3_600_000;
 const KEY_SET_REFETCH_INTERVAL_MS: number = 30_000;
 const ID_TOKEN_REQUIRED_CLAIMS: string[] = ['exp', 'iat'];
 
 @injectable()
 export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
+  readonly #fetchedKeySetsNotYetCached: Map<string, OAuthProviderKeySet> =
+    new Map();
   readonly #keySetRefreshes: Map<string, Promise<OAuthProviderKeySet>> =
     new Map();
   readonly #keySetRefreshStartedAt: Map<string, number> = new Map();
@@ -107,6 +110,17 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
   async #getKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
     const cachedKeySet: OAuthProviderKeySet | undefined =
       await this.oauthProviderRedisCache.getKeySet(jwksUri);
+    const fetchedKeySet: OAuthProviderKeySet | undefined =
+      this.#fetchedKeySetsNotYetCached.get(jwksUri);
+
+    if (
+      fetchedKeySet !== undefined &&
+      this.#isFreshAndNewer(fetchedKeySet, cachedKeySet)
+    ) {
+      return fetchedKeySet;
+    }
+
+    this.#fetchedKeySetsNotYetCached.delete(jwksUri);
 
     return cachedKeySet ?? this.#joinOrStartKeySetRefresh(jwksUri);
   }
@@ -131,9 +145,21 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     const keySet: OAuthProviderKeySet =
       await this.oauthProviderHttpClient.fetchKeySet(jwksUri);
 
+    this.#fetchedKeySetsNotYetCached.set(jwksUri, keySet);
+
     await this.oauthProviderRedisCache.setKeySet(jwksUri, keySet);
 
     return keySet;
+  }
+
+  #isFreshAndNewer(
+    keySet: OAuthProviderKeySet,
+    otherKeySet: OAuthProviderKeySet | undefined,
+  ): boolean {
+    return (
+      Date.now() - keySet.fetchedAt < KEY_SET_MAXIMUM_AGE_MS &&
+      (otherKeySet === undefined || keySet.fetchedAt > otherKeySet.fetchedAt)
+    );
   }
 
   #mayRefreshKeySet(jwksUri: string, keySet: OAuthProviderKeySet): boolean {

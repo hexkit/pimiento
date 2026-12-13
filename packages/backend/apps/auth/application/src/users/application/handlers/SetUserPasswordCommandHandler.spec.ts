@@ -45,6 +45,44 @@ describe(SetUserPasswordCommandHandler, () => {
   });
 
   describe('.handle', () => {
+    describe('having a user id without hyphens', () => {
+      describe('when called', () => {
+        let commandFixture: SetUserPasswordCommand;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          commandFixture = new SetUserPasswordCommand(
+            UserFixtures.withIdWithoutHyphens,
+            UserFixtures.anyPassword,
+          );
+
+          try {
+            await setUserPasswordCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw UserNotFoundError', () => {
+          expect(thrown).toBeInstanceOf(UserNotFoundError);
+        });
+
+        it('should not call passwordHasherOutputPort.hash()', () => {
+          expect(passwordHasherOutputPortMock.hash).not.toHaveBeenCalled();
+        });
+
+        it('should not call userPersistenceOutputPort.setPassword()', () => {
+          expect(
+            userPersistenceOutputPortMock.setPassword,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
     describe('having a password of 7 code points', () => {
       describe('when called', () => {
         let commandFixture: SetUserPasswordCommand;

@@ -573,6 +573,8 @@ describe(OAuthIdTokenJoseAdapter, () => {
         let result: unknown;
 
         beforeAll(async () => {
+          oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
+
           oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
             undefined,
           );
@@ -1356,6 +1358,141 @@ describe(OAuthIdTokenJoseAdapter, () => {
             'cause',
             expect.any(errors.JWKSNoMatchingKey),
           );
+        });
+      });
+      describe('when called after a refresh whose cache write was lost, and the cached key set is 10 minutes old', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce({
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk, rotatedPublicJwk],
+          });
+
+          await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+
+          vitest.clearAllMocks();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+
+      describe('when called after a refresh the cache has since returned, and the cached key set is 10 minutes old', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          const refreshedKeySet: OAuthProviderKeySet = {
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk, rotatedPublicJwk],
+          };
+
+          oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce(
+            refreshedKeySet,
+          );
+
+          await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+
+          oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
+            metadataFixture,
+          );
+          oauthProviderRedisCacheMock.getKeySet.mockResolvedValueOnce(
+            refreshedKeySet,
+          );
+
+          await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+
+          vitest.clearAllMocks();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWKSNoMatchingKey),
+          );
+        });
+      });
+
+      describe('when called after a refresh that fetched a key set 2 hours old, and the cache has no key set', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce({
+            fetchedAt: Date.now() - 2 * 60 * 60 * 1000,
+            keys: [currentPublicJwk, rotatedPublicJwk],
+          });
+
+          await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+
+          vitest.clearAllMocks();
+
+          oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
+            metadataFixture,
+          );
+          oauthProviderRedisCacheMock.getKeySet.mockResolvedValueOnce(
+            undefined,
+          );
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce({
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk, rotatedPublicJwk],
+          });
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
         });
       });
     });
