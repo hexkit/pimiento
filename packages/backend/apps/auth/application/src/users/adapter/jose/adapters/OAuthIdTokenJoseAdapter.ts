@@ -1,0 +1,204 @@
+import 'reflect-metadata';
+
+import { inject, injectable } from 'inversify';
+import {
+  createLocalJWKSet,
+  decodeJwt,
+  errors,
+  type JSONWebKeySet,
+  type JWTPayload,
+  jwtVerify,
+} from 'jose';
+
+import { type OAuthIssuerConfiguration } from '../../../../env/application/models/OAuthIssuerConfiguration.js';
+import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
+import { type OAuthIdTokenClaims } from '../../../application/models/OAuthIdTokenClaims.js';
+import { OAuthProviderError } from '../../../application/models/OAuthProviderError.js';
+import { type OAuthIdTokenOutputPort } from '../../../application/ports/OAuthIdTokenOutputPort.js';
+import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
+import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
+import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
+import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
+import { OAuthProviderRedisCache } from '../../redis/services/OAuthProviderRedisCache.js';
+
+const ALGORITHMS: string[] = [
+  'RS256',
+  'RS384',
+  'RS512',
+  'PS256',
+  'PS384',
+  'PS512',
+  'ES256',
+  'ES384',
+  'ES512',
+  'EdDSA',
+];
+const CLOCK_TOLERANCE_SECONDS: number = 60;
+const KEY_SET_REFETCH_INTERVAL_MS: number = 30_000;
+// OpenID Connect Core section 2.
+const REQUIRED_CLAIMS: string[] = ['exp', 'iat'];
+
+@injectable()
+export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
+  readonly #oauthIssuerService: OAuthIssuerService = new OAuthIssuerService();
+
+  constructor(
+    @inject(EnvironmentService)
+    private readonly environmentService: EnvironmentService,
+    @inject(OAuthProviderHttpClient)
+    private readonly oauthProviderHttpClient: OAuthProviderHttpClient,
+    @inject(OAuthProviderRedisCache)
+    private readonly oauthProviderRedisCache: OAuthProviderRedisCache,
+  ) {}
+
+  public async verify(idToken: string): Promise<OAuthIdTokenClaims> {
+    try {
+      return await this.#verify(idToken);
+    } catch (error: unknown) {
+      if (error instanceof OAuthProviderError) {
+        throw error;
+      }
+
+      throw new OAuthProviderError('ID token is invalid', error);
+    }
+  }
+
+  #assertAuthorizedParty(payload: JWTPayload, clientId: string): void {
+    const { azp }: { azp?: unknown } = payload as { azp?: unknown };
+
+    // OpenID Connect Core section 3.1.3.7.
+    if (
+      Array.isArray(payload.aud) &&
+      payload.aud.length > 1 &&
+      azp === undefined
+    ) {
+      throw new OAuthProviderError('ID token has several audiences and no azp');
+    }
+
+    if (azp !== undefined && azp !== clientId) {
+      throw new OAuthProviderError('ID token azp is another client');
+    }
+  }
+
+  #findIssuerConfiguration(issuer: unknown): OAuthIssuerConfiguration {
+    if (
+      typeof issuer !== 'string' ||
+      !this.#oauthIssuerService.isValidIssuer(issuer)
+    ) {
+      throw new OAuthProviderError('ID token issuer is invalid');
+    }
+
+    const configuration: OAuthIssuerConfiguration | undefined =
+      this.environmentService
+        .get()
+        .oauthIssuers.find(
+          (candidate: OAuthIssuerConfiguration): boolean =>
+            candidate.issuer === issuer,
+        );
+
+    if (configuration === undefined) {
+      throw new OAuthProviderError('ID token issuer is not configured');
+    }
+
+    return configuration;
+  }
+
+  async #getKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
+    const cachedKeySet: OAuthProviderKeySet | undefined =
+      await this.oauthProviderRedisCache.getKeySet(jwksUri);
+
+    return cachedKeySet ?? this.#refreshKeySet(jwksUri);
+  }
+
+  async #getMetadata(issuer: string): Promise<OAuthProviderMetadata> {
+    const cachedMetadata: OAuthProviderMetadata | undefined =
+      await this.oauthProviderRedisCache.getMetadata(issuer);
+
+    if (cachedMetadata !== undefined) {
+      return cachedMetadata;
+    }
+
+    const metadata: OAuthProviderMetadata =
+      await this.oauthProviderHttpClient.fetchMetadata(issuer);
+
+    await this.oauthProviderRedisCache.setMetadata(issuer, metadata);
+
+    return metadata;
+  }
+
+  async #refreshKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
+    const keySet: OAuthProviderKeySet =
+      await this.oauthProviderHttpClient.fetchKeySet(jwksUri);
+
+    await this.oauthProviderRedisCache.setKeySet(jwksUri, keySet);
+
+    return keySet;
+  }
+
+  async #verify(idToken: string): Promise<OAuthIdTokenClaims> {
+    const configuration: OAuthIssuerConfiguration =
+      this.#findIssuerConfiguration(decodeJwt(idToken).iss);
+    const metadata: OAuthProviderMetadata = await this.#getMetadata(
+      configuration.issuer,
+    );
+
+    let keySet: OAuthProviderKeySet = await this.#getKeySet(metadata.jwksUri);
+    let payload: JWTPayload;
+
+    try {
+      payload = await this.#verifySignature(idToken, keySet, configuration);
+    } catch (error: unknown) {
+      // A rotated key: fetch again, but at most once per interval, so tokens
+      // with made-up key ids cannot make the service hammer the provider.
+      if (
+        !(error instanceof errors.JWKSNoMatchingKey) ||
+        Date.now() - keySet.fetchedAt < KEY_SET_REFETCH_INTERVAL_MS
+      ) {
+        throw error;
+      }
+
+      keySet = await this.#refreshKeySet(metadata.jwksUri);
+      payload = await this.#verifySignature(idToken, keySet, configuration);
+    }
+
+    this.#assertAuthorizedParty(payload, configuration.clientId);
+
+    if (
+      typeof payload.sub !== 'string' ||
+      !this.#oauthIssuerService.isValidSubject(payload.sub)
+    ) {
+      throw new OAuthProviderError('ID token subject is invalid');
+    }
+
+    const { email, email_verified: emailVerified }: JWTPayload = payload;
+
+    return {
+      email: typeof email === 'string' ? email : undefined,
+      emailVerified: emailVerified === true,
+      issuer: configuration.issuer,
+      subject: payload.sub,
+    };
+  }
+
+  async #verifySignature(
+    idToken: string,
+    keySet: OAuthProviderKeySet,
+    configuration: OAuthIssuerConfiguration,
+  ): Promise<JWTPayload> {
+    const { payload }: { payload: JWTPayload } = await jwtVerify(
+      idToken,
+      createLocalJWKSet({
+        keys: keySet.keys,
+      } as unknown as JSONWebKeySet),
+      {
+        algorithms: ALGORITHMS,
+        audience: configuration.clientId,
+        clockTolerance: CLOCK_TOLERANCE_SECONDS,
+        issuer: configuration.issuer,
+        requiredClaims: REQUIRED_CLAIMS,
+      },
+    );
+
+    return payload;
+  }
+}

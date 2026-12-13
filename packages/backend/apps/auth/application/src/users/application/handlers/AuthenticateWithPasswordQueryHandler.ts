@@ -1,0 +1,68 @@
+import {
+  type CqrsQueryHandler,
+  QueryHandler,
+} from '@inversifyjs/framework-cqrs';
+import { inject, injectable } from 'inversify';
+
+import { type User } from '../../domain/models/User.js';
+import { UserService } from '../../domain/services/UserService.js';
+import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
+import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
+import { type PasswordCredential } from '../models/PasswordCredential.js';
+import {
+  type PasswordHasherOutputPort,
+  passwordHasherOutputPortIdentifier,
+} from '../ports/PasswordHasherOutputPort.js';
+import {
+  type UserPersistenceOutputPort,
+  userPersistenceOutputPortIdentifier,
+} from '../ports/UserPersistenceOutputPort.js';
+
+@QueryHandler({
+  query: AuthenticateWithPasswordQuery,
+})
+@injectable()
+export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
+  AuthenticateWithPasswordQuery,
+  User
+> {
+  readonly #userService: UserService = new UserService();
+
+  constructor(
+    @inject(passwordHasherOutputPortIdentifier)
+    private readonly passwordHasherOutputPort: PasswordHasherOutputPort,
+    @inject(userPersistenceOutputPortIdentifier)
+    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {}
+
+  public async handle(query: AuthenticateWithPasswordQuery): Promise<User> {
+    const email: string = this.#userService.normalizeEmail(query.email);
+    const password: string = this.#userService.normalizePassword(
+      query.password,
+    );
+
+    const credential: PasswordCredential | null =
+      await this.userPersistenceOutputPort.findPasswordCredentialByEmail(email);
+
+    if (credential === null) {
+      // Pay for one scrypt so a missing credential fails like a wrong password.
+      await this.passwordHasherOutputPort.verify(
+        password,
+        this.passwordHasherOutputPort.dummyHash(),
+      );
+
+      throw new AuthenticationFailedError();
+    }
+
+    const matches: boolean = await this.passwordHasherOutputPort.verify(
+      password,
+      credential.passwordHash,
+    );
+
+    if (!matches) {
+      throw new AuthenticationFailedError();
+    }
+
+    return credential.user;
+  }
+}

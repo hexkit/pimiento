@@ -1,0 +1,262 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { UserFixtures } from '../fixtures/UserFixtures.js';
+import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
+import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
+import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
+import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
+import { OAuthProviderError } from '../models/OAuthProviderError.js';
+import { UserNotFoundError } from '../models/UserNotFoundError.js';
+import { type OAuthIdTokenOutputPort } from '../ports/OAuthIdTokenOutputPort.js';
+import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
+import { LinkOAuthIdentityCommandHandler } from './LinkOAuthIdentityCommandHandler.js';
+
+describe(LinkOAuthIdentityCommandHandler, () => {
+  let linkOAuthIdentityCommandHandler: LinkOAuthIdentityCommandHandler;
+  let oauthIdTokenOutputPortMock: Mocked<OAuthIdTokenOutputPort>;
+  let userPersistenceOutputPortMock: Mocked<UserPersistenceOutputPort>;
+
+  beforeAll(() => {
+    oauthIdTokenOutputPortMock = {
+      verify: vitest.fn(),
+    };
+    userPersistenceOutputPortMock = {
+      createWithOAuthIdentity: vitest.fn(),
+      createWithPassword: vitest.fn(),
+      findByEmail: vitest.fn(),
+      findById: vitest.fn(),
+      findByOAuthIdentity: vitest.fn(),
+      findPasswordCredentialByEmail: vitest.fn(),
+      linkOAuthIdentity: vitest.fn(),
+      setPassword: vitest.fn(),
+    };
+
+    linkOAuthIdentityCommandHandler = new LinkOAuthIdentityCommandHandler(
+      oauthIdTokenOutputPortMock,
+      userPersistenceOutputPortMock,
+    );
+  });
+
+  describe('.handle', () => {
+    describe('having a command', () => {
+      let commandFixture: LinkOAuthIdentityCommand;
+
+      beforeAll(() => {
+        commandFixture = new LinkOAuthIdentityCommand(
+          UserFixtures.any.id,
+          UserFixtures.anyIdentityId,
+          UserFixtures.anyIdToken,
+        );
+      });
+
+      describe('when called, and oauthIdTokenOutputPort.verify() resolves claims with a verified email', () => {
+        let claimsFixture: OAuthIdTokenClaims;
+        let result: unknown;
+
+        beforeAll(async () => {
+          claimsFixture = UserFixtures.anyIdTokenClaims;
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            claimsFixture,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
+            undefined,
+          );
+
+          result = await linkOAuthIdentityCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthIdTokenOutputPort.verify()', () => {
+          expect(
+            oauthIdTokenOutputPortMock.verify,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture.idToken);
+        });
+
+        it('should call userPersistenceOutputPort.linkOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture.userId, {
+            id: commandFixture.identityId,
+            issuer: claimsFixture.issuer,
+            subject: claimsFixture.subject,
+          });
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and oauthIdTokenOutputPort.verify() resolves claims with emailVerified false', () => {
+        let claimsFixture: OAuthIdTokenClaims;
+        let result: unknown;
+
+        beforeAll(async () => {
+          claimsFixture = UserFixtures.withEmailVerifiedFalseIdTokenClaims;
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            claimsFixture,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
+            undefined,
+          );
+
+          result = await linkOAuthIdentityCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userPersistenceOutputPort.linkOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture.userId, {
+            id: commandFixture.identityId,
+            issuer: claimsFixture.issuer,
+            subject: claimsFixture.subject,
+          });
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and oauthIdTokenOutputPort.verify() rejects with OAuthProviderError', () => {
+        let providerErrorFixture: OAuthProviderError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          providerErrorFixture = new OAuthProviderError('provider failed');
+
+          oauthIdTokenOutputPortMock.verify.mockRejectedValueOnce(
+            providerErrorFixture,
+          );
+
+          try {
+            await linkOAuthIdentityCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the OAuthProviderError', () => {
+          expect(thrown).toBe(providerErrorFixture);
+        });
+
+        it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError', () => {
+        let linkErrorFixture: OAuthIdentityAlreadyUsedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          linkErrorFixture = new OAuthIdentityAlreadyUsedError();
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
+            linkErrorFixture,
+          );
+
+          try {
+            await linkOAuthIdentityCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the OAuthIdentityAlreadyUsedError', () => {
+          expect(thrown).toBe(linkErrorFixture);
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError', () => {
+        let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          linkErrorFixture = new OAuthIssuerAlreadyLinkedError();
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
+            linkErrorFixture,
+          );
+
+          try {
+            await linkOAuthIdentityCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the OAuthIssuerAlreadyLinkedError', () => {
+          expect(thrown).toBe(linkErrorFixture);
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with UserNotFoundError', () => {
+        let linkErrorFixture: UserNotFoundError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          linkErrorFixture = new UserNotFoundError();
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
+            linkErrorFixture,
+          );
+
+          try {
+            await linkOAuthIdentityCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the UserNotFoundError', () => {
+          expect(thrown).toBe(linkErrorFixture);
+        });
+      });
+    });
+  });
+});

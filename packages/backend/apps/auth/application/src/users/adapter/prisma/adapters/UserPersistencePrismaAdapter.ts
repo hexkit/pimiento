@@ -1,0 +1,386 @@
+import 'reflect-metadata';
+
+import { injectPrismaClient } from '@inversifyjs/prisma';
+import { injectable } from 'inversify';
+
+import {
+  type OAuthIdentity as PrismaOAuthIdentity,
+  Prisma,
+  type PrismaClient,
+  type UserRole as PrismaUserRole,
+} from '../../../../generated/prisma/client.js';
+import { OAuthIdentityAlreadyUsedError } from '../../../application/models/OAuthIdentityAlreadyUsedError.js';
+import { OAuthIssuerAlreadyLinkedError } from '../../../application/models/OAuthIssuerAlreadyLinkedError.js';
+import { type PasswordCredential } from '../../../application/models/PasswordCredential.js';
+import { UserEmailAlreadyUsedError } from '../../../application/models/UserEmailAlreadyUsedError.js';
+import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
+import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
+import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
+import { type UserPersistenceOutputPort } from '../../../application/ports/UserPersistenceOutputPort.js';
+import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
+import { type User } from '../../../domain/models/User.js';
+import { UserRole } from '../../../domain/models/UserRole.js';
+
+type UniqueConstraint = 'email' | 'issuerSubject' | 'userIssuer';
+
+const UNIQUE_CONSTRAINTS: Readonly<
+  Record<UniqueConstraint, { fields: readonly string[]; index: string }>
+> = {
+  email: {
+    fields: ['email'],
+    index: 'User_email_key',
+  },
+  issuerSubject: {
+    fields: ['issuer', 'subject'],
+    index: 'OAuthIdentity_issuer_subject_key',
+  },
+  userIssuer: {
+    fields: ['userId', 'issuer'],
+    index: 'OAuthIdentity_userId_issuer_key',
+  },
+};
+
+const USER_INCLUDE: {
+  oauthIdentities: { orderBy: { issuer: 'asc' } };
+  passwordCredential: true;
+} = {
+  oauthIdentities: {
+    orderBy: {
+      issuer: 'asc',
+    },
+  },
+  passwordCredential: true,
+};
+
+type UserRow = Prisma.UserGetPayload<{ include: typeof USER_INCLUDE }>;
+
+const USER_ROLES: Readonly<Record<PrismaUserRole, UserRole>> = {
+  admin: UserRole.admin,
+  member: UserRole.member,
+};
+
+@injectable()
+export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
+  constructor(
+    @injectPrismaClient
+    private readonly prismaClient: PrismaClient,
+  ) {}
+
+  public async createWithOAuthIdentity(
+    user: UserWithOAuthIdentityToPersist,
+  ): Promise<void> {
+    try {
+      // A nested create writes the user and its identity in one transaction.
+      await this.prismaClient.user.create({
+        data: {
+          email: user.email,
+          id: user.id,
+          oauthIdentities: {
+            create: {
+              id: user.identity.id,
+              issuer: user.identity.issuer,
+              subject: user.identity.subject,
+            },
+          },
+          roles: [...user.roles],
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  public async createWithPassword(
+    user: UserWithPasswordToPersist,
+  ): Promise<void> {
+    try {
+      // A nested create writes the user and its credential in one transaction.
+      await this.prismaClient.user.create({
+        data: {
+          email: user.email,
+          id: user.id,
+          passwordCredential: {
+            create: {
+              passwordHash: user.passwordHash,
+            },
+          },
+          roles: [...user.roles],
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  public async findByEmail(email: string): Promise<User | null> {
+    const row: UserRow | null = await this.prismaClient.user.findUnique({
+      include: USER_INCLUDE,
+      where: {
+        email,
+      },
+    });
+
+    return row === null ? null : this.#toUser(row);
+  }
+
+  public async findById(id: string): Promise<User | null> {
+    const row: UserRow | null = await this.prismaClient.user.findUnique({
+      include: USER_INCLUDE,
+      where: {
+        id,
+      },
+    });
+
+    return row === null ? null : this.#toUser(row);
+  }
+
+  public async findByOAuthIdentity(
+    issuer: string,
+    subject: string,
+  ): Promise<User | null> {
+    const row: UserRow | null = await this.prismaClient.user.findFirst({
+      include: USER_INCLUDE,
+      where: {
+        oauthIdentities: {
+          some: {
+            issuer,
+            subject,
+          },
+        },
+      },
+    });
+
+    return row === null ? null : this.#toUser(row);
+  }
+
+  public async findPasswordCredentialByEmail(
+    email: string,
+  ): Promise<PasswordCredential | null> {
+    const row: UserRow | null = await this.prismaClient.user.findUnique({
+      include: USER_INCLUDE,
+      where: {
+        email,
+      },
+    });
+
+    if (row?.passwordCredential === null || row === null) {
+      return null;
+    }
+
+    return {
+      passwordHash: row.passwordCredential.passwordHash,
+      user: this.#toUser(row),
+    };
+  }
+
+  public async linkOAuthIdentity(
+    userId: string,
+    identity: OAuthIdentity,
+  ): Promise<void> {
+    try {
+      await this.prismaClient.$transaction(
+        async (transaction: Prisma.TransactionClient): Promise<void> => {
+          const user: { id: string } | null = await transaction.user.findUnique(
+            {
+              select: {
+                id: true,
+              },
+              where: {
+                id: userId,
+              },
+            },
+          );
+
+          if (user === null) {
+            throw new UserNotFoundError();
+          }
+
+          const storedIdentity: PrismaOAuthIdentity | null =
+            await transaction.oAuthIdentity.findUnique({
+              where: {
+                issuer_subject: {
+                  issuer: identity.issuer,
+                  subject: identity.subject,
+                },
+              },
+            });
+
+          if (storedIdentity !== null) {
+            if (storedIdentity.userId === userId) {
+              return;
+            }
+
+            throw new OAuthIdentityAlreadyUsedError();
+          }
+
+          await transaction.oAuthIdentity.create({
+            data: {
+              id: identity.id,
+              issuer: identity.issuer,
+              subject: identity.subject,
+              userId,
+            },
+          });
+        },
+      );
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  public async setPassword(
+    userId: string,
+    passwordHash: string,
+  ): Promise<void> {
+    try {
+      await this.prismaClient.user.update({
+        data: {
+          passwordCredential: {
+            upsert: {
+              create: {
+                passwordHash,
+              },
+              update: {
+                passwordHash,
+              },
+            },
+          },
+        },
+        where: {
+          id: userId,
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  #isStringArray(value: unknown): value is readonly string[] {
+    return (
+      Array.isArray(value) &&
+      value.every((entry: unknown): boolean => typeof entry === 'string')
+    );
+  }
+
+  #matchesFields(
+    fields: readonly string[],
+    constraint: UniqueConstraint,
+  ): boolean {
+    const expected: readonly string[] = UNIQUE_CONSTRAINTS[constraint].fields;
+
+    return (
+      fields.length === expected.length &&
+      expected.every((field: string): boolean => fields.includes(field))
+    );
+  }
+
+  #matchesUniqueConstraint(
+    error: Prisma.PrismaClientKnownRequestError,
+    constraint: UniqueConstraint,
+  ): boolean {
+    const driverAdapterConstraint: unknown =
+      this.#toDriverAdapterConstraint(error);
+
+    if (
+      typeof driverAdapterConstraint === 'object' &&
+      driverAdapterConstraint !== null
+    ) {
+      const { fields, index }: { fields?: unknown; index?: unknown } =
+        driverAdapterConstraint as { fields?: unknown; index?: unknown };
+
+      if (this.#isStringArray(fields)) {
+        return this.#matchesFields(fields, constraint);
+      }
+
+      return index === UNIQUE_CONSTRAINTS[constraint].index;
+    }
+
+    const target: unknown = error.meta?.['target'];
+
+    if (typeof target === 'string') {
+      return (
+        target === UNIQUE_CONSTRAINTS[constraint].index ||
+        this.#matchesFields([target], constraint)
+      );
+    }
+
+    return (
+      this.#isStringArray(target) && this.#matchesFields(target, constraint)
+    );
+  }
+
+  #toDriverAdapterConstraint(
+    error: Prisma.PrismaClientKnownRequestError,
+  ): unknown {
+    const driverAdapterError: unknown = error.meta?.['driverAdapterError'];
+
+    if (typeof driverAdapterError !== 'object' || driverAdapterError === null) {
+      return undefined;
+    }
+
+    const { cause }: { cause?: unknown } = driverAdapterError as {
+      cause?: unknown;
+    };
+
+    if (typeof cause !== 'object' || cause === null) {
+      return undefined;
+    }
+
+    const { constraint }: { constraint?: unknown } = cause as {
+      constraint?: unknown;
+    };
+
+    return constraint;
+  }
+
+  #toOAuthIdentity(row: PrismaOAuthIdentity): OAuthIdentity {
+    return {
+      id: row.id,
+      issuer: row.issuer,
+      subject: row.subject,
+    };
+  }
+
+  #toPersistenceError(error: unknown): Error {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        if (this.#matchesUniqueConstraint(error, 'email')) {
+          return new UserEmailAlreadyUsedError(error);
+        }
+
+        if (this.#matchesUniqueConstraint(error, 'issuerSubject')) {
+          return new OAuthIdentityAlreadyUsedError(error);
+        }
+
+        if (this.#matchesUniqueConstraint(error, 'userIssuer')) {
+          return new OAuthIssuerAlreadyLinkedError(error);
+        }
+      }
+
+      if (error.code === 'P2025') {
+        return new UserNotFoundError(error);
+      }
+    }
+
+    if (error instanceof Error) {
+      return error;
+    }
+
+    return new Error('User persistence failed', { cause: error });
+  }
+
+  #toUser(row: UserRow): User {
+    return {
+      email: row.email,
+      id: row.id,
+      oauthIdentities: row.oauthIdentities.map(
+        (identity: PrismaOAuthIdentity): OAuthIdentity =>
+          this.#toOAuthIdentity(identity),
+      ),
+      passwordSet: row.passwordCredential !== null,
+      roles: row.roles.map(
+        (role: PrismaUserRole): UserRole => USER_ROLES[role],
+      ),
+    };
+  }
+}

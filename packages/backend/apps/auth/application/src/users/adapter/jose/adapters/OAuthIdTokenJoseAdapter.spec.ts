@@ -1,0 +1,1438 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { createHmac } from 'node:crypto';
+
+import {
+  errors,
+  exportJWK,
+  type GenerateKeyPairResult,
+  generateKeyPair,
+  type JWTPayload,
+  SignJWT,
+} from 'jose';
+
+import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
+import { type Environment } from '../../../../env/application/models/Environment.js';
+import { type EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
+import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
+import { type OAuthIdTokenClaims } from '../../../application/models/OAuthIdTokenClaims.js';
+import { OAuthProviderError } from '../../../application/models/OAuthProviderError.js';
+import { type OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
+import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
+import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
+import { type OAuthProviderRedisCache } from '../../redis/services/OAuthProviderRedisCache.js';
+import { OAuthIdTokenJoseAdapter } from './OAuthIdTokenJoseAdapter.js';
+
+const ALGORITHM: string = 'RS256';
+const CURRENT_KEY_ID: string = 'key-1';
+const OTHER_CLIENT_ID: string = 'other-client';
+const ROTATED_KEY_ID: string = 'key-2';
+const SECONDS_PER_HOUR: number = 3600;
+
+async function buildPublicJwk(
+  keyPair: GenerateKeyPairResult,
+  kid: string,
+): Promise<Record<string, unknown>> {
+  return {
+    ...(await exportJWK(keyPair.publicKey)),
+    alg: ALGORITHM,
+    kid,
+    use: 'sig',
+  };
+}
+
+async function catchError(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error: unknown) {
+    return error;
+  }
+
+  throw new Error('Expected an error');
+}
+
+function encodeSegment(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+function getNowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function buildPayload(overrides: JWTPayload = {}): JWTPayload {
+  const nowSeconds: number = getNowSeconds();
+  const claims: OAuthIdTokenClaims = UserFixtures.anyIdTokenClaims;
+
+  return {
+    aud: UserFixtures.anyClientId,
+    email: claims.email,
+    email_verified: claims.emailVerified,
+    exp: nowSeconds + SECONDS_PER_HOUR,
+    iat: nowSeconds,
+    iss: claims.issuer,
+    sub: claims.subject,
+    ...overrides,
+  };
+}
+
+function buildPayloadWithout(claim: 'email' | 'exp' | 'iat'): JWTPayload {
+  return Object.fromEntries(
+    Object.entries(buildPayload()).filter(
+      ([key]: [string, unknown]): boolean => key !== claim,
+    ),
+  );
+}
+
+async function signIdToken(
+  payload: JWTPayload,
+  keyPair: GenerateKeyPairResult,
+  kid: string = CURRENT_KEY_ID,
+): Promise<string> {
+  return new SignJWT(payload)
+    .setProtectedHeader({
+      alg: ALGORITHM,
+      kid,
+      typ: 'JWT',
+    })
+    .sign(keyPair.privateKey);
+}
+
+describe(OAuthIdTokenJoseAdapter, () => {
+  let attackerKeyPair: GenerateKeyPairResult;
+  let currentKeyPair: GenerateKeyPairResult;
+  let currentPublicJwk: Record<string, unknown>;
+  let environmentFixture: Environment;
+  let metadataFixture: OAuthProviderMetadata;
+  let rotatedKeyPair: GenerateKeyPairResult;
+  let rotatedPublicJwk: Record<string, unknown>;
+
+  let environmentServiceMock: Mocked<Pick<EnvironmentService, 'get'>>;
+  let oauthProviderHttpClientMock: Mocked<
+    Pick<OAuthProviderHttpClient, 'fetchKeySet' | 'fetchMetadata'>
+  >;
+  let oauthProviderRedisCacheMock: Mocked<
+    Pick<
+      OAuthProviderRedisCache,
+      'getKeySet' | 'getMetadata' | 'setKeySet' | 'setMetadata'
+    >
+  >;
+  let oauthIdTokenJoseAdapter: OAuthIdTokenJoseAdapter;
+
+  function mockCachedDocuments(fetchedAt: number = Date.now()): void {
+    oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
+      metadataFixture,
+    );
+    oauthProviderRedisCacheMock.getKeySet.mockResolvedValueOnce({
+      fetchedAt,
+      keys: [currentPublicJwk],
+    });
+  }
+
+  beforeAll(async () => {
+    [attackerKeyPair, currentKeyPair, rotatedKeyPair] = await Promise.all([
+      generateKeyPair(ALGORITHM, { extractable: true }),
+      generateKeyPair(ALGORITHM, { extractable: true }),
+      generateKeyPair(ALGORITHM, { extractable: true }),
+    ]);
+    [currentPublicJwk, rotatedPublicJwk] = await Promise.all([
+      buildPublicJwk(currentKeyPair, CURRENT_KEY_ID),
+      buildPublicJwk(rotatedKeyPair, ROTATED_KEY_ID),
+    ]);
+
+    environmentFixture = EnvironmentFixtures.withOAuthIssuerGoogle;
+    metadataFixture = {
+      issuer: UserFixtures.anyIssuer,
+      jwksUri: UserFixtures.anyJwksUri,
+    };
+
+    environmentServiceMock = {
+      get: vitest.fn(),
+    };
+    oauthProviderHttpClientMock = {
+      fetchKeySet: vitest.fn(),
+      fetchMetadata: vitest.fn(),
+    };
+    oauthProviderRedisCacheMock = {
+      getKeySet: vitest.fn(),
+      getMetadata: vitest.fn(),
+      setKeySet: vitest.fn(),
+      setMetadata: vitest.fn(),
+    };
+
+    environmentServiceMock.get.mockReturnValue(environmentFixture);
+    oauthProviderRedisCacheMock.setKeySet.mockResolvedValue(undefined);
+    oauthProviderRedisCacheMock.setMetadata.mockResolvedValue(undefined);
+
+    oauthIdTokenJoseAdapter = new OAuthIdTokenJoseAdapter(
+      environmentServiceMock as unknown as EnvironmentService,
+      oauthProviderHttpClientMock as unknown as OAuthProviderHttpClient,
+      oauthProviderRedisCacheMock as unknown as OAuthProviderRedisCache,
+    );
+  });
+
+  describe('.verify', () => {
+    describe('having an ID token with an http issuer', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ iss: 'http://accounts.google.com' }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token issuer is invalid',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with an issuer with a query', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ iss: `${UserFixtures.anyIssuer}?tenant=1` }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token issuer is invalid',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with an issuer with a fragment', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ iss: `${UserFixtures.anyIssuer}#tenant` }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token issuer is invalid',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with an issuer in a different case', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ iss: 'https://Accounts.Google.com' }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token issuer is not configured',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with an unconfigured issuer', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ iss: 'https://login.example.com' }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call environmentService.get()', () => {
+          expect(environmentServiceMock.get).toHaveBeenCalledExactlyOnceWith();
+        });
+
+        it('should not call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token issuer is not configured',
+          );
+        });
+      });
+    });
+
+    describe('having a malformed ID token', () => {
+      let idTokenFixture: string;
+
+      beforeAll(() => {
+        idTokenFixture = 'not-a-jwt';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty('cause', expect.any(errors.JWTInvalid));
+        });
+      });
+    });
+
+    describe('having a valid ID token', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(buildPayload(), currentKeyPair);
+      });
+
+      describe('when called, and the cache has both documents', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthProviderRedisCache.getMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getMetadata,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyIssuer);
+        });
+
+        it('should call oauthProviderRedisCache.getKeySet()', () => {
+          expect(
+            oauthProviderRedisCacheMock.getKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
+        it('should not call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderRedisCache.setMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.setMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call oauthProviderRedisCache.setKeySet()', () => {
+          expect(oauthProviderRedisCacheMock.setKeySet).not.toHaveBeenCalled();
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+
+      describe('when called, and the cache has neither document', () => {
+        let keySetFixture: OAuthProviderKeySet;
+        let result: unknown;
+
+        beforeAll(async () => {
+          keySetFixture = {
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk],
+          };
+
+          oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
+            undefined,
+          );
+          oauthProviderRedisCacheMock.getKeySet.mockResolvedValueOnce(
+            undefined,
+          );
+          oauthProviderHttpClientMock.fetchMetadata.mockResolvedValueOnce(
+            metadataFixture,
+          );
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce(
+            keySetFixture,
+          );
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyIssuer);
+        });
+
+        it('should call oauthProviderRedisCache.setMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.setMetadata,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyIssuer,
+            metadataFixture,
+          );
+        });
+
+        it('should call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
+        it('should call oauthProviderRedisCache.setKeySet()', () => {
+          expect(
+            oauthProviderRedisCacheMock.setKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyJwksUri,
+            keySetFixture,
+          );
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+
+      describe('when called, and the cache is unavailable', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          // OAuthProviderRedisCache turns an outage into a miss and an
+          // ignored write.
+          oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
+            undefined,
+          );
+          oauthProviderRedisCacheMock.getKeySet.mockResolvedValueOnce(
+            undefined,
+          );
+          oauthProviderHttpClientMock.fetchMetadata.mockResolvedValueOnce(
+            metadataFixture,
+          );
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce({
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk],
+          });
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthProviderHttpClient.fetchMetadata()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchMetadata,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyIssuer);
+        });
+
+        it('should call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+
+      describe('when called, and oauthProviderHttpClient.fetchMetadata() throws an OAuthProviderError', () => {
+        let oauthProviderErrorFixture: OAuthProviderError;
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthProviderErrorFixture = new OAuthProviderError(
+            'https://accounts.google.com/.well-known/openid-configuration could not be read',
+          );
+
+          oauthProviderRedisCacheMock.getMetadata.mockResolvedValueOnce(
+            undefined,
+          );
+          oauthProviderHttpClientMock.fetchMetadata.mockRejectedValueOnce(
+            oauthProviderErrorFixture,
+          );
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.setMetadata()', () => {
+          expect(
+            oauthProviderRedisCacheMock.setMetadata,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw the OAuthProviderError', () => {
+          expect(result).toBe(oauthProviderErrorFixture);
+        });
+      });
+    });
+
+    describe('having an ID token signed by another key with a known key id', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(buildPayload(), attackerKeyPair);
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWSSignatureVerificationFailed),
+          );
+        });
+      });
+    });
+
+    describe('having an ID token signed with HS256', () => {
+      let idTokenFixture: string;
+
+      beforeAll(() => {
+        const signingInput: string = `${encodeSegment({
+          alg: 'HS256',
+          kid: CURRENT_KEY_ID,
+          typ: 'JWT',
+        })}.${encodeSegment(buildPayload())}`;
+        const signature: string = createHmac('sha256', 'shared-secret')
+          .update(signingInput)
+          .digest('base64url');
+
+        idTokenFixture = `${signingInput}.${signature}`;
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JOSEAlgNotAllowed),
+          );
+        });
+      });
+    });
+
+    describe('having an unsecured ID token with alg "none"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(() => {
+        idTokenFixture = `${encodeSegment({
+          alg: 'none',
+          typ: 'JWT',
+        })}.${encodeSegment(buildPayload())}.`;
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JOSEAlgNotAllowed),
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with no "exp"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayloadWithout('exp'),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWTClaimValidationFailed),
+          );
+          expect(result).toHaveProperty('cause.claim', 'exp');
+        });
+      });
+    });
+
+    describe('having an ID token with no "iat"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayloadWithout('iat'),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWTClaimValidationFailed),
+          );
+          expect(result).toHaveProperty('cause.claim', 'iat');
+        });
+      });
+    });
+
+    describe('having an ID token expired 2 minutes ago', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        const nowSeconds: number = getNowSeconds();
+
+        idTokenFixture = await signIdToken(
+          buildPayload({
+            exp: nowSeconds - 120,
+            iat: nowSeconds - 120 - SECONDS_PER_HOUR,
+          }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty('cause', expect.any(errors.JWTExpired));
+        });
+      });
+    });
+
+    describe('having an ID token expired 30 seconds ago', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        const nowSeconds: number = getNowSeconds();
+
+        idTokenFixture = await signIdToken(
+          buildPayload({
+            exp: nowSeconds - 30,
+            iat: nowSeconds - 30 - SECONDS_PER_HOUR,
+          }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+    });
+
+    describe('having an ID token with "nbf" 2 minutes ahead', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ nbf: getNowSeconds() + 120 }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWTClaimValidationFailed),
+          );
+          expect(result).toHaveProperty('cause.claim', 'nbf');
+        });
+      });
+    });
+
+    describe('having an ID token with "aud" "other-client"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ aud: OTHER_CLIENT_ID }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWTClaimValidationFailed),
+          );
+          expect(result).toHaveProperty('cause.claim', 'aud');
+        });
+      });
+    });
+
+    describe('having an ID token with a single "aud" "our-client" and no "azp"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ aud: UserFixtures.anyClientId }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+    });
+
+    describe('having an ID token with an "aud" list and "azp" "our-client"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({
+            aud: [UserFixtures.anyClientId, OTHER_CLIENT_ID],
+            azp: UserFixtures.anyClientId,
+          }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+    });
+
+    describe('having an ID token with an "aud" list and no "azp"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({
+            aud: [UserFixtures.anyClientId, OTHER_CLIENT_ID],
+          }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token has several audiences and no azp',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with an "aud" list and "azp" "other-client"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({
+            aud: [UserFixtures.anyClientId, OTHER_CLIENT_ID],
+            azp: OTHER_CLIENT_ID,
+          }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token azp is another client',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with a single "aud" and "azp" "other-client"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({
+            aud: UserFixtures.anyClientId,
+            azp: OTHER_CLIENT_ID,
+          }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token azp is another client',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token signed with a key missing from the cached key set', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload(),
+          rotatedKeyPair,
+          ROTATED_KEY_ID,
+        );
+      });
+
+      describe('when called, and the cached key set is 10 minutes old, and the fetched key set has the key', () => {
+        let keySetFixture: OAuthProviderKeySet;
+        let result: unknown;
+
+        beforeAll(async () => {
+          keySetFixture = {
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk, rotatedPublicJwk],
+          };
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce(
+            keySetFixture,
+          );
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
+        it('should call oauthProviderRedisCache.setKeySet()', () => {
+          expect(
+            oauthProviderRedisCacheMock.setKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyJwksUri,
+            keySetFixture,
+          );
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+        });
+      });
+
+      describe('when called, and the cached key set is 10 minutes old, and the fetched key set lacks the key', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce({
+            fetchedAt: Date.now(),
+            keys: [currentPublicJwk],
+          });
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call oauthProviderHttpClient.fetchKeySet() once', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWKSNoMatchingKey),
+          );
+        });
+      });
+
+      describe('when called, and the cached key set is 5 seconds old', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments(Date.now() - 5 * 1000);
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'cause',
+            expect.any(errors.JWKSNoMatchingKey),
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with "email_verified" the string "true"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ email_verified: 'true' }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims with emailVerified false', () => {
+          expect(result).toStrictEqual(
+            UserFixtures.withEmailVerifiedFalseIdTokenClaims,
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with no "email"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayloadWithout('email'),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims with email undefined', () => {
+          expect(result).toStrictEqual(
+            UserFixtures.withEmailUndefinedIdTokenClaims,
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with a 256-character "sub"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ sub: '1'.repeat(256) }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token subject is invalid',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with a non-ASCII "sub"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ sub: 'subé' }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an OAuthProviderError', () => {
+          expect(result).toBeInstanceOf(OAuthProviderError);
+          expect(result).toHaveProperty(
+            'message',
+            'ID token subject is invalid',
+          );
+        });
+      });
+    });
+
+    describe('having an ID token with a 255-character "sub"', () => {
+      let idTokenFixture: string;
+      let subjectFixture: string;
+
+      beforeAll(async () => {
+        subjectFixture = '1'.repeat(255);
+        idTokenFixture = await signIdToken(
+          buildPayload({ sub: subjectFixture }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims', () => {
+          const expected: OAuthIdTokenClaims = {
+            ...UserFixtures.anyIdTokenClaims,
+            subject: subjectFixture,
+          };
+
+          expect(result).toStrictEqual(expected);
+        });
+      });
+    });
+  });
+});
