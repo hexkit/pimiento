@@ -1,0 +1,56 @@
+import {
+  CommandHandler,
+  SyncTransportDeclaration,
+} from '@inversifyjs/framework-cqrs';
+import { inject, injectable } from 'inversify';
+
+import { UserService } from '../../domain/services/UserService.js';
+import { SetUserPasswordCommand } from '../models/SetUserPasswordCommand.js';
+import { UserInvalidError } from '../models/UserInvalidError.js';
+import { UserNotFoundError } from '../models/UserNotFoundError.js';
+import {
+  type PasswordHasherOutputPort,
+  passwordHasherOutputPortIdentifier,
+} from '../ports/PasswordHasherOutputPort.js';
+import {
+  type UserPersistenceOutputPort,
+  userPersistenceOutputPortIdentifier,
+} from '../ports/UserPersistenceOutputPort.js';
+
+@CommandHandler({
+  command: SetUserPasswordCommand,
+  transports: [new SyncTransportDeclaration()],
+})
+@injectable()
+export class SetUserPasswordCommandHandler {
+  readonly #userService: UserService = new UserService();
+
+  constructor(
+    @inject(passwordHasherOutputPortIdentifier)
+    private readonly passwordHasherOutputPort: PasswordHasherOutputPort,
+    @inject(userPersistenceOutputPortIdentifier)
+    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {}
+
+  public async handle(command: SetUserPasswordCommand): Promise<void> {
+    if (!this.#userService.isValidId(command.userId)) {
+      throw new UserNotFoundError();
+    }
+
+    const password: string = this.#userService.normalizePassword(
+      command.password,
+    );
+
+    if (!this.#userService.isValidPassword(password)) {
+      throw new UserInvalidError();
+    }
+
+    const passwordHash: string =
+      await this.passwordHasherOutputPort.hash(password);
+
+    await this.userPersistenceOutputPort.setPassword(
+      command.userId,
+      passwordHash,
+    );
+  }
+}

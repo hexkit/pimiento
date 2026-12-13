@@ -1,6 +1,6 @@
 services:
-  fulfillment-database:
-    container_name: pimiento-fulfillment-database
+  dev-db:
+    container_name: pimiento-dev-db
     environment:
       POSTGRES_DB: pimiento_fulfillment
       POSTGRES_PASSWORD: pimiento
@@ -17,7 +17,22 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - fulfillment-database:/var/lib/postgresql
+      - dev-db:/var/lib/postgresql
+
+  auth-cache:
+    container_name: pimiento-auth-cache
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 5s
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      timeout: 5s
+    image: redis:8.12-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
 
 volumes:
-  fulfillment-database:
+  dev-db:
