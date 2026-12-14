@@ -15,6 +15,7 @@ import {
   AuthPrismaContainerModule,
   AuthRedisContainerModule,
   UserContainerModule,
+  UserManagementContainerModule,
 } from '@pimiento/backend-auth-application';
 import {
   commandBusIdentifier,
@@ -60,6 +61,7 @@ export async function buildAuthGrpcContainer(): Promise<Container> {
     new AuthPrismaContainerModule(),
     new AuthRedisContainerModule(),
     new UserContainerModule(),
+    new UserManagementContainerModule(),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {
