@@ -48,6 +48,6 @@ pnpm run build
 pnpm start:dev
 ```
 
-`pnpm start:dev` starts dev dependencies, runs `pnpm db:migrate`, and then starts the services. `pnpm db:migrate` runs the `db:migrate` script in every package that defines one. `pnpm start` starts the services only. Each service reads its own `.env`.
+`pnpm start:dev` starts dev dependencies, runs `pnpm db:migrate`, and then starts the services. `pnpm db:migrate` runs the `db:migrate` script in every package that defines one. `pnpm start` starts the services only. Each service reads its own `.env`. The dev dependencies keep running after the services stop; `pnpm stop:dev` stops them.
 
 Now you're all set. Enjoy coding!

@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package auth.user.v1;
+
+// Internal service: it does not authenticate or authorize its caller. The
+// calling process authenticates the end user and authorizes each RPC before it
+// calls this service. See docs/architecture/grpc.md.
+service UserService {
+  rpc AuthenticateWithOAuth(AuthenticateWithOAuthRequest) returns (AuthenticateWithOAuthResponse);
+  rpc AuthenticateWithPassword(AuthenticateWithPasswordRequest) returns (AuthenticateWithPasswordResponse);
+  rpc CreateWithOAuthIdentity(CreateWithOAuthIdentityRequest) returns (CreateWithOAuthIdentityResponse);
+  rpc CreateWithPassword(CreateWithPasswordRequest) returns (CreateWithPasswordResponse);
+  rpc Find(FindUserRequest) returns (FindUserResponse);
+  rpc LinkOAuthIdentity(LinkOAuthIdentityRequest) returns (LinkOAuthIdentityResponse);
+  rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
+}
+
+message AuthenticateWithOAuthRequest {
+  string id_token = 1;
+}
+
+message AuthenticateWithOAuthResponse {
+  User user = 1;
+}
+
+message AuthenticateWithPasswordRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message AuthenticateWithPasswordResponse {
+  User user = 1;
+}
+
+message CreateWithOAuthIdentityRequest {
+  string id_token = 1;
+  repeated string roles = 2;
+}
+
+message CreateWithOAuthIdentityResponse {
+  User user = 1;
+}
+
+message CreateWithPasswordRequest {
+  string email = 1;
+  string password = 2;
+  repeated string roles = 3;
+}
+
+message CreateWithPasswordResponse {
+  User user = 1;
+}
+
+message FindUserRequest {
+  optional string id = 1;
+  optional string email = 2;
+}
+
+message FindUserResponse {
+  User user = 1;
+}
+
+message LinkOAuthIdentityRequest {
+  string user_id = 1;
+  string id_token = 2;
+}
+
+message LinkOAuthIdentityResponse {
+  User user = 1;
+}
+
+message SetPasswordRequest {
+  string user_id = 1;
+  string password = 2;
+}
+
+message SetPasswordResponse {
+  User user = 1;
+}
+
+message OAuthIdentity {
+  string issuer = 1;
+  string subject = 2;
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  repeated string roles = 3;
+  bool password_set = 4;
+  repeated OAuthIdentity identities = 5;
+}

@@ -86,6 +86,77 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       });
     });
 
+    describe('having a command with an uppercase user id', () => {
+      let commandFixture: LinkOAuthIdentityCommand;
+
+      beforeAll(() => {
+        commandFixture = new LinkOAuthIdentityCommand(
+          UserFixtures.withIdUppercase,
+          UserFixtures.anyIdentityId,
+          UserFixtures.anyIdToken,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
+            undefined,
+          );
+
+          result = await linkOAuthIdentityCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userPersistenceOutputPort.linkOAuthIdentity() with the lowercase user id', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.any.id, {
+            id: UserFixtures.anyIdentityId,
+            issuer: UserFixtures.anyIdTokenClaims.issuer,
+            subject: UserFixtures.anyIdTokenClaims.subject,
+          });
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
+            new OAuthIdentityAlreadyUsedError(),
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+            UserFixtures.any,
+          );
+
+          result = await linkOAuthIdentityCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
+
     describe('having a command', () => {
       let commandFixture: LinkOAuthIdentityCommand;
 

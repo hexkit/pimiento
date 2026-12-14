@@ -26,6 +26,7 @@
     "release": "changeset publish",
     "start": "turbo run start",
     "start:dev": "turbo run start:dev",
+    "stop:dev": "pnpm --filter @pimiento/backend-tools run stop:dev",
     "test:integration": "turbo test:integration",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",

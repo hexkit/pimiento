@@ -10,6 +10,28 @@ describe(UserService, () => {
     userService = new UserService();
   });
 
+  describe('.normalizeId', () => {
+    describe('having an uppercase id', () => {
+      let idFixture: string;
+
+      beforeAll(() => {
+        idFixture = 'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11';
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = userService.normalizeId(idFixture);
+        });
+
+        it('should return the lowercase id', () => {
+          expect(result).toBe('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+        });
+      });
+    });
+  });
+
   describe('.normalizeEmail', () => {
     describe('having an email with uppercase letters', () => {
       let emailFixture: string;

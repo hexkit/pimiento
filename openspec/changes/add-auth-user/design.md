@@ -114,8 +114,10 @@ export interface User {
 - `normalizeEmail` trims and lowercases.
 - `isValidEmail` is true when the normalized value matches `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`, contains no U+0000, and has 1 through 254 code points (`[...value].length`). PostgreSQL text cannot store U+0000, so the check rejects it as an invalid user instead of letting the insert fail.
 - `normalizePassword` returns `password.normalize('NFKC')`. It does not trim.
-- `isValidPassword` is true when the normalized password has 8 through 128 code points. It counts code points, not UTF-16 code units, so `'😀'.repeat(100)` is 100.
-- `isValidRoles` is true when the list is non-empty, every entry is `UserRole.admin` or `UserRole.member`, and no entry repeats. Order is kept.
+- `isValidPassword` is true when the normalized password is well formed and has 8 through 128 code points. It counts code points, not UTF-16 code units, so `'😀'.repeat(100)` is 100.
+- `isWellFormedPassword` is false when the password has an unpaired UTF-16 surrogate. Hashing encodes the password as UTF-8, which turns each unpaired surrogate into U+FFFD, so two different passwords would share a hash. Password sign-in fails such a password before any read.
+- `isValidId` is true for a canonical UUID.
+- `isValidRoles` is true when the list is non-empty, every entry is `UserRole.admin` or `UserRole.member`, and no entry repeats. A hole in a sparse list is an invalid entry. Order is kept. The create commands copy the role list, so a later change by the caller cannot reach the handler.
 
 NFKC follows NIST SP 800-63B. Without it, the same password typed on two keyboards can produce different bytes and fail to match. No user exists yet, so no stored hash needs rehashing.
 
@@ -149,11 +151,11 @@ Command handlers use `@CommandHandler` and `transports: [new SyncTransportDeclar
 
 ### Handlers own every decision
 
-`CreateUserWithPasswordCommandHandler` normalizes the email and the password, rejects an invalid email, password, or role list with `UserInvalidError`, hashes the normalized password, and calls `createWithPassword`. `SetUserPasswordCommandHandler` normalizes and checks the password the same way, hashes, and calls `setPassword`. An invalid replacement does not call the port, so the stored hash stays.
+`CreateUserWithPasswordCommandHandler` normalizes the email and the password, rejects an invalid email, password, or role list with `UserInvalidError`, hashes the normalized password, and calls `createWithPassword`. `SetUserPasswordCommandHandler` throws `UserNotFoundError` when the user id is not a canonical UUID, then normalizes and checks the password the same way, hashes, and calls `setPassword`. PostgreSQL also accepts a UUID without hyphens or in braces, and the read-back in `UserManagementInputPort` would then reject the id the write accepted; `LinkOAuthIdentityCommandHandler` makes the same check before it verifies the token. An invalid replacement does not call the port, so the stored hash stays.
 
 `CreateUserWithOAuthIdentityCommandHandler` calls the ID token port, requires `emailVerified === true`, normalizes the email, checks it and the roles, and calls `createWithOAuthIdentity` with the verified issuer and subject. A false or missing `emailVerified`, including the string `"true"`, a missing email, or an invalid email throws `UserInvalidError` and does not call the persistence port.
 
-`LinkOAuthIdentityCommandHandler` verifies the token and calls `linkOAuthIdentity`. It does not require `emailVerified`. An explicit link is the caller attaching a provider to a user it has already authenticated.
+`LinkOAuthIdentityCommandHandler` verifies the token and calls `linkOAuthIdentity`. It does not require `emailVerified`. An explicit link is the caller attaching a provider to a user it has already authenticated. It lowercases the user id first, so the adapter's existing-link check and the re-read compare it with the stored id. Two concurrent links of the same pair to the same user make one insert break a unique index, so on `OAuthIdentityAlreadyUsedError` or `OAuthIssuerAlreadyLinkedError` the handler reads the pair again: linked to the requested user, it returns; otherwise the error propagates.
 
 `AuthenticateWithOAuthCommandHandler` makes the whole sign-in decision. The persistence port has no sign-in method; it only stores what the handler asks for.
 
@@ -168,7 +170,7 @@ Sign-in has one failure for every refused case. Returning `OAuthIssuerAlreadyLin
 
 `AuthenticateWithPasswordQueryHandler` normalizes the email and the password and calls `findPasswordCredentialByEmail`. No credential, whether the email is unknown or the user has no password, calls `verify` against `dummyHash()` and then throws `AuthenticationFailedError`. A failed `verify` throws that same error. A match returns the credential's user. The handler does not tell the cases apart.
 
-`UserFindQueryHandler` returns no user when `id` and `email` are both absent. With one criterion it calls `findById` or `findByEmail` with the normalized email. With both it calls `findById` and returns the user only when its email equals the normalized email. `UserFindByOAuthIdentityQueryHandler` returns the port result.
+`UserFindQueryHandler` returns no user when `id` and `email` are both absent, or when `id` is not a UUID, without a read: the id column is a UUID. With one criterion it calls `findById` or `findByEmail` with the normalized email. With both it calls `findById` and returns the user only when its email equals the normalized email. `UserFindByOAuthIdentityQueryHandler` returns the port result.
 
 ### The input port dispatches, then reads
 
@@ -217,7 +219,7 @@ Error classes live under `src/users/application/models/` and are part of the pac
 Three adapter types do the work. Only the first implements a port. The other two are collaborators of that adapter, bound to themselves, because no handler calls them.
 
 - `OAuthIdTokenJoseAdapter` (`src/users/adapter/jose/adapters`) implements the port and is the only type that imports `jose`. It receives the configured issuers from `EnvironmentService`.
-- `OAuthProviderHttpClient` (`src/users/adapter/http/services`) reads provider documents with `fetch` and `AbortSignal.timeout(5000)`.
+- `OAuthProviderHttpClient` (`src/users/adapter/http/services`) reads provider documents with `fetch` and `AbortSignal.timeout(5000)`. It follows at most five redirects by hand and fails when a redirect leaves `https`, because `fetch` alone would follow a redirect to `http`.
 - `OAuthProviderRedisCache` (`src/users/adapter/redis/services`) stores provider documents and signing keys in Redis.
 
 `OAuthIdTokenJoseAdapter.verify` runs in this order. Every failure throws `OAuthProviderError` with the original error as `cause`.
@@ -225,7 +227,7 @@ Three adapter types do the work. Only the first implements a port. The other two
 1. Decode the header and payload without trusting the signature. A malformed token fails. An `iss` that is not a string, fails `isValidIssuer`, or is not code-point identical to a configured issuer fails without any request. This covers `http`, a query, a fragment, an unconfigured issuer, and a difference in case.
 2. Get the metadata `{ issuer, jwksUri }` for `iss`: from the cache, or else from `OAuthProviderHttpClient.fetchMetadata(iss)` and then into the cache.
 3. Get the key set `{ fetchedAt, keys }` for `jwksUri`: from the cache, or else from `OAuthProviderHttpClient.fetchKeySet(jwksUri)` and then into the cache.
-4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `requiredClaims: ['exp', 'iat']`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. OpenID Connect Core section 2 requires `exp` and `iat` in an ID token; without `requiredClaims`, `jose` would accept a token with no `exp` as one that never expires. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider.
+4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `requiredClaims: ['exp', 'iat']`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. OpenID Connect Core section 2 requires `exp` and `iat` in an ID token; without `requiredClaims`, `jose` would accept a token with no `exp` as one that never expires. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The adapter also records when it starts a key set fetch, and overlapping calls for one `jwks_uri` share the fetch in flight. It keeps the last fetched key set in memory and uses it while it is less than an hour old and newer than the one Redis returns, so a lost Redis write does not undo a refresh. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider.
 5. When `aud` is an array of more than one entry, `azp` must be present. When `azp` is present, it must equal the client id. This is OpenID Connect Core section 3.1.3.7.
 6. A `sub` that fails `isValidSubject` fails.
 
@@ -252,7 +254,7 @@ A failed provider read is never stored. A read that throws, takes longer than 25
 
 Redis instead of memory in the process: every instance shares one read per expiry, a restart does not empty the cache, and key rotation fetched by one instance reaches all of them. The cost is a new service to run.
 
-`AuthRedisContainerModule` lives under `src/redis/adapter/inversify/modules`. It binds `authRedisClientIdentifier` (`Symbol.for('auth.RedisClient')`) in singleton scope to a `redis` client built from `EnvironmentService.get().redisUrl`. The client sets `disableOfflineQueue: true`, so a command fails at once while disconnected instead of waiting. It has an `error` listener, so a lost connection does not crash the process, and it starts `connect()` without awaiting it, so the service starts while Redis is down. Deactivation closes the client.
+`AuthRedisContainerModule` lives under `src/redis/adapter/inversify/modules`. It binds `authRedisClientIdentifier` (`Symbol.for('auth.RedisClient')`) in singleton scope to a `redis` client built from `EnvironmentService.get().redisUrl`. The client sets `disableOfflineQueue: true`, so a command fails at once while disconnected instead of waiting. It sets `commandsQueueMaxLength: 1000`, so a slow server cannot grow the queue: a command over the cap fails and the cache falls back to the provider. It has an `error` listener, so a lost connection does not crash the process, and it starts `connect()` without awaiting it, so the service starts while Redis is down. Deactivation destroys the client at once: the cache holds nothing worth draining, and a graceful close could wait forever on a hung server.
 
 ### Persistence
 
