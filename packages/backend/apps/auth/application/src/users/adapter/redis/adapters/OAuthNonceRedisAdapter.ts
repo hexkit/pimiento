@@ -31,7 +31,8 @@ export class OAuthNonceRedisAdapter implements OAuthNonceOutputPort {
           condition: 'NX',
           expiration: {
             type: 'PXAT',
-            value: (expiresAt + CLOCK_TOLERANCE_SECONDS) * MS_PER_SECOND,
+            value:
+              Math.ceil(expiresAt + CLOCK_TOLERANCE_SECONDS) * MS_PER_SECOND,
           },
         }),
       );

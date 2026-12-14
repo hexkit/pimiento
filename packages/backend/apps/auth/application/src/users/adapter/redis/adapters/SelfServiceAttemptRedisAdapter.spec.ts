@@ -10,6 +10,7 @@ import {
 
 import { type RedisClientType } from 'redis';
 
+import { SelfServiceAttemptStoreUnavailableError } from '../../../application/models/SelfServiceAttemptStoreUnavailableError.js';
 import { SelfServiceAttemptRedisAdapter } from './SelfServiceAttemptRedisAdapter.js';
 
 const KEY_FIXTURE: string = 'auth:attempt:signUpByClientAddress:abc';
@@ -41,6 +42,16 @@ function buildMultiMock(): MultiMock {
 
 async function buildPendingPromise<T>(): Promise<T> {
   return new Promise<T>(() => undefined);
+}
+
+async function catchError(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error: unknown) {
+    return error;
+  }
+
+  return undefined;
 }
 
 describe(SelfServiceAttemptRedisAdapter, () => {
@@ -96,119 +107,62 @@ describe(SelfServiceAttemptRedisAdapter, () => {
       });
     });
 
-    describe('when called, and Redis answers an unexpected reply', () => {
-      let result: unknown;
+    describe.each<[string, unknown[]]>([
+      ['a count that is not a number', [null, 0, 1_000]],
+      ['a remaining time that is not a number', [3, 0, null]],
+    ])('when called, and Redis answers %s', (_: string, reply: unknown[]) => {
+      let thrown: unknown;
 
       beforeEach(async () => {
-        multiMock.exec.mockResolvedValueOnce([null, 0, 1_000]);
+        multiMock.exec.mockResolvedValueOnce(reply);
 
-        result = await selfServiceAttemptRedisAdapter.consume(
-          KEY_FIXTURE,
-          WINDOW_MS,
+        thrown = await catchError(async () =>
+          selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS),
         );
       });
 
-      it('should count in memory', () => {
-        expect(result).toStrictEqual({
-          count: 1,
-          resetAt: NOW_MS + WINDOW_MS,
-        });
+      it('should throw SelfServiceAttemptStoreUnavailableError', () => {
+        expect(thrown).toBeInstanceOf(SelfServiceAttemptStoreUnavailableError);
       });
     });
 
-    describe('when called twice, and Redis rejects', () => {
-      let results: unknown[];
+    describe('when called, and Redis rejects', () => {
+      let redisErrorFixture: Error;
+      let thrown: unknown;
 
       beforeEach(async () => {
-        multiMock.exec.mockRejectedValue(new Error('offline'));
+        redisErrorFixture = new Error('offline');
 
-        results = [
-          await selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS),
-          await selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS),
-        ];
-      });
+        multiMock.exec.mockRejectedValueOnce(redisErrorFixture);
 
-      it('should count in memory within one window', () => {
-        expect(results).toStrictEqual([
-          { count: 1, resetAt: NOW_MS + WINDOW_MS },
-          { count: 2, resetAt: NOW_MS + WINDOW_MS },
-        ]);
-      });
-    });
-
-    describe('when called after the window, and Redis rejects', () => {
-      let result: unknown;
-
-      beforeEach(async () => {
-        multiMock.exec.mockRejectedValue(new Error('offline'));
-
-        await selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS);
-
-        vitest.setSystemTime(NOW_MS + WINDOW_MS);
-
-        result = await selfServiceAttemptRedisAdapter.consume(
-          KEY_FIXTURE,
-          WINDOW_MS,
+        thrown = await catchError(async () =>
+          selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS),
         );
       });
 
-      it('should start a new window', () => {
-        expect(result).toStrictEqual({
-          count: 1,
-          resetAt: NOW_MS + 2 * WINDOW_MS,
-        });
+      it('should throw SelfServiceAttemptStoreUnavailableError caused by the Redis error', () => {
+        expect(thrown).toBeInstanceOf(SelfServiceAttemptStoreUnavailableError);
+        expect(thrown).toHaveProperty('cause', redisErrorFixture);
       });
     });
 
     describe('when called, and Redis does not answer in time', () => {
-      let result: unknown;
+      let thrown: unknown;
 
       beforeEach(async () => {
         multiMock.exec.mockReturnValueOnce(buildPendingPromise());
 
-        const resultPromise: Promise<unknown> =
-          selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS);
+        const caughtPromise: Promise<unknown> = catchError(async () =>
+          selfServiceAttemptRedisAdapter.consume(KEY_FIXTURE, WINDOW_MS),
+        );
 
         await vitest.advanceTimersByTimeAsync(REDIS_CALL_TIMEOUT_MS);
 
-        result = await resultPromise;
+        thrown = await caughtPromise;
       });
 
-      it('should count in memory', () => {
-        expect(result).toStrictEqual({
-          count: 1,
-          resetAt: NOW_MS + WINDOW_MS + REDIS_CALL_TIMEOUT_MS,
-        });
-      });
-    });
-
-    describe('when called for more than 10000 keys, and Redis rejects', () => {
-      let result: unknown;
-
-      beforeEach(async () => {
-        multiMock.exec.mockRejectedValue(new Error('offline'));
-
-        await selfServiceAttemptRedisAdapter.consume('first', WINDOW_MS);
-        await selfServiceAttemptRedisAdapter.consume('first', WINDOW_MS);
-
-        for (let index: number = 0; index < 10_000; index++) {
-          await selfServiceAttemptRedisAdapter.consume(
-            `key-${index.toString()}`,
-            WINDOW_MS,
-          );
-        }
-
-        result = await selfServiceAttemptRedisAdapter.consume(
-          'first',
-          WINDOW_MS,
-        );
-      });
-
-      it('should have dropped the oldest key', () => {
-        expect(result).toStrictEqual({
-          count: 1,
-          resetAt: NOW_MS + WINDOW_MS,
-        });
+      it('should throw SelfServiceAttemptStoreUnavailableError', () => {
+        expect(thrown).toBeInstanceOf(SelfServiceAttemptStoreUnavailableError);
       });
     });
   });

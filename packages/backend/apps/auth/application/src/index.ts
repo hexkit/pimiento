@@ -20,6 +20,7 @@ export { OAuthIdentityAlreadyUsedError } from './users/application/models/OAuthI
 export { OAuthIssuerAlreadyLinkedError } from './users/application/models/OAuthIssuerAlreadyLinkedError.js';
 export { OAuthNonceStoreUnavailableError } from './users/application/models/OAuthNonceStoreUnavailableError.js';
 export { OAuthProviderError } from './users/application/models/OAuthProviderError.js';
+export { SelfServiceAttemptStoreUnavailableError } from './users/application/models/SelfServiceAttemptStoreUnavailableError.js';
 export type { SelfServiceIdTokenCredentials } from './users/application/models/SelfServiceIdTokenCredentials.js';
 export type { SelfServicePasswordCredentials } from './users/application/models/SelfServicePasswordCredentials.js';
 export { SetUserPasswordCommand } from './users/application/models/SetUserPasswordCommand.js';

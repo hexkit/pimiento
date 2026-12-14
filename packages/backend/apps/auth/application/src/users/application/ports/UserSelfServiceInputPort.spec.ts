@@ -21,10 +21,12 @@ import { ConsumeOAuthNonceCommand } from '../models/ConsumeOAuthNonceCommand.js'
 import { ConsumeSelfServiceAttemptCommand } from '../models/ConsumeSelfServiceAttemptCommand.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { OAuthProviderError } from '../models/OAuthProviderError.js';
 import { type SelfServiceIdTokenCredentials } from '../models/SelfServiceIdTokenCredentials.js';
 import { type SelfServicePasswordCredentials } from '../models/SelfServicePasswordCredentials.js';
 import { TooManyAttemptsError } from '../models/TooManyAttemptsError.js';
+import { UserEmailAlreadyUsedError } from '../models/UserEmailAlreadyUsedError.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
@@ -176,6 +178,36 @@ describe(UserSelfServiceInputPort, () => {
 
         it('should send no other command', () => {
           expect(commandBusMock.send).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the create command rejects', () => {
+        let createErrorFixture: UserEmailAlreadyUsedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          createErrorFixture = new UserEmailAlreadyUsedError();
+
+          uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.any.id);
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(createErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.signUpWithPassword(credentialsFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the create error', () => {
+          expect(thrown).toBe(createErrorFixture);
         });
 
         it('should not send a query', () => {
@@ -335,6 +367,67 @@ describe(UserSelfServiceInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledTimes(2);
         });
       });
+
+      describe('when called, and the create command rejects', () => {
+        let createErrorFixture: OAuthIdentityAlreadyUsedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          createErrorFixture = new OAuthIdentityAlreadyUsedError();
+
+          uuidV4GeneratorMock.generate
+            .mockReturnValueOnce(UserFixtures.withOAuthIdentity.id)
+            .mockReturnValueOnce(UserFixtures.anyIdentityId);
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(createErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.signUpWithOAuthIdentity(
+              credentialsFixture,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the create error', () => {
+          expect(thrown).toBe(createErrorFixture);
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the follow-up find resolves null', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          uuidV4GeneratorMock.generate
+            .mockReturnValueOnce(UserFixtures.withOAuthIdentity.id)
+            .mockReturnValueOnce(UserFixtures.anyIdentityId);
+          commandBusMock.send.mockResolvedValue(undefined);
+          queryBusMock.send.mockResolvedValueOnce(null);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.signUpWithOAuthIdentity(
+              credentialsFixture,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should throw UserNotFoundError', () => {
+          expect(thrown).toBeInstanceOf(UserNotFoundError);
+        });
+      });
     });
   });
 
@@ -397,6 +490,39 @@ describe(UserSelfServiceInputPort, () => {
         });
       });
 
+      describe('when called, and the client address attempt is over the limit', () => {
+        let attemptErrorFixture: TooManyAttemptsError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          attemptErrorFixture = new TooManyAttemptsError(60);
+
+          commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.authenticateWithPassword(
+              credentialsFixture,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the attempt error', () => {
+          expect(thrown).toBe(attemptErrorFixture);
+        });
+
+        it('should not count the email', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+
       describe('when called, and the email attempt is over the limit', () => {
         let attemptErrorFixture: TooManyAttemptsError;
         let thrown: unknown;
@@ -425,6 +551,32 @@ describe(UserSelfServiceInputPort, () => {
 
         it('should not send a query', () => {
           expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the authentication query rejects', () => {
+        let authenticationErrorFixture: AuthenticationFailedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          authenticationErrorFixture = new AuthenticationFailedError();
+
+          commandBusMock.send.mockResolvedValue(undefined);
+          queryBusMock.send.mockRejectedValueOnce(authenticationErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.authenticateWithPassword(
+              credentialsFixture,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the authentication error', () => {
+          expect(thrown).toBe(authenticationErrorFixture);
         });
       });
     });
@@ -562,6 +714,84 @@ describe(UserSelfServiceInputPort, () => {
           expect(
             idTokenClaimsReaderMock.readIssuerAndSubject,
           ).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the client address attempt is over the limit', () => {
+        let attemptErrorFixture: TooManyAttemptsError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          attemptErrorFixture = new TooManyAttemptsError(60);
+
+          commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.authenticateWithOAuth(credentialsFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the attempt error', () => {
+          expect(thrown).toBe(attemptErrorFixture);
+        });
+
+        it('should not consume the nonce', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not read the claims', () => {
+          expect(
+            idTokenClaimsReaderMock.readIssuerAndSubject,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the authenticate command rejects', () => {
+        let authenticationErrorFixture: OAuthProviderError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          authenticationErrorFixture = new OAuthProviderError(
+            'ID token is invalid',
+          );
+
+          uuidV4GeneratorMock.generate.mockReturnValueOnce(
+            UserFixtures.anyIdentityId,
+          );
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(authenticationErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.authenticateWithOAuth(credentialsFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the authenticate error', () => {
+          expect(thrown).toBe(authenticationErrorFixture);
+        });
+
+        it('should not read the claims', () => {
+          expect(
+            idTokenClaimsReaderMock.readIssuerAndSubject,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
         });
       });
     });

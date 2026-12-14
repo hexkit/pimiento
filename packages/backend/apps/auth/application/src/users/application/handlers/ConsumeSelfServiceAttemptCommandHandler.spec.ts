@@ -152,6 +152,78 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
       });
     });
 
+    describe('having a sign-in by client address command', () => {
+      let commandFixture: ConsumeSelfServiceAttemptCommand;
+
+      beforeAll(() => {
+        commandFixture = new ConsumeSelfServiceAttemptCommand(
+          SelfServiceAttemptAction.signInByClientAddress,
+          '203.0.113.7',
+        );
+      });
+
+      describe('when called, and the count is at the limit', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
+            count: 50,
+            resetAt: NOW_MS + 60_000,
+          });
+
+          result =
+            await consumeSelfServiceAttemptCommandHandler.handle(
+              commandFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call selfServiceAttemptOutputPort.consume() with a fifteen-minute window', () => {
+          expect(
+            selfServiceAttemptOutputPortMock.consume,
+          ).toHaveBeenCalledExactlyOnceWith(
+            `auth:attempt:signInByClientAddress:${sha256Hex('203.0.113.7')}`,
+            FIFTEEN_MINUTES_MS,
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and the count is over the limit with a reset time already past', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
+            count: 51,
+            resetAt: NOW_MS - 1_000,
+          });
+
+          try {
+            await consumeSelfServiceAttemptCommandHandler.handle(
+              commandFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw TooManyAttemptsError asking to retry after one second', () => {
+          expect(thrown).toBeInstanceOf(TooManyAttemptsError);
+          expect(thrown).toHaveProperty('retryAfterSeconds', 1);
+        });
+      });
+    });
+
     describe('having a sign-up by client address command', () => {
       describe('when called', () => {
         let commandFixture: ConsumeSelfServiceAttemptCommand;

@@ -71,6 +71,36 @@ describe(OAuthNonceRedisAdapter, () => {
       });
     });
 
+    describe('when called with a fractional expiration time, and redisClient.set() answers OK', () => {
+      beforeAll(async () => {
+        redisClientMock.set.mockResolvedValueOnce('OK');
+
+        await oauthNonceRedisAdapter.consume(
+          UserFixtures.anyIssuer,
+          UserFixtures.anyNonce,
+          UserFixtures.anyExpiresAt + 0.25,
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call redisClient.set() with an expiry rounded up to the next whole second', () => {
+        expect(redisClientMock.set).toHaveBeenCalledExactlyOnceWith(
+          `auth:oauth:nonce:${UserFixtures.anyIssuer}:${UserFixtures.anyNonce}`,
+          '1',
+          {
+            condition: 'NX',
+            expiration: {
+              type: 'PXAT',
+              value: (UserFixtures.anyExpiresAt + 61) * 1000,
+            },
+          },
+        );
+      });
+    });
+
     describe('when called, and redisClient.set() answers null', () => {
       let result: unknown;
 
