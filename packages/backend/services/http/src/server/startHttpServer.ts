@@ -4,6 +4,7 @@ import { type AddressInfo } from 'node:net';
 import { serve, type ServerType } from '@hono/node-server';
 import { type Logger } from '@inversifyjs/logger';
 import { EnvironmentService } from '@pimiento/backend-auth-application';
+import { EnvironmentService as MailEnvironmentService } from '@pimiento/backend-mail-application';
 import { type Hono } from 'hono';
 import { type Container } from 'inversify';
 
@@ -24,6 +25,7 @@ export async function startHttpServer(
   const container: Container = await buildHttpContainer(logger);
 
   container.get(EnvironmentService).get();
+  container.get(MailEnvironmentService).get();
 
   const httpEnvironment: HttpEnvironment = container
     .get(HttpEnvironmentService)

@@ -12,6 +12,8 @@ import { type Logger } from '@inversifyjs/logger';
 import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validation';
 import {
   AuthenticationFailedError,
+  EmailNotVerifiedError,
+  EmailVerificationTokenInvalidError,
   OAuthIdentityAlreadyUsedError,
   OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
@@ -101,6 +103,16 @@ describe(ProblemHttpErrorFilter, () => {
         'an AuthenticationFailedError',
         new AuthenticationFailedError(),
         buildProblem('authentication-failed', 401, 'Unauthorized'),
+      ],
+      [
+        'an EmailNotVerifiedError',
+        new EmailNotVerifiedError(),
+        buildProblem('email-not-verified', 403, 'Forbidden'),
+      ],
+      [
+        'an EmailVerificationTokenInvalidError',
+        new EmailVerificationTokenInvalidError(),
+        buildProblem('invalid-verification-token', 422, 'Unprocessable Entity'),
       ],
       [
         'an InversifyOpenApiValidationError',

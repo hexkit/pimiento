@@ -10,6 +10,18 @@ const ONE_HOUR_MS: number = 3_600_000;
 const LIMITS: Readonly<
   Record<SelfServiceAttemptAction, SelfServiceAttemptLimit>
 > = {
+  [SelfServiceAttemptAction.emailVerificationByClientAddress]: {
+    limit: 30,
+    windowMs: ONE_HOUR_MS,
+  },
+  [SelfServiceAttemptAction.emailVerificationRequestByClientAddress]: {
+    limit: 10,
+    windowMs: ONE_HOUR_MS,
+  },
+  [SelfServiceAttemptAction.emailVerificationRequestByEmail]: {
+    limit: 3,
+    windowMs: ONE_HOUR_MS,
+  },
   [SelfServiceAttemptAction.passwordSignInByEmail]: {
     limit: 10,
     windowMs: FIFTEEN_MINUTES_MS,
@@ -23,6 +35,11 @@ const LIMITS: Readonly<
     windowMs: ONE_HOUR_MS,
   },
 };
+
+const EMAIL_ACTIONS: ReadonlySet<SelfServiceAttemptAction> = new Set([
+  SelfServiceAttemptAction.emailVerificationRequestByEmail,
+  SelfServiceAttemptAction.passwordSignInByEmail,
+]);
 
 const IPV4_MAPPED_MARKER_GROUP: number = 0xffff;
 const IPV4_MAPPED_PREFIX_GROUPS: readonly number[] = [
@@ -46,7 +63,7 @@ export class SelfServiceAttemptService {
   readonly #userService: UserService = new UserService();
 
   public countedValue(action: SelfServiceAttemptAction, value: string): string {
-    return action === SelfServiceAttemptAction.passwordSignInByEmail
+    return EMAIL_ACTIONS.has(action)
       ? this.#userService.normalizeEmail(value)
       : this.#countedAddress(value);
   }

@@ -9,9 +9,9 @@ import {
 } from 'vitest';
 
 import {
-  type User,
   type UserManagementInputPort,
   UserRole,
+  type UserWithEmailVerification,
 } from '@pimiento/backend-auth-application';
 import {
   type AuthenticateWithOAuthRequest,
@@ -21,12 +21,13 @@ import {
   type LinkOAuthIdentityRequest,
   type SetPasswordRequest,
   type User as UserMessage,
+  type VerifyEmailRequest,
 } from '@pimiento/backend-auth-user-grpc';
 
 import { UserGrpcService } from './UserGrpcService.js';
 
 describe(UserGrpcService, () => {
-  let userFixture: User;
+  let userFixture: UserWithEmailVerification;
   let userMessageFixture: UserMessage;
   let userManagementInputPortMock: Mocked<
     Pick<
@@ -38,6 +39,7 @@ describe(UserGrpcService, () => {
       | 'find'
       | 'linkOAuthIdentity'
       | 'setPassword'
+      | 'verifyEmail'
     >
   >;
   let userGrpcService: UserGrpcService;
@@ -45,6 +47,7 @@ describe(UserGrpcService, () => {
   beforeAll(() => {
     userFixture = {
       email: 'jsmith@example.com',
+      emailVerified: false,
       id: '20000000-0000-4000-8000-000000000001',
       oauthIdentities: [
         {
@@ -58,6 +61,7 @@ describe(UserGrpcService, () => {
     };
     userMessageFixture = {
       email: 'jsmith@example.com',
+      emailVerified: false,
       id: '20000000-0000-4000-8000-000000000001',
       identities: [
         {
@@ -76,6 +80,7 @@ describe(UserGrpcService, () => {
       find: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       setPassword: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     userGrpcService = new UserGrpcService(
@@ -308,6 +313,74 @@ describe(UserGrpcService, () => {
       });
     });
   });
+  describe('.verifyEmail', () => {
+    describe('having a token', () => {
+      describe('when called', () => {
+        let requestFixture: VerifyEmailRequest;
+        let result: unknown;
+
+        beforeAll(async () => {
+          requestFixture = {
+            token: 'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv',
+          };
+
+          userManagementInputPortMock.verifyEmail.mockResolvedValueOnce(
+            undefined,
+          );
+
+          result = await userGrpcService.verifyEmail({
+            request: requestFixture,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userManagementInputPort.verifyEmail()', () => {
+          expect(
+            userManagementInputPortMock.verifyEmail,
+          ).toHaveBeenCalledExactlyOnceWith(requestFixture.token);
+        });
+
+        it('should return an empty response', () => {
+          expect(result).toStrictEqual({});
+        });
+      });
+
+      describe('when called, and userManagementInputPort.verifyEmail() rejects', () => {
+        let errorFixture: Error;
+        let result: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('application error');
+
+          userManagementInputPortMock.verifyEmail.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await userGrpcService.verifyEmail({
+              request: {
+                token: 'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv',
+              },
+            });
+          } catch (error: unknown) {
+            result = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should propagate the error', () => {
+          expect(result).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
   describe('.linkOAuthIdentity', () => {
     describe('having a user id and an ID token', () => {
       describe('when called', () => {

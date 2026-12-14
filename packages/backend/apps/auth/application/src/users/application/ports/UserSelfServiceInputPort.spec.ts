@@ -9,10 +9,17 @@ import {
 } from 'vitest';
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
+import {
+  MailInvalidError,
+  MailRejectedError,
+  MailServerUnavailableError,
+  SendMailCommand,
+} from '@pimiento/backend-mail-application';
 
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
-import { type User } from '../../domain/models/User.js';
 import { UserRole } from '../../domain/models/UserRole.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
@@ -21,8 +28,13 @@ import { ConsumeOAuthNonceCommand } from '../models/ConsumeOAuthNonceCommand.js'
 import { ConsumeSelfServiceAttemptCommand } from '../models/ConsumeSelfServiceAttemptCommand.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
+import { EmailVerificationTokenInvalidError } from '../models/EmailVerificationTokenInvalidError.js';
+import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { OAuthProviderError } from '../models/OAuthProviderError.js';
+import { type SelfServiceEmailVerification } from '../models/SelfServiceEmailVerification.js';
+import { type SelfServiceEmailVerificationRequest } from '../models/SelfServiceEmailVerificationRequest.js';
 import { type SelfServiceIdTokenCredentials } from '../models/SelfServiceIdTokenCredentials.js';
 import { type SelfServicePasswordCredentials } from '../models/SelfServicePasswordCredentials.js';
 import { TooManyAttemptsError } from '../models/TooManyAttemptsError.js';
@@ -30,6 +42,8 @@ import { UserEmailAlreadyUsedError } from '../models/UserEmailAlreadyUsedError.j
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
+import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
+import { type EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
 import { type IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { UserSelfServiceInputPort } from './UserSelfServiceInputPort.js';
@@ -52,6 +66,40 @@ function buildPasswordCredentials(): SelfServicePasswordCredentials {
   };
 }
 
+function buildEmailVerification(): SelfServiceEmailVerification {
+  return {
+    clientAddress: CLIENT_ADDRESS,
+    token: UserFixtures.anyEmailVerificationToken,
+  };
+}
+
+function buildEmailVerificationRequest(): SelfServiceEmailVerificationRequest {
+  return {
+    clientAddress: CLIENT_ADDRESS,
+    email: UserFixtures.any.email,
+  };
+}
+
+function buildVerificationCommands(
+  user: UserWithEmailVerification,
+): [IssueEmailVerificationCommand | SendMailCommand][] {
+  return [
+    [
+      new IssueEmailVerificationCommand(
+        user.id,
+        UserFixtures.anyEmailVerificationToken,
+      ),
+    ],
+    [
+      new SendMailCommand({
+        ...UserFixtures.anyEmailVerificationMailContent,
+        id: UserFixtures.anyMailId,
+        to: user.email,
+      }),
+    ],
+  ];
+}
+
 async function catchError(run: () => Promise<unknown>): Promise<unknown> {
   try {
     await run();
@@ -64,6 +112,10 @@ async function catchError(run: () => Promise<unknown>): Promise<unknown> {
 
 describe(UserSelfServiceInputPort, () => {
   let commandBusMock: Mocked<CommandBus>;
+  let emailVerificationMailBuilderMock: Mocked<
+    Pick<EmailVerificationMailBuilder, 'build'>
+  >;
+  let emailVerificationTokenGeneratorMock: Mocked<EmailVerificationTokenGenerator>;
   let idTokenClaimsReaderMock: Mocked<
     Pick<IdTokenClaimsReader, 'readIssuerAndSubject'>
   >;
@@ -84,14 +136,32 @@ describe(UserSelfServiceInputPort, () => {
     uuidV4GeneratorMock = {
       generate: vitest.fn(),
     };
+    emailVerificationTokenGeneratorMock = {
+      generate: vitest.fn(),
+    };
+    emailVerificationMailBuilderMock = {
+      build: vitest.fn(),
+    };
 
     userSelfServiceInputPort = new UserSelfServiceInputPort(
       commandBusMock,
       queryBusMock,
       uuidV4GeneratorMock,
       idTokenClaimsReaderMock as unknown as IdTokenClaimsReader,
+      emailVerificationTokenGeneratorMock,
+      emailVerificationMailBuilderMock as unknown as EmailVerificationMailBuilder,
     );
   });
+
+  function arrangeVerificationMail(): void {
+    emailVerificationTokenGeneratorMock.generate.mockReturnValueOnce(
+      UserFixtures.anyEmailVerificationToken,
+    );
+    emailVerificationMailBuilderMock.build.mockReturnValueOnce(
+      UserFixtures.anyEmailVerificationMailContent,
+    );
+    uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.anyMailId);
+  }
 
   describe('.signUpWithPassword', () => {
     describe('having password credentials', () => {
@@ -102,13 +172,14 @@ describe(UserSelfServiceInputPort, () => {
       });
 
       describe('when called, and the follow-up find resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
-          userFixture = UserFixtures.any;
+          userFixture = UserFixtures.withEmailVerifiedFalse;
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
+          arrangeVerificationMail();
           commandBusMock.send.mockResolvedValue(undefined);
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
@@ -122,7 +193,7 @@ describe(UserSelfServiceInputPort, () => {
           vitest.resetAllMocks();
         });
 
-        it('should count the sign-up, then create a member', () => {
+        it('should count the sign-up, create a member, issue a token, then send the mail', () => {
           expect(commandBusMock.send.mock.calls).toStrictEqual([
             [
               new ConsumeSelfServiceAttemptCommand(
@@ -138,7 +209,16 @@ describe(UserSelfServiceInputPort, () => {
                 [UserRole.member],
               ),
             ],
+            ...buildVerificationCommands(userFixture),
           ]);
+        });
+
+        it('should build the mail for the issued token', () => {
+          expect(
+            emailVerificationMailBuilderMock.build,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyEmailVerificationToken,
+          );
         });
 
         it('should send a UserFindQuery for the generated id', () => {
@@ -151,6 +231,82 @@ describe(UserSelfServiceInputPort, () => {
 
         it('should return the user', () => {
           expect(result).toBe(userFixture);
+        });
+      });
+
+      describe.each<[string, Error]>([
+        ['unavailable', new MailServerUnavailableError()],
+        ['rejected', new MailRejectedError()],
+      ])(
+        'when called, and the mail fails as %s',
+        (_: string, mailErrorFixture: Error) => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            uuidV4GeneratorMock.generate.mockReturnValueOnce(
+              UserFixtures.withEmailVerifiedFalse.id,
+            );
+            arrangeVerificationMail();
+            commandBusMock.send
+              .mockResolvedValueOnce(undefined)
+              .mockResolvedValueOnce(undefined)
+              .mockResolvedValueOnce(undefined)
+              .mockRejectedValueOnce(mailErrorFixture);
+            queryBusMock.send.mockResolvedValueOnce(
+              UserFixtures.withEmailVerifiedFalse,
+            );
+
+            result =
+              await userSelfServiceInputPort.signUpWithPassword(
+                credentialsFixture,
+              );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should send the mail command', () => {
+            expect(commandBusMock.send).toHaveBeenCalledTimes(4);
+          });
+
+          it('should return the created user', () => {
+            expect(result).toStrictEqual(UserFixtures.withEmailVerifiedFalse);
+          });
+        },
+      );
+
+      describe('when called, and the mail fails as invalid', () => {
+        let mailErrorFixture: MailInvalidError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          mailErrorFixture = new MailInvalidError();
+
+          uuidV4GeneratorMock.generate.mockReturnValueOnce(
+            UserFixtures.withEmailVerifiedFalse.id,
+          );
+          arrangeVerificationMail();
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(mailErrorFixture);
+          queryBusMock.send.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.signUpWithPassword(credentialsFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the mail error', () => {
+          expect(thrown).toBe(mailErrorFixture);
         });
       });
 
@@ -210,6 +366,10 @@ describe(UserSelfServiceInputPort, () => {
           expect(thrown).toBe(createErrorFixture);
         });
 
+        it('should send no mail', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(2);
+        });
+
         it('should not send a query', () => {
           expect(queryBusMock.send).not.toHaveBeenCalled();
         });
@@ -239,6 +399,306 @@ describe(UserSelfServiceInputPort, () => {
     });
   });
 
+  describe('.verifyEmail', () => {
+    describe('having a verification', () => {
+      let verificationFixture: SelfServiceEmailVerification;
+
+      beforeAll(() => {
+        verificationFixture = buildEmailVerification();
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          commandBusMock.send.mockResolvedValue(undefined);
+
+          result =
+            await userSelfServiceInputPort.verifyEmail(verificationFixture);
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should count the verification, then verify the token', () => {
+          expect(commandBusMock.send.mock.calls).toStrictEqual([
+            [
+              new ConsumeSelfServiceAttemptCommand(
+                SelfServiceAttemptAction.emailVerificationByClientAddress,
+                CLIENT_ADDRESS,
+              ),
+            ],
+            [new VerifyEmailCommand(UserFixtures.anyEmailVerificationToken)],
+          ]);
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and the attempt is over the limit', () => {
+        let attemptErrorFixture: TooManyAttemptsError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          attemptErrorFixture = new TooManyAttemptsError(60);
+
+          commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.verifyEmail(verificationFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the attempt error', () => {
+          expect(thrown).toBe(attemptErrorFixture);
+        });
+
+        it('should send no other command', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      describe('when called, and the verify command rejects', () => {
+        let verifyErrorFixture: EmailVerificationTokenInvalidError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          verifyErrorFixture = new EmailVerificationTokenInvalidError();
+
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(verifyErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.verifyEmail(verificationFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the verify error', () => {
+          expect(thrown).toBe(verifyErrorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.requestEmailVerification', () => {
+    describe('having a verification request', () => {
+      let requestFixture: SelfServiceEmailVerificationRequest;
+      let attemptCommandsFixture: [ConsumeSelfServiceAttemptCommand][];
+
+      beforeAll(() => {
+        requestFixture = buildEmailVerificationRequest();
+        attemptCommandsFixture = [
+          [
+            new ConsumeSelfServiceAttemptCommand(
+              SelfServiceAttemptAction.emailVerificationRequestByClientAddress,
+              CLIENT_ADDRESS,
+            ),
+          ],
+          [
+            new ConsumeSelfServiceAttemptCommand(
+              SelfServiceAttemptAction.emailVerificationRequestByEmail,
+              UserFixtures.any.email,
+            ),
+          ],
+        ];
+      });
+
+      describe('when called, and the find resolves an unverified user', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          arrangeVerificationMail();
+          commandBusMock.send.mockResolvedValue(undefined);
+          queryBusMock.send.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+
+          result =
+            await userSelfServiceInputPort.requestEmailVerification(
+              requestFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should count both attempts, issue a token, then send the mail', () => {
+          expect(commandBusMock.send.mock.calls).toStrictEqual([
+            ...attemptCommandsFixture,
+            ...buildVerificationCommands(UserFixtures.withEmailVerifiedFalse),
+          ]);
+        });
+
+        it('should send a UserFindQuery for the email', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new UserFindQuery({
+              email: UserFixtures.any.email,
+            }),
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe.each<[string, UserWithEmailVerification | null]>([
+        ['no user', null],
+        ['a verified user', UserFixtures.any],
+      ])(
+        'when called, and the find resolves %s',
+        (_: string, userFixture: UserWithEmailVerification | null) => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            commandBusMock.send.mockResolvedValue(undefined);
+            queryBusMock.send.mockResolvedValueOnce(userFixture);
+
+            result =
+              await userSelfServiceInputPort.requestEmailVerification(
+                requestFixture,
+              );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should count both attempts and send nothing else', () => {
+            expect(commandBusMock.send.mock.calls).toStrictEqual(
+              attemptCommandsFixture,
+            );
+          });
+
+          it('should return undefined', () => {
+            expect(result).toBeUndefined();
+          });
+        },
+      );
+
+      describe('when called, and a concurrent verification makes the issue command reject', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          arrangeVerificationMail();
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new EmailAlreadyVerifiedError());
+          queryBusMock.send.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+
+          result =
+            await userSelfServiceInputPort.requestEmailVerification(
+              requestFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should send no mail', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(3);
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and the mail fails as unavailable', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          arrangeVerificationMail();
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new MailServerUnavailableError());
+          queryBusMock.send.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+
+          result =
+            await userSelfServiceInputPort.requestEmailVerification(
+              requestFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe.each<[string, number]>([
+        ['the client address attempt', 1],
+        ['the email attempt', 2],
+      ])(
+        'when called, and %s is over the limit',
+        (_: string, refusedCommandPosition: number) => {
+          let attemptErrorFixture: TooManyAttemptsError;
+          let thrown: unknown;
+
+          beforeAll(async () => {
+            attemptErrorFixture = new TooManyAttemptsError(60);
+
+            for (
+              let position: number = 1;
+              position < refusedCommandPosition;
+              ++position
+            ) {
+              commandBusMock.send.mockResolvedValueOnce(undefined);
+            }
+
+            commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
+
+            thrown = await catchError(async () =>
+              userSelfServiceInputPort.requestEmailVerification(requestFixture),
+            );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should reject with the attempt error', () => {
+            expect(thrown).toBe(attemptErrorFixture);
+          });
+
+          it('should send no other command', () => {
+            expect(commandBusMock.send).toHaveBeenCalledTimes(
+              refusedCommandPosition,
+            );
+          });
+
+          it('should not send a query', () => {
+            expect(queryBusMock.send).not.toHaveBeenCalled();
+          });
+        },
+      );
+    });
+  });
+
   describe('.signUpWithOAuthIdentity', () => {
     describe('having ID token credentials', () => {
       let credentialsFixture: SelfServiceIdTokenCredentials;
@@ -248,7 +708,7 @@ describe(UserSelfServiceInputPort, () => {
       });
 
       describe('when called, and the follow-up find resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -440,7 +900,7 @@ describe(UserSelfServiceInputPort, () => {
       });
 
       describe('when called', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -591,7 +1051,7 @@ describe(UserSelfServiceInputPort, () => {
       });
 
       describe('when called, and the find by identity resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {

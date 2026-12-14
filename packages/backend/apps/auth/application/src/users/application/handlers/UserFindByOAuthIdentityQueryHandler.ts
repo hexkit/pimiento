@@ -4,7 +4,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import {
   type UserPersistenceOutputPort,
@@ -17,7 +17,7 @@ import {
 @injectable()
 export class UserFindByOAuthIdentityQueryHandler implements CqrsQueryHandler<
   UserFindByOAuthIdentityQuery,
-  User | null
+  UserWithEmailVerification | null
 > {
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
@@ -26,7 +26,7 @@ export class UserFindByOAuthIdentityQueryHandler implements CqrsQueryHandler<
 
   public async handle(
     query: UserFindByOAuthIdentityQuery,
-  ): Promise<User | null> {
+  ): Promise<UserWithEmailVerification | null> {
     return this.userPersistenceOutputPort.findByOAuthIdentity(
       query.issuer,
       query.subject,

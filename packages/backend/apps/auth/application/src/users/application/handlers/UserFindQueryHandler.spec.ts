@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -30,7 +30,10 @@ describe(UserFindQueryHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      takeOverWithOAuthIdentity: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     userFindQueryHandler = new UserFindQueryHandler(
@@ -49,7 +52,7 @@ describe(UserFindQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findById() resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -112,7 +115,7 @@ describe(UserFindQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findByEmail() resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -174,7 +177,7 @@ describe(UserFindQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findById() resolves a user with that email', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {

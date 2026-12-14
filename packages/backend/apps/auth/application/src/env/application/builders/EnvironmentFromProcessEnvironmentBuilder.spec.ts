@@ -10,6 +10,7 @@ function buildProcessEnvironmentFixture(
 ): ProcessEnvironment {
   return {
     PIMIENTO_AUTH_DATABASE_URL: 'postgres://localhost:5432/auth',
+    PIMIENTO_AUTH_EMAIL_VERIFICATION_URL: 'http://localhost:5173/verify-email',
     PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
     PIMIENTO_AUTH_GRPC_PORT: '50053',
     PIMIENTO_AUTH_OAUTH_ISSUERS: oauthIssuers,
@@ -23,6 +24,7 @@ function buildEnvironment(
 ): Environment {
   return {
     databaseUrl: processEnvironment.PIMIENTO_AUTH_DATABASE_URL,
+    emailVerificationUrl: 'http://localhost:5173/verify-email',
     grpcHost: processEnvironment.PIMIENTO_AUTH_GRPC_HOST,
     grpcPort: processEnvironment.PIMIENTO_AUTH_GRPC_PORT,
     oauthIssuers,
@@ -395,5 +397,95 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
       });
     });
+
+    describe.each<[string, string]>([
+      ['an https URL with a path', 'https://app.pimiento.example/verify-email'],
+      ['an http URL on localhost', 'http://localhost:5173/verify-email'],
+      ['an http URL on 127.0.0.1', 'http://127.0.0.1:5173/verify-email'],
+    ])(
+      'having a process environment with %s as the verification page',
+      (_: string, emailVerificationUrlFixture: string) => {
+        let processEnvironmentFixture: ProcessEnvironment;
+
+        beforeAll(() => {
+          processEnvironmentFixture = {
+            ...buildProcessEnvironmentFixture(''),
+            PIMIENTO_AUTH_EMAIL_VERIFICATION_URL: emailVerificationUrlFixture,
+          };
+        });
+
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = environmentFromProcessEnvironmentBuilder.build(
+              processEnvironmentFixture,
+            );
+          });
+
+          it('should return the URL as emailVerificationUrl', () => {
+            expect(result).toHaveProperty(
+              'emailVerificationUrl',
+              emailVerificationUrlFixture,
+            );
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string | undefined]>([
+      ['no verification page', undefined],
+      ['an empty verification page', ''],
+      ['a verification page that is not a URL', 'verify-email'],
+      [
+        'an http verification page on another host',
+        'http://app.pimiento.example/verify-email',
+      ],
+      [
+        'a verification page with a query',
+        'https://app.pimiento.example/verify-email?secret=1',
+      ],
+      [
+        'a verification page with a fragment',
+        'https://app.pimiento.example/verify-email#secret',
+      ],
+      [
+        'a verification page with credentials',
+        'https://user:secret@app.pimiento.example/verify-email',
+      ],
+      ['a verification page with a javascript scheme', 'javascript:alert(1)'],
+    ])(
+      'having a process environment with %s',
+      (_: string, emailVerificationUrlFixture: string | undefined) => {
+        let processEnvironmentFixture: ProcessEnvironment;
+
+        beforeAll(() => {
+          processEnvironmentFixture = {
+            ...buildProcessEnvironmentFixture(''),
+            PIMIENTO_AUTH_EMAIL_VERIFICATION_URL: emailVerificationUrlFixture,
+          };
+        });
+
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = captureError(() =>
+              environmentFromProcessEnvironmentBuilder.build(
+                processEnvironmentFixture,
+              ),
+            );
+          });
+
+          it('should throw an EnvironmentInvalidError naming the variable without its value', () => {
+            expect(result).toStrictEqual(
+              new EnvironmentInvalidError(
+                'PIMIENTO_AUTH_EMAIL_VERIFICATION_URL is invalid: expected an https URL, or an http URL on localhost or 127.0.0.1, with no query, fragment, or credentials',
+              ),
+            );
+          });
+        });
+      },
+    );
   });
 });

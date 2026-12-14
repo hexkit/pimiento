@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -27,7 +27,10 @@ describe(UserFindByOAuthIdentityQueryHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      takeOverWithOAuthIdentity: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     userFindByOAuthIdentityQueryHandler =
@@ -46,7 +49,7 @@ describe(UserFindByOAuthIdentityQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {

@@ -13,6 +13,17 @@ export const authenticatedUserResponseObject: OpenApi3Dot1ResponseObject = {
   description: 'The signed-in user. No session, cookie, or token is issued.',
 };
 
+export const emailVerificationRequestAcceptedResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    description:
+      'The request was accepted. The answer is the same whether or not the email belongs to a user, and whether or not it is verified. Only an unverified user receives a new mail, and its link replaces the earlier one.',
+  };
+
+export const emailVerifiedResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The email is verified. No user, session, cookie, or token is returned.',
+};
+
 export const createdMemberResponseObject: OpenApi3Dot1ResponseObject = {
   content: USER_CONTENT,
   description: 'The created user. Its only role is member.',

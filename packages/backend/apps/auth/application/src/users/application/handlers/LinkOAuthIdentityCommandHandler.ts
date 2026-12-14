@@ -4,7 +4,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserService } from '../../domain/services/UserService.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
@@ -69,7 +69,7 @@ export class LinkOAuthIdentityCommandHandler {
     userId: string,
     claims: OAuthIdTokenClaims,
   ): Promise<boolean> {
-    const user: User | null =
+    const user: UserWithEmailVerification | null =
       await this.userPersistenceOutputPort.findByOAuthIdentity(
         claims.issuer,
         claims.subject,

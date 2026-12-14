@@ -1,20 +1,24 @@
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
+import { EmailVerificationMailBuilder } from '../../../application/builders/EmailVerificationMailBuilder.js';
 import { AuthenticateWithOAuthCommandHandler } from '../../../application/handlers/AuthenticateWithOAuthCommandHandler.js';
 import { AuthenticateWithPasswordQueryHandler } from '../../../application/handlers/AuthenticateWithPasswordQueryHandler.js';
 import { ConsumeOAuthNonceCommandHandler } from '../../../application/handlers/ConsumeOAuthNonceCommandHandler.js';
 import { ConsumeSelfServiceAttemptCommandHandler } from '../../../application/handlers/ConsumeSelfServiceAttemptCommandHandler.js';
 import { CreateUserWithOAuthIdentityCommandHandler } from '../../../application/handlers/CreateUserWithOAuthIdentityCommandHandler.js';
 import { CreateUserWithPasswordCommandHandler } from '../../../application/handlers/CreateUserWithPasswordCommandHandler.js';
+import { IssueEmailVerificationCommandHandler } from '../../../application/handlers/IssueEmailVerificationCommandHandler.js';
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
 import { SetUserPasswordCommandHandler } from '../../../application/handlers/SetUserPasswordCommandHandler.js';
 import { UserFindByOAuthIdentityQueryHandler } from '../../../application/handlers/UserFindByOAuthIdentityQueryHandler.js';
 import { UserFindQueryHandler } from '../../../application/handlers/UserFindQueryHandler.js';
+import { VerifyEmailCommandHandler } from '../../../application/handlers/VerifyEmailCommandHandler.js';
 import { oauthIdTokenOutputPortIdentifier } from '../../../application/ports/OAuthIdTokenOutputPort.js';
 import { oauthNonceOutputPortIdentifier } from '../../../application/ports/OAuthNonceOutputPort.js';
 import { passwordHasherOutputPortIdentifier } from '../../../application/ports/PasswordHasherOutputPort.js';
 import { selfServiceAttemptOutputPortIdentifier } from '../../../application/ports/SelfServiceAttemptOutputPort.js';
 import { userPersistenceOutputPortIdentifier } from '../../../application/ports/UserPersistenceOutputPort.js';
+import { EmailVerificationTokenGenerator } from '../../../application/services/EmailVerificationTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
@@ -59,6 +63,13 @@ export class UserContainerModule extends ContainerModule {
 
       options.bind(UserFindQueryHandler).toSelf().inSingletonScope();
 
+      options
+        .bind(IssueEmailVerificationCommandHandler)
+        .toSelf()
+        .inSingletonScope();
+
+      options.bind(VerifyEmailCommandHandler).toSelf().inSingletonScope();
+
       options.bind(ConsumeOAuthNonceCommandHandler).toSelf().inSingletonScope();
 
       options
@@ -69,6 +80,10 @@ export class UserContainerModule extends ContainerModule {
       options.bind(UuidV4Generator).toSelf().inSingletonScope();
 
       options.bind(IdTokenClaimsReader).toSelf().inSingletonScope();
+
+      options.bind(EmailVerificationTokenGenerator).toSelf().inSingletonScope();
+
+      options.bind(EmailVerificationMailBuilder).toSelf().inSingletonScope();
 
       options.bind(OAuthProviderHttpClient).toSelf().inSingletonScope();
 

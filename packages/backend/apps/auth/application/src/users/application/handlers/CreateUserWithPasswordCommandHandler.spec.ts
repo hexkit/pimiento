@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
 import { UserInvalidError } from '../models/UserInvalidError.js';
@@ -39,7 +39,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      takeOverWithOAuthIdentity: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     createUserWithPasswordCommandHandler =
@@ -252,7 +255,7 @@ describe(CreateUserWithPasswordCommandHandler, () => {
 
     describe('having a valid command with an unnormalized email', () => {
       let commandFixture: CreateUserWithPasswordCommand;
-      let userFixture: User;
+      let userFixture: UserWithEmailVerification;
 
       beforeAll(() => {
         userFixture = UserFixtures.any;

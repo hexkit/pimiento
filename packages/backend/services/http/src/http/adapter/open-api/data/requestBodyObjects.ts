@@ -1,5 +1,29 @@
 import { type OpenApi3Dot1RequestBodyObject } from '@inversifyjs/open-api-types/v3Dot1';
 
+export const emailVerificationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/EmailVerification',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const emailVerificationRequestRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/EmailVerificationRequest',
+        },
+      },
+    },
+    required: true,
+  };
+
 export const idTokenCredentialsRequestBodyObject: OpenApi3Dot1RequestBodyObject =
   {
     content: {

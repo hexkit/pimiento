@@ -9,14 +9,23 @@ import {
 } from 'vitest';
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
+import {
+  MailInvalidError,
+  MailRejectedError,
+  MailServerUnavailableError,
+  SendMailCommand,
+} from '@pimiento/backend-mail-application';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { EmailVerificationTokenInvalidError } from '../models/EmailVerificationTokenInvalidError.js';
+import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { SetUserPasswordCommand } from '../models/SetUserPasswordCommand.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
@@ -24,6 +33,8 @@ import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserToCreateWithOAuthIdentity } from '../models/UserToCreateWithOAuthIdentity.js';
 import { type UserToCreateWithPassword } from '../models/UserToCreateWithPassword.js';
+import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
+import { type EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
 import { type IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { UserManagementInputPort } from './UserManagementInputPort.js';
@@ -36,6 +47,10 @@ async function flushPromises(): Promise<void> {
 
 describe(UserManagementInputPort, () => {
   let commandBusMock: Mocked<CommandBus>;
+  let emailVerificationMailBuilderMock: Mocked<
+    Pick<EmailVerificationMailBuilder, 'build'>
+  >;
+  let emailVerificationTokenGeneratorMock: Mocked<EmailVerificationTokenGenerator>;
   let idTokenClaimsReaderMock: Mocked<
     Pick<IdTokenClaimsReader, 'readIssuerAndSubject'>
   >;
@@ -57,13 +72,32 @@ describe(UserManagementInputPort, () => {
       generate: vitest.fn(),
     };
 
+    emailVerificationTokenGeneratorMock = {
+      generate: vitest.fn(),
+    };
+    emailVerificationMailBuilderMock = {
+      build: vitest.fn(),
+    };
+
     userManagementInputPort = new UserManagementInputPort(
       commandBusMock,
       queryBusMock,
       uuidV4GeneratorMock,
       idTokenClaimsReaderMock as unknown as IdTokenClaimsReader,
+      emailVerificationTokenGeneratorMock,
+      emailVerificationMailBuilderMock as unknown as EmailVerificationMailBuilder,
     );
   });
+
+  function arrangeVerificationMail(): void {
+    emailVerificationTokenGeneratorMock.generate.mockReturnValueOnce(
+      UserFixtures.anyEmailVerificationToken,
+    );
+    emailVerificationMailBuilderMock.build.mockReturnValueOnce(
+      UserFixtures.anyEmailVerificationMailContent,
+    );
+    uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.anyMailId);
+  }
 
   describe('.createWithPassword', () => {
     describe('having a user to create', () => {
@@ -73,19 +107,20 @@ describe(UserManagementInputPort, () => {
         userToCreateFixture = {
           email: UserFixtures.any.email,
           password: UserFixtures.anyPassword,
-          roles: UserFixtures.withRolesMember,
+          roles: UserFixtures.withRolesAdminAndMember,
         };
       });
 
       describe('when called, and the follow-up find resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
-          userFixture = UserFixtures.any;
+          userFixture = UserFixtures.withEmailVerifiedFalse;
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
-          commandBusMock.send.mockResolvedValueOnce(undefined);
+          arrangeVerificationMail();
+          commandBusMock.send.mockResolvedValue(undefined);
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
           result =
@@ -95,21 +130,40 @@ describe(UserManagementInputPort, () => {
         });
 
         afterAll(() => {
-          vitest.clearAllMocks();
+          vitest.resetAllMocks();
         });
 
-        it('should call uuidV4Generator.generate() once', () => {
-          expect(uuidV4GeneratorMock.generate).toHaveBeenCalledTimes(1);
+        it('should create the user, issue a token, then send the mail', () => {
+          expect(commandBusMock.send.mock.calls).toStrictEqual([
+            [
+              new CreateUserWithPasswordCommand(
+                userFixture.id,
+                userToCreateFixture.email,
+                userToCreateFixture.password,
+                userToCreateFixture.roles,
+              ),
+            ],
+            [
+              new IssueEmailVerificationCommand(
+                userFixture.id,
+                UserFixtures.anyEmailVerificationToken,
+              ),
+            ],
+            [
+              new SendMailCommand({
+                ...UserFixtures.anyEmailVerificationMailContent,
+                id: UserFixtures.anyMailId,
+                to: userFixture.email,
+              }),
+            ],
+          ]);
         });
 
-        it('should send a CreateUserWithPasswordCommand', () => {
-          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new CreateUserWithPasswordCommand(
-              userFixture.id,
-              userToCreateFixture.email,
-              userToCreateFixture.password,
-              userToCreateFixture.roles,
-            ),
+        it('should build the mail for the issued token', () => {
+          expect(
+            emailVerificationMailBuilderMock.build,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.anyEmailVerificationToken,
           );
         });
 
@@ -128,23 +182,26 @@ describe(UserManagementInputPort, () => {
 
       describe('when called, and the command is pending', () => {
         let queryCallCountBeforeCommandResolved: number;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
-          userFixture = UserFixtures.any;
+          userFixture = UserFixtures.withEmailVerifiedFalse;
 
           let resolveCommand: () => void = (): void => undefined;
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
-          commandBusMock.send.mockReturnValueOnce(
-            new Promise<void>((resolve: () => void): void => {
-              resolveCommand = resolve;
-            }),
-          );
+          arrangeVerificationMail();
+          commandBusMock.send
+            .mockReturnValueOnce(
+              new Promise<void>((resolve: () => void): void => {
+                resolveCommand = resolve;
+              }),
+            )
+            .mockResolvedValue(undefined);
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
-          const resultPromise: Promise<User> =
+          const resultPromise: Promise<UserWithEmailVerification> =
             userManagementInputPort.createWithPassword(userToCreateFixture);
 
           await flushPromises();
@@ -158,7 +215,7 @@ describe(UserManagementInputPort, () => {
         });
 
         afterAll(() => {
-          vitest.clearAllMocks();
+          vitest.resetAllMocks();
         });
 
         it('should not send a query before the command resolves', () => {
@@ -175,6 +232,84 @@ describe(UserManagementInputPort, () => {
 
         it('should return the user', () => {
           expect(result).toBe(userFixture);
+        });
+      });
+
+      describe.each<[string, Error]>([
+        ['unavailable', new MailServerUnavailableError()],
+        ['rejected', new MailRejectedError()],
+      ])(
+        'when called, and the mail fails as %s',
+        (_: string, mailErrorFixture: Error) => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            uuidV4GeneratorMock.generate.mockReturnValueOnce(
+              UserFixtures.withEmailVerifiedFalse.id,
+            );
+            arrangeVerificationMail();
+            commandBusMock.send
+              .mockResolvedValueOnce(undefined)
+              .mockResolvedValueOnce(undefined)
+              .mockRejectedValueOnce(mailErrorFixture);
+            queryBusMock.send.mockResolvedValueOnce(
+              UserFixtures.withEmailVerifiedFalse,
+            );
+
+            result =
+              await userManagementInputPort.createWithPassword(
+                userToCreateFixture,
+              );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should send the mail command', () => {
+            expect(commandBusMock.send).toHaveBeenCalledTimes(3);
+          });
+
+          it('should return the created user', () => {
+            expect(result).toStrictEqual(UserFixtures.withEmailVerifiedFalse);
+          });
+        },
+      );
+
+      describe('when called, and the mail fails as invalid', () => {
+        let mailErrorFixture: MailInvalidError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          mailErrorFixture = new MailInvalidError();
+
+          uuidV4GeneratorMock.generate.mockReturnValueOnce(
+            UserFixtures.withEmailVerifiedFalse.id,
+          );
+          arrangeVerificationMail();
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(mailErrorFixture);
+          queryBusMock.send.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+
+          try {
+            await userManagementInputPort.createWithPassword(
+              userToCreateFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the mail error', () => {
+          expect(thrown).toBe(mailErrorFixture);
         });
       });
 
@@ -196,11 +331,15 @@ describe(UserManagementInputPort, () => {
         });
 
         afterAll(() => {
-          vitest.clearAllMocks();
+          vitest.resetAllMocks();
         });
 
         it('should throw UserNotFoundError', () => {
           expect(thrown).toBeInstanceOf(UserNotFoundError);
+        });
+
+        it('should send no mail', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
         });
       });
 
@@ -224,11 +363,15 @@ describe(UserManagementInputPort, () => {
         });
 
         afterAll(() => {
-          vitest.clearAllMocks();
+          vitest.resetAllMocks();
         });
 
         it('should reject with the command error', () => {
           expect(thrown).toBe(commandErrorFixture);
+        });
+
+        it('should send no mail', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
         });
 
         it('should not send a query', () => {
@@ -240,10 +383,10 @@ describe(UserManagementInputPort, () => {
     describe('having a user to create with a password of 7 code points', () => {
       describe('when called', () => {
         let userToCreateFixture: UserToCreateWithPassword;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
-          userFixture = UserFixtures.any;
+          userFixture = UserFixtures.withEmailVerifiedFalse;
           userToCreateFixture = {
             email: userFixture.email,
             password: UserFixtures.withPasswordOf7CodePoints,
@@ -251,18 +394,20 @@ describe(UserManagementInputPort, () => {
           };
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
-          commandBusMock.send.mockResolvedValueOnce(undefined);
+          arrangeVerificationMail();
+          commandBusMock.send.mockResolvedValue(undefined);
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
           await userManagementInputPort.createWithPassword(userToCreateFixture);
         });
 
         afterAll(() => {
-          vitest.clearAllMocks();
+          vitest.resetAllMocks();
         });
 
-        it('should send a CreateUserWithPasswordCommand', () => {
-          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+        it('should send a CreateUserWithPasswordCommand with the password unchanged', () => {
+          expect(commandBusMock.send).toHaveBeenNthCalledWith(
+            1,
             new CreateUserWithPasswordCommand(
               userFixture.id,
               userToCreateFixture.email,
@@ -270,6 +415,63 @@ describe(UserManagementInputPort, () => {
               userToCreateFixture.roles,
             ),
           );
+        });
+      });
+    });
+  });
+
+  describe('.verifyEmail', () => {
+    describe('having a token', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          commandBusMock.send.mockResolvedValueOnce(undefined);
+
+          result = await userManagementInputPort.verifyEmail(
+            UserFixtures.anyEmailVerificationToken,
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should send a VerifyEmailCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new VerifyEmailCommand(UserFixtures.anyEmailVerificationToken),
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and commandBus.send() rejects', () => {
+        let verifyErrorFixture: EmailVerificationTokenInvalidError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          verifyErrorFixture = new EmailVerificationTokenInvalidError();
+
+          commandBusMock.send.mockRejectedValueOnce(verifyErrorFixture);
+
+          try {
+            await userManagementInputPort.verifyEmail(
+              UserFixtures.anyEmailVerificationToken,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the verify error', () => {
+          expect(thrown).toBe(verifyErrorFixture);
         });
       });
     });
@@ -287,7 +489,7 @@ describe(UserManagementInputPort, () => {
       });
 
       describe('when called, and the follow-up find resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -404,7 +606,7 @@ describe(UserManagementInputPort, () => {
   describe('.setPassword', () => {
     describe('having a user id and a password', () => {
       describe('when called, and the follow-up find resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -512,7 +714,7 @@ describe(UserManagementInputPort, () => {
   describe('.linkOAuthIdentity', () => {
     describe('having a user id and an id token', () => {
       describe('when called, and the follow-up find resolves a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -562,7 +764,7 @@ describe(UserManagementInputPort, () => {
       });
 
       describe('when called, and the link was already present', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -666,7 +868,7 @@ describe(UserManagementInputPort, () => {
   describe('.authenticateWithPassword', () => {
     describe('having an email and a password', () => {
       describe('when called', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -736,7 +938,7 @@ describe(UserManagementInputPort, () => {
     describe('having an id token', () => {
       describe('when called, and the find by identity resolves a user', () => {
         let readerCallCountBeforeCommandResolved: number;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -758,7 +960,7 @@ describe(UserManagementInputPort, () => {
           });
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
-          const resultPromise: Promise<User> =
+          const resultPromise: Promise<UserWithEmailVerification> =
             userManagementInputPort.authenticateWithOAuth(
               UserFixtures.anyIdToken,
             );
@@ -899,7 +1101,7 @@ describe(UserManagementInputPort, () => {
     describe('having find properties', () => {
       describe('when called', () => {
         let propertiesFixture: Partial<UserFindQuery>;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {

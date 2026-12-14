@@ -13,7 +13,7 @@ import { UserNotFoundError } from '../../../application/models/UserNotFoundError
 import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
 import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
-import { type User } from '../../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../../domain/models/UserWithEmailVerification.js';
 import { UserPersistencePrismaAdapter } from './UserPersistencePrismaAdapter.js';
 
 interface OAuthIdentityRowFixture {
@@ -26,6 +26,7 @@ interface OAuthIdentityRowFixture {
 interface UserRowFixture {
   created_at: Date;
   email: string;
+  emailVerified: boolean;
   id: string;
   oauthIdentities: OAuthIdentityRowFixture[];
   passwordCredential: { passwordHash: string; userId: string } | null;
@@ -69,10 +70,14 @@ function uniqueConstraintError(
   });
 }
 
-function userRow(user: User, passwordHash: string | null): UserRowFixture {
+function userRow(
+  user: UserWithEmailVerification,
+  passwordHash: string | null,
+): UserRowFixture {
   return {
     created_at: new Date('2026-12-09T00:00:00.000Z'),
     email: user.email,
+    emailVerified: user.emailVerified,
     id: user.id,
     oauthIdentities: user.oauthIdentities.map(
       (identity: OAuthIdentity): OAuthIdentityRowFixture => ({
@@ -123,11 +128,17 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe(UserPersistencePrismaAdapter, () => {
+  let emailVerificationTokenDeleteManyMock: ReturnType<typeof vitest.fn>;
+  let emailVerificationTokenFindUniqueMock: ReturnType<typeof vitest.fn>;
+  let emailVerificationTokenUpsertMock: ReturnType<typeof vitest.fn>;
   let oAuthIdentityCreateMock: ReturnType<typeof vitest.fn>;
   let oAuthIdentityFindUniqueMock: ReturnType<typeof vitest.fn>;
+  let passwordCredentialDeleteManyMock: ReturnType<typeof vitest.fn>;
   let transactionClientMock: Prisma.TransactionClient;
   let transactionMock: ReturnType<typeof vitest.fn>;
   let transactionUserFindUniqueMock: ReturnType<typeof vitest.fn>;
+  let transactionUserUpdateManyMock: ReturnType<typeof vitest.fn>;
+  let transactionUserUpdateMock: ReturnType<typeof vitest.fn>;
   let userCreateMock: ReturnType<typeof vitest.fn>;
   let userFindFirstMock: ReturnType<typeof vitest.fn>;
   let userFindUniqueMock: ReturnType<typeof vitest.fn>;
@@ -135,21 +146,36 @@ describe(UserPersistencePrismaAdapter, () => {
   let userUpdateMock: ReturnType<typeof vitest.fn>;
 
   beforeAll(() => {
+    emailVerificationTokenDeleteManyMock = vitest.fn();
+    emailVerificationTokenFindUniqueMock = vitest.fn();
+    emailVerificationTokenUpsertMock = vitest.fn();
     oAuthIdentityCreateMock = vitest.fn();
     oAuthIdentityFindUniqueMock = vitest.fn();
+    passwordCredentialDeleteManyMock = vitest.fn();
     transactionUserFindUniqueMock = vitest.fn();
+    transactionUserUpdateManyMock = vitest.fn();
+    transactionUserUpdateMock = vitest.fn();
     userCreateMock = vitest.fn();
     userFindFirstMock = vitest.fn();
     userFindUniqueMock = vitest.fn();
     userUpdateMock = vitest.fn();
 
     transactionClientMock = {
+      emailVerificationToken: {
+        deleteMany: emailVerificationTokenDeleteManyMock,
+        findUnique: emailVerificationTokenFindUniqueMock,
+      },
       oAuthIdentity: {
         create: oAuthIdentityCreateMock,
         findUnique: oAuthIdentityFindUniqueMock,
       },
+      passwordCredential: {
+        deleteMany: passwordCredentialDeleteManyMock,
+      },
       user: {
         findUnique: transactionUserFindUniqueMock,
+        update: transactionUserUpdateMock,
+        updateMany: transactionUserUpdateManyMock,
       },
     } as unknown as Prisma.TransactionClient;
 
@@ -163,6 +189,9 @@ describe(UserPersistencePrismaAdapter, () => {
 
     userPersistencePrismaAdapter = new UserPersistencePrismaAdapter({
       $transaction: transactionMock,
+      emailVerificationToken: {
+        upsert: emailVerificationTokenUpsertMock,
+      },
       user: {
         create: userCreateMock,
         findFirst: userFindFirstMock,
@@ -509,7 +538,7 @@ describe(UserPersistencePrismaAdapter, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          prismaErrorFixture = knownRequestError('P2003', {
+          prismaErrorFixture = knownRequestError('P2034', {
             modelName: 'User',
           });
           userCreateMock.mockRejectedValueOnce(prismaErrorFixture);
@@ -605,6 +634,7 @@ describe(UserPersistencePrismaAdapter, () => {
           expect(userCreateMock).toHaveBeenCalledExactlyOnceWith({
             data: {
               email: 'jsmith@example.com',
+              emailVerified: true,
               id: userFixture.id,
               oauthIdentities: {
                 create: {
@@ -1636,7 +1666,7 @@ describe(UserPersistencePrismaAdapter, () => {
     describe('having a user id', () => {
       describe('when called, and a user with a credential and an identity is found', () => {
         let result: unknown;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
@@ -1669,7 +1699,7 @@ describe(UserPersistencePrismaAdapter, () => {
 
       describe('when called, and a user without a credential is found', () => {
         let result: unknown;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
           userFixture = {
@@ -1718,7 +1748,7 @@ describe(UserPersistencePrismaAdapter, () => {
     describe('having an email', () => {
       describe('when called, and a user with a credential and an identity is found', () => {
         let result: unknown;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
@@ -1751,7 +1781,7 @@ describe(UserPersistencePrismaAdapter, () => {
 
       describe('when called, and a user without a credential is found', () => {
         let result: unknown;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
           userFixture = {
@@ -1800,7 +1830,7 @@ describe(UserPersistencePrismaAdapter, () => {
     describe('having an issuer and a subject', () => {
       describe('when called, and a user with a credential and an identity is found', () => {
         let result: unknown;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
@@ -1839,7 +1869,7 @@ describe(UserPersistencePrismaAdapter, () => {
 
       describe('when called, and a user without a credential is found', () => {
         let result: unknown;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
 
         beforeAll(async () => {
           userFixture = {
@@ -1970,6 +2000,476 @@ describe(UserPersistencePrismaAdapter, () => {
 
         it('should return null', () => {
           expect(result).toBeNull();
+        });
+      });
+    });
+  });
+
+  describe('.replaceEmailVerificationToken', () => {
+    describe('having a user id, a token hash, and an expiry', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          emailVerificationTokenUpsertMock.mockResolvedValueOnce({});
+
+          result =
+            await userPersistencePrismaAdapter.replaceEmailVerificationToken(
+              UserFixtures.any.id,
+              UserFixtures.anyEmailVerificationTokenHash,
+              UserFixtures.anyEmailVerificationExpiresAt,
+            );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call emailVerificationToken.upsert() keyed by the user id', () => {
+          expect(
+            emailVerificationTokenUpsertMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            create: {
+              expiresAt: UserFixtures.anyEmailVerificationExpiresAt,
+              tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+              userId: UserFixtures.any.id,
+            },
+            update: {
+              expiresAt: UserFixtures.anyEmailVerificationExpiresAt,
+              tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+            },
+            where: {
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and prisma rejects P2003', () => {
+        let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          prismaErrorFixture = knownRequestError('P2003', {
+            modelName: 'EmailVerificationToken',
+          });
+          emailVerificationTokenUpsertMock.mockRejectedValueOnce(
+            prismaErrorFixture,
+          );
+
+          thrown = await rejectionOf(
+            userPersistencePrismaAdapter.replaceEmailVerificationToken(
+              UserFixtures.any.id,
+              UserFixtures.anyEmailVerificationTokenHash,
+              UserFixtures.anyEmailVerificationExpiresAt,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw UserNotFoundError caused by the prisma error', () => {
+          expect(thrown).toBeInstanceOf(UserNotFoundError);
+          expect((thrown as Error).cause).toBe(prismaErrorFixture);
+        });
+      });
+
+      describe('when called, and prisma rejects an error', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('Database is unavailable');
+          emailVerificationTokenUpsertMock.mockRejectedValueOnce(errorFixture);
+
+          thrown = await rejectionOf(
+            userPersistencePrismaAdapter.replaceEmailVerificationToken(
+              UserFixtures.any.id,
+              UserFixtures.anyEmailVerificationTokenHash,
+              UserFixtures.anyEmailVerificationExpiresAt,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.takeOverWithOAuthIdentity', () => {
+    describe('having an unverified user id and an identity', () => {
+      describe('when called, and the identity is not stored', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          transactionUserUpdateManyMock.mockResolvedValueOnce({ count: 1 });
+          passwordCredentialDeleteManyMock.mockResolvedValueOnce({ count: 1 });
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 1,
+          });
+          oAuthIdentityFindUniqueMock.mockResolvedValueOnce(null);
+          oAuthIdentityCreateMock.mockResolvedValueOnce({});
+
+          result = await userPersistencePrismaAdapter.takeOverWithOAuthIdentity(
+            UserFixtures.any.id,
+            UserFixtures.anyOAuthIdentity,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call user.updateMany() to verify the user only while it is unverified', () => {
+          expect(transactionUserUpdateManyMock).toHaveBeenCalledExactlyOnceWith(
+            {
+              data: {
+                emailVerified: true,
+              },
+              where: {
+                emailVerified: false,
+                id: UserFixtures.any.id,
+              },
+            },
+          );
+        });
+
+        it('should call passwordCredential.deleteMany() for the user', () => {
+          expect(
+            passwordCredentialDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should call emailVerificationToken.deleteMany() for the user', () => {
+          expect(
+            emailVerificationTokenDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should call oAuthIdentity.create()', () => {
+          expect(oAuthIdentityCreateMock).toHaveBeenCalledExactlyOnceWith({
+            data: {
+              id: UserFixtures.anyOAuthIdentity.id,
+              issuer: UserFixtures.anyOAuthIdentity.issuer,
+              subject: UserFixtures.anyOAuthIdentity.subject,
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+
+      describe('when called, and the identity is already linked to the user', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          transactionUserUpdateManyMock.mockResolvedValueOnce({ count: 1 });
+          passwordCredentialDeleteManyMock.mockResolvedValueOnce({ count: 1 });
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 0,
+          });
+          oAuthIdentityFindUniqueMock.mockResolvedValueOnce({
+            ...UserFixtures.anyOAuthIdentity,
+            userId: UserFixtures.any.id,
+          });
+
+          result = await userPersistencePrismaAdapter.takeOverWithOAuthIdentity(
+            UserFixtures.any.id,
+            UserFixtures.anyOAuthIdentity,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oAuthIdentity.create()', () => {
+          expect(oAuthIdentityCreateMock).not.toHaveBeenCalled();
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+
+      describe('when called, and the user is already verified', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          transactionUserUpdateManyMock.mockResolvedValueOnce({ count: 0 });
+
+          result = await userPersistencePrismaAdapter.takeOverWithOAuthIdentity(
+            UserFixtures.any.id,
+            UserFixtures.anyOAuthIdentity,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call passwordCredential.deleteMany()', () => {
+          expect(passwordCredentialDeleteManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call oAuthIdentity.create()', () => {
+          expect(oAuthIdentityCreateMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+
+      describe('when called, and the identity is linked to another user', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          transactionUserUpdateManyMock.mockResolvedValueOnce({ count: 1 });
+          passwordCredentialDeleteManyMock.mockResolvedValueOnce({ count: 1 });
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 0,
+          });
+          oAuthIdentityFindUniqueMock.mockResolvedValueOnce({
+            ...UserFixtures.anyOAuthIdentity,
+            userId: '20000000-0000-4000-8000-000000000002',
+          });
+
+          thrown = await rejectionOf(
+            userPersistencePrismaAdapter.takeOverWithOAuthIdentity(
+              UserFixtures.any.id,
+              UserFixtures.anyOAuthIdentity,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oAuthIdentity.create()', () => {
+          expect(oAuthIdentityCreateMock).not.toHaveBeenCalled();
+        });
+
+        it('should throw OAuthIdentityAlreadyUsedError', () => {
+          expect(thrown).toBeInstanceOf(OAuthIdentityAlreadyUsedError);
+        });
+      });
+
+      describe('when called, and the user already has an identity at the issuer', () => {
+        let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          prismaErrorFixture = uniqueConstraintError({
+            fields: ['userId', 'issuer'],
+          });
+          transactionUserUpdateManyMock.mockResolvedValueOnce({ count: 1 });
+          passwordCredentialDeleteManyMock.mockResolvedValueOnce({ count: 1 });
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 0,
+          });
+          oAuthIdentityFindUniqueMock.mockResolvedValueOnce(null);
+          oAuthIdentityCreateMock.mockRejectedValueOnce(prismaErrorFixture);
+
+          thrown = await rejectionOf(
+            userPersistencePrismaAdapter.takeOverWithOAuthIdentity(
+              UserFixtures.any.id,
+              UserFixtures.anyOAuthIdentity,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw OAuthIssuerAlreadyLinkedError caused by the prisma error', () => {
+          expect(thrown).toBeInstanceOf(OAuthIssuerAlreadyLinkedError);
+          expect((thrown as Error).cause).toBe(prismaErrorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.verifyEmail', () => {
+    describe('having a token hash and the current time', () => {
+      let nowFixture: Date;
+
+      beforeAll(() => {
+        nowFixture = new Date('2026-12-15T11:59:59.999Z');
+      });
+
+      describe('when called, and the token is live', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          emailVerificationTokenFindUniqueMock.mockResolvedValueOnce({
+            expiresAt: UserFixtures.anyEmailVerificationExpiresAt,
+            tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+            userId: UserFixtures.any.id,
+          });
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 1,
+          });
+          transactionUserUpdateMock.mockResolvedValueOnce({});
+
+          result = await userPersistencePrismaAdapter.verifyEmail(
+            UserFixtures.anyEmailVerificationTokenHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call emailVerificationToken.findUnique() by the hash', () => {
+          expect(
+            emailVerificationTokenFindUniqueMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+            },
+          });
+        });
+
+        it('should call emailVerificationToken.deleteMany() by the hash', () => {
+          expect(
+            emailVerificationTokenDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+            },
+          });
+        });
+
+        it('should call user.update() to mark the email verified', () => {
+          expect(transactionUserUpdateMock).toHaveBeenCalledExactlyOnceWith({
+            data: {
+              emailVerified: true,
+            },
+            where: {
+              id: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+
+      describe('when called, and the token is not stored', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          emailVerificationTokenFindUniqueMock.mockResolvedValueOnce(null);
+
+          result = await userPersistencePrismaAdapter.verifyEmail(
+            UserFixtures.anyEmailVerificationTokenHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call emailVerificationToken.deleteMany()', () => {
+          expect(emailVerificationTokenDeleteManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+
+      describe('when called, and the token expires at the current time', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          emailVerificationTokenFindUniqueMock.mockResolvedValueOnce({
+            expiresAt: nowFixture,
+            tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+            userId: UserFixtures.any.id,
+          });
+
+          result = await userPersistencePrismaAdapter.verifyEmail(
+            UserFixtures.anyEmailVerificationTokenHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call emailVerificationToken.deleteMany()', () => {
+          expect(emailVerificationTokenDeleteManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call user.update()', () => {
+          expect(transactionUserUpdateMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+
+      describe('when called, and a concurrent call deleted the token first', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          emailVerificationTokenFindUniqueMock.mockResolvedValueOnce({
+            expiresAt: UserFixtures.anyEmailVerificationExpiresAt,
+            tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+            userId: UserFixtures.any.id,
+          });
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 0,
+          });
+
+          result = await userPersistencePrismaAdapter.verifyEmail(
+            UserFixtures.anyEmailVerificationTokenHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call user.update()', () => {
+          expect(transactionUserUpdateMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
         });
       });
     });

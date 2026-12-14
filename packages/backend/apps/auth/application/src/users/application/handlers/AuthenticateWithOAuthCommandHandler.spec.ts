@@ -8,10 +8,11 @@ import {
   vitest,
 } from 'vitest';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
+import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
@@ -39,7 +40,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      takeOverWithOAuthIdentity: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     authenticateWithOAuthCommandHandler =
@@ -158,7 +162,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
 
       describe('when called, and the verified lowercase email belongs to a user with no identity at that issuer', () => {
         let claimsFixture: OAuthIdTokenClaims;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -223,7 +227,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
       });
 
       describe('when called, and the verified email in another case belongs to a user', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -272,7 +276,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
       });
 
       describe('when called, and the verified email belongs to a user with an identity at another issuer', () => {
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -492,6 +496,319 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
           expect(
             userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves an unverified user with the verified claim email', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+            {
+              ...UserFixtures.withOAuthIdentity,
+              emailVerified: false,
+            },
+          );
+          userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockResolvedValueOnce(
+            true,
+          );
+
+          result =
+            await authenticateWithOAuthCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userPersistenceOutputPort.takeOverWithOAuthIdentity() with the command identity', () => {
+          expect(
+            userPersistenceOutputPortMock.takeOverWithOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.withOAuthIdentity.id, {
+            id: UserFixtures.anyIdentityId,
+            issuer: UserFixtures.anyIssuer,
+            subject: UserFixtures.anySubject,
+          });
+        });
+
+        it('should not call userPersistenceOutputPort.findByEmail()', () => {
+          expect(
+            userPersistenceOutputPortMock.findByEmail,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe.each<[string, OAuthIdTokenClaims]>([
+        [
+          'an unverified claim email',
+          {
+            ...UserFixtures.anyIdTokenClaims,
+            emailVerified: false,
+          },
+        ],
+        [
+          'another verified claim email',
+          {
+            ...UserFixtures.anyIdTokenClaims,
+            email: 'ana@example.com',
+          },
+        ],
+        [
+          'no claim email',
+          {
+            ...UserFixtures.anyIdTokenClaims,
+            email: undefined,
+          },
+        ],
+      ])(
+        'when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves an unverified user, and the claims have %s',
+        (_: string, claimsFixture: OAuthIdTokenClaims) => {
+          let thrown: unknown;
+
+          beforeAll(async () => {
+            oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+              claimsFixture,
+            );
+            userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+              {
+                ...UserFixtures.withOAuthIdentity,
+                emailVerified: false,
+              },
+            );
+
+            try {
+              await authenticateWithOAuthCommandHandler.handle(commandFixture);
+            } catch (error: unknown) {
+              thrown = error;
+            }
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should throw EmailNotVerifiedError', () => {
+            expect(thrown).toBeInstanceOf(EmailNotVerifiedError);
+          });
+
+          it('should not call userPersistenceOutputPort.takeOverWithOAuthIdentity()', () => {
+            expect(
+              userPersistenceOutputPortMock.takeOverWithOAuthIdentity,
+            ).not.toHaveBeenCalled();
+          });
+        },
+      );
+
+      describe('when called, and the verified email belongs to an unverified user', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+            null,
+          );
+          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+          userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockResolvedValueOnce(
+            true,
+          );
+
+          result =
+            await authenticateWithOAuthCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userPersistenceOutputPort.takeOverWithOAuthIdentity() with the command identity', () => {
+          expect(
+            userPersistenceOutputPortMock.takeOverWithOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.withEmailVerifiedFalse.id,
+            {
+              id: UserFixtures.anyIdentityId,
+              issuer: UserFixtures.anyIssuer,
+              subject: UserFixtures.anySubject,
+            },
+          );
+        });
+
+        it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and the verified email belongs to an unverified user, and a concurrent verification wins', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+            null,
+          );
+          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+          userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockResolvedValueOnce(
+            false,
+          );
+          userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
+            undefined,
+          );
+
+          result =
+            await authenticateWithOAuthCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userPersistenceOutputPort.linkOAuthIdentity() with the command identity', () => {
+          expect(
+            userPersistenceOutputPortMock.linkOAuthIdentity,
+          ).toHaveBeenCalledExactlyOnceWith(
+            UserFixtures.withEmailVerifiedFalse.id,
+            {
+              id: UserFixtures.anyIdentityId,
+              issuer: UserFixtures.anyIssuer,
+              subject: UserFixtures.anySubject,
+            },
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.takeOverWithOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and the re-read finds a verified user', () => {
+        let result: unknown;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.withOAuthIdentity);
+          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+          userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockRejectedValueOnce(
+            new OAuthIdentityAlreadyUsedError(),
+          );
+
+          try {
+            result =
+              await authenticateWithOAuthCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return undefined', () => {
+          expect({ result, thrown }).toStrictEqual({
+            result: undefined,
+            thrown: undefined,
+          });
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.takeOverWithOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and the re-read finds an unverified user', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce({
+              ...UserFixtures.withOAuthIdentity,
+              emailVerified: false,
+            });
+          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalse,
+          );
+          userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockRejectedValueOnce(
+            new OAuthIdentityAlreadyUsedError(),
+          );
+
+          try {
+            await authenticateWithOAuthCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw AuthenticationFailedError', () => {
+          expect(thrown).toBeInstanceOf(AuthenticationFailedError);
+        });
+      });
+
+      describe('when called, and the verified email belongs to an unverified user with another subject at that issuer', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+            null,
+          );
+          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce({
+            ...UserFixtures.withOAuthIdentityOfAnotherSubject,
+            emailVerified: false,
+          });
+
+          try {
+            await authenticateWithOAuthCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw AuthenticationFailedError', () => {
+          expect(thrown).toBeInstanceOf(AuthenticationFailedError);
+        });
+
+        it('should not call userPersistenceOutputPort.takeOverWithOAuthIdentity()', () => {
+          expect(
+            userPersistenceOutputPortMock.takeOverWithOAuthIdentity,
           ).not.toHaveBeenCalled();
         });
       });

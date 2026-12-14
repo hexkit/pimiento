@@ -42,6 +42,7 @@ vitest.mock(import('redis'), async (importOriginal) => {
 });
 
 const ENVIRONMENT_FIXTURE: Environment = EnvironmentFixtures.any;
+const REDIS_CALL_TIMEOUT_MS: number = 250;
 
 function buildRedisClientFake(
   connectResult: () => Promise<unknown>,
@@ -66,12 +67,6 @@ function buildContainer(
   return container;
 }
 
-async function flushPromises(): Promise<void> {
-  await new Promise<void>((resolve: () => void): void => {
-    setImmediate(resolve);
-  });
-}
-
 describe(AuthRedisContainerModule, () => {
   let environmentServiceMock: Mocked<Pick<EnvironmentService, 'get'>>;
 
@@ -82,24 +77,25 @@ describe(AuthRedisContainerModule, () => {
   });
 
   describe('constructor', () => {
-    describe('when called, and the client is resolved twice while connect() is pending', () => {
-      let container: Container;
+    describe('when called, and the client is resolved twice while connect() is pending, and connect() resolves', () => {
       let redisClientFake: RedisClientFake;
       let firstResult: unknown;
       let secondResult: unknown;
 
-      beforeAll(() => {
+      beforeAll(async () => {
         redisClientFake = buildRedisClientFake(
-          async (): Promise<unknown> => new Promise<unknown>(() => undefined),
+          async (): Promise<unknown> => undefined,
         );
 
         environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
         createClientMock.mockReturnValueOnce(redisClientFake);
 
-        container = buildContainer(environmentServiceMock);
+        const container: Container = buildContainer(environmentServiceMock);
 
-        firstResult = container.get(authRedisClientIdentifier);
-        secondResult = container.get(authRedisClientIdentifier);
+        [firstResult, secondResult] = await Promise.all([
+          container.getAsync(authRedisClientIdentifier),
+          container.getAsync(authRedisClientIdentifier),
+        ]);
       });
 
       afterAll(() => {
@@ -149,8 +145,56 @@ describe(AuthRedisContainerModule, () => {
       });
     });
 
+    describe('when called, and connect() does not settle', () => {
+      let redisClientFake: RedisClientFake;
+      let settledBeforeCallTimeout: boolean;
+      let result: unknown;
+
+      beforeAll(async () => {
+        vitest.useFakeTimers();
+
+        redisClientFake = buildRedisClientFake(
+          async (): Promise<unknown> => new Promise<unknown>(() => undefined),
+        );
+
+        environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
+        createClientMock.mockReturnValueOnce(redisClientFake);
+
+        const container: Container = buildContainer(environmentServiceMock);
+
+        let settled: boolean = false;
+
+        const resolution: Promise<unknown> = container
+          .getAsync(authRedisClientIdentifier)
+          .finally((): void => {
+            settled = true;
+          });
+
+        await vitest.advanceTimersByTimeAsync(REDIS_CALL_TIMEOUT_MS - 1);
+
+        settledBeforeCallTimeout = settled;
+
+        await vitest.advanceTimersByTimeAsync(1);
+
+        result = await resolution;
+      });
+
+      afterAll(() => {
+        vitest.useRealTimers();
+        vitest.clearAllMocks();
+        environmentServiceMock.get.mockReset();
+      });
+
+      it('should wait for the connection until the Redis call timeout', () => {
+        expect(settledBeforeCallTimeout).toBe(false);
+      });
+
+      it('should return the client', () => {
+        expect(result).toBe(redisClientFake);
+      });
+    });
+
     describe('when called, and connect() rejects', () => {
-      let container: Container;
       let redisClientFake: RedisClientFake;
       let result: unknown;
 
@@ -162,16 +206,9 @@ describe(AuthRedisContainerModule, () => {
         environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
         createClientMock.mockReturnValueOnce(redisClientFake);
 
-        container = buildContainer(environmentServiceMock);
+        const container: Container = buildContainer(environmentServiceMock);
 
-        try {
-          container.get(authRedisClientIdentifier);
-          await flushPromises();
-
-          result = undefined;
-        } catch (error: unknown) {
-          result = error;
-        }
+        result = await container.getAsync(authRedisClientIdentifier);
       });
 
       afterAll(() => {
@@ -183,16 +220,15 @@ describe(AuthRedisContainerModule, () => {
         expect(redisClientFake.connect).toHaveBeenCalledExactlyOnceWith();
       });
 
-      it('should not throw', () => {
-        expect(result).toBeUndefined();
+      it('should return the client', () => {
+        expect(result).toBe(redisClientFake);
       });
     });
 
     describe('when called, and the client is unbound', () => {
-      let container: Container;
       let redisClientFake: RedisClientFake;
 
-      beforeAll(() => {
+      beforeAll(async () => {
         redisClientFake = buildRedisClientFake(
           async (): Promise<unknown> => undefined,
         );
@@ -200,9 +236,9 @@ describe(AuthRedisContainerModule, () => {
         environmentServiceMock.get.mockReturnValue(ENVIRONMENT_FIXTURE);
         createClientMock.mockReturnValueOnce(redisClientFake);
 
-        container = buildContainer(environmentServiceMock);
+        const container: Container = buildContainer(environmentServiceMock);
 
-        container.get<RedisClientType>(authRedisClientIdentifier);
+        await container.getAsync<RedisClientType>(authRedisClientIdentifier);
         container.unbind(authRedisClientIdentifier);
       });
 

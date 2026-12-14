@@ -13,6 +13,7 @@ service UserService {
   rpc Find(FindUserRequest) returns (FindUserResponse);
   rpc LinkOAuthIdentity(LinkOAuthIdentityRequest) returns (LinkOAuthIdentityResponse);
   rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
+  rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse);
 }
 
 message AuthenticateWithOAuthRequest {
@@ -78,6 +79,12 @@ message SetPasswordResponse {
   User user = 1;
 }
 
+message VerifyEmailRequest {
+  string token = 1;
+}
+
+message VerifyEmailResponse {}
+
 message OAuthIdentity {
   string issuer = 1;
   string subject = 2;
@@ -89,4 +96,5 @@ message User {
   repeated string roles = 3;
   bool password_set = 4;
   repeated OAuthIdentity identities = 5;
+  bool email_verified = 6;
 }

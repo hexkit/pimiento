@@ -15,6 +15,10 @@ export { ConsumeOAuthNonceCommand } from './users/application/models/ConsumeOAut
 export { ConsumeSelfServiceAttemptCommand } from './users/application/models/ConsumeSelfServiceAttemptCommand.js';
 export { CreateUserWithOAuthIdentityCommand } from './users/application/models/CreateUserWithOAuthIdentityCommand.js';
 export { CreateUserWithPasswordCommand } from './users/application/models/CreateUserWithPasswordCommand.js';
+export { EmailAlreadyVerifiedError } from './users/application/models/EmailAlreadyVerifiedError.js';
+export { EmailNotVerifiedError } from './users/application/models/EmailNotVerifiedError.js';
+export { EmailVerificationTokenInvalidError } from './users/application/models/EmailVerificationTokenInvalidError.js';
+export { IssueEmailVerificationCommand } from './users/application/models/IssueEmailVerificationCommand.js';
 export { LinkOAuthIdentityCommand } from './users/application/models/LinkOAuthIdentityCommand.js';
 export { OAuthIdentityAlreadyUsedError } from './users/application/models/OAuthIdentityAlreadyUsedError.js';
 export { OAuthIssuerAlreadyLinkedError } from './users/application/models/OAuthIssuerAlreadyLinkedError.js';
@@ -22,6 +26,8 @@ export { OAuthKeySetRefreshStoreUnavailableError } from './users/application/mod
 export { OAuthNonceStoreUnavailableError } from './users/application/models/OAuthNonceStoreUnavailableError.js';
 export { OAuthProviderError } from './users/application/models/OAuthProviderError.js';
 export { SelfServiceAttemptStoreUnavailableError } from './users/application/models/SelfServiceAttemptStoreUnavailableError.js';
+export type { SelfServiceEmailVerification } from './users/application/models/SelfServiceEmailVerification.js';
+export type { SelfServiceEmailVerificationRequest } from './users/application/models/SelfServiceEmailVerificationRequest.js';
 export type { SelfServiceIdTokenCredentials } from './users/application/models/SelfServiceIdTokenCredentials.js';
 export type { SelfServicePasswordCredentials } from './users/application/models/SelfServicePasswordCredentials.js';
 export { SetUserPasswordCommand } from './users/application/models/SetUserPasswordCommand.js';
@@ -33,9 +39,11 @@ export { UserInvalidError } from './users/application/models/UserInvalidError.js
 export { UserNotFoundError } from './users/application/models/UserNotFoundError.js';
 export type { UserToCreateWithOAuthIdentity } from './users/application/models/UserToCreateWithOAuthIdentity.js';
 export type { UserToCreateWithPassword } from './users/application/models/UserToCreateWithPassword.js';
+export { VerifyEmailCommand } from './users/application/models/VerifyEmailCommand.js';
 export { UserManagementInputPort } from './users/application/ports/UserManagementInputPort.js';
 export { UserSelfServiceInputPort } from './users/application/ports/UserSelfServiceInputPort.js';
 export type { OAuthIdentity } from './users/domain/models/OAuthIdentity.js';
 export { SelfServiceAttemptAction } from './users/domain/models/SelfServiceAttemptAction.js';
 export type { User } from './users/domain/models/User.js';
 export { UserRole } from './users/domain/models/UserRole.js';
+export type { UserWithEmailVerification } from './users/domain/models/UserWithEmailVerification.js';

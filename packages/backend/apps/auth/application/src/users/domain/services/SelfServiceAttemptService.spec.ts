@@ -12,6 +12,40 @@ describe(SelfServiceAttemptService, () => {
   });
 
   describe('.countedValue', () => {
+    describe('having an email for emailVerificationRequestByEmail', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = selfServiceAttemptService.countedValue(
+            SelfServiceAttemptAction.emailVerificationRequestByEmail,
+            ' JSmith@Example.com ',
+          );
+        });
+
+        it('should return jsmith@example.com', () => {
+          expect(result).toBe('jsmith@example.com');
+        });
+      });
+    });
+
+    describe('having an IPv4-mapped address for emailVerificationByClientAddress', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = selfServiceAttemptService.countedValue(
+            SelfServiceAttemptAction.emailVerificationByClientAddress,
+            '::ffff:203.0.113.7',
+          );
+        });
+
+        it('should return the IPv4 address', () => {
+          expect(result).toBe('203.0.113.7');
+        });
+      });
+    });
+
     describe('having an email in mixed case with surrounding spaces', () => {
       describe('when called', () => {
         let result: unknown;
@@ -150,6 +184,39 @@ describe(SelfServiceAttemptService, () => {
   });
 
   describe('.limitOf', () => {
+    describe.each<[SelfServiceAttemptAction, SelfServiceAttemptLimit]>([
+      [
+        SelfServiceAttemptAction.emailVerificationByClientAddress,
+        { limit: 30, windowMs: 3_600_000 },
+      ],
+      [
+        SelfServiceAttemptAction.emailVerificationRequestByClientAddress,
+        { limit: 10, windowMs: 3_600_000 },
+      ],
+      [
+        SelfServiceAttemptAction.emailVerificationRequestByEmail,
+        { limit: 3, windowMs: 3_600_000 },
+      ],
+    ])(
+      'having SelfServiceAttemptAction.%s',
+      (
+        actionFixture: SelfServiceAttemptAction,
+        expected: SelfServiceAttemptLimit,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = selfServiceAttemptService.limitOf(actionFixture);
+          });
+
+          it('should return its limit per hour', () => {
+            expect(result).toStrictEqual(expected);
+          });
+        });
+      },
+    );
+
     describe('having SelfServiceAttemptAction.passwordSignInByEmail', () => {
       describe('when called', () => {
         let result: unknown;

@@ -16,13 +16,22 @@ enum UserRole {
 }
 
 model User {
-  id                 String              @id @db.Uuid
-  email              String              @unique @db.VarChar(254)
-  roles              UserRole[]
-  passwordCredential PasswordCredential?
-  oauthIdentities    OAuthIdentity[]
-  created_at         DateTime            @default(now())
-  updated_at         DateTime            @updatedAt
+  id                     String                  @id @db.Uuid
+  email                  String                  @unique @db.VarChar(254)
+  emailVerified          Boolean                 @default(false)
+  roles                  UserRole[]
+  passwordCredential     PasswordCredential?
+  oauthIdentities        OAuthIdentity[]
+  emailVerificationToken EmailVerificationToken?
+  created_at             DateTime                @default(now())
+  updated_at             DateTime                @updatedAt
+}
+
+model EmailVerificationToken {
+  userId    String   @id @db.Uuid
+  tokenHash String   @unique @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model PasswordCredential {

@@ -1,15 +1,17 @@
 import { type OAuthIdentity } from '../../domain/models/OAuthIdentity.js';
-import { type User } from '../../domain/models/User.js';
 import { UserRole } from '../../domain/models/UserRole.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type EmailVerificationMailContent } from '../models/EmailVerificationMailContent.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 
 const EXPIRES_AT_YEAR_2100_SECONDS: number = 4_102_444_800;
 
 export class UserFixtures {
-  public static get any(): User {
-    const fixture: User = {
+  public static get any(): UserWithEmailVerification {
+    const fixture: UserWithEmailVerification = {
       email: 'jsmith@example.com',
+      emailVerified: true,
       id: '20000000-0000-4000-8000-000000000001',
       oauthIdentities: [],
       passwordSet: true,
@@ -43,6 +45,28 @@ export class UserFixtures {
     return fixture;
   }
 
+  public static get anyEmailVerificationExpiresAt(): Date {
+    return new Date('2026-12-15T12:00:00.000Z');
+  }
+
+  public static get anyEmailVerificationMailContent(): EmailVerificationMailContent {
+    const fixture: EmailVerificationMailContent = {
+      html: '<p>Open the link below to verify your email address.</p>',
+      subject: 'Verify your email address',
+      text: 'Open the link below to verify your email address.',
+    };
+
+    return fixture;
+  }
+
+  public static get anyEmailVerificationToken(): string {
+    return 'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv';
+  }
+
+  public static get anyEmailVerificationTokenHash(): string {
+    return 'cee17b513f721820f4c0a6146a2e7f74118762b16527016b93a3222ddb5a5a70';
+  }
+
   public static get anyExpiresAt(): number {
     return EXPIRES_AT_YEAR_2100_SECONDS;
   }
@@ -57,6 +81,10 @@ export class UserFixtures {
 
   public static get anyJwksUri(): string {
     return 'https://www.googleapis.com/oauth2/v3/certs';
+  }
+
+  public static get anyMailId(): string {
+    return '40000000-0000-4000-8000-000000000001';
   }
 
   public static get anyNonce(): string {
@@ -103,6 +131,24 @@ export class UserFixtures {
     return fixture;
   }
 
+  public static get withEmailVerifiedFalse(): UserWithEmailVerification {
+    const fixture: UserWithEmailVerification = {
+      ...UserFixtures.any,
+      emailVerified: false,
+    };
+
+    return fixture;
+  }
+
+  public static get withEmailVerifiedFalsePasswordCredential(): PasswordCredential {
+    const fixture: PasswordCredential = {
+      ...UserFixtures.anyPasswordCredential,
+      user: UserFixtures.withEmailVerifiedFalse,
+    };
+
+    return fixture;
+  }
+
   public static get withEmailInvalidIdTokenClaims(): OAuthIdTokenClaims {
     const fixture: OAuthIdTokenClaims = {
       ...UserFixtures.anyIdTokenClaims,
@@ -137,8 +183,8 @@ export class UserFixtures {
     return 'other-0S6_WzA2Mj4f9Gq1';
   }
 
-  public static get withOAuthIdentity(): User {
-    const fixture: User = {
+  public static get withOAuthIdentity(): UserWithEmailVerification {
+    const fixture: UserWithEmailVerification = {
       ...UserFixtures.any,
       oauthIdentities: [UserFixtures.anyOAuthIdentity],
     };
@@ -146,8 +192,8 @@ export class UserFixtures {
     return fixture;
   }
 
-  public static get withOAuthIdentityOfAnotherSubject(): User {
-    const fixture: User = {
+  public static get withOAuthIdentityOfAnotherSubject(): UserWithEmailVerification {
+    const fixture: UserWithEmailVerification = {
       ...UserFixtures.any,
       oauthIdentities: [
         {
@@ -176,8 +222,8 @@ export class UserFixtures {
     return 'abcdefg\uD800';
   }
 
-  public static get withPasswordSetFalse(): User {
-    const fixture: User = {
+  public static get withPasswordSetFalse(): UserWithEmailVerification {
+    const fixture: UserWithEmailVerification = {
       ...UserFixtures.any,
       passwordSet: false,
     };

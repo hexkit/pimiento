@@ -13,13 +13,15 @@ import 'reflect-metadata';
 import { type Logger } from '@inversifyjs/logger';
 import {
   AuthenticationFailedError,
+  EmailNotVerifiedError,
+  EmailVerificationTokenInvalidError,
   OAuthIdentityAlreadyUsedError,
   OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
   OAuthProviderError,
   SelfServiceAttemptStoreUnavailableError,
   TooManyAttemptsError,
-  type User,
+  type UserWithEmailVerification,
   UserEmailAlreadyUsedError,
   UserInvalidError,
   UserSelfServiceInputPort,
@@ -48,6 +50,16 @@ const ID_TOKEN: string = 'header.payload.signature';
 const RETRY_AFTER_SECONDS: number = 91;
 const NONCE_MIN_LENGTH: number = 22;
 const NONCE_WITH_PLUS_LENGTH: number = 31;
+const VERIFICATION_TOKEN: string =
+  'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv';
+const OPERATION_PATHS: readonly string[] = [
+  '/v1/authentications/oauth',
+  '/v1/authentications/password',
+  '/v1/email-verification-requests',
+  '/v1/email-verifications',
+  '/v1/users/oauth',
+  '/v1/users/password',
+];
 
 const PASSWORD_CREDENTIALS: Readonly<Record<string, unknown>> = {
   email: 'jsmith@example.com',
@@ -77,8 +89,10 @@ type UserSelfServiceInputPortMock = Mocked<
     UserSelfServiceInputPort,
     | 'authenticateWithOAuth'
     | 'authenticateWithPassword'
+    | 'requestEmailVerification'
     | 'signUpWithOAuthIdentity'
     | 'signUpWithPassword'
+    | 'verifyEmail'
   >
 >;
 
@@ -162,12 +176,16 @@ async function buildApp(
   return buildHttpApp(container, httpEnvironment, logger);
 }
 
-function buildHttpUser(user: User): HttpUser {
+function buildHttpUser(user: UserWithEmailVerification): HttpUser {
   return {
     email: user.email,
+    emailVerified: user.emailVerified,
     id: user.id,
     oauthIdentities: user.oauthIdentities.map(
-      ({ issuer, subject }: User['oauthIdentities'][number]) => ({
+      ({
+        issuer,
+        subject,
+      }: UserWithEmailVerification['oauthIdentities'][number]) => ({
         issuer,
         subject,
       }),
@@ -190,8 +208,10 @@ describe(buildHttpApp, () => {
     userSelfServiceInputPortMock = {
       authenticateWithOAuth: vitest.fn(),
       authenticateWithPassword: vitest.fn(),
+      requestEmailVerification: vitest.fn(),
       signUpWithOAuthIdentity: vitest.fn(),
       signUpWithPassword: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
   });
 
@@ -380,6 +400,162 @@ describe(buildHttpApp, () => {
       });
     });
 
+    describe('when called, and a valid email verification is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.verifyEmail.mockResolvedValueOnce(
+          undefined,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/email-verifications', {
+            token: VERIFICATION_TOKEN,
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.verifyEmail() with the connection address', () => {
+        expect(
+          userSelfServiceInputPortMock.verifyEmail,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: CONNECTION_ADDRESS,
+          token: VERIFICATION_TOKEN,
+        });
+      });
+
+      it('should answer 204 with no body', () => {
+        expect(response).toStrictEqual({
+          body: undefined,
+          headers: expect.any(Headers),
+          status: 204,
+        });
+      });
+
+      it('should answer Cache-Control no-store', () => {
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['an email', 'jsmith@example.com'],
+      ['a malformed email', 'not-an-email'],
+    ])(
+      'when called, and a verification mail request for %s is handled',
+      (_: string, emailFixture: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          userSelfServiceInputPortMock.requestEmailVerification.mockResolvedValueOnce(
+            undefined,
+          );
+
+          response = await handle(
+            app,
+            buildJsonRequest('/v1/email-verification-requests', {
+              email: emailFixture,
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userSelfServiceInputPort.requestEmailVerification() with the connection address', () => {
+          expect(
+            userSelfServiceInputPortMock.requestEmailVerification,
+          ).toHaveBeenCalledExactlyOnceWith({
+            clientAddress: CONNECTION_ADDRESS,
+            email: emailFixture,
+          });
+        });
+
+        it('should answer 202 with no body', () => {
+          expect(response).toStrictEqual({
+            body: undefined,
+            headers: expect.any(Headers),
+            status: 202,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, AppRequest, Error, Problem]>([
+      [
+        'a password sign-in of an unverified user',
+        buildJsonRequest('/v1/authentications/password', PASSWORD_CREDENTIALS),
+        new EmailNotVerifiedError(),
+        buildProblem('email-not-verified', 403, 'Forbidden'),
+      ],
+      [
+        'an email verification with a used token',
+        buildJsonRequest('/v1/email-verifications', {
+          token: VERIFICATION_TOKEN,
+        }),
+        new EmailVerificationTokenInvalidError(),
+        buildProblem('invalid-verification-token', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'an email verification over an attempt limit',
+        buildJsonRequest('/v1/email-verifications', {
+          token: VERIFICATION_TOKEN,
+        }),
+        new TooManyAttemptsError(RETRY_AFTER_SECONDS),
+        buildProblem('too-many-attempts', 429, 'Too Many Requests'),
+      ],
+      [
+        'a verification mail request during an attempt store outage',
+        buildJsonRequest('/v1/email-verification-requests', {
+          email: PASSWORD_CREDENTIALS['email'],
+        }),
+        new SelfServiceAttemptStoreUnavailableError(),
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+    ])(
+      'having %s',
+      (_: string, appRequest: AppRequest, error: Error, problem: Problem) => {
+        describe('when called, and the request is handled', () => {
+          let response: AppResponse;
+
+          beforeAll(async () => {
+            userSelfServiceInputPortMock.authenticateWithPassword.mockRejectedValueOnce(
+              error,
+            );
+            userSelfServiceInputPortMock.verifyEmail.mockRejectedValueOnce(
+              error,
+            );
+            userSelfServiceInputPortMock.requestEmailVerification.mockRejectedValueOnce(
+              error,
+            );
+
+            response = await handle(app, appRequest);
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should answer the problem', () => {
+            expect(response).toStrictEqual({
+              body: problem,
+              headers: expect.any(Headers),
+              status: problem.status,
+            });
+          });
+
+          it('should not log', () => {
+            expect(loggerMock.error).not.toHaveBeenCalled();
+          });
+        });
+      },
+    );
+
     describe.each<[string, AppRequest, Problem]>([
       [
         'a roles field asking for admin',
@@ -518,6 +694,53 @@ describe(buildHttpApp, () => {
         buildProblem('invalid-request', 400, 'Bad Request'),
       ],
       [
+        'a verification token of 42 characters',
+        buildJsonRequest('/v1/email-verifications', {
+          token: VERIFICATION_TOKEN.slice(1),
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a verification token of 43 characters with "="',
+        buildJsonRequest('/v1/email-verifications', {
+          token: `${VERIFICATION_TOKEN.slice(1)}=`,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a verification token in the query string',
+        buildJsonRequest(
+          `/v1/email-verifications?token=${VERIFICATION_TOKEN}`,
+          {
+            token: VERIFICATION_TOKEN,
+          },
+        ),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a verification body with an email field',
+        buildJsonRequest('/v1/email-verifications', {
+          email: PASSWORD_CREDENTIALS['email'],
+          token: VERIFICATION_TOKEN,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a verification mail request with a token field',
+        buildJsonRequest('/v1/email-verification-requests', {
+          email: PASSWORD_CREDENTIALS['email'],
+          token: VERIFICATION_TOKEN,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a verification mail request with a numeric email',
+        buildJsonRequest('/v1/email-verification-requests', {
+          email: 1,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
         'an unknown path',
         buildJsonRequest('/v1/users', PASSWORD_CREDENTIALS),
         buildProblem('not-found', 404, 'Not Found'),
@@ -547,6 +770,12 @@ describe(buildHttpApp, () => {
           expect(
             userSelfServiceInputPortMock.authenticateWithOAuth,
           ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.verifyEmail,
+          ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.requestEmailVerification,
+          ).not.toHaveBeenCalled();
         });
 
         it('should answer the problem', () => {
@@ -569,14 +798,25 @@ describe(buildHttpApp, () => {
       });
     });
 
-    describe('when called, and another method on an operation path is handled', () => {
+    describe.each<[string]>([
+      ['/v1/users/password'],
+      [`/v1/email-verifications?token=${VERIFICATION_TOKEN}`],
+    ])('when called, and a GET on %s is handled', (path: string) => {
       let response: AppResponse;
 
       beforeAll(async () => {
         response = await handle(app, {
           method: 'GET',
-          path: '/v1/users/password',
+          path,
         });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call userSelfServiceInputPort.verifyEmail()', () => {
+        expect(userSelfServiceInputPortMock.verifyEmail).not.toHaveBeenCalled();
       });
 
       it('should answer 405', () => {
@@ -617,6 +857,11 @@ describe(buildHttpApp, () => {
         'an invalid-user failure',
         new UserInvalidError(),
         buildProblem('invalid-user', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'an email-not-verified failure',
+        new EmailNotVerifiedError(),
+        buildProblem('email-not-verified', 403, 'Forbidden'),
       ],
       [
         'a nonce store outage',
@@ -773,7 +1018,7 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer an OpenAPI 3.1 document with the four operations', () => {
+      it('should answer an OpenAPI 3.1 document with the six operations', () => {
         expect(response).toStrictEqual({
           body: expect.objectContaining({
             openapi: '3.1.1',
@@ -786,6 +1031,16 @@ describe(buildHttpApp, () => {
               '/v1/authentications/password': {
                 post: expect.objectContaining({
                   operationId: 'signInWithPassword',
+                }),
+              },
+              '/v1/email-verification-requests': {
+                post: expect.objectContaining({
+                  operationId: 'requestEmailVerification',
+                }),
+              },
+              '/v1/email-verifications': {
+                post: expect.objectContaining({
+                  operationId: 'verifyEmail',
                 }),
               },
               '/v1/users/oauth': {
@@ -809,12 +1064,7 @@ describe(buildHttpApp, () => {
         expect(response.body).toStrictEqual(
           expect.objectContaining({
             paths: Object.fromEntries(
-              [
-                '/v1/authentications/oauth',
-                '/v1/authentications/password',
-                '/v1/users/oauth',
-                '/v1/users/password',
-              ].map((path: string): [string, unknown] => [
+              OPERATION_PATHS.map((path: string): [string, unknown] => [
                 path,
                 {
                   post: expect.objectContaining({
@@ -834,6 +1084,14 @@ describe(buildHttpApp, () => {
           expect.objectContaining({
             components: expect.objectContaining({
               schemas: expect.objectContaining({
+                EmailVerification: expect.objectContaining({
+                  additionalProperties: false,
+                  required: ['token'],
+                }),
+                EmailVerificationRequest: expect.objectContaining({
+                  additionalProperties: false,
+                  required: ['email'],
+                }),
                 IdTokenCredentials: expect.objectContaining({
                   additionalProperties: false,
                   required: ['idToken', 'nonce'],
@@ -904,39 +1162,42 @@ describe(buildHttpApp, () => {
       });
     });
 
-    describe('when called, and a preflight from an allowed origin is handled', () => {
-      let response: AppResponse;
+    describe.each<[string]>(OPERATION_PATHS.map((path: string) => [path]))(
+      'when called, and a preflight from an allowed origin to %s is handled',
+      (path: string) => {
+        let response: AppResponse;
 
-      beforeAll(async () => {
-        response = await handle(app, {
-          headers: {
-            'Access-Control-Request-Headers': 'content-type',
-            'Access-Control-Request-Method': 'POST',
-            Origin: ALLOWED_ORIGIN,
-          },
-          method: 'OPTIONS',
-          path: '/v1/users/password',
+        beforeAll(async () => {
+          response = await handle(app, {
+            headers: {
+              'Access-Control-Request-Headers': 'content-type',
+              'Access-Control-Request-Method': 'POST',
+              Origin: ALLOWED_ORIGIN,
+            },
+            method: 'OPTIONS',
+            path,
+          });
         });
-      });
 
-      it('should answer 204 with the allow headers', () => {
-        expect({
-          allowHeaders: response.headers.get('Access-Control-Allow-Headers'),
-          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
-          allowOrigin: response.headers.get('Access-Control-Allow-Origin'),
-          maxAge: response.headers.get('Access-Control-Max-Age'),
-          status: response.status,
-          vary: response.headers.get('Vary'),
-        }).toStrictEqual({
-          allowHeaders: 'Content-Type',
-          allowMethods: 'POST',
-          allowOrigin: ALLOWED_ORIGIN,
-          maxAge: '600',
-          status: 204,
-          vary: 'Origin, Access-Control-Request-Headers',
+        it('should answer 204 with the allow headers', () => {
+          expect({
+            allowHeaders: response.headers.get('Access-Control-Allow-Headers'),
+            allowMethods: response.headers.get('Access-Control-Allow-Methods'),
+            allowOrigin: response.headers.get('Access-Control-Allow-Origin'),
+            maxAge: response.headers.get('Access-Control-Max-Age'),
+            status: response.status,
+            vary: response.headers.get('Vary'),
+          }).toStrictEqual({
+            allowHeaders: 'Content-Type',
+            allowMethods: 'POST',
+            allowOrigin: ALLOWED_ORIGIN,
+            maxAge: '600',
+            status: 204,
+            vary: 'Origin, Access-Control-Request-Headers',
+          });
         });
-      });
-    });
+      },
+    );
 
     describe('when called, and a preflight from another origin is handled', () => {
       let response: AppResponse;

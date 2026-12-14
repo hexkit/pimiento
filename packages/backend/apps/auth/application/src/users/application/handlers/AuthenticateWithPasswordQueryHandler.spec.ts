@@ -11,6 +11,7 @@ import {
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
+import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 import { type PasswordHasherOutputPort } from '../ports/PasswordHasherOutputPort.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -41,7 +42,10 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      takeOverWithOAuthIdentity: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     authenticateWithPasswordQueryHandler =
@@ -281,6 +285,70 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
 
         it('should not call passwordHasherOutputPort.dummyHash()', () => {
           expect(passwordHasherOutputPortMock.dummyHash).not.toHaveBeenCalled();
+        });
+
+        it('should throw AuthenticationFailedError', () => {
+          expect(thrown).toBeInstanceOf(AuthenticationFailedError);
+        });
+      });
+    });
+
+    describe('having the email of an unverified user and the right password', () => {
+      describe('when called, and passwordHasherOutputPort.verify() resolves true', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalsePasswordCredential,
+          );
+          passwordHasherOutputPortMock.verify.mockResolvedValueOnce(true);
+
+          try {
+            await authenticateWithPasswordQueryHandler.handle(
+              new AuthenticateWithPasswordQuery(
+                UserFixtures.any.email,
+                UserFixtures.anyPassword,
+              ),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw EmailNotVerifiedError', () => {
+          expect(thrown).toBeInstanceOf(EmailNotVerifiedError);
+        });
+      });
+    });
+
+    describe('having the email of an unverified user and a wrong password', () => {
+      describe('when called, and passwordHasherOutputPort.verify() resolves false', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+            UserFixtures.withEmailVerifiedFalsePasswordCredential,
+          );
+          passwordHasherOutputPortMock.verify.mockResolvedValueOnce(false);
+
+          try {
+            await authenticateWithPasswordQueryHandler.handle(
+              new AuthenticateWithPasswordQuery(
+                UserFixtures.any.email,
+                WRONG_PASSWORD_FIXTURE,
+              ),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
         });
 
         it('should throw AuthenticationFailedError', () => {

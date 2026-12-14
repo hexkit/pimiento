@@ -25,6 +25,12 @@ export const contentTooLargeResponseObject: OpenApi3Dot1ResponseObject = {
   description: 'Code `payload-too-large`: the body is larger than 16384 bytes.',
 };
 
+export const forbiddenResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `email-not-verified`: the credentials match a user whose email is not verified yet.',
+};
+
 export const internalServerErrorResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description: 'Code `internal-error`: an unexpected failure.',
@@ -60,6 +66,13 @@ export const unprocessableContentResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'Code `invalid-user`: the email, the password, or the ID token email breaks a user rule.',
 };
+
+export const unprocessableVerificationTokenResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-verification-token`: the token is unknown, used, replaced by a newer one, or more than 24 hours old.',
+  };
 
 export const unsupportedMediaTypeResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,

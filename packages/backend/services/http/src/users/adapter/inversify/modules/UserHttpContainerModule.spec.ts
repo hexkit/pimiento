@@ -6,6 +6,8 @@ import { UserSelfServiceInputPort } from '@pimiento/backend-auth-application';
 import { Container } from 'inversify';
 
 import { AuthenticationHttpController } from '../../http/controllers/AuthenticationHttpController.js';
+import { EmailVerificationHttpController } from '../../http/controllers/EmailVerificationHttpController.js';
+import { EmailVerificationRequestHttpController } from '../../http/controllers/EmailVerificationRequestHttpController.js';
 import { UserHttpController } from '../../http/controllers/UserHttpController.js';
 import { UserHttpContainerModule } from './UserHttpContainerModule.js';
 
@@ -51,6 +53,29 @@ describe(UserHttpContainerModule, () => {
 
         expect(firstBinding).toBeInstanceOf(UserHttpController);
         expect(container.get(UserHttpController)).toBe(firstBinding);
+      });
+
+      it('should bind EmailVerificationHttpController as a singleton', () => {
+        const firstBinding: EmailVerificationHttpController = container.get(
+          EmailVerificationHttpController,
+        );
+
+        expect(firstBinding).toBeInstanceOf(EmailVerificationHttpController);
+        expect(container.get(EmailVerificationHttpController)).toBe(
+          firstBinding,
+        );
+      });
+
+      it('should bind EmailVerificationRequestHttpController as a singleton', () => {
+        const firstBinding: EmailVerificationRequestHttpController =
+          container.get(EmailVerificationRequestHttpController);
+
+        expect(firstBinding).toBeInstanceOf(
+          EmailVerificationRequestHttpController,
+        );
+        expect(container.get(EmailVerificationRequestHttpController)).toBe(
+          firstBinding,
+        );
       });
     });
   });

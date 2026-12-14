@@ -23,12 +23,15 @@ import {
   eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
-import { type Container } from 'inversify';
+import { SendMailCommand } from '@pimiento/backend-mail-application';
+import { type Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentService } from '../../env/application/services/HttpEnvironmentService.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { AuthenticationHttpController } from '../../users/adapter/http/controllers/AuthenticationHttpController.js';
+import { EmailVerificationHttpController } from '../../users/adapter/http/controllers/EmailVerificationHttpController.js';
+import { EmailVerificationRequestHttpController } from '../../users/adapter/http/controllers/EmailVerificationRequestHttpController.js';
 import { UserHttpController } from '../../users/adapter/http/controllers/UserHttpController.js';
 import { buildHttpContainer } from './buildHttpContainer.js';
 
@@ -43,6 +46,7 @@ vitest.mock(import('@inversifyjs/config-dotenv'), () => ({
 const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_AUTH_DATABASE_URL:
     'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_auth',
+  PIMIENTO_AUTH_EMAIL_VERIFICATION_URL: 'http://localhost:5173/verify-email',
   PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
   PIMIENTO_AUTH_GRPC_PORT: '50053',
   PIMIENTO_AUTH_OAUTH_ISSUERS: '',
@@ -51,7 +55,13 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_HOST: '127.0.0.1',
   PIMIENTO_HTTP_PORT: '20021',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
+  PIMIENTO_MAIL_FROM_ADDRESS: 'no-reply@pimiento.test',
+  PIMIENTO_MAIL_FROM_NAME: 'Pimiento',
+  PIMIENTO_MAIL_SMTP_URL: 'smtp://127.0.0.1:1025',
 };
+const mailSmtpTransporterIdentifier: symbol = Symbol.for(
+  'mail.SmtpTransporter',
+);
 const PROCESS_HTTP_PORT: string = '8999';
 const PROCESS_GRPC_PORT: string = '50999';
 
@@ -59,6 +69,7 @@ describe(buildHttpContainer, () => {
   describe('when called', () => {
     let loggerMock: Mocked<Pick<Logger, 'error'>>;
     let container: Container;
+    let sendMailMock: ReturnType<typeof vitest.fn>;
 
     beforeAll(async () => {
       for (const name of Object.keys(ENV_FILE_FIXTURE)) {
@@ -79,6 +90,17 @@ describe(buildHttpContainer, () => {
       };
 
       container = await buildHttpContainer(loggerMock as unknown as Logger);
+
+      sendMailMock = vitest.fn(async () => ({
+        accepted: ['jsmith@example.com'],
+        rejected: [],
+      }));
+
+      container.unbind(mailSmtpTransporterIdentifier);
+      container.bind(mailSmtpTransporterIdentifier).toConstantValue({
+        close: vitest.fn(),
+        sendMail: sendMailMock,
+      });
     });
 
     afterAll(async () => {
@@ -113,6 +135,22 @@ describe(buildHttpContainer, () => {
       expect(firstBinding).toBeInstanceOf(UserHttpController);
       expect(container.get(UserHttpController)).toBe(firstBinding);
     });
+
+    it.each<[string, Newable<object>]>([
+      ['EmailVerificationHttpController', EmailVerificationHttpController],
+      [
+        'EmailVerificationRequestHttpController',
+        EmailVerificationRequestHttpController,
+      ],
+    ])(
+      'should bind %s as a singleton',
+      (_: string, serviceIdentifier: Newable<object>) => {
+        const firstBinding: object = container.get(serviceIdentifier);
+
+        expect(firstBinding).toBeInstanceOf(serviceIdentifier);
+        expect(container.get(serviceIdentifier)).toBe(firstBinding);
+      },
+    );
 
     it('should bind ProblemHttpErrorFilter as a singleton', () => {
       const firstBinding: ProblemHttpErrorFilter = container.get(
@@ -157,6 +195,23 @@ describe(buildHttpContainer, () => {
         host: '127.0.0.1',
         port: Number(PROCESS_HTTP_PORT),
         trustProxyHops: 1,
+      });
+    });
+
+    describe('when a SendMailCommand is sent on the process command bus', () => {
+      beforeAll(async () => {
+        await container.get<CommandBus>(commandBusIdentifier).send(
+          new SendMailCommand({
+            id: '40000000-0000-4000-8000-000000000001',
+            subject: 'Verify your email address',
+            text: 'Open the link below to verify your email address.',
+            to: 'jsmith@example.com',
+          }),
+        );
+      });
+
+      it('should send one mail through the mail transporter', () => {
+        expect(sendMailMock).toHaveBeenCalledTimes(1);
       });
     });
   });

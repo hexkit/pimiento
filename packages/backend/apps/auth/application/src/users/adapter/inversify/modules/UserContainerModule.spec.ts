@@ -11,12 +11,13 @@ import {
   commandBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
-import { Container } from 'inversify';
+import { Container, type Newable } from 'inversify';
 import { type RedisClientType } from 'redis';
 
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
+import { EmailVerificationMailBuilder } from '../../../application/builders/EmailVerificationMailBuilder.js';
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommandHandler } from '../../../application/handlers/AuthenticateWithOAuthCommandHandler.js';
 import { AuthenticateWithPasswordQueryHandler } from '../../../application/handlers/AuthenticateWithPasswordQueryHandler.js';
@@ -24,11 +25,14 @@ import { ConsumeOAuthNonceCommandHandler } from '../../../application/handlers/C
 import { ConsumeSelfServiceAttemptCommandHandler } from '../../../application/handlers/ConsumeSelfServiceAttemptCommandHandler.js';
 import { CreateUserWithOAuthIdentityCommandHandler } from '../../../application/handlers/CreateUserWithOAuthIdentityCommandHandler.js';
 import { CreateUserWithPasswordCommandHandler } from '../../../application/handlers/CreateUserWithPasswordCommandHandler.js';
+import { IssueEmailVerificationCommandHandler } from '../../../application/handlers/IssueEmailVerificationCommandHandler.js';
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
 import { SetUserPasswordCommandHandler } from '../../../application/handlers/SetUserPasswordCommandHandler.js';
 import { UserFindByOAuthIdentityQueryHandler } from '../../../application/handlers/UserFindByOAuthIdentityQueryHandler.js';
 import { UserFindQueryHandler } from '../../../application/handlers/UserFindQueryHandler.js';
+import { VerifyEmailCommandHandler } from '../../../application/handlers/VerifyEmailCommandHandler.js';
 import { CreateUserWithPasswordCommand } from '../../../application/models/CreateUserWithPasswordCommand.js';
+import { VerifyEmailCommand } from '../../../application/models/VerifyEmailCommand.js';
 import {
   type OAuthIdTokenOutputPort,
   oauthIdTokenOutputPortIdentifier,
@@ -51,6 +55,7 @@ import {
   userPersistenceOutputPortIdentifier,
 } from '../../../application/ports/UserPersistenceOutputPort.js';
 import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
+import { EmailVerificationTokenGenerator } from '../../../application/services/EmailVerificationTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
@@ -232,6 +237,25 @@ describe(UserContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
+      it.each<[string, Newable<object>]>([
+        [
+          'IssueEmailVerificationCommandHandler',
+          IssueEmailVerificationCommandHandler,
+        ],
+        ['VerifyEmailCommandHandler', VerifyEmailCommandHandler],
+        ['EmailVerificationTokenGenerator', EmailVerificationTokenGenerator],
+        ['EmailVerificationMailBuilder', EmailVerificationMailBuilder],
+      ])(
+        'should bind %s as a singleton',
+        (_: string, serviceIdentifier: Newable<object>) => {
+          const firstBinding: object = container.get(serviceIdentifier);
+          const secondBinding: object = container.get(serviceIdentifier);
+
+          expect(firstBinding).toBeInstanceOf(serviceIdentifier);
+          expect(secondBinding).toBe(firstBinding);
+        },
+      );
+
       it('should bind IdTokenClaimsReader as a singleton', () => {
         const firstBinding: IdTokenClaimsReader =
           container.get(IdTokenClaimsReader);
@@ -385,6 +409,61 @@ describe(UserContainerModule, () => {
               },
             },
             roles: UserFixtures.withRolesMember,
+          },
+        });
+      });
+    });
+
+    describe('when a VerifyEmailCommand is sent', () => {
+      let deleteManyMock: ReturnType<typeof vitest.fn>;
+      let findUniqueMock: ReturnType<typeof vitest.fn>;
+      let updateMock: ReturnType<typeof vitest.fn>;
+
+      beforeAll(async () => {
+        deleteManyMock = vitest.fn(async () => ({ count: 1 }));
+        findUniqueMock = vitest.fn(async () => ({
+          expiresAt: new Date(Date.now() + 60_000),
+          tokenHash: UserFixtures.anyEmailVerificationTokenHash,
+          userId: UserFixtures.any.id,
+        }));
+        updateMock = vitest.fn(async () => ({}));
+
+        const transactionClient: object = {
+          emailVerificationToken: {
+            deleteMany: deleteManyMock,
+            findUnique: findUniqueMock,
+          },
+          user: {
+            update: updateMock,
+          },
+        };
+
+        const container: Container = new Container();
+
+        bindInfrastructure(container, {
+          $transaction: async (
+            callback: (transaction: object) => Promise<unknown>,
+          ): Promise<unknown> => callback(transactionClient),
+        });
+        container.load(new UserContainerModule());
+
+        const provider: CqrsProvider = new CqrsProvider([], {
+          logger: false,
+        });
+
+        await provider.provide(container);
+        await provider
+          .getCommandBus()
+          .send(new VerifyEmailCommand(UserFixtures.anyEmailVerificationToken));
+      });
+
+      it('should mark the email verified through the persistence adapter', () => {
+        expect(updateMock).toHaveBeenCalledExactlyOnceWith({
+          data: {
+            emailVerified: true,
+          },
+          where: {
+            id: UserFixtures.any.id,
           },
         });
       });

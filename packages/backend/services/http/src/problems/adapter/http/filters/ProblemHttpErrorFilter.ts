@@ -4,6 +4,8 @@ import { type Logger } from '@inversifyjs/logger';
 import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validation';
 import {
   AuthenticationFailedError,
+  EmailNotVerifiedError,
+  EmailVerificationTokenInvalidError,
   OAuthIdentityAlreadyUsedError,
   OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
@@ -27,6 +29,8 @@ const PROBLEM_CODE_BY_ERROR_TYPE: ReadonlyMap<
   ProblemCode
 > = new Map<Newable<Error>, ProblemCode>([
   [AuthenticationFailedError, 'authentication-failed'],
+  [EmailNotVerifiedError, 'email-not-verified'],
+  [EmailVerificationTokenInvalidError, 'invalid-verification-token'],
   [InversifyOpenApiValidationError, 'invalid-request'],
   [OAuthIdentityAlreadyUsedError, 'oauth-identity-already-used'],
   [OAuthKeySetRefreshStoreUnavailableError, 'service-unavailable'],
