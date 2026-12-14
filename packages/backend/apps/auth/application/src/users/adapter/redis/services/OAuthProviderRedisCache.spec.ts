@@ -59,6 +59,113 @@ describe(OAuthProviderRedisCache, () => {
     );
   });
 
+  describe('.claimKeySetRefresh', () => {
+    let jwksUriFixture: string;
+
+    beforeAll(() => {
+      jwksUriFixture = UserFixtures.anyJwksUri;
+    });
+
+    describe('when called, and redisClient.set() answers OK', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.set.mockResolvedValueOnce('OK');
+
+        result =
+          await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call redisClient.set() with NX and a 30 second expiry', () => {
+        expect(redisClientMock.set).toHaveBeenCalledExactlyOnceWith(
+          `auth:oauth:jwks-refresh:${jwksUriFixture}`,
+          '1',
+          {
+            condition: 'NX',
+            expiration: {
+              type: 'PX',
+              value: 30_000,
+            },
+          },
+        );
+      });
+
+      it('should return true', () => {
+        expect(result).toBe(true);
+      });
+    });
+
+    describe('when called, and redisClient.set() answers null', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.set.mockResolvedValueOnce(null);
+
+        result =
+          await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return false', () => {
+        expect(result).toBe(false);
+      });
+    });
+
+    describe('when called, and redisClient.set() rejects', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.set.mockRejectedValueOnce(new Error('Redis is down'));
+
+        result =
+          await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return true', () => {
+        expect(result).toBe(true);
+      });
+    });
+
+    describe('when called, and redisClient.set() does not settle within 250 ms', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        vitest.useFakeTimers();
+
+        redisClientMock.set.mockReturnValueOnce(
+          buildPendingPromise<string | null>(),
+        );
+
+        const resultPromise: Promise<boolean> =
+          oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+
+        await vitest.advanceTimersByTimeAsync(REDIS_CALL_TIMEOUT_MS);
+
+        result = await resultPromise;
+      });
+
+      afterAll(() => {
+        vitest.useRealTimers();
+        vitest.clearAllMocks();
+      });
+
+      it('should return true', () => {
+        expect(result).toBe(true);
+      });
+    });
+  });
+
   describe('.getMetadata', () => {
     let issuerFixture: string;
 

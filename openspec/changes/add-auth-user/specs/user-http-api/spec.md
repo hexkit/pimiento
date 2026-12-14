@@ -210,7 +210,7 @@ For both ID token operations, the HTTP API SHALL accept the token only when its 
 - **AND** the system stores no user
 
 ### Requirement: ID token nonce is single use
-The HTTP API SHALL accept a nonce for an issuer once. It SHALL record the nonce as used after the token is valid and the nonce matches, before it creates or signs in a user, and SHALL keep that record until 60 seconds after the token expiration time. A used nonce SHALL be 401 with the code `invalid-id-token`.
+The HTTP API SHALL accept a nonce for an issuer once while its record lasts. It SHALL record the nonce as used after the token is valid and the nonce matches, before it creates or signs in a user, and SHALL keep that record until 60 seconds after the expiration time of the token that used it, so no token that expires by then can use the nonce again. A used nonce SHALL be 401 with the code `invalid-id-token`.
 
 #### Scenario: A replayed token is rejected
 - **WHEN** a caller signed in with a valid ID token and its nonce and a caller sends the same token and nonce to `POST /v1/authentications/oauth` again before the token expires

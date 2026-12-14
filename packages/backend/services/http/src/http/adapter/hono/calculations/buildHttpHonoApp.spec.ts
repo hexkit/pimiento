@@ -358,6 +358,93 @@ describe(buildHttpHonoApp, () => {
         });
       });
     });
+
+    describe('when called, and a preflight from another origin is sent', () => {
+      let response: Response;
+
+      beforeAll(async () => {
+        response = await request(app, REACHABLE_PATH, {
+          headers: {
+            'Access-Control-Request-Method': 'POST',
+            Origin: 'https://evil.example',
+          },
+          method: 'OPTIONS',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer no Access-Control-Allow-* header', () => {
+        expect(
+          [...response.headers.keys()].filter((name: string): boolean =>
+            name.startsWith('access-control-allow-'),
+          ),
+        ).toStrictEqual([]);
+      });
+
+      it('should answer a method-not-allowed problem', async () => {
+        await expect(readAppResponse(response)).resolves.toStrictEqual({
+          body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+          status: 405,
+        });
+      });
+    });
+
+    describe('when called, and a preflight from the allowed origin is sent to an unknown path', () => {
+      let response: Response;
+
+      beforeAll(async () => {
+        response = await request(app, '/v1/unknown', {
+          headers: {
+            'Access-Control-Request-Method': 'POST',
+            Origin: ALLOWED_ORIGIN,
+          },
+          method: 'OPTIONS',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer no Access-Control-Allow-Origin header', () => {
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+      });
+
+      it('should answer a not-found problem', async () => {
+        await expect(readAppResponse(response)).resolves.toStrictEqual({
+          body: buildProblem('not-found', 404, 'Not Found'),
+          status: 404,
+        });
+      });
+    });
+
+    describe('when called, and a body over the limit is sent to an unknown path', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await readAppResponse(
+          await request(
+            app,
+            '/v1/unknown',
+            buildJsonRequestInit('x'.repeat(MAX_BODY_BYTES + 1)),
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer a not-found problem', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('not-found', 404, 'Not Found'),
+          status: 404,
+        });
+      });
+    });
   });
 
   describe('having one trusted proxy hop', () => {

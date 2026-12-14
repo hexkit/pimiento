@@ -1,5 +1,5 @@
 import { type Logger } from '@inversifyjs/logger';
-import { type Context, Hono } from 'hono';
+import { type Context, Hono, type MiddlewareHandler, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 
@@ -14,32 +14,30 @@ const MAX_BODY_BYTES: number = 16_384;
 const PREFLIGHT_MAX_AGE_SECONDS: number = 600;
 const OPERATION_METHOD: string = 'POST';
 
+type MiddlewareContext = Parameters<MiddlewareHandler>[0];
+
 export function buildHttpHonoApp(
   httpEnvironment: HttpEnvironment,
   logger: Logger,
 ): Hono {
   const app: Hono = new Hono();
+  const allowedOriginCorsMiddleware: MiddlewareHandler =
+    buildAllowedOriginCorsMiddleware(httpEnvironment.allowedOrigins);
 
   app.use(securityHeadersMiddleware);
-  app.use(
-    cors({
-      allowHeaders: ['Content-Type'],
-      allowMethods: [OPERATION_METHOD],
-      credentials: false,
-      maxAge: PREFLIGHT_MAX_AGE_SECONDS,
-      origin: [...httpEnvironment.allowedOrigins],
-    }),
-  );
-  app.use(
+
+  for (const operationPath of authHttpOperationPaths) {
+    app.use(operationPath, allowedOriginCorsMiddleware);
+  }
+
+  app.on(
+    OPERATION_METHOD,
+    [...authHttpOperationPaths],
     bodyLimit({
       maxSize: MAX_BODY_BYTES,
       onError: (context: Context): Response =>
         buildProblemResponse(context, 'payload-too-large'),
     }),
-  );
-  app.on(
-    OPERATION_METHOD,
-    [...authHttpOperationPaths],
     requestShapeMiddleware,
     buildClientAddressMiddleware(httpEnvironment.trustProxyHops),
   );
@@ -61,4 +59,30 @@ export function buildHttpHonoApp(
   });
 
   return app;
+}
+
+function buildAllowedOriginCorsMiddleware(
+  allowedOrigins: readonly string[],
+): MiddlewareHandler {
+  const allowedOriginSet: ReadonlySet<string> = new Set(allowedOrigins);
+  const corsMiddleware: MiddlewareHandler = cors({
+    allowHeaders: ['Content-Type'],
+    allowMethods: [OPERATION_METHOD],
+    credentials: false,
+    maxAge: PREFLIGHT_MAX_AGE_SECONDS,
+    origin: [...allowedOrigins],
+  });
+
+  return async (
+    context: MiddlewareContext,
+    next: Next,
+  ): Promise<Response | undefined> => {
+    if (!allowedOriginSet.has(context.req.header('Origin') ?? '')) {
+      await next();
+
+      return undefined;
+    }
+
+    return corsMiddleware(context, next) as Promise<Response | undefined>;
+  };
 }

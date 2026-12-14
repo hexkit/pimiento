@@ -42,9 +42,9 @@ const ID_TOKEN_REQUIRED_CLAIMS: string[] = ['exp', 'iat'];
 export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
   readonly #fetchedKeySetsNotYetCached: Map<string, OAuthProviderKeySet> =
     new Map();
+  readonly #keySetRefreshClaims: Map<string, Promise<boolean>> = new Map();
   readonly #keySetRefreshes: Map<string, Promise<OAuthProviderKeySet>> =
     new Map();
-  readonly #keySetRefreshStartedAt: Map<string, number> = new Map();
   readonly #oauthIssuerService: OAuthIssuerService = new OAuthIssuerService();
 
   constructor(
@@ -162,17 +162,23 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     );
   }
 
-  #mayRefreshKeySet(jwksUri: string, keySet: OAuthProviderKeySet): boolean {
-    if (this.#keySetRefreshes.has(jwksUri)) {
-      return true;
+  async #joinOrStartKeySetRefreshClaim(jwksUri: string): Promise<boolean> {
+    const inFlightClaim: Promise<boolean> | undefined =
+      this.#keySetRefreshClaims.get(jwksUri);
+
+    if (inFlightClaim !== undefined) {
+      return inFlightClaim;
     }
 
-    const lastRefreshAt: number = Math.max(
-      keySet.fetchedAt,
-      this.#keySetRefreshStartedAt.get(jwksUri) ?? 0,
-    );
+    const claim: Promise<boolean> = this.oauthProviderRedisCache
+      .claimKeySetRefresh(jwksUri)
+      .finally((): void => {
+        this.#keySetRefreshClaims.delete(jwksUri);
+      });
 
-    return Date.now() - lastRefreshAt >= KEY_SET_REFETCH_INTERVAL_MS;
+    this.#keySetRefreshClaims.set(jwksUri, claim);
+
+    return claim;
   }
 
   async #joinOrStartKeySetRefresh(
@@ -185,8 +191,6 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
       return inFlightRefresh;
     }
 
-    this.#keySetRefreshStartedAt.set(jwksUri, Date.now());
-
     const refresh: Promise<OAuthProviderKeySet> = this.#fetchAndStoreKeySet(
       jwksUri,
     ).finally((): void => {
@@ -196,6 +200,21 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     this.#keySetRefreshes.set(jwksUri, refresh);
 
     return refresh;
+  }
+
+  async #mayRefreshKeySet(
+    jwksUri: string,
+    keySet: OAuthProviderKeySet,
+  ): Promise<boolean> {
+    if (this.#keySetRefreshes.has(jwksUri)) {
+      return true;
+    }
+
+    if (Date.now() - keySet.fetchedAt < KEY_SET_REFETCH_INTERVAL_MS) {
+      return false;
+    }
+
+    return this.#joinOrStartKeySetRefreshClaim(jwksUri);
   }
 
   async #verify(idToken: string): Promise<OAuthIdTokenClaims> {
@@ -213,7 +232,7 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     } catch (error: unknown) {
       if (
         !(error instanceof errors.JWKSNoMatchingKey) ||
-        !this.#mayRefreshKeySet(metadata.jwksUri, keySet)
+        !(await this.#mayRefreshKeySet(metadata.jwksUri, keySet))
       ) {
         throw error;
       }
