@@ -2,7 +2,7 @@
 
 Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `packages/backend/services/http`. One public API is simpler to consume than one per application. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature folder in that service, never a new HTTP service.
 
-The HTTP service is a public driving adapter. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. It calls input ports from the application packages, like a gRPC service. It does not use the command bus, the query bus, or an event bus, and it does not reimplement use cases.
+The HTTP service is a public driving adapter. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. It calls input ports from the application packages, like a gRPC service. It does not use the command bus, the query bus, or an event bus, and it does not reimplement use cases. It loads the container modules of each application it exposes and of every application those send commands or queries to, as [calling another application](./cqrs.md#calling-another-application) describes.
 
 The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject input ports only.
 

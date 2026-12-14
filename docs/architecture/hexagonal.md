@@ -25,7 +25,7 @@ src/<feature>/
 
 An output port is an interface the application owns, plus a `ServiceIdentifier` symbol. Handlers inject the symbol. The container binds that symbol to an adapter.
 
-An output port is how the application calls outward: persistence, another service, or any driven dependency. For example:
+An output port is how the application calls outward: persistence, another process, or any driven dependency. Another application in the same process is not an output port: an input port sends that application's exported commands and queries on the process buses, as [calling another application](./cqrs.md#calling-another-application) describes. For example:
 
 ```ts
 export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<ServiceZonePersistenceOutputPort> =

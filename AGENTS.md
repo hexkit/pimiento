@@ -20,6 +20,8 @@ Backend features are split into `domain`, `application`, and `adapter`. Handlers
 
 Persistence is an output port: the application calls outward. The gRPC service drives those use cases through an input port. The input port sends commands and queries. An input port the application fulfills is that class. Name every port for its direction (`OutputPort` or `InputPort`).
 
+One application calls another in the same process by sending, from an input port, a command or query the other package exports. The sending package depends on the other one, never the reverse. A handler never sends on a bus. [CQRS](docs/architecture/cqrs.md#calling-another-application) describes the rule.
+
 ## Services
 
 A driving service uses the application package: domain types, application models, and container modules. Adapters and handlers stay inside the application. The service calls input ports. It does not use the command bus, the query bus, or an event bus, and it does not reimplement the use cases.
@@ -28,7 +30,7 @@ The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zon
 
 gRPC services are internal. They do not authenticate or authorize their callers. The calling process does that, as the trust boundary in [gRPC](docs/architecture/grpc.md) describes.
 
-There is exactly one HTTP service, `@pimiento/backend-http-service`. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature of that service, never a new HTTP service. It loads the container modules of each application it exposes.
+There is exactly one HTTP service, `@pimiento/backend-http-service`. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature of that service, never a new HTTP service. It loads the container modules of each application it exposes and of every application those send commands or queries to.
 
 The HTTP service is public. It owns the checks the gRPC trust boundary gives the caller. It never takes a role from a request and never exposes an operation that grants one: admin users are created only through the internal auth gRPC service.
 
@@ -45,7 +47,8 @@ Configuration comes from the environment. Do not hardcode infrastructure address
 - Shared test data goes in fixture classes, as described in [fixtures](docs/testing/fixtures.md).
 - Domain models are interfaces and type aliases. When a new concept is close to an existing model, add new interfaces and aliases. Leave the existing model unchanged.
 - Commands and queries dispatched on the buses are classes decorated with `@Command` or `@Query` from `@inversifyjs/framework-cqrs`. Payload pieces that are not dispatched on their own stay interfaces or aliases.
-- A handler calls a port. It does not import Prisma or another infrastructure client.
+- A handler calls a port. It does not import Prisma or another infrastructure client, and it does not send on a bus.
+- Only an input port sends another application's commands and queries, and only those that package exports. Application package dependencies stay acyclic. A service that loads the sender loads the receiver's container modules.
 - A Prisma adapter implements the port and receives the client through `@injectPrismaClient`.
 - Bind handlers with `.toSelf().inSingletonScope()`. Bind a port identifier to the adapter in the feature `ContainerModule`.
 - In-process commands use `SyncTransportDeclaration`. Add another transport only when the task asks for it.

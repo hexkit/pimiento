@@ -1,0 +1,75 @@
+import { type Builder } from '@pimiento/backend-patterns';
+import { injectable } from 'inversify';
+
+import { MailService } from '../../../mails/domain/services/MailService.js';
+import { type Environment } from '../models/Environment.js';
+import { EnvironmentInvalidError } from '../models/EnvironmentInvalidError.js';
+import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
+
+const SMTP_PROTOCOLS: ReadonlySet<string> = new Set(['smtp:', 'smtps:']);
+
+const INVALID_SMTP_URL_MESSAGE: string =
+  'PIMIENTO_MAIL_SMTP_URL is invalid: expected an smtp or smtps URL with a host';
+const INVALID_FROM_ADDRESS_MESSAGE: string =
+  'PIMIENTO_MAIL_FROM_ADDRESS is invalid: expected a single valid email address';
+const INVALID_FROM_NAME_MESSAGE: string =
+  'PIMIENTO_MAIL_FROM_NAME is invalid: expected 1 through 255 code points without control characters';
+
+@injectable()
+export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
+  Environment,
+  [ProcessEnvironment]
+> {
+  readonly #mailService: MailService = new MailService();
+
+  public build(processEnvironment: ProcessEnvironment): Environment {
+    return {
+      fromAddress: this.#buildFromAddress(
+        processEnvironment.PIMIENTO_MAIL_FROM_ADDRESS,
+      ),
+      fromName: this.#buildFromName(processEnvironment.PIMIENTO_MAIL_FROM_NAME),
+      smtpUrl: this.#buildSmtpUrl(processEnvironment.PIMIENTO_MAIL_SMTP_URL),
+    };
+  }
+
+  #buildFromAddress(fromAddress: string | undefined): string {
+    if (
+      fromAddress === undefined ||
+      !this.#mailService.isValidAddress(fromAddress) ||
+      !this.#mailService.isCarriableAddress(fromAddress)
+    ) {
+      throw new EnvironmentInvalidError(INVALID_FROM_ADDRESS_MESSAGE);
+    }
+
+    return fromAddress;
+  }
+
+  #buildFromName(fromName: string | undefined): string {
+    if (
+      fromName === undefined ||
+      !this.#mailService.isValidSenderName(fromName)
+    ) {
+      throw new EnvironmentInvalidError(INVALID_FROM_NAME_MESSAGE);
+    }
+
+    return fromName;
+  }
+
+  #buildSmtpUrl(smtpUrl: string | undefined): string {
+    if (smtpUrl === undefined || !this.#isSmtpUrlWithHost(smtpUrl)) {
+      throw new EnvironmentInvalidError(INVALID_SMTP_URL_MESSAGE);
+    }
+
+    return smtpUrl;
+  }
+
+  #isSmtpUrlWithHost(smtpUrl: string): boolean {
+    if (!URL.canParse(smtpUrl)) {
+      return false;
+    }
+
+    const url: URL = new URL(smtpUrl);
+
+    return SMTP_PROTOCOLS.has(url.protocol) && url.hostname !== '';
+  }
+}
