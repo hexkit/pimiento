@@ -16,7 +16,7 @@ Nothing records today whether a user's email is verified. An ID token sign-up al
 - Send a verification link whenever a user is created with a password, by either input port.
 - Verify an email from a token, once, within 24 hours.
 - Let an anonymous caller ask for a new link without learning anything about the account.
-- Refuse sign-in to an unverified user, and never link a provider identity to one.
+- Refuse sign-in to an unverified user, unless a provider proves the stored email, which takes the account over.
 - Store only emails that mail delivery accepts.
 
 **Non-Goals:**
@@ -103,6 +103,7 @@ The token row's key is the user id, so a user has one token at most and issuing 
 - `createWithOAuthIdentity` stores `emailVerified` true.
 - Every find returns `emailVerified`.
 - New `replaceEmailVerificationToken(userId, tokenHash, expiresAt): Promise<void>` upserts the token row. A missing user throws `UserNotFoundError`, from the foreign key error `P2003`.
+- New `takeOverWithOAuthIdentity(userId, identity): Promise<boolean>`, described under the sign-in section.
 - New `verifyEmail(tokenHash, now): Promise<boolean>` runs one transaction. It reads the row by `tokenHash`. When there is none, or `expiresAt` is not after `now`, it returns false. Otherwise it deletes by `tokenHash` with `deleteMany`. A count of 0 means a concurrent call won, so it returns false. Then it sets the user's `emailVerified` to true and returns true. Under read committed, the second of two concurrent deletes waits for the first and then deletes nothing, so one token verifies once.
 
 ### Commands and handlers
@@ -122,9 +123,11 @@ The input port generates the token and passes it in the command, as it generates
 ### Sign-in refuses an unverified user
 
 - `AuthenticateWithPasswordQueryHandler` throws `EmailNotVerifiedError` after the password matches, when `credential.user.emailVerified` is false. A wrong password still throws `AuthenticationFailedError` first, so the new failure tells nothing to a caller without the password.
-- `AuthenticateWithOAuthCommandHandler` throws `EmailNotVerifiedError` when the identity is already linked to a user whose email is not verified. On the link-by-email path, a user found by email whose email is not verified is an `AuthenticationFailedError`, and nothing is linked.
+- `AuthenticateWithOAuthCommandHandler` takes over an unverified user when the ID token proves its stored email: the `email_verified` claim is boolean true and the `email` claim, under the email rule, equals the stored email. That holds for a user the identity is already linked to and for a user found by email. Any other linked unverified user is an `EmailNotVerifiedError`. A user found by email with another subject at the token issuer is still an `AuthenticationFailedError`, and nothing changes.
+- The takeover is one call, `takeOverWithOAuthIdentity(userId, identity): Promise<boolean>`. In one transaction it sets `emailVerified` with `updateMany` where the user is still unverified, deletes the password credential and the verification token, and links the identity, or keeps it when it is already linked to that user. A count of 0 means a concurrent verification won, so it returns false, and the handler links the identity to the now verified user as usual. An identity linked to another user is `OAuthIdentityAlreadyUsedError`, and the transaction rolls back.
+- After a link or takeover fails on a uniqueness conflict, the handler re-reads the identity and accepts it only when it is linked to a verified user. A race can never sign in an unverified account.
 
-Linking by email to an unverified user would complete an account pre-hijack. The attacker registers the victim's email with a password. The victim signs in with a provider that proves the email, and the identity joins the attacker's account, where the attacker's password still works.
+This closes an account pre-hijack. The attacker registers the victim's email with a password. Without the takeover, the victim's provider sign-in fails and their sign-up answers `email-already-used`, so the victim's only way in is to verify the attacker's account by mail, after which the attacker's password still works. With it, the victim's provider sign-in proves the email and the attacker's password is gone. The cost is that a real owner who signed up with a password and never verified also loses that password when they sign in with a provider.
 
 ### The verification mail
 
@@ -238,20 +241,20 @@ Both services follow the rule in `docs/architecture/cqrs.md`.
 
 ## Risks / Trade-offs
 
-- [Unverified accounts block the real owner] → Someone who registers another person's email with a password holds that email. The owner gets `email-already-used` on sign-up and cannot link a provider. The owner can request a verification mail and verify, but the squatter's password then works on the verified account. Removing or replacing unverified accounts is a later change, listed below.
+- [Unverified accounts block a password-only owner] → Someone who registers another person's email with a password holds that email. An owner with a provider takes the account over by signing in. An owner without one gets `email-already-used` on sign-up, and verifying by mail leaves the squatter's password working. A password reset, or replacing unverified accounts on sign-up, is a later change, listed below.
 - [A failed mail is silent] → The input port swallows the unavailable and rejected mail failures so the sign-up stands. Nothing records them, because the application has no logger. The user sees no mail and requests another.
 - [Response time reveals unverified accounts] → A request for an unverified email sends a mail inside the request, and other requests do not, so the first is slower. Sign-up already reveals whether an email is stored, so this leaks less than the API already does.
-- [Existing password users are locked out] → The migration leaves them unverified, and sign-in now refuses them until they request a mail. There is no frontend yet, so few such users exist.
+- [Existing password users are locked out] → The migration leaves every user with a password unverified, a linked provider identity or not, and sign-in now refuses them until they request a mail or sign in with a provider that proves the email. The provider sign-in removes their password. There is no frontend yet, so few such users exist.
 - [The token is in the page URL] → The frontend page must send `Referrer-Policy: no-referrer`, load no third-party script before it reads `token`, and replace the URL after reading it. A mail scanner that fetches the link only loads the page, because verifying needs the `POST`.
 - [The steps are not one transaction] → Creating the user, issuing the token, and sending the mail are separate calls. A failure after the create leaves an unverified user with no mail, or with no token, and a request for a new mail recovers both.
 
 ## Migration Plan
 
-1. The Prisma migration adds `User.emailVerified` as `BOOLEAN NOT NULL DEFAULT false`, sets it to true for every user with an `OAuthIdentity` row, and creates `EmailVerificationToken`.
+1. The Prisma migration adds `User.emailVerified` as `BOOLEAN NOT NULL DEFAULT false`, sets it to true for every user with an `OAuthIdentity` row and no `PasswordCredential` row, and creates `EmailVerificationToken`. A user with both may have had the identity linked after a password sign-up, by an internal caller that never compares emails or by the link-by-email sign-in that did not check who set the password, so the stored email stays unproven.
 2. Each environment sets `PIMIENTO_AUTH_EMAIL_VERIFICATION_URL` and the three `PIMIENTO_MAIL_*` variables for both services before they deploy. A missing value stops startup.
 3. Rollback: deploy the previous services, then drop the `EmailVerificationToken` table and the `emailVerified` column.
 
 ## Open Questions
 
-- When to remove or replace an unverified password account, so that a squatter cannot keep an email.
+- How an owner without a provider recovers an email a squatter registered: a password reset, or replacing an unverified account on password sign-up.
 - The frontend route for the verification page. This change only needs it as configuration.

@@ -28,5 +28,9 @@ export interface UserPersistenceOutputPort {
     expiresAt: Date,
   ): Promise<void>;
   setPassword(userId: string, passwordHash: string): Promise<void>;
+  takeOverWithOAuthIdentity(
+    userId: string,
+    identity: OAuthIdentity,
+  ): Promise<boolean>;
   verifyEmail(tokenHash: string, now: Date): Promise<boolean>;
 }

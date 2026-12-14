@@ -197,32 +197,11 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
             throw new UserNotFoundError();
           }
 
-          const storedIdentity: PrismaOAuthIdentity | null =
-            await transaction.oAuthIdentity.findUnique({
-              where: {
-                issuer_subject: {
-                  issuer: identity.issuer,
-                  subject: identity.subject,
-                },
-              },
-            });
-
-          if (storedIdentity !== null) {
-            if (storedIdentity.userId === userId) {
-              return;
-            }
-
-            throw new OAuthIdentityAlreadyUsedError();
-          }
-
-          await transaction.oAuthIdentity.create({
-            data: {
-              id: identity.id,
-              issuer: identity.issuer,
-              subject: identity.subject,
-              userId,
-            },
-          });
+          await this.#linkOAuthIdentityInTransaction(
+            transaction,
+            userId,
+            identity,
+          );
         },
       );
     } catch (error: unknown) {
@@ -282,6 +261,52 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     }
   }
 
+  public async takeOverWithOAuthIdentity(
+    userId: string,
+    identity: OAuthIdentity,
+  ): Promise<boolean> {
+    try {
+      return await this.prismaClient.$transaction(
+        async (transaction: Prisma.TransactionClient): Promise<boolean> => {
+          const { count }: Prisma.BatchPayload =
+            await transaction.user.updateMany({
+              data: {
+                emailVerified: true,
+              },
+              where: {
+                emailVerified: false,
+                id: userId,
+              },
+            });
+
+          if (count === 0) {
+            return false;
+          }
+
+          await transaction.passwordCredential.deleteMany({
+            where: {
+              userId,
+            },
+          });
+          await transaction.emailVerificationToken.deleteMany({
+            where: {
+              userId,
+            },
+          });
+          await this.#linkOAuthIdentityInTransaction(
+            transaction,
+            userId,
+            identity,
+          );
+
+          return true;
+        },
+      );
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
   public async verifyEmail(tokenHash: string, now: Date): Promise<boolean> {
     return this.prismaClient.$transaction(
       async (transaction: Prisma.TransactionClient): Promise<boolean> => {
@@ -326,6 +351,39 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
       Array.isArray(value) &&
       value.every((entry: unknown): boolean => typeof entry === 'string')
     );
+  }
+
+  async #linkOAuthIdentityInTransaction(
+    transaction: Prisma.TransactionClient,
+    userId: string,
+    identity: OAuthIdentity,
+  ): Promise<void> {
+    const storedIdentity: PrismaOAuthIdentity | null =
+      await transaction.oAuthIdentity.findUnique({
+        where: {
+          issuer_subject: {
+            issuer: identity.issuer,
+            subject: identity.subject,
+          },
+        },
+      });
+
+    if (storedIdentity !== null) {
+      if (storedIdentity.userId === userId) {
+        return;
+      }
+
+      throw new OAuthIdentityAlreadyUsedError();
+    }
+
+    await transaction.oAuthIdentity.create({
+      data: {
+        id: identity.id,
+        issuer: identity.issuer,
+        subject: identity.subject,
+        userId,
+      },
+    });
   }
 
   #matchesFields(

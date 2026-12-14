@@ -1,10 +1,15 @@
 -- AlterTable
 ALTER TABLE "User" ADD COLUMN "emailVerified" BOOLEAN NOT NULL DEFAULT false;
 
--- Backfill: an ID token sign-up required a verified email claim
+-- Backfill: a user with a provider identity and no password signed up with a
+-- verified email claim. A password user may have had an identity linked later,
+-- which never proved the stored email, so it stays unverified.
 UPDATE "User" SET "emailVerified" = true
 WHERE EXISTS (
     SELECT 1 FROM "OAuthIdentity" WHERE "OAuthIdentity"."userId" = "User"."id"
+)
+AND NOT EXISTS (
+    SELECT 1 FROM "PasswordCredential" WHERE "PasswordCredential"."userId" = "User"."id"
 );
 
 -- CreateTable

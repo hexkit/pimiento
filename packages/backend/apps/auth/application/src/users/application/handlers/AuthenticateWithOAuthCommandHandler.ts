@@ -41,14 +41,25 @@ export class AuthenticateWithOAuthCommandHandler {
     const claims: OAuthIdTokenClaims = await this.oauthIdTokenOutputPort.verify(
       command.idToken,
     );
+    const identity: OAuthIdentity = {
+      id: command.identityId,
+      issuer: claims.issuer,
+      subject: claims.subject,
+    };
 
     const linkedUser: UserWithEmailVerification | null =
       await this.#findLinkedUser(claims);
 
     if (linkedUser !== null) {
-      if (!linkedUser.emailVerified) {
+      if (linkedUser.emailVerified) {
+        return;
+      }
+
+      if (this.#verifiedEmailOf(claims) !== linkedUser.email) {
         throw new EmailNotVerifiedError();
       }
+
+      await this.#takeOver(linkedUser, identity, claims);
 
       return;
     }
@@ -56,40 +67,36 @@ export class AuthenticateWithOAuthCommandHandler {
     const user: UserWithEmailVerification =
       await this.#findUserByVerifiedEmail(claims);
 
-    if (!user.emailVerified) {
-      throw new AuthenticationFailedError();
-    }
-
     const identityAtIssuer: OAuthIdentity | undefined =
       user.oauthIdentities.find(
-        (identity: OAuthIdentity): boolean => identity.issuer === claims.issuer,
+        (identityOfUser: OAuthIdentity): boolean =>
+          identityOfUser.issuer === claims.issuer,
       );
 
-    if (identityAtIssuer !== undefined) {
-      if (identityAtIssuer.subject === claims.subject) {
-        return;
-      }
-
+    if (
+      identityAtIssuer !== undefined &&
+      identityAtIssuer.subject !== claims.subject
+    ) {
       throw new AuthenticationFailedError();
     }
 
-    await this.#link(user, command.identityId, claims);
+    if (user.emailVerified) {
+      if (identityAtIssuer === undefined) {
+        await this.#link(user, identity, claims);
+      }
+
+      return;
+    }
+
+    await this.#takeOver(user, identity, claims);
   }
 
   async #findUserByVerifiedEmail(
     claims: OAuthIdTokenClaims,
   ): Promise<UserWithEmailVerification> {
-    if (
-      typeof claims.emailVerified !== 'boolean' ||
-      !claims.emailVerified ||
-      claims.email === undefined
-    ) {
-      throw new AuthenticationFailedError();
-    }
+    const email: string | undefined = this.#verifiedEmailOf(claims);
 
-    const email: string = this.#userService.normalizeEmail(claims.email);
-
-    if (!this.#userService.isValidEmail(email)) {
+    if (email === undefined) {
       throw new AuthenticationFailedError();
     }
 
@@ -112,34 +119,75 @@ export class AuthenticateWithOAuthCommandHandler {
     );
   }
 
-  async #isLinked(claims: OAuthIdTokenClaims): Promise<boolean> {
-    return (await this.#findLinkedUser(claims)) !== null;
+  async #isLinkedToVerifiedUser(claims: OAuthIdTokenClaims): Promise<boolean> {
+    const linkedUser: UserWithEmailVerification | null =
+      await this.#findLinkedUser(claims);
+
+    return linkedUser?.emailVerified === true;
   }
 
   async #link(
     user: UserWithEmailVerification,
-    identityId: string,
+    identity: OAuthIdentity,
     claims: OAuthIdTokenClaims,
   ): Promise<void> {
     try {
-      await this.userPersistenceOutputPort.linkOAuthIdentity(user.id, {
-        id: identityId,
-        issuer: claims.issuer,
-        subject: claims.subject,
-      });
+      await this.userPersistenceOutputPort.linkOAuthIdentity(user.id, identity);
     } catch (error: unknown) {
-      if (
-        !(error instanceof OAuthIdentityAlreadyUsedError) &&
-        !(error instanceof OAuthIssuerAlreadyLinkedError)
-      ) {
-        throw error;
-      }
-
-      const wasLinkedByConcurrentSignIn: boolean = await this.#isLinked(claims);
-
-      if (!wasLinkedByConcurrentSignIn) {
-        throw new AuthenticationFailedError(error);
-      }
+      await this.#throwUnlessLinkedConcurrently(error, claims);
     }
+  }
+
+  async #takeOver(
+    user: UserWithEmailVerification,
+    identity: OAuthIdentity,
+    claims: OAuthIdTokenClaims,
+  ): Promise<void> {
+    let tookOver: boolean;
+
+    try {
+      tookOver = await this.userPersistenceOutputPort.takeOverWithOAuthIdentity(
+        user.id,
+        identity,
+      );
+    } catch (error: unknown) {
+      await this.#throwUnlessLinkedConcurrently(error, claims);
+
+      return;
+    }
+
+    if (!tookOver) {
+      await this.#link(user, identity, claims);
+    }
+  }
+
+  async #throwUnlessLinkedConcurrently(
+    error: unknown,
+    claims: OAuthIdTokenClaims,
+  ): Promise<void> {
+    if (
+      !(error instanceof OAuthIdentityAlreadyUsedError) &&
+      !(error instanceof OAuthIssuerAlreadyLinkedError)
+    ) {
+      throw error;
+    }
+
+    if (!(await this.#isLinkedToVerifiedUser(claims))) {
+      throw new AuthenticationFailedError(error);
+    }
+  }
+
+  #verifiedEmailOf(claims: OAuthIdTokenClaims): string | undefined {
+    if (
+      typeof claims.emailVerified !== 'boolean' ||
+      !claims.emailVerified ||
+      claims.email === undefined
+    ) {
+      return undefined;
+    }
+
+    const email: string = this.#userService.normalizeEmail(claims.email);
+
+    return this.#userService.isValidEmail(email) ? email : undefined;
   }
 }

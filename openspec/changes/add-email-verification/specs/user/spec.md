@@ -147,7 +147,7 @@ The system SHALL return the user when the email and the normalized password matc
 - **THEN** the caller receives the same authentication failure as a wrong password
 
 ### Requirement: Authenticate with a linked OpenID identity
-The system SHALL return the user already linked to the token issuer and subject, without changing the stored email or the stored identities, when that user's email is verified. When it is not verified, the system SHALL return an email-not-verified failure and SHALL store nothing.
+The system SHALL return the user already linked to the token issuer and subject, without changing the stored email or the stored identities, when that user's email is verified. When it is not verified, the system SHALL apply the unverified account takeover rule when the token proves the stored email, and SHALL otherwise return an email-not-verified failure and store nothing.
 
 #### Scenario: A linked subject returns that user
 - **WHEN** a user whose email is verified is linked to issuer `https://accounts.google.com` and subject `10769150350006150715113082367` and a caller authenticates with an ID token for that pair whose email claim is `other@example.com`
@@ -156,12 +156,12 @@ The system SHALL return the user already linked to the token issuer and subject,
 - **AND** the user still has one identity for that pair
 
 #### Scenario: A linked user with an unverified email is refused
-- **WHEN** a user whose email is not verified had an identity linked by an internal caller and a caller authenticates with an ID token for that identity
+- **WHEN** a user whose email is not verified had an identity linked by an internal caller and a caller authenticates with an ID token for that identity whose `email` is another address
 - **THEN** the caller receives an email-not-verified failure
 - **AND** the email is still not verified
 
 ### Requirement: First OpenID sign-in links by verified email
-When the token issuer and subject are not stored, the system SHALL store the identity on the stored user whose email equals the token `email` claim under the email rule, and return that user, only when the token `email_verified` claim is boolean true, that user's email is verified, and that user has no identity at the token issuer. Otherwise the system SHALL return an authentication failure, SHALL store nothing, and SHALL NOT create a user.
+When the token issuer and subject are not stored, the system SHALL store the identity on the stored user whose email equals the token `email` claim under the email rule, and return that user, only when the token `email_verified` claim is boolean true and that user has no identity at the token issuer. An unverified user SHALL be taken over under the unverified account takeover rule. Otherwise the system SHALL return an authentication failure, SHALL store nothing, and SHALL NOT create a user.
 
 #### Scenario: A verified email links a new subject
 - **WHEN** a user with the verified email `jsmith@example.com` has no OpenID identity and a caller authenticates with a valid ID token whose subject is new, whose `email` is `jsmith@example.com`, and whose `email_verified` is boolean true
@@ -183,12 +183,6 @@ When the token issuer and subject are not stored, the system SHALL store the ide
 - **THEN** the caller receives an authentication failure
 - **AND** the system stores no identity
 
-#### Scenario: A stored user with an unverified email does not get the identity
-- **WHEN** a user with email `jsmith@example.com` signed up with a password and has not verified it, and a caller authenticates with a valid ID token whose subject is new, whose `email` is `jsmith@example.com`, and whose `email_verified` is boolean true
-- **THEN** the caller receives an authentication failure
-- **AND** the system stores no identity
-- **AND** the email is still not verified
-
 #### Scenario: A token without an email does not link
 - **WHEN** the token issuer and subject are new and the token has no `email` claim
 - **THEN** the caller receives an authentication failure
@@ -200,6 +194,23 @@ When the token issuer and subject are not stored, the system SHALL store the ide
 - **AND** the stored subject remains `111`
 
 ## ADDED Requirements
+
+### Requirement: Unverified account takeover
+When an OpenID sign-in token has an `email_verified` claim of boolean true and an `email` claim that equals the stored email of an unverified user under the email rule, the system SHALL mark that email verified, remove the user's password and verification token, and keep the token identity on that user, all in one step, and return the user. A password chosen by whoever registered the email first SHALL NOT survive the owner's proof.
+
+#### Scenario: A stored user with an unverified email is taken over
+- **WHEN** a user with email `jsmith@example.com` signed up with a password and has not verified it, and a caller authenticates with a valid ID token whose subject is new, whose `email` is `jsmith@example.com`, and whose `email_verified` is boolean true
+- **THEN** the result is that user
+- **AND** the user has that issuer and subject
+- **AND** the email is verified
+- **AND** the user has no password
+- **AND** a password sign-in with the password chosen at sign-up is an authentication failure
+
+#### Scenario: A linked user whose email the token proves is taken over
+- **WHEN** a user with the unverified email `jsmith@example.com` and a password had an identity linked by an internal caller, and a caller authenticates with an ID token for that identity whose `email` is `jsmith@example.com` and whose `email_verified` is boolean true
+- **THEN** the result is that user
+- **AND** the email is verified
+- **AND** the user has no password
 
 ### Requirement: Verification mail
 The verification mail SHALL go to the user's stored email with the subject `Verify your email address`, a text body, and an HTML body. Both bodies SHALL contain the verification link and SHALL say that it expires in 24 hours.

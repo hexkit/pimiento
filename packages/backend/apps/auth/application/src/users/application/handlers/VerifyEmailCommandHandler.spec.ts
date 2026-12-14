@@ -43,6 +43,7 @@ describe(VerifyEmailCommandHandler, () => {
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      takeOverWithOAuthIdentity: vitest.fn(),
       verifyEmail: vitest.fn(),
     };
 

@@ -8,14 +8,15 @@
 
 ## 2. Persistence
 
-- [x] 2.1 Add `emailVerified` and the `EmailVerificationToken` model to `prisma/schema.prisma` as `design.md` shows, and add a migration under `prisma/migrations`. The migration adds the column with default false, sets it to true for users with an `OAuthIdentity` row, and creates the table. Verify with `pnpm --filter @pimiento/backend-auth-application run db:migrate` against the dev database, then `psql` showing the column and the table.
+- [x] 2.1 Add `emailVerified` and the `EmailVerificationToken` model to `prisma/schema.prisma` as `design.md` shows, and add a migration under `prisma/migrations`. The migration adds the column with default false, sets it to true for users with an `OAuthIdentity` row and no `PasswordCredential` row, and creates the table. Verify with `pnpm --filter @pimiento/backend-auth-application run db:migrate` against the dev database, then `psql` showing the column and the table.
 - [x] 2.2 Update `UserPersistencePrismaAdapter`:
   - every find returns `emailVerified`;
   - `createWithOAuthIdentity` stores true;
   - add `replaceEmailVerificationToken`, mapping `P2003` to `UserNotFoundError`;
-  - add `verifyEmail` as the transaction in `design.md`.
+  - add `verifyEmail` as the transaction in `design.md`;
+  - add `takeOverWithOAuthIdentity` as the transaction in `design.md`, sharing the identity link step with `linkOAuthIdentity`.
 
-  Cover each find, both creates, an upsert that replaces a token, the missing user, and `verifyEmail` with a live, an expired, an unknown, and a concurrently deleted token in `UserPersistencePrismaAdapter.spec.ts`. Verify with `pnpm --filter @pimiento/backend-auth-application exec vitest run src/users/adapter/prisma`.
+  Cover each find, both creates, an upsert that replaces a token, the missing user, `verifyEmail` with a live, an expired, an unknown, and a concurrently deleted token, and `takeOverWithOAuthIdentity` with a new identity, an identity already linked to the user, an already verified user, an identity linked to another user, and another identity at the issuer in `UserPersistencePrismaAdapter.spec.ts`. Verify with `pnpm --filter @pimiento/backend-auth-application exec vitest run src/users/adapter/prisma`.
 
 ## 3. Domain
 
@@ -31,7 +32,7 @@
 ## 5. Application model
 
 - [x] 5.1 Add `IssueEmailVerificationCommand`, `VerifyEmailCommand`, `EmailNotVerifiedError`, `EmailVerificationTokenInvalidError`, `EmailAlreadyVerifiedError`, `EmailVerificationMailContent`, `SelfServiceEmailVerification`, and `SelfServiceEmailVerificationRequest` under `src/users/application/models`. Add fixtures for the tokens and the requests to `UserFixtures`. Verify with `pnpm --filter @pimiento/backend-auth-application run build`.
-- [x] 5.2 Add `replaceEmailVerificationToken` and `verifyEmail` to `UserPersistenceOutputPort`. Verify with `pnpm --filter @pimiento/backend-auth-application run build`.
+- [x] 5.2 Add `replaceEmailVerificationToken`, `takeOverWithOAuthIdentity`, and `verifyEmail` to `UserPersistenceOutputPort`. Verify with `pnpm --filter @pimiento/backend-auth-application run build`.
 - [x] 5.3 Add `EmailVerificationTokenGenerator` under `src/users/application/services`, with a spec that checks the length, the alphabet, and that two tokens differ. Verify with its spec.
 - [x] 5.4 Add `EmailVerificationMailBuilder` under `src/users/application/builders`. The spec covers the subject, the link in both bodies, a page URL with a path, the 24-hour notice, and HTML escaping of a page URL path that contains `&`. Verify with its spec.
 
@@ -40,7 +41,7 @@
 - [x] 6.1 Add `IssueEmailVerificationCommandHandler`. The spec covers a missing user, a verified user, and an unverified user, checking the hash and an expiry of 24 hours after a frozen clock. Verify with its spec.
 - [x] 6.2 Add `VerifyEmailCommandHandler`. The spec covers a malformed token, which never calls the port, a port that returns false, and a port that returns true. Verify with its spec.
 - [x] 6.3 Make `AuthenticateWithPasswordQueryHandler` throw `EmailNotVerifiedError` after a match for an unverified user. Add that case, and a wrong password for an unverified user, to its spec. Verify with its spec.
-- [x] 6.4 Make `AuthenticateWithOAuthCommandHandler` throw `EmailNotVerifiedError` for a linked unverified user and `AuthenticationFailedError` on the link-by-email path for an unverified user, with no link call. Add both to its spec. Verify with its spec.
+- [x] 6.4 Make `AuthenticateWithOAuthCommandHandler` take over an unverified user whose stored email the ID token proves, linked or found by email, and throw `EmailNotVerifiedError` for any other linked unverified user. Accept a concurrent link only to a verified user. Its spec covers both takeovers, a linked unverified user with an unverified, another, or no claim email, a takeover that loses to a concurrent verification, a takeover conflict re-read as a verified and as an unverified user, and an unverified user with another subject at the issuer. Verify with its spec.
 - [x] 6.5 Make `CreateUserWithPasswordCommandHandler` and `CreateUserWithOAuthIdentityCommandHandler` pass the new rule through the persistence call. Verify that their existing specs pass with `emailVerified` in each expected value.
 
 ## 7. Input ports
