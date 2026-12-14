@@ -84,6 +84,15 @@ export class MailFixtures {
     return fixture;
   }
 
+  public static get withToReadAsIpv4Address(): Mail {
+    const fixture: Mail = {
+      ...MailFixtures.any,
+      to: 'ana@123',
+    };
+
+    return fixture;
+  }
+
   public static get withToTwoAddresses(): Mail {
     const fixture: Mail = {
       ...MailFixtures.any,

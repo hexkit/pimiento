@@ -152,6 +152,12 @@ describe(MailService, () => {
         `a@${Array.from({ length: 32 }, (): string => 'ñ').join('.')}`,
         true,
       ],
+      [
+        'a domain of 32 ñ labels and a numeric label, which is 259 octets in ASCII form',
+        `a@${Array.from({ length: 32 }, (): string => 'ñ').join('.')}.123`,
+        false,
+      ],
+      ['a single numeric label', 'ana@123', true],
       ['an invalid IPv4 literal', 'ana@[192.0.2.256]', false],
       ['an IPv6 literal without its tag', 'ana@[2001:db8::1]', false],
       ['an IPv6 literal with a zone', 'ana@[IPv6:fe80::1%eth0]', false],
@@ -192,6 +198,15 @@ describe(MailService, () => {
         '"ana>"@example.com',
         false,
       ],
+      ['a numeric label inside the domain', 'ana@mail.123.example', true],
+      ['a numeric top-level label', 'ana@example.123', true],
+      ['a domain that is a dotted IPv4 address', 'ana@192.0.2.1', true],
+      ['an address literal', 'ana@[192.0.2.1]', true],
+      ['an internationalized domain', 'ana@jõgeva.ee', true],
+      ['a single numeric label', 'ana@123', false],
+      ['a single hexadecimal label', 'ana@0x10', false],
+      ['a shortened IPv4 address', 'ana@192.0.2', false],
+      ['an IPv4 address with a leading zero', 'ana@192.0.2.01', false],
     ])('having %s', (_: string, addressFixture: string, expected: boolean) => {
       describe('when called', () => {
         let result: unknown;
@@ -279,6 +294,13 @@ describe(MailService, () => {
         'xn--jgeva-dua.ee',
       ],
       ['an address literal', 'no-reply@[192.0.2.1]', '[192.0.2.1]'],
+      ['a numeric top-level label', 'no-reply@example.123', 'example.123'],
+      ['a single numeric label', 'no-reply@123', '123'],
+      [
+        'an ASCII domain with uppercase letters',
+        'no-reply@Pimiento.TEST',
+        'pimiento.test',
+      ],
     ])('having %s', (_: string, addressFixture: string, expected: string) => {
       describe('when called', () => {
         let result: unknown;

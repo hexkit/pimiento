@@ -12,13 +12,26 @@ import {
 import 'reflect-metadata';
 
 import { Container } from 'inversify';
-import { type Transporter } from 'nodemailer';
+import { type createTransport, type Transporter } from 'nodemailer';
 
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { type Environment } from '../../../../env/application/models/Environment.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { mailSmtpTransporterIdentifier } from '../models/mailSmtpTransporterIdentifier.js';
 import { MailSmtpContainerModule } from './MailSmtpContainerModule.js';
+
+interface NodemailerTransporterInternals {
+  transporter: {
+    name: string;
+    options: {
+      connectionTimeout: number;
+      greetingTimeout: number;
+      host: string;
+      secure: boolean;
+      socketTimeout: number;
+    };
+  };
+}
 
 interface TransporterFake {
   close: Mock<() => void>;
@@ -109,6 +122,82 @@ describe(MailSmtpContainerModule, () => {
         expect(secondResult).toBe(firstResult);
       });
     });
+
+    describe.each<[string, string, string, boolean]>([
+      ['an smtp URL', 'smtp://127.0.0.1:1025', '127.0.0.1', false],
+      [
+        'an smtps URL with credentials',
+        'smtps://user:secret@mail.example.com:465',
+        'mail.example.com',
+        true,
+      ],
+      [
+        'an smtp URL with an internationalized host',
+        'smtp://correo.bücher.de:587',
+        'correo.xn--bcher-kva.de',
+        false,
+      ],
+      ['an smtp URL with an IPv6 host', 'smtp://[::1]:1025', '::1', false],
+    ])(
+      'having %s, when called, and Nodemailer builds the transporter',
+      (
+        _: string,
+        smtpUrl: string,
+        expectedHost: string,
+        expectedSecure: boolean,
+      ) => {
+        let transporter: Transporter;
+
+        beforeAll(async () => {
+          const actualNodemailer: {
+            createTransport: typeof createTransport;
+          } = await vitest.importActual('nodemailer');
+
+          environmentServiceMock.get.mockReturnValue({
+            ...ENVIRONMENT_FIXTURE,
+            smtpUrl,
+          });
+          createTransportMock.mockImplementationOnce(
+            actualNodemailer.createTransport,
+          );
+
+          transporter = buildContainer(environmentServiceMock).get(
+            mailSmtpTransporterIdentifier,
+          );
+        });
+
+        afterAll(() => {
+          transporter.close();
+          vitest.clearAllMocks();
+          environmentServiceMock.get.mockReset();
+        });
+
+        it('should build an SMTP transport with the 10 second limits', () => {
+          const {
+            name,
+            options,
+          }: NodemailerTransporterInternals['transporter'] = (
+            transporter as unknown as NodemailerTransporterInternals
+          ).transporter;
+
+          expect({
+            connectionTimeout: options.connectionTimeout,
+            greetingTimeout: options.greetingTimeout,
+            host: options.host,
+            name,
+            secure: options.secure,
+            socketTimeout: options.socketTimeout,
+          }).toStrictEqual({
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            host: expectedHost,
+            name: 'SMTP',
+            secure: expectedSecure,
+            socketTimeout: 10000,
+          });
+        });
+      },
+    );
 
     describe('when called, and the transporter is unbound', () => {
       let transporterFake: TransporterFake;

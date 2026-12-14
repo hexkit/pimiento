@@ -6,10 +6,12 @@ import {
   it,
   type Mock,
   type Mocked,
+  type MockInstance,
   vitest,
 } from 'vitest';
 
 import {
+  createTransport,
   type NodemailerError,
   type SendMailOptions,
   type Transporter,
@@ -23,6 +25,13 @@ import { MailRejectedError } from '../../../application/models/MailRejectedError
 import { MailServerUnavailableError } from '../../../application/models/MailServerUnavailableError.js';
 import { type Mail } from '../../../domain/models/Mail.js';
 import { MailTransportNodemailerAdapter } from './MailTransportNodemailerAdapter.js';
+
+interface StreamTransportInfo {
+  envelope: {
+    from: string;
+    to: string[];
+  };
+}
 
 interface TransporterFake {
   sendMail: Mock<(options: SendMailOptions) => Promise<unknown>>;
@@ -128,15 +137,19 @@ describe(MailTransportNodemailerAdapter, () => {
       },
     );
 
-    describe('having a recipient the system cannot carry', () => {
+    describe.each<[string, Mail]>([
+      ['a recipient with angle brackets', MailFixtures.withToNotCarriable],
+      [
+        'a recipient domain read as an IPv4 address',
+        MailFixtures.withToReadAsIpv4Address,
+      ],
+    ])('having %s', (_: string, mailFixture: Mail) => {
       describe('when called', () => {
         let result: unknown;
 
         beforeAll(async () => {
           try {
-            await mailTransportNodemailerAdapter.send(
-              MailFixtures.withToNotCarriable,
-            );
+            await mailTransportNodemailerAdapter.send(mailFixture);
           } catch (error: unknown) {
             result = error;
           }
@@ -276,6 +289,78 @@ describe(MailTransportNodemailerAdapter, () => {
 
           it('should keep the original error as its cause', () => {
             expect((result as Error).cause).toBe(errorFixture);
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string, string]>([
+      ['a plain recipient', 'ana@example.com', 'ana@example.com'],
+      [
+        'a quoted recipient',
+        '"ana maria"@example.com',
+        '"ana maria"@example.com',
+      ],
+      [
+        'a recipient with a numeric label inside the domain',
+        'ana@mail.123.example',
+        'ana@mail.123.example',
+      ],
+      [
+        'a recipient with a numeric top-level label',
+        'ana@example.123',
+        'ana@example.123',
+      ],
+      [
+        'a recipient domain that is a dotted IPv4 address',
+        'ana@192.0.2.1',
+        'ana@192.0.2.1',
+      ],
+      [
+        'a recipient with an internationalized domain',
+        'ana@jõgeva.ee',
+        'ana@xn--jgeva-dua.ee',
+      ],
+    ])(
+      'having %s and a Nodemailer stream transport',
+      (_: string, recipient: string, expectedEnvelopeRecipient: string) => {
+        describe('when called', () => {
+          let streamTransporter: Transporter;
+          let sendMailSpy: MockInstance<Transporter['sendMail']>;
+          let streamTransportInfo: StreamTransportInfo;
+
+          beforeAll(async () => {
+            streamTransporter = createTransport({
+              buffer: true,
+              streamTransport: true,
+            });
+            sendMailSpy = vitest.spyOn(streamTransporter, 'sendMail');
+            environmentServiceMock.get.mockReturnValueOnce(
+              EnvironmentFixtures.any,
+            );
+
+            await new MailTransportNodemailerAdapter(
+              streamTransporter,
+              environmentServiceMock as unknown as EnvironmentService,
+            ).send({
+              ...MailFixtures.any,
+              to: recipient,
+            });
+
+            streamTransportInfo = (await sendMailSpy.mock.results[0]
+              ?.value) as StreamTransportInfo;
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+            streamTransporter.close();
+          });
+
+          it('should keep the recipient in the envelope', () => {
+            expect(streamTransportInfo.envelope).toStrictEqual({
+              from: EnvironmentFixtures.any.fromAddress,
+              to: [expectedEnvelopeRecipient],
+            });
           });
         });
       },
