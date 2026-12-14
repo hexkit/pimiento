@@ -1,0 +1,155 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Pimiento API",
+    "version": "1.0.0",
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once."
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "PasswordCredentials": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The account email. Case and surrounding spaces are ignored."
+          },
+          "password": {
+            "type": "string",
+            "description": "8 through 128 Unicode code points after NFKC normalization."
+          }
+        }
+      },
+      "IdTokenCredentials": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idToken",
+          "nonce"
+        ],
+        "properties": {
+          "idToken": {
+            "type": "string",
+            "description": "The OpenID Connect ID token the provider issued."
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,255}$",
+            "description": "The nonce the client sent in the authorization request. It must equal the token nonce claim, and is accepted once."
+          }
+        }
+      },
+      "OAuthIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "issuer",
+          "subject"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "passwordSet",
+          "oauthIdentities"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "member"
+              ]
+            }
+          },
+          "passwordSet": {
+            "type": "boolean"
+          },
+          "oauthIdentities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OAuthIdentity"
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "about:blank"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid-request",
+              "authentication-failed",
+              "invalid-id-token",
+              "not-found",
+              "method-not-allowed",
+              "email-already-used",
+              "oauth-identity-already-used",
+              "payload-too-large",
+              "unsupported-media-type",
+              "invalid-user",
+              "too-many-attempts",
+              "internal-error",
+              "service-unavailable"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "authentications",
+      "description": "Sign in with a password or an OpenID Connect ID token."
+    },
+    {
+      "name": "users",
+      "description": "Sign up as a member."
+    }
+  ]
+}
