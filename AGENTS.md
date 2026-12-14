@@ -1,6 +1,6 @@
 # Agents
 
-Pimiento is a pnpm and Turborepo monorepo. The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. Local databases live in `packages/backend/tools`.
+Pimiento is a pnpm and Turborepo monorepo. The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API. Local databases live in `packages/backend/tools`.
 
 Read these before changing code:
 
@@ -9,6 +9,7 @@ Read these before changing code:
 - [CQRS](docs/architecture/cqrs.md)
 - [Hexagonal architecture](docs/architecture/hexagonal.md)
 - [gRPC](docs/architecture/grpc.md)
+- [HTTP](docs/architecture/http.md)
 - [Unit testing](docs/testing/unit-testing.md)
 - [Fixtures](docs/testing/fixtures.md)
 
@@ -22,9 +23,13 @@ Persistence is an output port: the application calls outward. The gRPC service d
 
 A driving service uses the application package: domain types, application models, and container modules. Adapters and handlers stay inside the application. The service calls input ports. It does not use the command bus, the query bus, or an event bus, and it does not reimplement the use cases.
 
-The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, and the currency protobuf contract is `@pimiento/backend-price-currency-grpc`. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
+The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, and the currency protobuf contract is `@pimiento/backend-price-currency-grpc`. The HTTP API contract is `@pimiento/backend-http`, one schema-first OpenAPI document for the whole HTTP service. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
 
 gRPC services are internal. They do not authenticate or authorize their callers. The calling process does that, as the trust boundary in [gRPC](docs/architecture/grpc.md) describes.
+
+There is exactly one HTTP service, `@pimiento/backend-http-service`. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature of that service, never a new HTTP service. It loads the container modules of each application it exposes.
+
+The HTTP service is public. It owns the checks the gRPC trust boundary gives the caller. It never takes a role from a request and never exposes an operation that grants one: admin users are created only through the internal auth gRPC service.
 
 Configuration comes from the environment. Do not hardcode infrastructure addresses.
 
@@ -45,6 +50,7 @@ Configuration comes from the environment. Do not hardcode infrastructure address
 - `src/generated/**` is generated. Change the source, then let `pnpm run build` regenerate it. Gitignore it, and ignore it in lint and format.
 - Copy `.gitignore` and `.npmignore` from an existing package when adding one.
 - A gRPC service uses `@inversifyjs/grpc-core` and `@inversifyjs/grpc-js`.
+- The HTTP service uses `@inversifyjs/http-core`, `@inversifyjs/http-hono`, `@inversifyjs/http-open-api`, and `@inversifyjs/open-api-validation`.
 
 ## Checks
 
