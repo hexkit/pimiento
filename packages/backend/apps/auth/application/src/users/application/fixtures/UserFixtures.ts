@@ -4,6 +4,8 @@ import { UserRole } from '../../domain/models/UserRole.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 
+const EXPIRES_AT_YEAR_2100_SECONDS: number = 4_102_444_800;
+
 export class UserFixtures {
   public static get any(): User {
     const fixture: User = {
@@ -32,11 +34,17 @@ export class UserFixtures {
     const fixture: OAuthIdTokenClaims = {
       email: 'JSmith@Example.com',
       emailVerified: true,
+      expiresAt: UserFixtures.anyExpiresAt,
       issuer: UserFixtures.anyIssuer,
+      nonce: UserFixtures.anyNonce,
       subject: UserFixtures.anySubject,
     };
 
     return fixture;
+  }
+
+  public static get anyExpiresAt(): number {
+    return EXPIRES_AT_YEAR_2100_SECONDS;
   }
 
   public static get anyIdentityId(): string {
@@ -49,6 +57,10 @@ export class UserFixtures {
 
   public static get anyJwksUri(): string {
     return 'https://www.googleapis.com/oauth2/v3/certs';
+  }
+
+  public static get anyNonce(): string {
+    return 'n-0S6_WzA2Mj4f9Gq1mL3x';
   }
 
   public static get anyOAuthIdentity(): OAuthIdentity {
@@ -119,6 +131,10 @@ export class UserFixtures {
 
   public static get withIdWithoutHyphens(): string {
     return UserFixtures.any.id.replaceAll('-', '');
+  }
+
+  public static get withNonceOther(): string {
+    return 'other-0S6_WzA2Mj4f9Gq1';
   }
 
   public static get withOAuthIdentity(): User {

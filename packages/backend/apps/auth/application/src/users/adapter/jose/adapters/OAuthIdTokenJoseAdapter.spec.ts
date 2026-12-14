@@ -75,9 +75,10 @@ function buildPayload(overrides: JWTPayload = {}): JWTPayload {
     aud: UserFixtures.anyClientId,
     email: claims.email,
     email_verified: claims.emailVerified,
-    exp: nowSeconds + SECONDS_PER_HOUR,
+    exp: claims.expiresAt,
     iat: nowSeconds,
     iss: claims.issuer,
+    nonce: claims.nonce,
     sub: claims.subject,
     ...overrides,
   };
@@ -874,14 +875,17 @@ describe(OAuthIdTokenJoseAdapter, () => {
     });
 
     describe('having an ID token expired 30 seconds ago', () => {
+      let expiresAtFixture: number;
       let idTokenFixture: string;
 
       beforeAll(async () => {
         const nowSeconds: number = getNowSeconds();
 
+        expiresAtFixture = nowSeconds - 30;
+
         idTokenFixture = await signIdToken(
           buildPayload({
-            exp: nowSeconds - 30,
+            exp: expiresAtFixture,
             iat: nowSeconds - 30 - SECONDS_PER_HOUR,
           }),
           currentKeyPair,
@@ -902,7 +906,10 @@ describe(OAuthIdTokenJoseAdapter, () => {
         });
 
         it('should return OAuthIdTokenClaims', () => {
-          expect(result).toStrictEqual(UserFixtures.anyIdTokenClaims);
+          expect(result).toStrictEqual({
+            ...UserFixtures.anyIdTokenClaims,
+            expiresAt: expiresAtFixture,
+          });
         });
       });
     });
@@ -1524,6 +1531,70 @@ describe(OAuthIdTokenJoseAdapter, () => {
           expect(result).toStrictEqual(
             UserFixtures.withEmailVerifiedFalseIdTokenClaims,
           );
+        });
+      });
+    });
+
+    describe('having an ID token with no "nonce"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ nonce: undefined }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims with nonce undefined', () => {
+          expect(result).toStrictEqual({
+            ...UserFixtures.anyIdTokenClaims,
+            nonce: undefined,
+          });
+        });
+      });
+    });
+
+    describe('having an ID token with a numeric "nonce"', () => {
+      let idTokenFixture: string;
+
+      beforeAll(async () => {
+        idTokenFixture = await signIdToken(
+          buildPayload({ nonce: 42 }),
+          currentKeyPair,
+        );
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          mockCachedDocuments();
+
+          result = await oauthIdTokenJoseAdapter.verify(idTokenFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return OAuthIdTokenClaims with nonce undefined', () => {
+          expect(result).toStrictEqual({
+            ...UserFixtures.anyIdTokenClaims,
+            nonce: undefined,
+          });
         });
       });
     });

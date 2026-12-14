@@ -231,12 +231,23 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
       throw new OAuthProviderError('ID token subject is invalid');
     }
 
-    const { email, email_verified: emailVerified }: JWTPayload = payload;
+    const {
+      email,
+      email_verified: emailVerified,
+      exp: expiresAt,
+      nonce,
+    }: JWTPayload = payload;
+
+    if (expiresAt === undefined) {
+      throw new OAuthProviderError('ID token expiration time is missing');
+    }
 
     return {
       email: typeof email === 'string' ? email : undefined,
       emailVerified: emailVerified === true,
+      expiresAt,
       issuer: configuration.issuer,
+      nonce: typeof nonce === 'string' ? nonce : undefined,
       subject: payload.sub,
     };
   }

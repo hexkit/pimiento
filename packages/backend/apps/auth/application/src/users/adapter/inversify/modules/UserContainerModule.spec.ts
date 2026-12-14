@@ -20,6 +20,8 @@ import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/m
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommandHandler } from '../../../application/handlers/AuthenticateWithOAuthCommandHandler.js';
 import { AuthenticateWithPasswordQueryHandler } from '../../../application/handlers/AuthenticateWithPasswordQueryHandler.js';
+import { ConsumeOAuthNonceCommandHandler } from '../../../application/handlers/ConsumeOAuthNonceCommandHandler.js';
+import { ConsumeSelfServiceAttemptCommandHandler } from '../../../application/handlers/ConsumeSelfServiceAttemptCommandHandler.js';
 import { CreateUserWithOAuthIdentityCommandHandler } from '../../../application/handlers/CreateUserWithOAuthIdentityCommandHandler.js';
 import { CreateUserWithPasswordCommandHandler } from '../../../application/handlers/CreateUserWithPasswordCommandHandler.js';
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
@@ -32,14 +34,23 @@ import {
   oauthIdTokenOutputPortIdentifier,
 } from '../../../application/ports/OAuthIdTokenOutputPort.js';
 import {
+  type OAuthNonceOutputPort,
+  oauthNonceOutputPortIdentifier,
+} from '../../../application/ports/OAuthNonceOutputPort.js';
+import {
   type PasswordHasherOutputPort,
   passwordHasherOutputPortIdentifier,
 } from '../../../application/ports/PasswordHasherOutputPort.js';
+import {
+  type SelfServiceAttemptOutputPort,
+  selfServiceAttemptOutputPortIdentifier,
+} from '../../../application/ports/SelfServiceAttemptOutputPort.js';
 import { UserManagementInputPort } from '../../../application/ports/UserManagementInputPort.js';
 import {
   type UserPersistenceOutputPort,
   userPersistenceOutputPortIdentifier,
 } from '../../../application/ports/UserPersistenceOutputPort.js';
+import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
@@ -48,6 +59,8 @@ import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpCl
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
 import { PasswordHasherNodeAdapter } from '../../node/adapters/PasswordHasherNodeAdapter.js';
 import { UserPersistencePrismaAdapter } from '../../prisma/adapters/UserPersistencePrismaAdapter.js';
+import { OAuthNonceRedisAdapter } from '../../redis/adapters/OAuthNonceRedisAdapter.js';
+import { SelfServiceAttemptRedisAdapter } from '../../redis/adapters/SelfServiceAttemptRedisAdapter.js';
 import { OAuthProviderRedisCache } from '../../redis/services/OAuthProviderRedisCache.js';
 import { UserContainerModule } from './UserContainerModule.js';
 
@@ -187,15 +200,27 @@ describe(UserContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should bind UserManagementInputPort as a singleton', () => {
-        const firstBinding: UserManagementInputPort = container.get(
-          UserManagementInputPort,
+      it('should bind ConsumeOAuthNonceCommandHandler as a singleton', () => {
+        const firstBinding: ConsumeOAuthNonceCommandHandler = container.get(
+          ConsumeOAuthNonceCommandHandler,
         );
-        const secondBinding: UserManagementInputPort = container.get(
-          UserManagementInputPort,
+        const secondBinding: ConsumeOAuthNonceCommandHandler = container.get(
+          ConsumeOAuthNonceCommandHandler,
         );
 
-        expect(firstBinding).toBeInstanceOf(UserManagementInputPort);
+        expect(firstBinding).toBeInstanceOf(ConsumeOAuthNonceCommandHandler);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind ConsumeSelfServiceAttemptCommandHandler as a singleton', () => {
+        const firstBinding: ConsumeSelfServiceAttemptCommandHandler =
+          container.get(ConsumeSelfServiceAttemptCommandHandler);
+        const secondBinding: ConsumeSelfServiceAttemptCommandHandler =
+          container.get(ConsumeSelfServiceAttemptCommandHandler);
+
+        expect(firstBinding).toBeInstanceOf(
+          ConsumeSelfServiceAttemptCommandHandler,
+        );
         expect(secondBinding).toBe(firstBinding);
       });
 
@@ -275,6 +300,35 @@ describe(UserContainerModule, () => {
 
         expect(firstBinding).toBeInstanceOf(OAuthIdTokenJoseAdapter);
         expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind oauthNonceOutputPortIdentifier as a singleton', () => {
+        const firstBinding: OAuthNonceOutputPort = container.get(
+          oauthNonceOutputPortIdentifier,
+        );
+        const secondBinding: OAuthNonceOutputPort = container.get(
+          oauthNonceOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(OAuthNonceRedisAdapter);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind selfServiceAttemptOutputPortIdentifier as a singleton', () => {
+        const firstBinding: SelfServiceAttemptOutputPort = container.get(
+          selfServiceAttemptOutputPortIdentifier,
+        );
+        const secondBinding: SelfServiceAttemptOutputPort = container.get(
+          selfServiceAttemptOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(SelfServiceAttemptRedisAdapter);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should not bind an input port', () => {
+        expect(container.isBound(UserManagementInputPort)).toBe(false);
+        expect(container.isBound(UserSelfServiceInputPort)).toBe(false);
       });
 
       it('should not bind UserService', () => {
