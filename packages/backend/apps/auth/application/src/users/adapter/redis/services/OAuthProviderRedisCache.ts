@@ -5,6 +5,7 @@ import { type RedisClientType } from 'redis';
 
 import { withRedisCallTimeout } from '../../../../redis/adapter/calculations/withRedisCallTimeout.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { isOAuthProviderKeys } from '../../oauth/calculations/isOAuthProviderKeys.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
 import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
@@ -37,8 +38,8 @@ export class OAuthProviderRedisCache {
       );
 
       return reply === SET_ACCEPTED_REPLY;
-    } catch {
-      return true;
+    } catch (error: unknown) {
+      throw new OAuthKeySetRefreshStoreUnavailableError(error);
     }
   }
 

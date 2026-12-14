@@ -24,6 +24,7 @@ import { type Environment } from '../../../../env/application/models/Environment
 import { type EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { type OAuthIdTokenClaims } from '../../../application/models/OAuthIdTokenClaims.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { OAuthProviderError } from '../../../application/models/OAuthProviderError.js';
 import { type OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
@@ -1260,6 +1261,40 @@ describe(OAuthIdTokenJoseAdapter, () => {
             'cause',
             expect.any(errors.JWKSNoMatchingKey),
           );
+        });
+      });
+
+      describe('when called, and the cached key set is 10 minutes old, and the refresh claim cannot be checked', () => {
+        let errorFixture: OAuthKeySetRefreshStoreUnavailableError;
+        let result: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new OAuthKeySetRefreshStoreUnavailableError();
+
+          oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderRedisCacheMock.claimKeySetRefresh.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw the OAuthKeySetRefreshStoreUnavailableError', () => {
+          expect(result).toBe(errorFixture);
         });
       });
 

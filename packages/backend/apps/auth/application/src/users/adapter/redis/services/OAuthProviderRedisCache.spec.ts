@@ -11,6 +11,7 @@ import {
 import { type RedisClientType } from 'redis';
 
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
 import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
 import { OAuthProviderRedisCache } from './OAuthProviderRedisCache.js';
@@ -119,21 +120,28 @@ describe(OAuthProviderRedisCache, () => {
     });
 
     describe('when called, and redisClient.set() rejects', () => {
+      let errorFixture: Error;
       let result: unknown;
 
       beforeAll(async () => {
-        redisClientMock.set.mockRejectedValueOnce(new Error('Redis is down'));
+        errorFixture = new Error('Redis is down');
 
-        result =
+        redisClientMock.set.mockRejectedValueOnce(errorFixture);
+
+        try {
           await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+        } catch (error: unknown) {
+          result = error;
+        }
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
       });
 
-      it('should return true', () => {
-        expect(result).toBe(true);
+      it('should throw an OAuthKeySetRefreshStoreUnavailableError', () => {
+        expect(result).toBeInstanceOf(OAuthKeySetRefreshStoreUnavailableError);
+        expect(result).toHaveProperty('cause', errorFixture);
       });
     });
 
@@ -147,8 +155,9 @@ describe(OAuthProviderRedisCache, () => {
           buildPendingPromise<string | null>(),
         );
 
-        const resultPromise: Promise<boolean> =
-          oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+        const resultPromise: Promise<unknown> = oauthProviderRedisCache
+          .claimKeySetRefresh(jwksUriFixture)
+          .catch((error: unknown): unknown => error);
 
         await vitest.advanceTimersByTimeAsync(REDIS_CALL_TIMEOUT_MS);
 
@@ -160,8 +169,12 @@ describe(OAuthProviderRedisCache, () => {
         vitest.clearAllMocks();
       });
 
-      it('should return true', () => {
-        expect(result).toBe(true);
+      it('should throw an OAuthKeySetRefreshStoreUnavailableError', () => {
+        expect(result).toBeInstanceOf(OAuthKeySetRefreshStoreUnavailableError);
+        expect(result).toHaveProperty(
+          'cause',
+          new Error('Redis call timed out'),
+        );
       });
     });
   });

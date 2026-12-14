@@ -13,6 +13,7 @@ import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validatio
 import {
   AuthenticationFailedError,
   OAuthIdentityAlreadyUsedError,
+  OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
   OAuthProviderError,
   SelfServiceAttemptStoreUnavailableError,
@@ -113,6 +114,11 @@ describe(ProblemHttpErrorFilter, () => {
         'an OAuthIdentityAlreadyUsedError',
         new OAuthIdentityAlreadyUsedError(),
         buildProblem('oauth-identity-already-used', 409, 'Conflict'),
+      ],
+      [
+        'an OAuthKeySetRefreshStoreUnavailableError',
+        new OAuthKeySetRefreshStoreUnavailableError(),
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
       [
         'an OAuthNonceStoreUnavailableError',

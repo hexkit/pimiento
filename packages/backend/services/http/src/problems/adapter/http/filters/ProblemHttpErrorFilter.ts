@@ -5,6 +5,7 @@ import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validatio
 import {
   AuthenticationFailedError,
   OAuthIdentityAlreadyUsedError,
+  OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
   OAuthProviderError,
   SelfServiceAttemptStoreUnavailableError,
@@ -28,6 +29,7 @@ const PROBLEM_CODE_BY_ERROR_TYPE: ReadonlyMap<
   [AuthenticationFailedError, 'authentication-failed'],
   [InversifyOpenApiValidationError, 'invalid-request'],
   [OAuthIdentityAlreadyUsedError, 'oauth-identity-already-used'],
+  [OAuthKeySetRefreshStoreUnavailableError, 'service-unavailable'],
   [OAuthNonceStoreUnavailableError, 'service-unavailable'],
   [OAuthProviderError, 'invalid-id-token'],
   [SelfServiceAttemptStoreUnavailableError, 'service-unavailable'],

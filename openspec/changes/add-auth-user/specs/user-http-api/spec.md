@@ -225,6 +225,14 @@ The HTTP API SHALL accept a nonce for an issuer once while its record lasts. It 
 - **THEN** the response status is 401 with the code `invalid-id-token`
 - **AND** the nonce is not recorded as used
 
+### Requirement: Signing key refresh outage
+When an ID token needs its issuer's signing keys requested again and the shared store cannot tell whether another instance requested them, an ID token operation SHALL be 503 with the code `service-unavailable`, and the system SHALL store nothing.
+
+#### Scenario: An unavailable refresh record fails closed
+- **WHEN** the shared store is unavailable and a caller sends `POST /v1/authentications/oauth` with an ID token signed with a key the reused keys do not contain, which are 10 minutes old
+- **THEN** the response status is 503 with the code `service-unavailable`
+- **AND** the system does not request the signing keys
+
 ### Requirement: Nonce record outage
 When the nonce record cannot be read or written, an ID token operation SHALL be 503 with the code `service-unavailable`, and the system SHALL store nothing.
 

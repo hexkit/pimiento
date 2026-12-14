@@ -33,7 +33,7 @@ export const internalServerErrorResponseObject: OpenApi3Dot1ResponseObject = {
 export const serviceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
-    'Code `service-unavailable`: the shared record of nonces or attempt counts is unavailable.',
+    'Code `service-unavailable`: the shared record of nonces, attempt counts, or signing key refreshes is unavailable.',
 };
 
 export const tooManyRequestsResponseObject: OpenApi3Dot1ResponseObject = {

@@ -13,6 +13,7 @@ import {
 import { type OAuthIssuerConfiguration } from '../../../../env/application/models/OAuthIssuerConfiguration.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { type OAuthIdTokenClaims } from '../../../application/models/OAuthIdTokenClaims.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { OAuthProviderError } from '../../../application/models/OAuthProviderError.js';
 import { type OAuthIdTokenOutputPort } from '../../../application/ports/OAuthIdTokenOutputPort.js';
 import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
@@ -60,7 +61,10 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     try {
       return await this.#verify(idToken);
     } catch (error: unknown) {
-      if (error instanceof OAuthProviderError) {
+      if (
+        error instanceof OAuthProviderError ||
+        error instanceof OAuthKeySetRefreshStoreUnavailableError
+      ) {
         throw error;
       }
 

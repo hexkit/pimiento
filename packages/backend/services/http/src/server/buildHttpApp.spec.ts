@@ -14,6 +14,7 @@ import { type Logger } from '@inversifyjs/logger';
 import {
   AuthenticationFailedError,
   OAuthIdentityAlreadyUsedError,
+  OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
   OAuthProviderError,
   SelfServiceAttemptStoreUnavailableError,
@@ -620,6 +621,11 @@ describe(buildHttpApp, () => {
       [
         'a nonce store outage',
         new OAuthNonceStoreUnavailableError(),
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a key set refresh store outage',
+        new OAuthKeySetRefreshStoreUnavailableError(),
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
     ])(

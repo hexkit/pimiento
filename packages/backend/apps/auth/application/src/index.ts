@@ -18,6 +18,7 @@ export { CreateUserWithPasswordCommand } from './users/application/models/Create
 export { LinkOAuthIdentityCommand } from './users/application/models/LinkOAuthIdentityCommand.js';
 export { OAuthIdentityAlreadyUsedError } from './users/application/models/OAuthIdentityAlreadyUsedError.js';
 export { OAuthIssuerAlreadyLinkedError } from './users/application/models/OAuthIssuerAlreadyLinkedError.js';
+export { OAuthKeySetRefreshStoreUnavailableError } from './users/application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 export { OAuthNonceStoreUnavailableError } from './users/application/models/OAuthNonceStoreUnavailableError.js';
 export { OAuthProviderError } from './users/application/models/OAuthProviderError.js';
 export { SelfServiceAttemptStoreUnavailableError } from './users/application/models/SelfServiceAttemptStoreUnavailableError.js';
