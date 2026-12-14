@@ -10,7 +10,7 @@
   "description": "Common scripts for monorepo packages",
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",
-    "oxfmt": "0.81.0"
+    "oxfmt": "0.82.0"
   },
   "devEngines": {
     "node": "^26.0.0",
