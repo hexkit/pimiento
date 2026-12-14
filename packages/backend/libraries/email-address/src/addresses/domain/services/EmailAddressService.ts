@@ -37,19 +37,20 @@ interface Mailbox {
 
 export class EmailAddressService {
   public asciiDomainOf(address: string): string {
-    const domain: string = address.slice(
-      address.lastIndexOf(ADDRESS_SEPARATOR) + 1,
-    );
+    const domain: string = this.#domainOf(address);
 
     if (ADDRESS_LITERAL_PATTERN.test(domain)) {
       return domain;
     }
 
-    return domainToASCII(domain);
+    return this.#toAsciiDomain(domain);
   }
 
   public isCarriableAddress(address: string): boolean {
-    return !ANGLE_BRACKET_PATTERN.test(address);
+    return (
+      !ANGLE_BRACKET_PATTERN.test(address) &&
+      !this.#isReadAsAnotherIpv4Address(this.#domainOf(address))
+    );
   }
 
   public isValidAddress(address: string): boolean {
@@ -72,6 +73,19 @@ export class EmailAddressService {
 
   #countOctets(value: string): number {
     return Buffer.byteLength(value, 'utf8');
+  }
+
+  #domainOf(address: string): string {
+    return address.slice(address.lastIndexOf(ADDRESS_SEPARATOR) + 1);
+  }
+
+  #isReadAsAnotherIpv4Address(domain: string): boolean {
+    const whatwgAsciiDomain: string = domainToASCII(domain);
+
+    return (
+      isIPv4(whatwgAsciiDomain) &&
+      whatwgAsciiDomain !== this.#toAsciiDomain(domain)
+    );
   }
 
   #isValidAddressLiteral(domain: string): boolean {
@@ -109,7 +123,7 @@ export class EmailAddressService {
     return (
       labels.every((label: string): boolean =>
         this.#isValidDomainLabel(label),
-      ) && domainToASCII(domain).length <= DOMAIN_MAXIMUM_OCTETS
+      ) && this.#toAsciiDomain(domain).length <= DOMAIN_MAXIMUM_OCTETS
     );
   }
 
@@ -138,5 +152,20 @@ export class EmailAddressService {
       domain,
       localPart,
     };
+  }
+
+  #toAsciiDomain(domain: string): string {
+    return domain
+      .split(DOMAIN_LABEL_SEPARATOR)
+      .map((label: string): string => this.#toAsciiLabel(label))
+      .join(DOMAIN_LABEL_SEPARATOR);
+  }
+
+  #toAsciiLabel(label: string): string {
+    if (NON_ASCII_PATTERN.test(label)) {
+      return domainToASCII(label);
+    }
+
+    return label.toLowerCase();
   }
 }

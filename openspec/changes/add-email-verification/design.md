@@ -49,8 +49,8 @@ Auth must store only emails mail delivery accepts, so both need one rule. Auth c
 The rule moves to a new library, `@pimiento/backend-email-address` at `packages/backend/libraries/email-address`, scaffolded from `@pimiento/backend-common`. It exports `EmailAddressService` with the three address methods `MailService` has today, moved unchanged with their spec cases:
 
 - `isValidAddress(address)`: the RFC 5321 and RFC 6531 mailbox rule.
-- `isCarriableAddress(address)`: no `<` or `>`.
-- `asciiDomainOf(address)`: the domain in ASCII form.
+- `isCarriableAddress(address)`: no `<` or `>`, and no domain that `domainToASCII` reads as an IPv4 address other than the domain itself, such as `123`.
+- `asciiDomainOf(address)`: the domain in ASCII form, built one label at a time.
 
 It has no decorator and no dependency. `MailService` keeps the id, subject, sender name, and body checks. The mail handler, the mail env builder, and the nodemailer adapter construct `EmailAddressService` where they construct `MailService` today. Mail's observable behavior does not change.
 

@@ -273,12 +273,21 @@ The system SHALL accept, in place of a domain, an IPv4 address literal such as `
 - **AND** the system sends nothing
 
 ### Requirement: Addresses the system cannot carry
-The system SHALL report a mail-rejected failure, and SHALL send nothing, for a valid recipient whose quoted local part contains a less-than or a greater-than sign, because the system cannot hand that address over unchanged.
+The system SHALL report a mail-rejected failure, and SHALL send nothing, for a valid recipient whose quoted local part contains a less-than or a greater-than sign, or whose domain reads as an IPv4 address other than the domain itself, because the system cannot hand that address over unchanged.
 
 #### Scenario: An angle bracket in a quoted local part is refused
 - **WHEN** a caller sends a mail to `"ana<bob>"@example.com`
 - **THEN** the caller receives a mail-rejected failure
 - **AND** the system sends nothing
+
+#### Scenario: A single numeric domain label is refused
+- **WHEN** a caller sends a mail to ana@123
+- **THEN** the caller receives a mail-rejected failure
+- **AND** the system sends nothing
+
+#### Scenario: A numeric top-level label is carried unchanged
+- **WHEN** a caller sends a mail to ana@example.123
+- **THEN** the SMTP server receives the message for ana@example.123
 
 ### Requirement: Subject
 The system SHALL accept a subject of 1 through 255 Unicode code points with no control character and no unpaired surrogate, and SHALL deliver it unchanged, including characters outside ASCII. Any other subject SHALL be an invalid-mail failure, and the system SHALL send nothing.
@@ -393,7 +402,7 @@ The system SHALL report a mail-server-unavailable failure when it cannot hand th
 - **THEN** the caller receives a mail-server-unavailable failure
 
 ### Requirement: Configuration
-The system SHALL read the SMTP server URL, the sender address, and the sender name from the environment when it starts. The URL SHALL use the smtp or smtps scheme and name a host. The sender address SHALL be a valid email address by the recipient rules, and one the system can carry. The sender name SHALL follow the subject rule. A missing or invalid value SHALL stop the system at startup with a failure that names the variable and does not contain the URL.
+The system SHALL read the SMTP server URL, the sender address, and the sender name from the environment when it starts. The URL SHALL use the smtp or smtps scheme, name a host, and carry no query and no fragment. The sender address SHALL be a valid email address by the recipient rules, and one the system can carry. The sender name SHALL follow the subject rule. A missing or invalid value SHALL stop the system at startup with a failure that names the variable and does not contain the URL.
 
 #### Scenario: Valid configuration starts
 - **WHEN** the system starts with URL smtp://127.0.0.1:1025, sender address no-reply@pimiento.test, and sender name Pimiento
@@ -406,6 +415,15 @@ The system SHALL read the SMTP server URL, the sender address, and the sender na
 #### Scenario: A URL with another scheme stops startup
 - **WHEN** the system starts with URL https://mail.example.com
 - **THEN** startup fails with a failure that names the SMTP URL variable
+
+#### Scenario: A URL with a query stops startup
+- **WHEN** the system starts with URL smtp://127.0.0.1:1025?jsonTransport=true
+- **THEN** startup fails with a failure that names the SMTP URL variable
+
+#### Scenario: A URL whose host the transport cannot use stops startup
+- **WHEN** the system starts with URL smtp://user:secret@exa%2Fmple.com
+- **THEN** startup fails with a failure that names the SMTP URL variable
+- **AND** the startup failure contains neither the user nor the password
 
 #### Scenario: A URL with credentials is not echoed
 - **WHEN** the system starts with a URL that is not valid and contains a user and a password

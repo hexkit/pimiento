@@ -7,7 +7,7 @@ import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentFromProcessEnvironmentBuilder } from './EnvironmentFromProcessEnvironmentBuilder.js';
 
 const INVALID_SMTP_URL_MESSAGE: string =
-  'PIMIENTO_MAIL_SMTP_URL is invalid: expected an smtp or smtps URL with a host';
+  'PIMIENTO_MAIL_SMTP_URL is invalid: expected an smtp or smtps URL with a host and no query or fragment';
 const INVALID_FROM_ADDRESS_MESSAGE: string =
   'PIMIENTO_MAIL_FROM_ADDRESS is invalid: expected a single valid email address';
 const INVALID_FROM_NAME_MESSAGE: string =
@@ -54,6 +54,20 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         },
       ],
       [
+        'an smtp URL with an internationalized host',
+        {
+          ...EnvironmentFixtures.any,
+          smtpUrl: 'smtp://correo.bücher.de:587',
+        },
+      ],
+      [
+        'an smtp URL with an IPv6 host',
+        {
+          ...EnvironmentFixtures.any,
+          smtpUrl: 'smtp://[::1]:1025',
+        },
+      ],
+      [
         'an internationalized sender address',
         EnvironmentFixtures.withInternationalizedFromAddress,
       ],
@@ -92,6 +106,38 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
       [
         'an smtp URL with no host',
         { PIMIENTO_MAIL_SMTP_URL: 'smtp:///mail' },
+        INVALID_SMTP_URL_MESSAGE,
+      ],
+      [
+        'an smtp URL that selects the JSON transport',
+        { PIMIENTO_MAIL_SMTP_URL: 'smtp://127.0.0.1:1025?jsonTransport=true' },
+        INVALID_SMTP_URL_MESSAGE,
+      ],
+      [
+        'an smtp URL that overrides a timeout',
+        {
+          PIMIENTO_MAIL_SMTP_URL: 'smtp://127.0.0.1:1025?socketTimeout=0',
+        },
+        INVALID_SMTP_URL_MESSAGE,
+      ],
+      [
+        'an smtp URL with a fragment',
+        { PIMIENTO_MAIL_SMTP_URL: 'smtp://127.0.0.1:1025#pool' },
+        INVALID_SMTP_URL_MESSAGE,
+      ],
+      [
+        'an smtp URL with a malformed percent-encoded host',
+        { PIMIENTO_MAIL_SMTP_URL: 'smtp://user:secret@exa%zzmple.com' },
+        INVALID_SMTP_URL_MESSAGE,
+      ],
+      [
+        'an smtp URL with a percent-encoded slash in the host',
+        { PIMIENTO_MAIL_SMTP_URL: 'smtp://user:secret@exa%2Fmple.com' },
+        INVALID_SMTP_URL_MESSAGE,
+      ],
+      [
+        'an smtp URL with a percent-encoded null in the host',
+        { PIMIENTO_MAIL_SMTP_URL: 'smtp://user:secret@exa%00mple.com' },
         INVALID_SMTP_URL_MESSAGE,
       ],
       [
