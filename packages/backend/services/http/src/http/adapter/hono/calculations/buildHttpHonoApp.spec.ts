@@ -1,0 +1,408 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { type Logger } from '@inversifyjs/logger';
+import { type Problem } from '@pimiento/backend-http';
+import { type Context, type Hono } from 'hono';
+
+import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
+import { buildHttpHonoApp } from './buildHttpHonoApp.js';
+
+const CONNECTION_ADDRESS: string = '203.0.113.7';
+const ALLOWED_ORIGIN: string = 'https://app.example.com';
+const MAX_BODY_BYTES: number = 16_384;
+const FAILING_PATH: string = '/v1/authentications/password';
+const REACHABLE_PATH: string = '/v1/users/password';
+const FAILURE_MESSAGE: string = 'boom';
+const STACKLESS_FAILING_PATH: string = '/v1/authentications/oauth';
+const STACKLESS_FAILURE_MESSAGE: string = 'stackless boom';
+const JSON_BODY: string = JSON.stringify({
+  email: 'jsmith@example.com',
+  password: 'correct-horse',
+});
+
+interface AppResponse {
+  body: unknown;
+  status: number;
+}
+
+function buildProblem(
+  code: Problem['code'],
+  status: number,
+  title: string,
+): Problem {
+  return {
+    code,
+    status,
+    title,
+    type: 'about:blank',
+  };
+}
+
+async function request(
+  app: Hono,
+  path: string,
+  requestInit: RequestInit,
+): Promise<Response> {
+  return app.request(path, requestInit, {
+    incoming: {
+      socket: {
+        remoteAddress: CONNECTION_ADDRESS,
+      },
+    },
+  });
+}
+
+async function readAppResponse(response: Response): Promise<AppResponse> {
+  const text: string = await response.text();
+
+  return {
+    body: text === '' ? undefined : (JSON.parse(text) as unknown),
+    status: response.status,
+  };
+}
+
+function buildJsonRequestInit(body: string): RequestInit {
+  return {
+    body,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    method: 'POST',
+  };
+}
+
+describe(buildHttpHonoApp, () => {
+  let loggerMock: Mocked<Pick<Logger, 'error'>>;
+
+  beforeAll(() => {
+    loggerMock = {
+      error: vitest.fn(),
+    };
+  });
+
+  describe('having an allowed origin and no trusted proxy hops', () => {
+    let app: Hono;
+
+    beforeAll(() => {
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+      );
+
+      app.post(FAILING_PATH, (): never => {
+        throw new Error(FAILURE_MESSAGE);
+      });
+      app.post(STACKLESS_FAILING_PATH, (): never => {
+        const error: Error = new Error(STACKLESS_FAILURE_MESSAGE);
+
+        delete error.stack;
+
+        throw error;
+      });
+      app.post(REACHABLE_PATH, (context: Context): Response =>
+        context.json({
+          clientAddress: context.get('clientAddress'),
+        }),
+      );
+    });
+
+    describe('when called, and an unknown path is requested', () => {
+      let response: Response;
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        response = await request(
+          app,
+          '/v1/users',
+          buildJsonRequestInit(JSON_BODY),
+        );
+        result = await readAppResponse(response);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer a not-found problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('not-found', 404, 'Not Found'),
+          status: 404,
+        });
+      });
+
+      it('should answer Cache-Control no-store', () => {
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+      });
+
+      it('should answer X-Content-Type-Options nosniff', () => {
+        expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      });
+    });
+
+    describe('when called, and another method on an operation path is requested', () => {
+      let response: Response;
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        response = await request(app, REACHABLE_PATH, {
+          method: 'GET',
+        });
+        result = await readAppResponse(response);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer a method-not-allowed problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+          status: 405,
+        });
+      });
+
+      it('should answer Allow POST', () => {
+        expect(response.headers.get('Allow')).toBe('POST');
+      });
+    });
+
+    describe.each<[string, string, RequestInit, Problem]>([
+      [
+        'an oversized body',
+        REACHABLE_PATH,
+        buildJsonRequestInit(`"${'a'.repeat(MAX_BODY_BYTES - 1)}"`),
+        buildProblem('payload-too-large', 413, 'Payload Too Large'),
+      ],
+      [
+        'a wrong content type',
+        REACHABLE_PATH,
+        {
+          body: JSON_BODY,
+          headers: {
+            'Content-Type': 'text/plain',
+          },
+          method: 'POST',
+        },
+        buildProblem('unsupported-media-type', 415, 'Unsupported Media Type'),
+      ],
+      [
+        'a query string',
+        `${REACHABLE_PATH}?roles=admin`,
+        buildJsonRequestInit(JSON_BODY),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'malformed JSON',
+        REACHABLE_PATH,
+        buildJsonRequestInit('{"email":'),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+    ])(
+      'when called, and a request with %s is sent to an operation path',
+      (
+        _: string,
+        pathFixture: string,
+        requestInitFixture: RequestInit,
+        problem: Problem,
+      ) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, pathFixture, requestInitFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should answer the problem', () => {
+          expect(result).toStrictEqual({
+            body: problem,
+            status: problem.status,
+          });
+        });
+      },
+    );
+
+    describe('when called, and a route throws an Error', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, FAILING_PATH, buildJsonRequestInit(JSON_BODY)),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call logger.error()', () => {
+        expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining(
+            `Unexpected failure: Error: ${FAILURE_MESSAGE}`,
+          ),
+        );
+      });
+
+      it('should answer an internal-error problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('internal-error', 500, 'Internal Server Error'),
+          status: 500,
+        });
+      });
+    });
+
+    describe('when called, and a route throws an Error without stack', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(
+            app,
+            STACKLESS_FAILING_PATH,
+            buildJsonRequestInit(JSON_BODY),
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call logger.error() with the message', () => {
+        expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
+          `Unexpected failure: ${STACKLESS_FAILURE_MESSAGE}`,
+        );
+      });
+
+      it('should answer an internal-error problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('internal-error', 500, 'Internal Server Error'),
+          status: 500,
+        });
+      });
+    });
+
+    describe('when called, and a valid request is sent to an operation path', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, REACHABLE_PATH, {
+            ...buildJsonRequestInit(JSON_BODY),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Forwarded-For': '198.51.100.1',
+            },
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call logger.error()', () => {
+        expect(loggerMock.error).not.toHaveBeenCalled();
+      });
+
+      it('should reach the route with the connection address', () => {
+        expect(result).toStrictEqual({
+          body: {
+            clientAddress: CONNECTION_ADDRESS,
+          },
+          status: 200,
+        });
+      });
+    });
+
+    describe('when called, and a preflight from the allowed origin is sent', () => {
+      let response: Response;
+
+      beforeAll(async () => {
+        response = await request(app, REACHABLE_PATH, {
+          headers: {
+            'Access-Control-Request-Method': 'POST',
+            Origin: ALLOWED_ORIGIN,
+          },
+          method: 'OPTIONS',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer the CORS headers', () => {
+        expect({
+          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
+          allowOrigin: response.headers.get('Access-Control-Allow-Origin'),
+          maxAge: response.headers.get('Access-Control-Max-Age'),
+          status: response.status,
+        }).toStrictEqual({
+          allowMethods: 'POST',
+          allowOrigin: ALLOWED_ORIGIN,
+          maxAge: '600',
+          status: 204,
+        });
+      });
+    });
+  });
+
+  describe('having one trusted proxy hop', () => {
+    let app: Hono;
+
+    beforeAll(() => {
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withTrustProxyHopsOne,
+        loggerMock as unknown as Logger,
+      );
+
+      app.post(REACHABLE_PATH, (context: Context): Response =>
+        context.json({
+          clientAddress: context.get('clientAddress'),
+        }),
+      );
+    });
+
+    describe('when called, and a valid request through a proxy is sent to an operation path', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, REACHABLE_PATH, {
+            ...buildJsonRequestInit(JSON_BODY),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Forwarded-For': '198.51.100.9, 198.51.100.1',
+            },
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route with the last forwarded address', () => {
+        expect(result).toStrictEqual({
+          body: {
+            clientAddress: '198.51.100.1',
+          },
+          status: 200,
+        });
+      });
+    });
+  });
+});

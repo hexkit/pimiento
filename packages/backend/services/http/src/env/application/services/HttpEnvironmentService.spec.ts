@@ -1,0 +1,82 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { type ConfigService } from '@inversifyjs/config';
+
+import { type HttpEnvironmentFromProcessEnvironmentBuilder } from '../builders/HttpEnvironmentFromProcessEnvironmentBuilder.js';
+import { HttpEnvironmentFixtures } from '../fixtures/HttpEnvironmentFixtures.js';
+import { type HttpEnvironment } from '../models/HttpEnvironment.js';
+import { type HttpProcessEnvironment } from '../models/HttpProcessEnvironment.js';
+import { HttpEnvironmentService } from './HttpEnvironmentService.js';
+
+describe(HttpEnvironmentService, () => {
+  let configServiceMock: Mocked<ConfigService<HttpProcessEnvironment>>;
+  let httpEnvironmentFromProcessEnvironmentBuilderMock: Mocked<
+    Pick<HttpEnvironmentFromProcessEnvironmentBuilder, 'build'>
+  >;
+  let httpEnvironmentService: HttpEnvironmentService;
+
+  beforeAll(() => {
+    configServiceMock = {
+      get: vitest.fn(),
+    };
+    httpEnvironmentFromProcessEnvironmentBuilderMock = {
+      build: vitest.fn(),
+    };
+
+    httpEnvironmentService = new HttpEnvironmentService(
+      configServiceMock,
+      httpEnvironmentFromProcessEnvironmentBuilderMock as unknown as HttpEnvironmentFromProcessEnvironmentBuilder,
+    );
+  });
+
+  describe('.get', () => {
+    describe('when called', () => {
+      let httpEnvironmentFixture: HttpEnvironment;
+      let processEnvironmentFixture: HttpProcessEnvironment;
+      let result: unknown;
+
+      beforeAll(() => {
+        httpEnvironmentFixture = HttpEnvironmentFixtures.any;
+        processEnvironmentFixture = {
+          PIMIENTO_HTTP_ALLOWED_ORIGINS: '',
+          PIMIENTO_HTTP_HOST: '127.0.0.1',
+          PIMIENTO_HTTP_PORT: '20021',
+          PIMIENTO_HTTP_TRUST_PROXY_HOPS: '0',
+        };
+
+        configServiceMock.get.mockReturnValueOnce(processEnvironmentFixture);
+        httpEnvironmentFromProcessEnvironmentBuilderMock.build.mockReturnValueOnce(
+          httpEnvironmentFixture,
+        );
+
+        result = httpEnvironmentService.get();
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call configService.get()', () => {
+        expect(configServiceMock.get).toHaveBeenCalledExactlyOnceWith();
+      });
+
+      it('should call httpEnvironmentFromProcessEnvironmentBuilder.build()', () => {
+        expect(
+          httpEnvironmentFromProcessEnvironmentBuilderMock.build,
+        ).toHaveBeenCalledExactlyOnceWith(processEnvironmentFixture);
+      });
+
+      it('should return an HttpEnvironment', () => {
+        expect(result).toBe(httpEnvironmentFixture);
+      });
+    });
+  });
+});

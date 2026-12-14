@@ -1,0 +1,45 @@
+import { STATUS_CODES } from 'node:http';
+
+import { type Problem, type ProblemCode } from '@pimiento/backend-http';
+import { type Context } from 'hono';
+import { type ContentfulStatusCode } from 'hono/utils/http-status';
+
+const PROBLEM_CONTENT_TYPE: string = 'application/problem+json';
+const PROBLEM_TYPE: Problem['type'] = 'about:blank';
+
+const PROBLEM_STATUS_BY_CODE: Readonly<
+  Record<ProblemCode, ContentfulStatusCode>
+> = {
+  'authentication-failed': 401,
+  'email-already-used': 409,
+  'internal-error': 500,
+  'invalid-id-token': 401,
+  'invalid-request': 400,
+  'invalid-user': 422,
+  'method-not-allowed': 405,
+  'not-found': 404,
+  'oauth-identity-already-used': 409,
+  'payload-too-large': 413,
+  'service-unavailable': 503,
+  'too-many-attempts': 429,
+  'unsupported-media-type': 415,
+};
+
+export function buildProblemResponse(
+  context: Context,
+  code: ProblemCode,
+  headers: Readonly<Record<string, string>> = {},
+): Response {
+  const status: ContentfulStatusCode = PROBLEM_STATUS_BY_CODE[code];
+  const problem: Problem = {
+    code,
+    status,
+    title: STATUS_CODES[status] ?? '',
+    type: PROBLEM_TYPE,
+  };
+
+  return context.body(JSON.stringify(problem), status, {
+    ...headers,
+    'Content-Type': PROBLEM_CONTENT_TYPE,
+  });
+}

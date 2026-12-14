@@ -1,0 +1,38 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "start": {
+      "env": [
+        "PIMIENTO_AUTH_DATABASE_URL",
+        "PIMIENTO_AUTH_GRPC_HOST",
+        "PIMIENTO_AUTH_GRPC_PORT",
+        "PIMIENTO_AUTH_OAUTH_ISSUERS",
+        "PIMIENTO_AUTH_REDIS_URL",
+        "PIMIENTO_HTTP_ALLOWED_ORIGINS",
+        "PIMIENTO_HTTP_HOST",
+        "PIMIENTO_HTTP_PORT",
+        "PIMIENTO_HTTP_TRUST_PROXY_HOPS"
+      ]
+    },
+    "start:dev": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "@pimiento/backend-tools#start:dev"
+      ],
+      "env": [
+        "PIMIENTO_AUTH_DATABASE_URL",
+        "PIMIENTO_AUTH_GRPC_HOST",
+        "PIMIENTO_AUTH_GRPC_PORT",
+        "PIMIENTO_AUTH_OAUTH_ISSUERS",
+        "PIMIENTO_AUTH_REDIS_URL",
+        "PIMIENTO_HTTP_ALLOWED_ORIGINS",
+        "PIMIENTO_HTTP_HOST",
+        "PIMIENTO_HTTP_PORT",
+        "PIMIENTO_HTTP_TRUST_PROXY_HOPS"
+      ]
+    }
+  }
+}

@@ -12,6 +12,8 @@ There is no user model in the repo today. The `User` and `UserRole` names in `do
 
 The auth gRPC service is internal. It runs every RPC it receives. The trust boundary in `docs/architecture/grpc.md` and the checks listed in `proposal.md` put authentication and authorization of the end user on the calling process.
 
+The HTTP service is public. It is a second driving adapter of the same application, not a gRPC client. It is the process that performs the trust-boundary checks for anonymous sign-up and sign-in. The repo has no HTTP service yet. `@inversifyjs/http-core` and `@inversifyjs/http-hono` are the HTTP counterparts of the `@inversifyjs/grpc-core` and `@inversifyjs/grpc-js` packages the gRPC services use.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -23,14 +25,21 @@ The auth gRPC service is internal. It runs every RPC it receives. The trust boun
 - Validate an ID token in an adapter behind a port. Find the provider through OpenID Connect Discovery, fall back to RFC 8414, and keep provider documents and signing keys in Redis.
 - Fail startup on a malformed issuer configuration.
 - Expose the use cases through a gRPC driving service that calls the input port.
+- Expose anonymous sign-up and sign-in through a public HTTP driving service that calls a self-service input port.
+- Make admin creation unreachable from the HTTP service: by request shape, by input port signature, by container bindings, and by lint.
+- Check the ID token nonce and limit attempts for the HTTP service in the application, behind output ports, so the rules are handlers and not middleware.
 
 **Non-Goals:**
 
 - Authenticating or authorizing the gRPC caller. The caller owns that.
-- Limiting sign-in attempts. The caller owns that.
-- A session, a refresh token, or any token this application issues.
-- The authorization-code redirect and the code-for-token exchange. The caller submits the ID token.
-- Checking `nonce`. The caller that performed the redirect owns that check.
+- Limiting gRPC sign-in attempts. The gRPC caller owns that. The HTTP service limits its own.
+- A session, a refresh token, or any token this application issues. Without one, the HTTP service offers no operation that needs an authenticated end user.
+- Find, set-password, and link over HTTP.
+- Creating an admin, or changing any role, over HTTP.
+- The authorization-code redirect and the code-for-token exchange. The client submits the ID token.
+- Checking `nonce` on gRPC. The gRPC caller that performed the redirect owns that check.
+- A nonce the server issues. The client generates it, as OpenID Connect Core section 3.1.2.1 describes, and the server makes it single use.
+- TLS in the HTTP service. A proxy in front of it terminates TLS.
 - A provider that does not issue an ID token.
 - Provider display names, provider CRUD, and a stored provider row.
 - Password reset, a change of email, a change of roles, and deletion of a user.
@@ -203,6 +212,9 @@ Error classes live under `src/users/application/models/` and are part of the pac
 - `OAuthIssuerAlreadyLinkedError` is the oauth-issuer-already-linked failure.
 - `OAuthProviderError` is the oauth-provider failure.
 - `AuthenticationFailedError` is the authentication failure.
+- `TooManyAttemptsError` is the too-many-attempts failure of the self-service port. It carries `retryAfterSeconds`.
+- `OAuthNonceStoreUnavailableError` is the failure of the self-service port when the nonce record cannot be read or written.
+- `SelfServiceAttemptStoreUnavailableError` is the failure of the self-service port when the attempt counts cannot be read or written.
 
 `EnvironmentInvalidError` lives under `src/env/application/models/` and is exported too. The ID token port throws `OAuthProviderError`. Handlers do not catch persistence errors, except the two the OpenID sign-in handler maps above.
 
@@ -227,7 +239,7 @@ Three adapter types do the work. Only the first implements a port. The other two
 1. Decode the header and payload without trusting the signature. A malformed token fails. An `iss` that is not a string, fails `isValidIssuer`, or is not code-point identical to a configured issuer fails without any request. This covers `http`, a query, a fragment, an unconfigured issuer, and a difference in case.
 2. Get the metadata `{ issuer, jwksUri }` for `iss`: from the cache, or else from `OAuthProviderHttpClient.fetchMetadata(iss)` and then into the cache.
 3. Get the key set `{ fetchedAt, keys }` for `jwksUri`: from the cache, or else from `OAuthProviderHttpClient.fetchKeySet(jwksUri)` and then into the cache.
-4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `requiredClaims: ['exp', 'iat']`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. OpenID Connect Core section 2 requires `exp` and `iat` in an ID token; without `requiredClaims`, `jose` would accept a token with no `exp` as one that never expires. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The adapter also records when it starts a key set fetch, and overlapping calls for one `jwks_uri` share the fetch in flight. It keeps the last fetched key set in memory and uses it while it is less than an hour old and newer than the one Redis returns, so a lost Redis write does not undo a refresh. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider.
+4. `jwtVerify` with `createLocalJWKSet(keys)` and the options `issuer: iss`, `audience: clientId`, `requiredClaims: ['exp', 'iat']`, `algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']`, and `clockTolerance: 60`. OpenID Connect Core section 2 requires `exp` and `iat` in an ID token; without `requiredClaims`, `jose` would accept a token with no `exp` as one that never expires. `jose` accepts a string `aud` or an array that contains the client id. A token with no key that matches its header, while the key set is at least 30 seconds old, fetches the key set again, stores it, and verifies once more. Within 30 seconds it fails without a request. The adapter also records when it starts a key set fetch, and overlapping calls for one `jwks_uri` share the fetch in flight. It keeps the last fetched key set in memory and uses it while it is less than an hour old and newer than the one Redis returns, so a lost Redis write does not undo a refresh. The 30 seconds bound how often a stream of tokens with made-up key ids can make the service call the provider. The bound is shared through the key set's `fetchedAt` in Redis. Only while fetches fail does each instance wait its own 30 seconds, so N instances make at most N provider calls per 30 seconds. That costs load but never changes a verification result, which is what `docs/architecture/instances.md` allows in process memory.
 5. When `aud` is an array of more than one entry, `azp` must be present. When `azp` is present, it must equal the client id. This is OpenID Connect Core section 3.1.3.7.
 6. A `sub` that fails `isValidSubject` fails.
 
@@ -304,15 +316,163 @@ The adapter maps `P2002` on `email` to `UserEmailAlreadyUsedError`, on `(issuer,
 
 ### Composition and the driving service
 
-`UserContainerModule` binds each handler, the input port, `UuidV4Generator`, `IdTokenClaimsReader`, `OAuthProviderHttpClient`, and `OAuthProviderRedisCache` with `.toSelf().inSingletonScope()`. It binds the persistence port to the Prisma adapter, the hasher port to the Node adapter, and the ID token port to the Jose adapter. It does not bind `UserService` or `OAuthIssuerService`.
+`UserContainerModule` binds each handler, `UuidV4Generator`, `IdTokenClaimsReader`, `OAuthProviderHttpClient`, and `OAuthProviderRedisCache` with `.toSelf().inSingletonScope()`. It binds the persistence port to the Prisma adapter, the hasher port to the Node adapter, the ID token port to the Jose adapter, the nonce port to `OAuthNonceRedisAdapter`, and the attempt port to `SelfServiceAttemptRedisAdapter`. It does not bind an input port, `UserService`, `OAuthIssuerService`, or `SelfServiceAttemptService`. `UserManagementContainerModule` binds `UserManagementInputPort` and `UserSelfServiceContainerModule` binds `UserSelfServiceInputPort`, each with `.toSelf().inSingletonScope()`. A driving service loads `UserContainerModule` and the one input port module it is allowed to use.
 
-The package `index.ts` exports the domain types, the commands, the queries, the error types, `EnvironmentInvalidError`, `Environment`, `EnvironmentService`, the input port, `EnvContainerModule`, `AuthPrismaContainerModule`, `AuthRedisContainerModule`, and `UserContainerModule`. Handlers, adapters, the adapter collaborators, and `IdTokenClaimsReader` stay unexported.
+The package `index.ts` exports the domain types, the commands, the queries, the error types, `EnvironmentInvalidError`, `Environment`, `EnvironmentService`, both input ports, `EnvContainerModule`, `AuthPrismaContainerModule`, `AuthRedisContainerModule`, `UserContainerModule`, `UserManagementContainerModule`, and `UserSelfServiceContainerModule`. Handlers, adapters, the adapter collaborators, and `IdTokenClaimsReader` stay unexported.
 
 The contract package `@pimiento/backend-auth-user-grpc` is `packages/backend/apps/auth/user-grpc`, scaffolded from `@pimiento/backend-price-currency-grpc`. `proto/auth/user/v1/user.proto` uses `package auth.user.v1` and `service UserService` with `CreateWithPassword`, `CreateWithOAuthIdentity`, `SetPassword`, `LinkOAuthIdentity`, `AuthenticateWithPassword`, `AuthenticateWithOAuth`, and `Find`. The user message carries `id`, `email`, `roles`, `password_set`, and identities of `issuer` and `subject`. `Find` takes an optional id and an optional email. A comment on `service UserService` states that the service is internal and that callers authorize each RPC. Generate the contract in that package. Do not generate it in the service.
 
-The driving service `@pimiento/backend-auth-grcp` is `packages/backend/services/auth-grcp`, scaffolded from `@pimiento/backend-fulfillment-grcp`. It depends on the application and on the contract. `UserGrpcService` is `@Service` and one `@RPC` per method, and it injects `UserManagementInputPort`. It does not use a bus. Application errors propagate, as they do in the price service. `buildAuthGrpcContainer` loads the config module from `.env` and the five process variables, then env, Prisma, Redis, the user module, and the buses from one `CqrsProvider`. `startAuthGrpcServer` reads the environment before it binds, so a bad issuer configuration stops startup. `turbo.json` lists the five `PIMIENTO_AUTH_*` variables on `start` and on `start:dev`, as fulfillment does. `start:dev` depends on `@pimiento/backend-tools#start:dev`. `.env.example` matches the application's.
+The driving service `@pimiento/backend-auth-grcp` is `packages/backend/services/auth-grcp`, scaffolded from `@pimiento/backend-fulfillment-grcp`. It depends on the application and on the contract. `UserGrpcService` is `@Service` and one `@RPC` per method, and it injects `UserManagementInputPort`. It does not use a bus. Application errors propagate, as they do in the price service. `buildAuthGrpcContainer` loads the config module from `.env` and the five process variables, then env, Prisma, Redis, the user module, the user management module, and the buses from one `CqrsProvider`. `startAuthGrpcServer` reads the environment before it binds, so a bad issuer configuration stops startup. `turbo.json` lists the five `PIMIENTO_AUTH_*` variables on `start` and on `start:dev`, as fulfillment does. `start:dev` depends on `@pimiento/backend-tools#start:dev`. `.env.example` matches the application's.
 
 `knip.ts` gains a `packages/backend/apps/auth/user-grpc` entry that ignores `ts-proto`, as the currency contract entry does.
+
+### Admin creation is unreachable from HTTP
+
+The requirement is absolute, so the design does not rest on one check. Four independent layers each stop an HTTP request from creating an admin:
+
+1. **Request shape.** Each HTTP body has exactly its documented fields. A `roles` field, any unknown field, and any query string are 400 before the application runs. The OpenAPI contract sets `additionalProperties: false`.
+2. **Input port signature.** The HTTP service calls `UserSelfServiceInputPort`, whose methods take no role. The port builds both create commands with the constant `[UserRole.member]`. No caller value reaches the role list.
+3. **Container bindings.** `UserContainerModule` no longer binds `UserManagementInputPort`. `UserManagementContainerModule` binds it, and only the gRPC container loads that module. The HTTP container loads `UserSelfServiceContainerModule` instead, so resolving the management port there throws.
+4. **Lint.** The HTTP service's `oxlint.config.ts` sets `no-restricted-imports` for `@pimiento/backend-auth-application` with `importNames` `UserManagementInputPort`, `UserManagementContainerModule`, `CreateUserWithPasswordCommand`, `CreateUserWithOAuthIdentityCommand`, and `UserRole`. A change that reaches for the role-taking path fails `pnpm run lint`. Specs and fixtures are exempt, so a test can return an admin user from a mocked port.
+
+The ID token adapter keeps ignoring claims other than the ones it returns, so a `roles` claim in a token never reaches a command.
+
+The command bus is still in the HTTP container, because `CqrsProvider` needs it to route the self-service commands. Layer 4 is what keeps HTTP code from sending a create command on it directly.
+
+### Self-service input port
+
+`UserSelfServiceInputPort` lives next to `UserManagementInputPort` and injects the command bus, the query bus, `UuidV4Generator`, and `IdTokenClaimsReader`. Its inputs are new interfaces under `src/users/application/models`:
+
+```ts
+export interface SelfServicePasswordCredentials {
+  clientAddress: string;
+  email: string;
+  password: string;
+}
+
+export interface SelfServiceIdTokenCredentials {
+  clientAddress: string;
+  idToken: string;
+  nonce: string;
+}
+```
+
+Each method sends the attempt command first, then the nonce command when it has a token, then the same commands and queries the management port sends:
+
+- `signUpWithPassword(credentials)`: `ConsumeSelfServiceAttemptCommand(signUpByClientAddress, clientAddress)`, then `CreateUserWithPasswordCommand(id, email, password, [UserRole.member])`, then finds the new id.
+- `signUpWithOAuthIdentity(credentials)`: the sign-up attempt, `ConsumeOAuthNonceCommand(idToken, nonce)`, then `CreateUserWithOAuthIdentityCommand(id, identityId, idToken, [UserRole.member])`, then finds the new id.
+- `authenticateWithPassword(credentials)`: `ConsumeSelfServiceAttemptCommand(signInByClientAddress, clientAddress)`, `ConsumeSelfServiceAttemptCommand(passwordSignInByEmail, email)`, then `AuthenticateWithPasswordQuery`.
+- `authenticateWithOAuth(credentials)`: the sign-in attempt, the nonce command, then the same steps as `UserManagementInputPort.authenticateWithOAuth`.
+
+The self-service port repeats the three OpenID sign-in steps of the management port instead of inheriting them: a base class would put both ports' surfaces in one place. The role list is a module constant in the self-service port so a reader sees it in one place.
+
+`UserSelfServiceInputPort` is exported from the package. `UserSelfServiceContainerModule` and `UserManagementContainerModule` live under `src/users/adapter/inversify/modules` and are exported too.
+
+### The ID token nonce is single use
+
+`OAuthIdTokenClaims` gains `expiresAt`, the `exp` claim in seconds, and `nonce`, the string claim or `undefined`. `jwtVerify` already requires `exp`, so `expiresAt` is always set. The gRPC handlers ignore both.
+
+`ConsumeOAuthNonceCommand` (`auth.user.consumeOAuthNonce`) carries `idToken` and `nonce`. `ConsumeOAuthNonceCommandHandler`, with `SyncTransportDeclaration`:
+
+1. Verifies the token through the ID token port. `OAuthProviderError` propagates, so a token that fails is rejected before the nonce is recorded.
+2. Requires `claims.nonce` to be code-point identical to `nonce`. Otherwise it throws `OAuthProviderError`.
+3. Calls `OAuthNonceOutputPort.consume(issuer, nonce, expiresAt)`. `false` means the nonce was used, and the handler throws `OAuthProviderError`.
+
+`OAuthNonceOutputPort` (`Symbol.for('auth.OAuthNonceOutputPort')`) has `consume(issuer, nonce, expiresAt): Promise<boolean>`. `OAuthNonceRedisAdapter` (`src/users/adapter/redis/adapters`) runs `SET auth:oauth:nonce:<issuer>:<nonce> 1 NX PXAT <ceil(expiresAt + 60) * 1000>` and returns whether Redis answered `OK`. The 60 seconds match the clock tolerance, so a nonce is remembered for as long as its token can pass verification. `exp` may be fractional and `jose` compares it with the current time floored to a whole second, so the expiry rounds up to the next whole second, which is also the integer `PXAT` needs. A Redis error or a call longer than 250 ms throws `OAuthNonceStoreUnavailableError`. Unlike the provider cache, the nonce record cannot fall back: a replay check that passes when Redis is down is no check.
+
+The token is verified twice per HTTP ID token request, once by the nonce handler and once by the create or sign-in handler. With the provider documents in Redis, the second verification is a cache read and a signature check. Folding the nonce into the create and sign-in commands would verify once, but it would change the commands the gRPC service sends and duplicate the six-step sign-in handler.
+
+The nonce is recorded before the create or sign-in command runs. A sign-up that then fails with `email-already-used` has spent its nonce. That is deliberate: the client starts a new authorization request, which costs the user one redirect, while recording after the write would let two concurrent requests with one token both get through.
+
+### Attempt limits
+
+`SelfServiceAttemptAction` is a domain enum (`signUpByClientAddress`, `signInByClientAddress`, `passwordSignInByEmail`). `SelfServiceAttemptService` (`src/users/domain/services`) holds the limit table from the spec and builds the counted value: an email goes through `UserService.normalizeEmail`, an IPv4 address and an IPv4-mapped IPv6 address become the IPv4 address, and another IPv6 address becomes its first four groups expanded. It uses `node:net` `isIPv4` and `isIPv6`, and no decorator.
+
+`ConsumeSelfServiceAttemptCommand` (`auth.user.consumeSelfServiceAttempt`) carries `action` and `value`. Its handler, with `SyncTransportDeclaration`, builds the key `auth:attempt:<action>:<sha256 hex of the counted value>`, so Redis holds no email or address in clear, and calls `SelfServiceAttemptOutputPort.consume(key, windowMs)`, which returns `{ count, resetAt }`. The handler owns the limit, so the adapter only counts. A result over the limit throws `TooManyAttemptsError` carrying `retryAfterSeconds`, the remaining window rounded up.
+
+`SelfServiceAttemptOutputPort` (`Symbol.for('auth.SelfServiceAttemptOutputPort')`) returns `{ count, resetAt }`. `SelfServiceAttemptRedisAdapter` runs `INCR`, `PEXPIRE <windowMs> NX`, and `PTTL` in one `MULTI`. A Redis error, a call longer than 250 ms, or a reply without a numeric count and remaining time throws `SelfServiceAttemptStoreUnavailableError`, and the HTTP API answers 503. There is no count in process memory: the service runs as many instances behind an autoscaling group, so a count per instance would multiply every limit by the number of instances and reset on each restart or scale-in. `docs/architecture/instances.md` states the rule for every service.
+
+Every counted request counts, including a successful one. Counting only failures would need a second command after the query and a read before it, and without sessions a legitimate user signs in rarely.
+
+### HTTP contract is schema first
+
+The HTTP API uses the Inversify HTTP framework, as the Inversify framework docs describe: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`, OpenAPI from `@inversifyjs/http-open-api`, and request validation from `@inversifyjs/open-api-validation`. The OpenAPI docs come schema first: the JSON Schemas are the source, written by hand in the contract package, and the controllers and the validator read them. Nothing derives a schema from a TypeScript class, so this design uses no `@OasSchema` class.
+
+`@pimiento/backend-http` is `packages/backend/libraries/http`, the HTTP counterpart of the gRPC contract package. It is the contract of the one HTTP service, so it belongs to no application: it sits with the shared libraries, `info.title` is `Pimiento API`, and later HTTP features add their schemas and tags to the same document. It holds the base OpenAPI 3.1 document `openapi/v1/openapi.json`, with `openapi` `3.1.1`, `info`, `tags` describing the `users` and `authentications` operation tags, and `components`. `paths` stay empty: `SwaggerUiProvider` builds them from the controller route decorators and their `@Oas*` decorators, as the framework expects. `components.schemas` has:
+
+- `PasswordCredentials`: `email` and `password`, both `type: string`, both `required`.
+- `IdTokenCredentials`: `idToken` `type: string`, and `nonce` `type: string` with `pattern` `^[A-Za-z0-9_-]{22,255}$`, both `required`.
+- `User`: `id`, `email`, `roles` (`items.enum` `admin` and `member`), `passwordSet`, and `oauthIdentities` of `issuer` and `subject`.
+- `Problem`: `type`, `title`, `status`, and `code` with the code enum from the spec.
+
+Each request schema sets `additionalProperties: false`, so a `roles` field cannot pass. The document has no `components.responses`: `@OasResponse` accepts a response object, not a `$ref`, so the service describes each problem response with a constant whose schema is a `$ref` to `Problem`. `info.description` states that the API never creates an admin and that admins are created only through the internal gRPC service.
+
+The package exports:
+
+- `httpOpenApiObject`, the JSON document typed as `OpenApi3Dot1Object` from `@inversifyjs/open-api-types/v3Dot1`. The service passes it to `SwaggerUiProvider`.
+- The request, user, and problem TypeScript types, generated into `src/generated/v1/schemas.ts` with `json-schema-to-typescript` by `scripts/generateOpenApi.mjs`, which also writes the typed document to `src/generated/v1/openApiObject.ts`. `build` runs that script, then `tsc`. `openapi-typescript` is not used: every release calls the TypeScript compiler API, which TypeScript 7 does not have. A frontend imports the same package.
+
+The JSON file is the one source for the docs, the validation, and the types. A schema change is a contract change, reviewed in one file.
+
+### HTTP driving service
+
+`@pimiento/backend-http-service` is `packages/backend/services/http`, scaffolded from `@pimiento/backend-auth-grcp`. It is the one HTTP service of the repository: gRPC services and application packages may be many, but every HTTP API is a feature of this service, so clients consume one API. Auth is its first feature. Its listen variables are `PIMIENTO_HTTP_*` because they belong to the service, not to auth, and its default port is 20021. It depends on the application, the HTTP contract, `@inversifyjs/http-core`, `@inversifyjs/http-hono`, `@inversifyjs/http-open-api`, `@inversifyjs/open-api-validation`, `@inversifyjs/open-api-types`, `ajv`, `ajv-formats`, `hono`, and `@hono/node-server`. `@inversifyjs/http-hono` 5.10.2 has a peer dependency on `hono` `^4.13.23`, so `hono` stays on 4.x until the adapter supports 5. The workspace `minimumReleaseAge` picks the newest 4.x that is at least a day old. `@scarf/scarf`, the telemetry postinstall of Swagger UI, is denied in `allowBuilds`.
+
+Controllers, under `src/users/adapter/http/controllers`, inject `UserSelfServiceInputPort` only:
+
+- `UserHttpController` is `@Controller('/v1/users')` with `@Post('/password')` and `@Post('/oauth')`, each `@StatusCode(HttpStatusCode.CREATED)`.
+- `AuthenticationHttpController` is `@Controller('/v1/authentications')` with `@Post('/password')` and `@Post('/oauth')`, each answering 200.
+- Each route has `@OasOperationId`, `@OasSummary`, `@OasTag`, `@OasRequestBody` with `required: true` and `content['application/json'].schema` set to `{ $ref: '#/components/schemas/PasswordCredentials' }` or `IdTokenCredentials`, and one `@OasResponse` per status it can answer: the success referencing `User`, each failure one of the service's problem response constants.
+- The body parameter is `@ValidatedBody()`, so the body reaches the route only after it matches its schema. The client address parameter is `@ClientAddress()`, a custom parameter decorator that reads the address the middleware stored in the Hono context. The route calls the port and maps the user to the contract `User` type.
+
+`startHttpServer` wires the framework in the order the docs require:
+
+1. Build the container with the controllers bound.
+2. `new SwaggerUiProvider({ api: { openApiObject: httpOpenApiObject, path: '/docs' }, ui: { title: 'Pimiento API' } })` and `provide(container)`. It serves Swagger UI at `GET /docs` and the generated document at `GET /docs/spec`, and fails on a duplicate operation.
+3. Create a Hono app with the middleware below, and pass it as the `customApp` of `new InversifyHonoHttpAdapter(container, { logger }, app)`.
+4. `adapter.useGlobalPipe(new OpenApiValidationPipe(swaggerProvider.openApiObject))` from `@inversifyjs/open-api-validation/v3Dot1`, and `adapter.useGlobalFilters(ProblemHttpErrorFilter)`.
+5. `await adapter.build()`, then `serve({ fetch: app.fetch, hostname, port })` from `@hono/node-server`.
+
+The Hono app's middleware, in order. It sits on the custom app, not in `applyGlobalMiddleware`, because the Inversify Hono adapter's global middleware wrapper drops the response a middleware returns, so a preflight or a 415 would never answer:
+
+- A headers middleware that sets `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` after `next()`, on every response, the docs included.
+- `cors` from `hono/cors` with the allow list as an exact-match `origin` function, `allowMethods: ['POST']`, `allowHeaders: ['Content-Type']`, `maxAge: 600`, and `credentials: false`.
+- `bodyLimit` from `hono/body-limit` with `maxSize: 16384`, whose `onError` answers the 413 problem.
+- A request-shape middleware on the four operation paths that answers the 415 problem when the media type is not `application/json`, and the 400 problem when the URL has a query string. OpenAPI cannot forbid unknown query parameters, so this check stays in code.
+- A client address middleware that reads `getConnInfo` from `@hono/node-server/conninfo` and, with trusted proxy hops above 0, walks `X-Forwarded-For` from the right as the spec describes. With fewer forwarded entries than hops it takes the leftmost one. It stores the address in the Hono context for `@ClientAddress()`. Hono has no trust-proxy setting.
+
+Errors:
+
+- `ProblemHttpErrorFilter` is a global `@CatchError()` filter under `src/problems/adapter/http/filters`. It returns `context.json(problem, status)` with `Content-Type: application/problem+json`. It maps `InversifyOpenApiValidationError` and a malformed JSON body to 400 `invalid-request`, the application errors to their codes, `TooManyAttemptsError` to 429 with `Retry-After`, `OAuthNonceStoreUnavailableError` and `SelfServiceAttemptStoreUnavailableError` to 503, and anything else to 500 without its message. It logs the 500 cause. The framework's own `InversifyValidationErrorFilter` is not used, because it answers `{ message }` and leaks Ajv's schema paths.
+- Not-found and method-not-allowed come from the Hono app's `notFound` handler, which runs when no route answered. It answers 405 with `Allow: POST` for the four operation paths and 404 otherwise. A fallback controller would also work, but `notFound` needs no catch-all route.
+- An error thrown in the Hono middleware never reaches the Inversify filter, so the app's `onError` handler logs it and answers 500 `internal-error`.
+- The filter logs through the `Logger` bound under `loggerServiceIdentifier`.
+
+The docs do not show the OpenAPI validation pipe, `SwaggerUiProvider`, or a `customApp` on the Hono adapter, only on Express. The app spec checks each with `app.request()`, Hono's in-process request helper. All three work on Hono. The pipe coerces types for query parameters only, so a JSON number in the body is a 400, as the spec requires.
+
+`HttpEnvironment` is `{ allowedOrigins, host, port, trustProxyHops }`, built by `HttpEnvironmentFromProcessEnvironmentBuilder` from the four `PIMIENTO_HTTP_*` variables under `src/env/application`, following the application env feature. The builder throws `HttpEnvironmentInvalidError` naming the variable for each rule in the HTTP configuration requirement. These variables live in the service, not the application environment, because the gRPC service has no use for them.
+
+`buildHttpContainer` loads the config module, the application's `EnvContainerModule`, `AuthPrismaContainerModule`, `AuthRedisContainerModule`, `UserContainerModule`, and `UserSelfServiceContainerModule`, binds the buses from one `CqrsProvider` as the gRPC container does, and loads the HTTP env module, a module that binds the two controllers, and a module that binds the filter, in singleton scope. It binds the process logger under `loggerServiceIdentifier`. It never loads `UserManagementContainerModule`. `startHttpServer` reads both environments before it listens, so a bad configuration stops startup.
+
+`.env.example` for the service:
+
+```dotenv
+PIMIENTO_AUTH_DATABASE_URL=postgresql://pimiento:pimiento@localhost:5432/pimiento_auth
+PIMIENTO_AUTH_GRPC_HOST=127.0.0.1
+PIMIENTO_AUTH_GRPC_PORT=50053
+PIMIENTO_HTTP_ALLOWED_ORIGINS=http://localhost:5173
+PIMIENTO_HTTP_HOST=127.0.0.1
+PIMIENTO_HTTP_PORT=20021
+PIMIENTO_HTTP_TRUST_PROXY_HOPS=0
+PIMIENTO_AUTH_OAUTH_ISSUERS=
+PIMIENTO_AUTH_REDIS_URL=redis://localhost:6379
+```
+
+The application environment still requires the two gRPC variables, so the HTTP service sets them without listening on them. See Open Questions.
+
+`docs/architecture/http.md` states that an HTTP service is a public driving adapter on `@inversifyjs/http-core` and `@inversifyjs/http-hono`, that its OpenAPI contract is a schema-first package it imports and validates against, that it calls input ports, that it owns the checks the gRPC trust boundary gives the caller, and that it never exposes an operation that grants a role.
+
+`docs/architecture/instances.md` states that every service runs as many instances behind an autoscaling group, that state a rule depends on (attempt counts, rate limits, used nonces, locks, sessions) lives in PostgreSQL or Redis and fails closed when that store is down, and that process memory holds only caches of data any instance can fetch again, calls in flight, and start-up configuration. `AGENTS.md` links it and states the rule.
 
 ### Dev tools
 
@@ -331,11 +491,20 @@ The driving service `@pimiento/backend-auth-grcp` is `packages/backend/services/
 - [scrypt on sign-in is slow by design] → Parameters stay at the Node defaults (`N = 16384`). A missing credential still runs one verify so the failure matches a wrong password. The caller limits attempts.
 - [NFKC changes a few passwords] → A ligature such as `ﬁ` becomes `fi`. Normalization runs on set and on sign-in, so the user signs in with what they typed.
 - [No local auth database container] → `.env.example` points at `pimiento_auth` on the shared dev Postgres. An operator provisions production.
+- [Public sign-up reveals whether an email is stored] → `email-already-used` answers that question for anyone. The per-address sign-up limit bounds how fast. Hiding it needs email confirmation, which this change does not have.
+- [The per-email limit lets anyone lock a user out of password sign-in for 15 minutes] → That is the cost of stopping a distributed guess at one account. ID token sign-in is not limited per email.
+- [A wrong trusted proxy hop count] → Too low counts every request as the proxy's address and locks everyone out together. Too high lets a client choose its address through `X-Forwarded-For`. Deployments set it to the number of proxies they run.
+- [Redis down blocks every HTTP operation] → The nonce record and the attempt counts both fail closed with 503. Counting in memory instead would let N instances allow N times each limit, so an outage of the shared store is an outage of the public API.
+- [Two verifications per HTTP ID token request] → The second one reads cached provider data. See the nonce decision.
+- [First OpenID sign-in over HTTP can link a new identity to an admin] → Linking is not creating, so HTTP follows the same rule as gRPC, and admins can add a provider by signing in. Someone who controls a provider account with an admin's verified email signs in as that admin. The mitigation is the existing one: configure only issuers that are authoritative for the emails they mark verified.
+- [A sign-in over HTTP returns the user and nothing else] → Without a session, the client cannot use the result to call anything yet. It is the base a session change builds on.
 
 ## Migration Plan
 
 This is a new package set. Provision Redis and the auth database, deploy the migration that creates `User`, `PasswordCredential`, and `OAuthIdentity`, then start the auth gRPC service with the five environment variables set. Rollback is stopping the service and dropping those tables. No existing table changes. The Redis keys expire on their own.
 
+The HTTP service needs no migration. Start it behind a TLS-terminating proxy with `PIMIENTO_HTTP_TRUST_PROXY_HOPS` set to the number of proxies. Rollback is stopping it. Moving `UserManagementInputPort` out of `UserContainerModule` ships with the gRPC container change in the same release.
+
 ## Open Questions
 
-None.
+- Should the gRPC listen address move out of the application environment, so the HTTP service stops setting `PIMIENTO_AUTH_GRPC_HOST` and `PIMIENTO_AUTH_GRPC_PORT`? That changes the gRPC service and is left for a follow-up.
