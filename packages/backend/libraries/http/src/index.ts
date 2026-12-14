@@ -1,0 +1,12 @@
+import { type Problem } from './generated/v1/schemas.js';
+
+export { openApiObject as httpOpenApiObject } from './generated/v1/openApiObject.js';
+export type {
+  IdTokenCredentials,
+  OAuthIdentity,
+  PasswordCredentials,
+  Problem,
+  User,
+} from './generated/v1/schemas.js';
+
+export type ProblemCode = Problem['code'];

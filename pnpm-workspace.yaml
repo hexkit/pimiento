@@ -9,6 +9,7 @@ strictPeerDependencies: false
 provenance: true
 allowBuilds:
   '@prisma/engines': true
+  '@scarf/scarf': false
   grpc-tools: true
   prisma: true
   protobufjs: true

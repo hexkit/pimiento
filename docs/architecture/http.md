@@ -1,0 +1,31 @@
+# HTTP
+
+Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `packages/backend/services/http`. One public API is simpler to consume than one per application. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature folder in that service, never a new HTTP service.
+
+The HTTP service is a public driving adapter. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. It calls input ports from the application packages, like a gRPC service. It does not use the command bus, the query bus, or an event bus, and it does not reimplement use cases.
+
+The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject input ports only.
+
+## Contract
+
+The OpenAPI document is the contract, written schema first. Like the service, the contract is one package for the whole API: `@pimiento/backend-http` (`packages/backend/libraries/http`). A new HTTP feature adds its schemas and tags to that document, never a contract package of its own. Its `openapi/v1/openapi.json` holds `info` and `components.schemas`. `paths` stay empty: `SwaggerUiProvider` from `@inversifyjs/http-open-api` fills them from the controller decorators (`@OasOperationId`, `@OasRequestBody`, `@OasResponse`, and so on). Request and response schemas are `$ref`s to the contract components. Nothing derives a schema from a TypeScript class.
+
+`build` in the contract package generates the TypeScript types from the same JSON. Do not commit the generated code. A frontend imports the same package.
+
+The service validates each body against the contract with `@inversifyjs/open-api-validation` (`OpenApiValidationPipe` and `@ValidatedBody()`). Request schemas set `additionalProperties: false`, so an unknown field is rejected. The service serves the document at `/docs/spec` and Swagger UI at `/docs`.
+
+## Hono middleware
+
+Middleware that answers by itself, such as CORS preflight, the body limit, and the request shape check, is registered on the Hono app the adapter receives as its custom app. Do not use Inversify global middleware for that on Hono: its wrapper drops the response the middleware returns.
+
+## Failures
+
+Every failure is `application/problem+json` with `type` `about:blank`, `title`, `status`, and a stable `code`. A global `@CatchError()` filter maps application errors to codes. An unknown error is a 500 `internal-error` whose cause is logged, never sent. The validator's messages are never sent either.
+
+Attempt limits and the ID token nonce record live in Redis, because the service runs as [many instances](./instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`. In auth that is all four operations.
+
+## Roles
+
+The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service does not load `UserManagementContainerModule`, and lint forbids importing the management input port, its commands, and `UserRole` in production code.
+
+The listen address, the trusted proxy hops, and the allowed origins come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. The default port is 20021. `start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools`.

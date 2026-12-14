@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { inject, injectable } from 'inversify';
 import { type RedisClientType } from 'redis';
 
+import { withRedisCallTimeout } from '../../../../redis/adapter/calculations/withRedisCallTimeout.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
 import { isOAuthProviderKeys } from '../../oauth/calculations/isOAuthProviderKeys.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
@@ -12,7 +13,6 @@ const KEY_SET_EXPIRY_SECONDS: number = 3600;
 const KEY_SET_KEY_PREFIX: string = 'auth:oauth:jwks:';
 const METADATA_EXPIRY_SECONDS: number = 86400;
 const METADATA_KEY_PREFIX: string = 'auth:oauth:metadata:';
-const REDIS_CALL_TIMEOUT_MS: number = 250;
 
 @injectable()
 export class OAuthProviderRedisCache {
@@ -100,7 +100,7 @@ export class OAuthProviderRedisCache {
 
   async #read(key: string): Promise<unknown> {
     try {
-      const value: string | null = await this.#withTimeout(
+      const value: string | null = await withRedisCallTimeout(
         this.redisClient.get(key),
       );
 
@@ -110,34 +110,12 @@ export class OAuthProviderRedisCache {
     }
   }
 
-  async #withTimeout<T>(promise: Promise<T>): Promise<T> {
-    let timeout: NodeJS.Timeout | undefined;
-
-    try {
-      return await Promise.race([
-        promise,
-        new Promise<never>(
-          (
-            _resolve: (value: never) => void,
-            reject: (reason: Error) => void,
-          ) => {
-            timeout = setTimeout(() => {
-              reject(new Error('Redis call timed out'));
-            }, REDIS_CALL_TIMEOUT_MS);
-          },
-        ),
-      ]);
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
   async #writeIgnoringFailure(
     key: string,
     value: object,
     expirySeconds: number,
   ): Promise<void> {
-    await this.#withTimeout(
+    await withRedisCallTimeout(
       this.redisClient.set(key, JSON.stringify(value), {
         expiration: {
           type: 'EX',
