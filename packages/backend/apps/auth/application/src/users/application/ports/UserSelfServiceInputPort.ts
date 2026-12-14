@@ -16,6 +16,8 @@ import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttempt
 import { UserRole } from '../../domain/models/UserRole.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
+import { PasswordResetMailBuilder } from '../builders/PasswordResetMailBuilder.js';
+import { type AccountMailContent } from '../models/AccountMailContent.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
@@ -25,16 +27,20 @@ import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAut
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
 import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
+import { IssuePasswordResetCommand } from '../models/IssuePasswordResetCommand.js';
 import { type OAuthIssuerSubject } from '../models/OAuthIssuerSubject.js';
+import { ResetPasswordCommand } from '../models/ResetPasswordCommand.js';
 import { type SelfServiceEmailVerification } from '../models/SelfServiceEmailVerification.js';
 import { type SelfServiceEmailVerificationRequest } from '../models/SelfServiceEmailVerificationRequest.js';
 import { type SelfServiceIdTokenCredentials } from '../models/SelfServiceIdTokenCredentials.js';
 import { type SelfServicePasswordCredentials } from '../models/SelfServicePasswordCredentials.js';
+import { type SelfServicePasswordReset } from '../models/SelfServicePasswordReset.js';
+import { type SelfServicePasswordResetRequest } from '../models/SelfServicePasswordResetRequest.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
-import { EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
+import { EmailLinkTokenGenerator } from '../services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
@@ -51,10 +57,12 @@ export class UserSelfServiceInputPort {
     private readonly uuidV4Generator: UuidV4Generator,
     @inject(IdTokenClaimsReader)
     private readonly idTokenClaimsReader: IdTokenClaimsReader,
-    @inject(EmailVerificationTokenGenerator)
-    private readonly emailVerificationTokenGenerator: EmailVerificationTokenGenerator,
+    @inject(EmailLinkTokenGenerator)
+    private readonly emailLinkTokenGenerator: EmailLinkTokenGenerator,
     @inject(EmailVerificationMailBuilder)
     private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
+    @inject(PasswordResetMailBuilder)
+    private readonly passwordResetMailBuilder: PasswordResetMailBuilder,
   ) {}
 
   public async authenticateWithOAuth(
@@ -192,6 +200,42 @@ export class UserSelfServiceInputPort {
     }
   }
 
+  public async requestPasswordReset(
+    request: SelfServicePasswordResetRequest,
+  ): Promise<void> {
+    await this.#consumeAttempt(
+      SelfServiceAttemptAction.passwordResetRequestByClientAddress,
+      request.clientAddress,
+    );
+    await this.#consumeAttempt(
+      SelfServiceAttemptAction.passwordResetRequestByEmail,
+      request.email,
+    );
+
+    const user: UserWithEmailVerification | null =
+      await this.queryBus.send<UserWithEmailVerification | null>(
+        new UserFindQuery({
+          email: request.email,
+        }),
+      );
+
+    if (user === null) {
+      return;
+    }
+
+    await this.#startPasswordReset(user);
+  }
+
+  public async resetPassword(reset: SelfServicePasswordReset): Promise<void> {
+    await this.#consumeAttempt(
+      SelfServiceAttemptAction.passwordResetByClientAddress,
+      reset.clientAddress,
+    );
+    await this.commandBus.send(
+      new ResetPasswordCommand(reset.token, reset.password),
+    );
+  }
+
   public async verifyEmail(
     verification: SelfServiceEmailVerification,
   ): Promise<void> {
@@ -229,16 +273,35 @@ export class UserSelfServiceInputPort {
   async #startEmailVerification(
     user: UserWithEmailVerification,
   ): Promise<void> {
-    const token: string = this.emailVerificationTokenGenerator.generate();
+    const token: string = this.emailLinkTokenGenerator.generate();
 
     await this.commandBus.send(
       new IssueEmailVerificationCommand(user.id, token),
     );
+    await this.#sendAccountMail(
+      user,
+      this.emailVerificationMailBuilder.build(token),
+    );
+  }
 
+  async #startPasswordReset(user: UserWithEmailVerification): Promise<void> {
+    const token: string = this.emailLinkTokenGenerator.generate();
+
+    await this.commandBus.send(new IssuePasswordResetCommand(user.id, token));
+    await this.#sendAccountMail(
+      user,
+      this.passwordResetMailBuilder.build(token),
+    );
+  }
+
+  async #sendAccountMail(
+    user: UserWithEmailVerification,
+    content: AccountMailContent,
+  ): Promise<void> {
     try {
       await this.commandBus.send(
         new SendMailCommand({
-          ...this.emailVerificationMailBuilder.build(token),
+          ...content,
           id: this.uuidV4Generator.generate(),
           to: user.email,
         }),

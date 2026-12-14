@@ -5,7 +5,7 @@ import {
 import { inject, injectable } from 'inversify';
 
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
-import { EmailVerificationService } from '../../domain/services/EmailVerificationService.js';
+import { EmailLinkTokenService } from '../../domain/services/EmailLinkTokenService.js';
 import { UserService } from '../../domain/services/UserService.js';
 import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
@@ -21,8 +21,8 @@ import {
 })
 @injectable()
 export class IssueEmailVerificationCommandHandler {
-  readonly #emailVerificationService: EmailVerificationService =
-    new EmailVerificationService();
+  readonly #emailLinkTokenService: EmailLinkTokenService =
+    new EmailLinkTokenService();
   readonly #userService: UserService = new UserService();
 
   constructor(
@@ -48,8 +48,8 @@ export class IssueEmailVerificationCommandHandler {
 
     await this.userPersistenceOutputPort.replaceEmailVerificationToken(
       user.id,
-      this.#emailVerificationService.hashToken(command.token),
-      this.#emailVerificationService.expiresAtFrom(new Date()),
+      this.#emailLinkTokenService.hashToken(command.token),
+      this.#emailLinkTokenService.verificationExpiresAtFrom(new Date()),
     );
   }
 }

@@ -14,6 +14,7 @@ function buildProcessEnvironmentFixture(
     PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
     PIMIENTO_AUTH_GRPC_PORT: '50053',
     PIMIENTO_AUTH_OAUTH_ISSUERS: oauthIssuers,
+    PIMIENTO_AUTH_PASSWORD_RESET_URL: 'http://localhost:5173/reset-password',
     PIMIENTO_AUTH_REDIS_URL: 'redis://localhost:6379',
   };
 }
@@ -28,6 +29,7 @@ function buildEnvironment(
     grpcHost: processEnvironment.PIMIENTO_AUTH_GRPC_HOST,
     grpcPort: processEnvironment.PIMIENTO_AUTH_GRPC_PORT,
     oauthIssuers,
+    passwordResetUrl: 'http://localhost:5173/reset-password',
     redisUrl: processEnvironment.PIMIENTO_AUTH_REDIS_URL,
   };
 }
@@ -481,6 +483,99 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
             expect(result).toStrictEqual(
               new EnvironmentInvalidError(
                 'PIMIENTO_AUTH_EMAIL_VERIFICATION_URL is invalid: expected an https URL, or an http URL on localhost or 127.0.0.1, with no query, fragment, or credentials',
+              ),
+            );
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      [
+        'an https URL with a path',
+        'https://app.pimiento.example/reset-password',
+      ],
+      ['an http URL on localhost', 'http://localhost:5173/reset-password'],
+      ['an http URL on 127.0.0.1', 'http://127.0.0.1:5173/reset-password'],
+    ])(
+      'having a process environment with %s as the reset page',
+      (_: string, passwordResetUrlFixture: string) => {
+        let processEnvironmentFixture: ProcessEnvironment;
+
+        beforeAll(() => {
+          processEnvironmentFixture = {
+            ...buildProcessEnvironmentFixture(''),
+            PIMIENTO_AUTH_PASSWORD_RESET_URL: passwordResetUrlFixture,
+          };
+        });
+
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = environmentFromProcessEnvironmentBuilder.build(
+              processEnvironmentFixture,
+            );
+          });
+
+          it('should return the URL as passwordResetUrl', () => {
+            expect(result).toHaveProperty(
+              'passwordResetUrl',
+              passwordResetUrlFixture,
+            );
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string | undefined]>([
+      ['no reset page', undefined],
+      ['an empty reset page', ''],
+      ['a reset page that is not a URL', 'reset-password'],
+      [
+        'an http reset page on another host',
+        'http://app.pimiento.example/reset-password',
+      ],
+      [
+        'a reset page with a query',
+        'https://app.pimiento.example/reset-password?secret=1',
+      ],
+      [
+        'a reset page with a fragment',
+        'https://app.pimiento.example/reset-password#secret',
+      ],
+      [
+        'a reset page with credentials',
+        'https://user:secret@app.pimiento.example/reset-password',
+      ],
+      ['a reset page with a javascript scheme', 'javascript:alert(1)'],
+    ])(
+      'having a process environment with %s',
+      (_: string, passwordResetUrlFixture: string | undefined) => {
+        let processEnvironmentFixture: ProcessEnvironment;
+
+        beforeAll(() => {
+          processEnvironmentFixture = {
+            ...buildProcessEnvironmentFixture(''),
+            PIMIENTO_AUTH_PASSWORD_RESET_URL: passwordResetUrlFixture,
+          };
+        });
+
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = captureError(() =>
+              environmentFromProcessEnvironmentBuilder.build(
+                processEnvironmentFixture,
+              ),
+            );
+          });
+
+          it('should throw an EnvironmentInvalidError naming the variable without its value', () => {
+            expect(result).toStrictEqual(
+              new EnvironmentInvalidError(
+                'PIMIENTO_AUTH_PASSWORD_RESET_URL is invalid: expected an https URL, or an http URL on localhost or 127.0.0.1, with no query, fragment, or credentials',
               ),
             );
           });

@@ -20,6 +20,7 @@ import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttempt
 import { UserRole } from '../../domain/models/UserRole.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { type EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
+import { type PasswordResetMailBuilder } from '../builders/PasswordResetMailBuilder.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
@@ -31,19 +32,24 @@ import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordC
 import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
 import { EmailVerificationTokenInvalidError } from '../models/EmailVerificationTokenInvalidError.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
+import { IssuePasswordResetCommand } from '../models/IssuePasswordResetCommand.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { OAuthProviderError } from '../models/OAuthProviderError.js';
+import { PasswordResetTokenInvalidError } from '../models/PasswordResetTokenInvalidError.js';
+import { ResetPasswordCommand } from '../models/ResetPasswordCommand.js';
 import { type SelfServiceEmailVerification } from '../models/SelfServiceEmailVerification.js';
 import { type SelfServiceEmailVerificationRequest } from '../models/SelfServiceEmailVerificationRequest.js';
 import { type SelfServiceIdTokenCredentials } from '../models/SelfServiceIdTokenCredentials.js';
 import { type SelfServicePasswordCredentials } from '../models/SelfServicePasswordCredentials.js';
+import { type SelfServicePasswordReset } from '../models/SelfServicePasswordReset.js';
+import { type SelfServicePasswordResetRequest } from '../models/SelfServicePasswordResetRequest.js';
 import { TooManyAttemptsError } from '../models/TooManyAttemptsError.js';
 import { UserEmailAlreadyUsedError } from '../models/UserEmailAlreadyUsedError.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
-import { type EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
+import { type EmailLinkTokenGenerator } from '../services/EmailLinkTokenGenerator.js';
 import { type IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { UserSelfServiceInputPort } from './UserSelfServiceInputPort.js';
@@ -92,7 +98,42 @@ function buildVerificationCommands(
     ],
     [
       new SendMailCommand({
-        ...UserFixtures.anyEmailVerificationMailContent,
+        ...UserFixtures.anyAccountMailContent,
+        id: UserFixtures.anyMailId,
+        to: user.email,
+      }),
+    ],
+  ];
+}
+
+function buildPasswordReset(): SelfServicePasswordReset {
+  return {
+    clientAddress: CLIENT_ADDRESS,
+    password: UserFixtures.anyPassword,
+    token: UserFixtures.anyPasswordResetToken,
+  };
+}
+
+function buildPasswordResetRequest(): SelfServicePasswordResetRequest {
+  return {
+    clientAddress: CLIENT_ADDRESS,
+    email: UserFixtures.any.email,
+  };
+}
+
+function buildPasswordResetCommands(
+  user: UserWithEmailVerification,
+): [IssuePasswordResetCommand | SendMailCommand][] {
+  return [
+    [
+      new IssuePasswordResetCommand(
+        user.id,
+        UserFixtures.anyPasswordResetToken,
+      ),
+    ],
+    [
+      new SendMailCommand({
+        ...UserFixtures.anyPasswordResetMailContent,
         id: UserFixtures.anyMailId,
         to: user.email,
       }),
@@ -115,9 +156,12 @@ describe(UserSelfServiceInputPort, () => {
   let emailVerificationMailBuilderMock: Mocked<
     Pick<EmailVerificationMailBuilder, 'build'>
   >;
-  let emailVerificationTokenGeneratorMock: Mocked<EmailVerificationTokenGenerator>;
+  let emailLinkTokenGeneratorMock: Mocked<EmailLinkTokenGenerator>;
   let idTokenClaimsReaderMock: Mocked<
     Pick<IdTokenClaimsReader, 'readIssuerAndSubject'>
+  >;
+  let passwordResetMailBuilderMock: Mocked<
+    Pick<PasswordResetMailBuilder, 'build'>
   >;
   let queryBusMock: Mocked<QueryBus>;
   let userSelfServiceInputPort: UserSelfServiceInputPort;
@@ -136,10 +180,13 @@ describe(UserSelfServiceInputPort, () => {
     uuidV4GeneratorMock = {
       generate: vitest.fn(),
     };
-    emailVerificationTokenGeneratorMock = {
+    emailLinkTokenGeneratorMock = {
       generate: vitest.fn(),
     };
     emailVerificationMailBuilderMock = {
+      build: vitest.fn(),
+    };
+    passwordResetMailBuilderMock = {
       build: vitest.fn(),
     };
 
@@ -148,17 +195,18 @@ describe(UserSelfServiceInputPort, () => {
       queryBusMock,
       uuidV4GeneratorMock,
       idTokenClaimsReaderMock as unknown as IdTokenClaimsReader,
-      emailVerificationTokenGeneratorMock,
+      emailLinkTokenGeneratorMock,
       emailVerificationMailBuilderMock as unknown as EmailVerificationMailBuilder,
+      passwordResetMailBuilderMock as unknown as PasswordResetMailBuilder,
     );
   });
 
   function arrangeVerificationMail(): void {
-    emailVerificationTokenGeneratorMock.generate.mockReturnValueOnce(
+    emailLinkTokenGeneratorMock.generate.mockReturnValueOnce(
       UserFixtures.anyEmailVerificationToken,
     );
     emailVerificationMailBuilderMock.build.mockReturnValueOnce(
-      UserFixtures.anyEmailVerificationMailContent,
+      UserFixtures.anyAccountMailContent,
     );
     uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.anyMailId);
   }
@@ -394,6 +442,325 @@ describe(UserSelfServiceInputPort, () => {
 
         it('should throw UserNotFoundError', () => {
           expect(thrown).toBeInstanceOf(UserNotFoundError);
+        });
+      });
+    });
+  });
+
+  function arrangePasswordResetMail(): void {
+    emailLinkTokenGeneratorMock.generate.mockReturnValueOnce(
+      UserFixtures.anyPasswordResetToken,
+    );
+    passwordResetMailBuilderMock.build.mockReturnValueOnce(
+      UserFixtures.anyPasswordResetMailContent,
+    );
+    uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.anyMailId);
+  }
+
+  describe('.requestPasswordReset', () => {
+    describe('having a password reset request', () => {
+      let requestFixture: SelfServicePasswordResetRequest;
+      let attemptCommandsFixture: [ConsumeSelfServiceAttemptCommand][];
+
+      beforeAll(() => {
+        requestFixture = buildPasswordResetRequest();
+        attemptCommandsFixture = [
+          [
+            new ConsumeSelfServiceAttemptCommand(
+              SelfServiceAttemptAction.passwordResetRequestByClientAddress,
+              CLIENT_ADDRESS,
+            ),
+          ],
+          [
+            new ConsumeSelfServiceAttemptCommand(
+              SelfServiceAttemptAction.passwordResetRequestByEmail,
+              UserFixtures.any.email,
+            ),
+          ],
+        ];
+      });
+
+      describe.each<[string, UserWithEmailVerification]>([
+        ['a verified user', UserFixtures.any],
+        ['an unverified user', UserFixtures.withEmailVerifiedFalse],
+        ['a user without a password', UserFixtures.withPasswordSetFalse],
+      ])(
+        'when called, and the find resolves %s',
+        (_: string, userFixture: UserWithEmailVerification) => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            arrangePasswordResetMail();
+            commandBusMock.send.mockResolvedValue(undefined);
+            queryBusMock.send.mockResolvedValueOnce(userFixture);
+
+            result =
+              await userSelfServiceInputPort.requestPasswordReset(
+                requestFixture,
+              );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should count both attempts, issue a reset token, then send the mail', () => {
+            expect(commandBusMock.send.mock.calls).toStrictEqual([
+              ...attemptCommandsFixture,
+              ...buildPasswordResetCommands(userFixture),
+            ]);
+          });
+
+          it('should build the mail from the reset token', () => {
+            expect(
+              passwordResetMailBuilderMock.build,
+            ).toHaveBeenCalledExactlyOnceWith(
+              UserFixtures.anyPasswordResetToken,
+            );
+          });
+
+          it('should send a UserFindQuery for the email', () => {
+            expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+              new UserFindQuery({
+                email: UserFixtures.any.email,
+              }),
+            );
+          });
+
+          it('should return undefined', () => {
+            expect(result).toBeUndefined();
+          });
+        },
+      );
+
+      describe('when called, and the find resolves no user', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          commandBusMock.send.mockResolvedValue(undefined);
+          queryBusMock.send.mockResolvedValueOnce(null);
+
+          result =
+            await userSelfServiceInputPort.requestPasswordReset(requestFixture);
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should count both attempts and send nothing else', () => {
+          expect(commandBusMock.send.mock.calls).toStrictEqual(
+            attemptCommandsFixture,
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe.each<[string, Error]>([
+        ['unavailable', new MailServerUnavailableError()],
+        ['rejected', new MailRejectedError()],
+      ])(
+        'when called, and the mail fails as %s',
+        (_: string, mailErrorFixture: Error) => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            arrangePasswordResetMail();
+            commandBusMock.send
+              .mockResolvedValueOnce(undefined)
+              .mockResolvedValueOnce(undefined)
+              .mockResolvedValueOnce(undefined)
+              .mockRejectedValueOnce(mailErrorFixture);
+            queryBusMock.send.mockResolvedValueOnce(UserFixtures.any);
+
+            result =
+              await userSelfServiceInputPort.requestPasswordReset(
+                requestFixture,
+              );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should return undefined', () => {
+            expect(result).toBeUndefined();
+          });
+        },
+      );
+
+      describe('when called, and the mail fails as invalid', () => {
+        let mailErrorFixture: MailInvalidError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          mailErrorFixture = new MailInvalidError();
+          arrangePasswordResetMail();
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(mailErrorFixture);
+          queryBusMock.send.mockResolvedValueOnce(UserFixtures.any);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.requestPasswordReset(requestFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the mail error', () => {
+          expect(thrown).toBe(mailErrorFixture);
+        });
+      });
+
+      describe.each<[string, number]>([
+        ['the client address attempt', 1],
+        ['the email attempt', 2],
+      ])(
+        'when called, and %s is over the limit',
+        (_: string, refusedCommandPosition: number) => {
+          let attemptErrorFixture: TooManyAttemptsError;
+          let thrown: unknown;
+
+          beforeAll(async () => {
+            attemptErrorFixture = new TooManyAttemptsError(60);
+
+            for (
+              let position: number = 1;
+              position < refusedCommandPosition;
+              ++position
+            ) {
+              commandBusMock.send.mockResolvedValueOnce(undefined);
+            }
+
+            commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
+
+            thrown = await catchError(async () =>
+              userSelfServiceInputPort.requestPasswordReset(requestFixture),
+            );
+          });
+
+          afterAll(() => {
+            vitest.resetAllMocks();
+          });
+
+          it('should reject with the attempt error', () => {
+            expect(thrown).toBe(attemptErrorFixture);
+          });
+
+          it('should send no other command', () => {
+            expect(commandBusMock.send).toHaveBeenCalledTimes(
+              refusedCommandPosition,
+            );
+          });
+
+          it('should not send a query', () => {
+            expect(queryBusMock.send).not.toHaveBeenCalled();
+          });
+        },
+      );
+    });
+  });
+
+  describe('.resetPassword', () => {
+    describe('having a password reset', () => {
+      let resetFixture: SelfServicePasswordReset;
+
+      beforeAll(() => {
+        resetFixture = buildPasswordReset();
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          commandBusMock.send.mockResolvedValue(undefined);
+
+          result = await userSelfServiceInputPort.resetPassword(resetFixture);
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should count the reset, then reset the password', () => {
+          expect(commandBusMock.send.mock.calls).toStrictEqual([
+            [
+              new ConsumeSelfServiceAttemptCommand(
+                SelfServiceAttemptAction.passwordResetByClientAddress,
+                CLIENT_ADDRESS,
+              ),
+            ],
+            [
+              new ResetPasswordCommand(
+                UserFixtures.anyPasswordResetToken,
+                UserFixtures.anyPassword,
+              ),
+            ],
+          ]);
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and the attempt is over the limit', () => {
+        let attemptErrorFixture: TooManyAttemptsError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          attemptErrorFixture = new TooManyAttemptsError(60);
+
+          commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.resetPassword(resetFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the attempt error', () => {
+          expect(thrown).toBe(attemptErrorFixture);
+        });
+
+        it('should send no other command', () => {
+          expect(commandBusMock.send).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      describe('when called, and the reset command rejects', () => {
+        let resetErrorFixture: PasswordResetTokenInvalidError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          resetErrorFixture = new PasswordResetTokenInvalidError();
+
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(resetErrorFixture);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.resetPassword(resetFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the reset error', () => {
+          expect(thrown).toBe(resetErrorFixture);
         });
       });
     });

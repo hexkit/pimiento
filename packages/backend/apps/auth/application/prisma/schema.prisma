@@ -23,11 +23,19 @@ model User {
   passwordCredential     PasswordCredential?
   oauthIdentities        OAuthIdentity[]
   emailVerificationToken EmailVerificationToken?
+  passwordResetToken     PasswordResetToken?
   created_at             DateTime                @default(now())
   updated_at             DateTime                @updatedAt
 }
 
 model EmailVerificationToken {
+  userId    String   @id @db.Uuid
+  tokenHash String   @unique @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model PasswordResetToken {
   userId    String   @id @db.Uuid
   tokenHash String   @unique @db.Char(64)
   expiresAt DateTime @db.Timestamptz(3)

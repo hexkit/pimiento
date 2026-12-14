@@ -8,6 +8,7 @@ export class EnvironmentFixtures {
       grpcHost: '127.0.0.1',
       grpcPort: '50053',
       oauthIssuers: [],
+      passwordResetUrl: 'http://localhost:5173/reset-password',
       redisUrl: 'redis://localhost:6379',
     };
 

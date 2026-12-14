@@ -34,7 +34,7 @@ import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserToCreateWithOAuthIdentity } from '../models/UserToCreateWithOAuthIdentity.js';
 import { type UserToCreateWithPassword } from '../models/UserToCreateWithPassword.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
-import { type EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
+import { type EmailLinkTokenGenerator } from '../services/EmailLinkTokenGenerator.js';
 import { type IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { UserManagementInputPort } from './UserManagementInputPort.js';
@@ -50,7 +50,7 @@ describe(UserManagementInputPort, () => {
   let emailVerificationMailBuilderMock: Mocked<
     Pick<EmailVerificationMailBuilder, 'build'>
   >;
-  let emailVerificationTokenGeneratorMock: Mocked<EmailVerificationTokenGenerator>;
+  let emailLinkTokenGeneratorMock: Mocked<EmailLinkTokenGenerator>;
   let idTokenClaimsReaderMock: Mocked<
     Pick<IdTokenClaimsReader, 'readIssuerAndSubject'>
   >;
@@ -72,7 +72,7 @@ describe(UserManagementInputPort, () => {
       generate: vitest.fn(),
     };
 
-    emailVerificationTokenGeneratorMock = {
+    emailLinkTokenGeneratorMock = {
       generate: vitest.fn(),
     };
     emailVerificationMailBuilderMock = {
@@ -84,17 +84,17 @@ describe(UserManagementInputPort, () => {
       queryBusMock,
       uuidV4GeneratorMock,
       idTokenClaimsReaderMock as unknown as IdTokenClaimsReader,
-      emailVerificationTokenGeneratorMock,
+      emailLinkTokenGeneratorMock,
       emailVerificationMailBuilderMock as unknown as EmailVerificationMailBuilder,
     );
   });
 
   function arrangeVerificationMail(): void {
-    emailVerificationTokenGeneratorMock.generate.mockReturnValueOnce(
+    emailLinkTokenGeneratorMock.generate.mockReturnValueOnce(
       UserFixtures.anyEmailVerificationToken,
     );
     emailVerificationMailBuilderMock.build.mockReturnValueOnce(
-      UserFixtures.anyEmailVerificationMailContent,
+      UserFixtures.anyAccountMailContent,
     );
     uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.anyMailId);
   }
@@ -151,7 +151,7 @@ describe(UserManagementInputPort, () => {
             ],
             [
               new SendMailCommand({
-                ...UserFixtures.anyEmailVerificationMailContent,
+                ...UserFixtures.anyAccountMailContent,
                 id: UserFixtures.anyMailId,
                 to: userFixture.email,
               }),

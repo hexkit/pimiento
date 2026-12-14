@@ -10,6 +10,8 @@ import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 const OAUTH_ISSUERS_VARIABLE: string = 'PIMIENTO_AUTH_OAUTH_ISSUERS';
 const INVALID_EMAIL_VERIFICATION_URL_MESSAGE: string =
   'PIMIENTO_AUTH_EMAIL_VERIFICATION_URL is invalid: expected an https URL, or an http URL on localhost or 127.0.0.1, with no query, fragment, or credentials';
+const INVALID_PASSWORD_RESET_URL_MESSAGE: string =
+  'PIMIENTO_AUTH_PASSWORD_RESET_URL is invalid: expected an https URL, or an http URL on localhost or 127.0.0.1, with no query, fragment, or credentials';
 const SECURE_PROTOCOL: string = 'https:';
 const LOCAL_PROTOCOL: string = 'http:';
 const LOCAL_HOSTNAMES: ReadonlySet<string> = new Set([
@@ -29,13 +31,18 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
   public build(processEnvironment: ProcessEnvironment): Environment {
     return {
       databaseUrl: processEnvironment.PIMIENTO_AUTH_DATABASE_URL,
-      emailVerificationUrl: this.#buildEmailVerificationUrl(
+      emailVerificationUrl: this.#buildPageUrl(
         processEnvironment.PIMIENTO_AUTH_EMAIL_VERIFICATION_URL,
+        INVALID_EMAIL_VERIFICATION_URL_MESSAGE,
       ),
       grpcHost: processEnvironment.PIMIENTO_AUTH_GRPC_HOST,
       grpcPort: processEnvironment.PIMIENTO_AUTH_GRPC_PORT,
       oauthIssuers: this.#buildOAuthIssuers(
         processEnvironment.PIMIENTO_AUTH_OAUTH_ISSUERS,
+      ),
+      passwordResetUrl: this.#buildPageUrl(
+        processEnvironment.PIMIENTO_AUTH_PASSWORD_RESET_URL,
+        INVALID_PASSWORD_RESET_URL_MESSAGE,
       ),
       redisUrl: processEnvironment.PIMIENTO_AUTH_REDIS_URL,
     };
@@ -109,15 +116,12 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
     return configurations;
   }
 
-  #buildEmailVerificationUrl(emailVerificationUrl: string | undefined): string {
-    if (
-      emailVerificationUrl === undefined ||
-      !this.#isVerificationPageUrl(emailVerificationUrl)
-    ) {
-      throw new EnvironmentInvalidError(INVALID_EMAIL_VERIFICATION_URL_MESSAGE);
+  #buildPageUrl(pageUrl: string | undefined, invalidMessage: string): string {
+    if (pageUrl === undefined || !this.#isPageUrl(pageUrl)) {
+      throw new EnvironmentInvalidError(invalidMessage);
     }
 
-    return emailVerificationUrl;
+    return pageUrl;
   }
 
   #isAllowedProtocolAndHost(url: URL): boolean {
@@ -127,7 +131,7 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
     );
   }
 
-  #isVerificationPageUrl(value: string): boolean {
+  #isPageUrl(value: string): boolean {
     if (!URL.canParse(value)) {
       return false;
     }

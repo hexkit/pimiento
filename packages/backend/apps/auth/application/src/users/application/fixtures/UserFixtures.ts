@@ -1,7 +1,7 @@
 import { type OAuthIdentity } from '../../domain/models/OAuthIdentity.js';
 import { UserRole } from '../../domain/models/UserRole.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
-import { type EmailVerificationMailContent } from '../models/EmailVerificationMailContent.js';
+import { type AccountMailContent } from '../models/AccountMailContent.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 
@@ -49,8 +49,8 @@ export class UserFixtures {
     return new Date('2026-12-15T12:00:00.000Z');
   }
 
-  public static get anyEmailVerificationMailContent(): EmailVerificationMailContent {
-    const fixture: EmailVerificationMailContent = {
+  public static get anyAccountMailContent(): AccountMailContent {
+    const fixture: AccountMailContent = {
       html: '<p>Open the link below to verify your email address.</p>',
       subject: 'Verify your email address',
       text: 'Open the link below to verify your email address.',
@@ -116,6 +116,28 @@ export class UserFixtures {
 
   public static get anyPasswordHash(): string {
     return 'scrypt$16384$8$1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaA';
+  }
+
+  public static get anyPasswordResetExpiresAt(): Date {
+    return new Date('2026-12-15T13:00:00.000Z');
+  }
+
+  public static get anyPasswordResetMailContent(): AccountMailContent {
+    const fixture: AccountMailContent = {
+      html: '<p>Open the link below to choose a new password.</p>',
+      subject: 'Reset your password',
+      text: 'Open the link below to choose a new password.',
+    };
+
+    return fixture;
+  }
+
+  public static get anyPasswordResetToken(): string {
+    return 'Rk3Pw8Zx1Vb6Nm0Qa5Ls9Dt2Hy7Gc4Je-Uf_Oi3Kp8W';
+  }
+
+  public static get anyPasswordResetTokenHash(): string {
+    return 'b554ac236543131345c48e75c3be7ea800bce8f2e984bbd340d767634e5d1abf';
   }
 
   public static get anySubject(): string {

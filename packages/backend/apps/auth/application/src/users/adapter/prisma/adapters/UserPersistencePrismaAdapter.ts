@@ -6,6 +6,7 @@ import { injectable } from 'inversify';
 import {
   type EmailVerificationToken as PrismaEmailVerificationToken,
   type OAuthIdentity as PrismaOAuthIdentity,
+  type PasswordResetToken as PrismaPasswordResetToken,
   Prisma,
   type PrismaClient,
   type UserRole as PrismaUserRole,
@@ -232,6 +233,91 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);
     }
+  }
+
+  public async replacePasswordResetToken(
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    try {
+      await this.prismaClient.passwordResetToken.upsert({
+        create: {
+          expiresAt,
+          tokenHash,
+          userId,
+        },
+        update: {
+          expiresAt,
+          tokenHash,
+        },
+        where: {
+          userId,
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  public async resetPassword(
+    tokenHash: string,
+    passwordHash: string,
+    now: Date,
+  ): Promise<boolean> {
+    return this.prismaClient.$transaction(
+      async (transaction: Prisma.TransactionClient): Promise<boolean> => {
+        const token: PrismaPasswordResetToken | null =
+          await transaction.passwordResetToken.findUnique({
+            where: {
+              tokenHash,
+            },
+          });
+
+        if (token === null || token.expiresAt <= now) {
+          return false;
+        }
+
+        const { count }: Prisma.BatchPayload =
+          await transaction.passwordResetToken.deleteMany({
+            where: {
+              tokenHash,
+            },
+          });
+
+        if (count === 0) {
+          return false;
+        }
+
+        await transaction.passwordCredential.upsert({
+          create: {
+            passwordHash,
+            userId: token.userId,
+          },
+          update: {
+            passwordHash,
+          },
+          where: {
+            userId: token.userId,
+          },
+        });
+        await transaction.user.update({
+          data: {
+            emailVerified: true,
+          },
+          where: {
+            id: token.userId,
+          },
+        });
+        await transaction.emailVerificationToken.deleteMany({
+          where: {
+            userId: token.userId,
+          },
+        });
+
+        return true;
+      },
+    );
   }
 
   public async setPassword(

@@ -15,6 +15,7 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'email-not-verified': 403,
   'internal-error': 500,
   'invalid-id-token': 401,
+  'invalid-password-reset-token': 422,
   'invalid-request': 400,
   'invalid-user': 422,
   'invalid-verification-token': 422,

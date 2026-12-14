@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { EmailVerificationService } from './EmailVerificationService.js';
+import { EmailLinkTokenService } from './EmailLinkTokenService.js';
 
 const WELL_FORMED_TOKEN: string = 'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv';
 
-describe(EmailVerificationService, () => {
-  let emailVerificationService: EmailVerificationService;
+describe(EmailLinkTokenService, () => {
+  let emailLinkTokenService: EmailLinkTokenService;
 
   beforeAll(() => {
-    emailVerificationService = new EmailVerificationService();
+    emailLinkTokenService = new EmailLinkTokenService();
   });
 
   describe('.isWellFormedToken', () => {
@@ -24,7 +24,7 @@ describe(EmailVerificationService, () => {
         let result: unknown;
 
         beforeAll(() => {
-          result = emailVerificationService.isWellFormedToken(tokenFixture);
+          result = emailLinkTokenService.isWellFormedToken(tokenFixture);
         });
 
         it(`should return ${String(expected)}`, () => {
@@ -40,7 +40,7 @@ describe(EmailVerificationService, () => {
         let result: unknown;
 
         beforeAll(() => {
-          result = emailVerificationService.hashToken(WELL_FORMED_TOKEN);
+          result = emailLinkTokenService.hashToken(WELL_FORMED_TOKEN);
         });
 
         it('should return its SHA-256 as 64 hex characters', () => {
@@ -52,7 +52,35 @@ describe(EmailVerificationService, () => {
     });
   });
 
-  describe('.expiresAtFrom', () => {
+  describe('.passwordResetExpiresAtFrom', () => {
+    describe.each<[string, string, string]>([
+      ['an issue time', '2026-12-14T12:00:00.000Z', '2026-12-14T13:00:00.000Z'],
+      [
+        'an issue time an hour before a daylight saving change',
+        '2026-03-29T00:30:00.000Z',
+        '2026-03-29T01:30:00.000Z',
+      ],
+    ])(
+      'having %s',
+      (_: string, issuedAtFixture: string, expectedExpiresAt: string) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = emailLinkTokenService.passwordResetExpiresAtFrom(
+              new Date(issuedAtFixture),
+            );
+          });
+
+          it('should return 1 hour later', () => {
+            expect(result).toStrictEqual(new Date(expectedExpiresAt));
+          });
+        });
+      },
+    );
+  });
+
+  describe('.verificationExpiresAtFrom', () => {
     describe.each<[string, string, string]>([
       ['an issue time', '2026-12-14T12:00:00.000Z', '2026-12-15T12:00:00.000Z'],
       [
@@ -67,7 +95,7 @@ describe(EmailVerificationService, () => {
           let result: unknown;
 
           beforeAll(() => {
-            result = emailVerificationService.expiresAtFrom(
+            result = emailLinkTokenService.verificationExpiresAtFrom(
               new Date(issuedAtFixture),
             );
           });

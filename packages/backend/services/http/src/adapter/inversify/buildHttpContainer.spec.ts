@@ -50,6 +50,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
   PIMIENTO_AUTH_GRPC_PORT: '50053',
   PIMIENTO_AUTH_OAUTH_ISSUERS: '',
+  PIMIENTO_AUTH_PASSWORD_RESET_URL: 'http://localhost:5173/reset-password',
   PIMIENTO_AUTH_REDIS_URL: 'redis://127.0.0.1:6379',
   PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://app.example.com',
   PIMIENTO_HTTP_HOST: '127.0.0.1',

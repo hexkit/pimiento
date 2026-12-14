@@ -50,6 +50,8 @@ describe(EnvironmentService, () => {
           PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
           PIMIENTO_AUTH_GRPC_PORT: '50053',
           PIMIENTO_AUTH_OAUTH_ISSUERS: 'https://accounts.google.com|our-client',
+          PIMIENTO_AUTH_PASSWORD_RESET_URL:
+            'http://localhost:5173/reset-password',
           PIMIENTO_AUTH_REDIS_URL: 'redis://localhost:6379',
         };
         environmentFixture = {
@@ -63,6 +65,7 @@ describe(EnvironmentService, () => {
               issuer: 'https://accounts.google.com',
             },
           ],
+          passwordResetUrl: 'http://localhost:5173/reset-password',
           redisUrl: processEnvironmentFixture.PIMIENTO_AUTH_REDIS_URL,
         };
 

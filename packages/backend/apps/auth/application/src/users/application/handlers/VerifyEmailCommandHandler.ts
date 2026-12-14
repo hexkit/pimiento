@@ -4,7 +4,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { EmailVerificationService } from '../../domain/services/EmailVerificationService.js';
+import { EmailLinkTokenService } from '../../domain/services/EmailLinkTokenService.js';
 import { EmailVerificationTokenInvalidError } from '../models/EmailVerificationTokenInvalidError.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
 import {
@@ -18,8 +18,8 @@ import {
 })
 @injectable()
 export class VerifyEmailCommandHandler {
-  readonly #emailVerificationService: EmailVerificationService =
-    new EmailVerificationService();
+  readonly #emailLinkTokenService: EmailLinkTokenService =
+    new EmailLinkTokenService();
 
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
@@ -27,12 +27,12 @@ export class VerifyEmailCommandHandler {
   ) {}
 
   public async handle(command: VerifyEmailCommand): Promise<void> {
-    if (!this.#emailVerificationService.isWellFormedToken(command.token)) {
+    if (!this.#emailLinkTokenService.isWellFormedToken(command.token)) {
       throw new EmailVerificationTokenInvalidError();
     }
 
     const verified: boolean = await this.userPersistenceOutputPort.verifyEmail(
-      this.#emailVerificationService.hashToken(command.token),
+      this.#emailLinkTokenService.hashToken(command.token),
       new Date(),
     );
 

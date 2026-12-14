@@ -51,6 +51,7 @@ describe(buildProblemResponse, () => {
     ['unsupported-media-type', 415, 'Unsupported Media Type'],
     ['invalid-user', 422, 'Unprocessable Entity'],
     ['invalid-verification-token', 422, 'Unprocessable Entity'],
+    ['invalid-password-reset-token', 422, 'Unprocessable Entity'],
     ['too-many-attempts', 429, 'Too Many Requests'],
     ['internal-error', 500, 'Internal Server Error'],
     ['service-unavailable', 503, 'Service Unavailable'],

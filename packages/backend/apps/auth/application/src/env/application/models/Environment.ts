@@ -6,5 +6,6 @@ export interface Environment {
   grpcHost: string;
   grpcPort: string;
   oauthIssuers: readonly OAuthIssuerConfiguration[];
+  passwordResetUrl: string;
   redisUrl: string;
 }

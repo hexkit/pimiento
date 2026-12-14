@@ -19,6 +19,7 @@ import {
   OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
   OAuthProviderError,
+  PasswordResetTokenInvalidError,
   SelfServiceAttemptStoreUnavailableError,
   TooManyAttemptsError,
   type UserWithEmailVerification,
@@ -52,11 +53,15 @@ const NONCE_MIN_LENGTH: number = 22;
 const NONCE_WITH_PLUS_LENGTH: number = 31;
 const VERIFICATION_TOKEN: string =
   'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv';
+const RESET_TOKEN: string = 'Rk3Pw8Zx1Vb6Nm0Qa5Ls9Dt2Hy7Gc4Je-Uf_Oi3Kp8W';
+const NEW_PASSWORD: string = 'new-secret';
 const OPERATION_PATHS: readonly string[] = [
   '/v1/authentications/oauth',
   '/v1/authentications/password',
   '/v1/email-verification-requests',
   '/v1/email-verifications',
+  '/v1/password-reset-requests',
+  '/v1/password-resets',
   '/v1/users/oauth',
   '/v1/users/password',
 ];
@@ -90,6 +95,8 @@ type UserSelfServiceInputPortMock = Mocked<
     | 'authenticateWithOAuth'
     | 'authenticateWithPassword'
     | 'requestEmailVerification'
+    | 'requestPasswordReset'
+    | 'resetPassword'
     | 'signUpWithOAuthIdentity'
     | 'signUpWithPassword'
     | 'verifyEmail'
@@ -209,6 +216,8 @@ describe(buildHttpApp, () => {
       authenticateWithOAuth: vitest.fn(),
       authenticateWithPassword: vitest.fn(),
       requestEmailVerification: vitest.fn(),
+      requestPasswordReset: vitest.fn(),
+      resetPassword: vitest.fn(),
       signUpWithOAuthIdentity: vitest.fn(),
       signUpWithPassword: vitest.fn(),
       verifyEmail: vitest.fn(),
@@ -486,6 +495,90 @@ describe(buildHttpApp, () => {
       },
     );
 
+    describe('when called, and a valid password reset is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.resetPassword.mockResolvedValueOnce(
+          undefined,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/password-resets', {
+            password: NEW_PASSWORD,
+            token: RESET_TOKEN,
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.resetPassword() with the connection address', () => {
+        expect(
+          userSelfServiceInputPortMock.resetPassword,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: CONNECTION_ADDRESS,
+          password: NEW_PASSWORD,
+          token: RESET_TOKEN,
+        });
+      });
+
+      it('should answer 204 with no body', () => {
+        expect(response).toStrictEqual({
+          body: undefined,
+          headers: expect.any(Headers),
+          status: 204,
+        });
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['an email', 'jsmith@example.com'],
+      ['a malformed email', 'not-an-email'],
+    ])(
+      'when called, and a password reset request for %s is handled',
+      (_: string, emailFixture: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          userSelfServiceInputPortMock.requestPasswordReset.mockResolvedValueOnce(
+            undefined,
+          );
+
+          response = await handle(
+            app,
+            buildJsonRequest('/v1/password-reset-requests', {
+              email: emailFixture,
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userSelfServiceInputPort.requestPasswordReset() with the connection address', () => {
+          expect(
+            userSelfServiceInputPortMock.requestPasswordReset,
+          ).toHaveBeenCalledExactlyOnceWith({
+            clientAddress: CONNECTION_ADDRESS,
+            email: emailFixture,
+          });
+        });
+
+        it('should answer 202 with no body', () => {
+          expect(response).toStrictEqual({
+            body: undefined,
+            headers: expect.any(Headers),
+            status: 202,
+          });
+        });
+      },
+    );
+
     describe.each<[string, AppRequest, Error, Problem]>([
       [
         'a password sign-in of an unverified user',
@@ -517,6 +610,36 @@ describe(buildHttpApp, () => {
         new SelfServiceAttemptStoreUnavailableError(),
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
+      [
+        'a password reset with a used token',
+        buildJsonRequest('/v1/password-resets', {
+          password: NEW_PASSWORD,
+          token: RESET_TOKEN,
+        }),
+        new PasswordResetTokenInvalidError(),
+        buildProblem(
+          'invalid-password-reset-token',
+          422,
+          'Unprocessable Entity',
+        ),
+      ],
+      [
+        'a password reset with a short password',
+        buildJsonRequest('/v1/password-resets', {
+          password: 'short',
+          token: RESET_TOKEN,
+        }),
+        new UserInvalidError(),
+        buildProblem('invalid-user', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'a password reset request over an attempt limit',
+        buildJsonRequest('/v1/password-reset-requests', {
+          email: PASSWORD_CREDENTIALS['email'],
+        }),
+        new TooManyAttemptsError(RETRY_AFTER_SECONDS),
+        buildProblem('too-many-attempts', 429, 'Too Many Requests'),
+      ],
     ])(
       'having %s',
       (_: string, appRequest: AppRequest, error: Error, problem: Problem) => {
@@ -531,6 +654,12 @@ describe(buildHttpApp, () => {
               error,
             );
             userSelfServiceInputPortMock.requestEmailVerification.mockRejectedValueOnce(
+              error,
+            );
+            userSelfServiceInputPortMock.resetPassword.mockRejectedValueOnce(
+              error,
+            );
+            userSelfServiceInputPortMock.requestPasswordReset.mockRejectedValueOnce(
               error,
             );
 
@@ -741,6 +870,46 @@ describe(buildHttpApp, () => {
         buildProblem('invalid-request', 400, 'Bad Request'),
       ],
       [
+        'a reset token of 42 characters',
+        buildJsonRequest('/v1/password-resets', {
+          password: NEW_PASSWORD,
+          token: RESET_TOKEN.slice(1),
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a reset token in the query string',
+        buildJsonRequest(`/v1/password-resets?token=${RESET_TOKEN}`, {
+          password: NEW_PASSWORD,
+          token: RESET_TOKEN,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a reset body without a password',
+        buildJsonRequest('/v1/password-resets', {
+          token: RESET_TOKEN,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a reset body with an email field',
+        buildJsonRequest('/v1/password-resets', {
+          email: PASSWORD_CREDENTIALS['email'],
+          password: NEW_PASSWORD,
+          token: RESET_TOKEN,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a reset request with a password field',
+        buildJsonRequest('/v1/password-reset-requests', {
+          email: PASSWORD_CREDENTIALS['email'],
+          password: NEW_PASSWORD,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
         'an unknown path',
         buildJsonRequest('/v1/users', PASSWORD_CREDENTIALS),
         buildProblem('not-found', 404, 'Not Found'),
@@ -776,6 +945,12 @@ describe(buildHttpApp, () => {
           expect(
             userSelfServiceInputPortMock.requestEmailVerification,
           ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.resetPassword,
+          ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.requestPasswordReset,
+          ).not.toHaveBeenCalled();
         });
 
         it('should answer the problem', () => {
@@ -801,6 +976,7 @@ describe(buildHttpApp, () => {
     describe.each<[string]>([
       ['/v1/users/password'],
       [`/v1/email-verifications?token=${VERIFICATION_TOKEN}`],
+      [`/v1/password-resets?token=${RESET_TOKEN}`],
     ])('when called, and a GET on %s is handled', (path: string) => {
       let response: AppResponse;
 
@@ -817,6 +993,12 @@ describe(buildHttpApp, () => {
 
       it('should not call userSelfServiceInputPort.verifyEmail()', () => {
         expect(userSelfServiceInputPortMock.verifyEmail).not.toHaveBeenCalled();
+      });
+
+      it('should not call userSelfServiceInputPort.resetPassword()', () => {
+        expect(
+          userSelfServiceInputPortMock.resetPassword,
+        ).not.toHaveBeenCalled();
       });
 
       it('should answer 405', () => {
@@ -1018,7 +1200,7 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer an OpenAPI 3.1 document with the six operations', () => {
+      it('should answer an OpenAPI 3.1 document with the eight operations', () => {
         expect(response).toStrictEqual({
           body: expect.objectContaining({
             openapi: '3.1.1',
@@ -1041,6 +1223,16 @@ describe(buildHttpApp, () => {
               '/v1/email-verifications': {
                 post: expect.objectContaining({
                   operationId: 'verifyEmail',
+                }),
+              },
+              '/v1/password-reset-requests': {
+                post: expect.objectContaining({
+                  operationId: 'requestPasswordReset',
+                }),
+              },
+              '/v1/password-resets': {
+                post: expect.objectContaining({
+                  operationId: 'resetPassword',
                 }),
               },
               '/v1/users/oauth': {
@@ -1099,6 +1291,14 @@ describe(buildHttpApp, () => {
                 PasswordCredentials: expect.objectContaining({
                   additionalProperties: false,
                   required: ['email', 'password'],
+                }),
+                PasswordReset: expect.objectContaining({
+                  additionalProperties: false,
+                  required: ['token', 'password'],
+                }),
+                PasswordResetRequest: expect.objectContaining({
+                  additionalProperties: false,
+                  required: ['email'],
                 }),
               }),
             }),

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, type Mocked, vitest } from 'vitest';
 import { EnvironmentFixtures } from '../../../env/application/fixtures/EnvironmentFixtures.js';
 import { type EnvironmentService } from '../../../env/application/services/EnvironmentService.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
-import { type EmailVerificationMailContent } from '../models/EmailVerificationMailContent.js';
+import { type AccountMailContent } from '../models/AccountMailContent.js';
 import { EmailVerificationMailBuilder } from './EmailVerificationMailBuilder.js';
 
 describe(EmailVerificationMailBuilder, () => {
@@ -26,7 +26,7 @@ describe(EmailVerificationMailBuilder, () => {
 
       describe('when called', () => {
         let expectedLink: string;
-        let result: EmailVerificationMailContent;
+        let result: AccountMailContent;
 
         beforeAll(() => {
           expectedLink = `https://app.pimiento.example/verify-email?token=${UserFixtures.anyEmailVerificationToken}`;
@@ -72,7 +72,7 @@ The link expires in 24 hours. If you did not sign up, ignore this email.
       });
 
       describe('when called', () => {
-        let result: EmailVerificationMailContent;
+        let result: AccountMailContent;
 
         beforeAll(() => {
           result = emailVerificationMailBuilder.build(

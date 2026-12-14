@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { EmailVerificationTokenGenerator } from './EmailVerificationTokenGenerator.js';
+import { EmailLinkTokenGenerator } from './EmailLinkTokenGenerator.js';
 
-describe(EmailVerificationTokenGenerator, () => {
-  let emailVerificationTokenGenerator: EmailVerificationTokenGenerator;
+describe(EmailLinkTokenGenerator, () => {
+  let emailLinkTokenGenerator: EmailLinkTokenGenerator;
 
   beforeAll(() => {
-    emailVerificationTokenGenerator = new EmailVerificationTokenGenerator();
+    emailLinkTokenGenerator = new EmailLinkTokenGenerator();
   });
 
   describe('.generate', () => {
@@ -15,8 +15,8 @@ describe(EmailVerificationTokenGenerator, () => {
       let secondResult: unknown;
 
       beforeAll(() => {
-        firstResult = emailVerificationTokenGenerator.generate();
-        secondResult = emailVerificationTokenGenerator.generate();
+        firstResult = emailLinkTokenGenerator.generate();
+        secondResult = emailLinkTokenGenerator.generate();
       });
 
       it('should return 43 base64url characters', () => {

@@ -12,8 +12,9 @@ import { Container } from 'inversify';
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { EmailVerificationMailBuilder } from '../../../application/builders/EmailVerificationMailBuilder.js';
+import { PasswordResetMailBuilder } from '../../../application/builders/PasswordResetMailBuilder.js';
 import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
-import { EmailVerificationTokenGenerator } from '../../../application/services/EmailVerificationTokenGenerator.js';
+import { EmailLinkTokenGenerator } from '../../../application/services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { UserSelfServiceContainerModule } from './UserSelfServiceContainerModule.js';
@@ -38,8 +39,9 @@ describe(UserSelfServiceContainerModule, () => {
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(UuidV4Generator).toSelf();
         container.bind(IdTokenClaimsReader).toSelf();
-        container.bind(EmailVerificationTokenGenerator).toSelf();
+        container.bind(EmailLinkTokenGenerator).toSelf();
         container.bind(EmailVerificationMailBuilder).toSelf();
+        container.bind(PasswordResetMailBuilder).toSelf();
         container.bind(EnvironmentService).toConstantValue({
           get: () => EnvironmentFixtures.any,
         } as unknown as EnvironmentService);

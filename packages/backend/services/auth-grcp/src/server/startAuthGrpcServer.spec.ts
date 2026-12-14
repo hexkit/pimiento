@@ -151,6 +151,7 @@ describe(startAuthGrpcServer, () => {
       grpcHost: '127.0.0.1',
       grpcPort: '0',
       oauthIssuers: [],
+      passwordResetUrl: 'http://localhost:5173/reset-password',
       redisUrl: 'redis://127.0.0.1:6379',
     };
 
@@ -303,6 +304,7 @@ describe(startAuthGrpcServer, () => {
               grpcHost: '127.0.0.1',
               grpcPort: '0',
               oauthIssuers: [],
+              passwordResetUrl: 'http://localhost:5173/reset-password',
               redisUrl: 'redis://127.0.0.1:6379',
             },
             (): MailEnvironment => {

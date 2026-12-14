@@ -18,6 +18,7 @@ import { EnvironmentFixtures } from '../../../../env/application/fixtures/Enviro
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
 import { EmailVerificationMailBuilder } from '../../../application/builders/EmailVerificationMailBuilder.js';
+import { PasswordResetMailBuilder } from '../../../application/builders/PasswordResetMailBuilder.js';
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommandHandler } from '../../../application/handlers/AuthenticateWithOAuthCommandHandler.js';
 import { AuthenticateWithPasswordQueryHandler } from '../../../application/handlers/AuthenticateWithPasswordQueryHandler.js';
@@ -26,12 +27,15 @@ import { ConsumeSelfServiceAttemptCommandHandler } from '../../../application/ha
 import { CreateUserWithOAuthIdentityCommandHandler } from '../../../application/handlers/CreateUserWithOAuthIdentityCommandHandler.js';
 import { CreateUserWithPasswordCommandHandler } from '../../../application/handlers/CreateUserWithPasswordCommandHandler.js';
 import { IssueEmailVerificationCommandHandler } from '../../../application/handlers/IssueEmailVerificationCommandHandler.js';
+import { IssuePasswordResetCommandHandler } from '../../../application/handlers/IssuePasswordResetCommandHandler.js';
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
+import { ResetPasswordCommandHandler } from '../../../application/handlers/ResetPasswordCommandHandler.js';
 import { SetUserPasswordCommandHandler } from '../../../application/handlers/SetUserPasswordCommandHandler.js';
 import { UserFindByOAuthIdentityQueryHandler } from '../../../application/handlers/UserFindByOAuthIdentityQueryHandler.js';
 import { UserFindQueryHandler } from '../../../application/handlers/UserFindQueryHandler.js';
 import { VerifyEmailCommandHandler } from '../../../application/handlers/VerifyEmailCommandHandler.js';
 import { CreateUserWithPasswordCommand } from '../../../application/models/CreateUserWithPasswordCommand.js';
+import { ResetPasswordCommand } from '../../../application/models/ResetPasswordCommand.js';
 import { VerifyEmailCommand } from '../../../application/models/VerifyEmailCommand.js';
 import {
   type OAuthIdTokenOutputPort,
@@ -55,7 +59,7 @@ import {
   userPersistenceOutputPortIdentifier,
 } from '../../../application/ports/UserPersistenceOutputPort.js';
 import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
-import { EmailVerificationTokenGenerator } from '../../../application/services/EmailVerificationTokenGenerator.js';
+import { EmailLinkTokenGenerator } from '../../../application/services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
@@ -243,8 +247,11 @@ describe(UserContainerModule, () => {
           IssueEmailVerificationCommandHandler,
         ],
         ['VerifyEmailCommandHandler', VerifyEmailCommandHandler],
-        ['EmailVerificationTokenGenerator', EmailVerificationTokenGenerator],
+        ['EmailLinkTokenGenerator', EmailLinkTokenGenerator],
         ['EmailVerificationMailBuilder', EmailVerificationMailBuilder],
+        ['IssuePasswordResetCommandHandler', IssuePasswordResetCommandHandler],
+        ['ResetPasswordCommandHandler', ResetPasswordCommandHandler],
+        ['PasswordResetMailBuilder', PasswordResetMailBuilder],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {
@@ -464,6 +471,72 @@ describe(UserContainerModule, () => {
           },
           where: {
             id: UserFixtures.any.id,
+          },
+        });
+      });
+    });
+
+    describe('when a ResetPasswordCommand is sent', () => {
+      let passwordCredentialUpsertMock: ReturnType<typeof vitest.fn>;
+
+      beforeAll(async () => {
+        passwordCredentialUpsertMock = vitest.fn(async () => ({}));
+
+        const transactionClient: object = {
+          emailVerificationToken: {
+            deleteMany: vitest.fn(async () => ({ count: 0 })),
+          },
+          passwordCredential: {
+            upsert: passwordCredentialUpsertMock,
+          },
+          passwordResetToken: {
+            deleteMany: vitest.fn(async () => ({ count: 1 })),
+            findUnique: vitest.fn(async () => ({
+              expiresAt: new Date(Date.now() + 60_000),
+              tokenHash: UserFixtures.anyPasswordResetTokenHash,
+              userId: UserFixtures.any.id,
+            })),
+          },
+          user: {
+            update: vitest.fn(async () => ({})),
+          },
+        };
+
+        const container: Container = new Container();
+
+        bindInfrastructure(container, {
+          $transaction: async (
+            callback: (transaction: object) => Promise<unknown>,
+          ): Promise<unknown> => callback(transactionClient),
+        });
+        container.load(new UserContainerModule());
+
+        const provider: CqrsProvider = new CqrsProvider([], {
+          logger: false,
+        });
+
+        await provider.provide(container);
+        await provider
+          .getCommandBus()
+          .send(
+            new ResetPasswordCommand(
+              UserFixtures.anyPasswordResetToken,
+              UserFixtures.anyPassword,
+            ),
+          );
+      });
+
+      it('should store the new password hash through the persistence adapter', () => {
+        expect(passwordCredentialUpsertMock).toHaveBeenCalledExactlyOnceWith({
+          create: {
+            passwordHash: expect.stringMatching(/^scrypt\$16384\$8\$1\$/),
+            userId: UserFixtures.any.id,
+          },
+          update: {
+            passwordHash: expect.stringMatching(/^scrypt\$16384\$8\$1\$/),
+          },
+          where: {
+            userId: UserFixtures.any.id,
           },
         });
       });
