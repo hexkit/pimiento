@@ -18,7 +18,7 @@
   },
   "scripts": {
     "start:dev": "docker compose up --wait && pnpm -w run db:migrate",
-    "poststart:dev": "docker compose down"
+    "stop:dev": "docker compose down"
   },
   "type": "module"
 }

@@ -61,6 +61,10 @@ export class UserService {
     return email.trim().toLowerCase();
   }
 
+  public normalizeId(id: string): string {
+    return id.toLowerCase();
+  }
+
   public normalizePassword(password: string): string {
     return password.normalize('NFKC');
   }

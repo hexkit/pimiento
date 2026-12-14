@@ -40,12 +40,13 @@ export class LinkOAuthIdentityCommandHandler {
       throw new UserNotFoundError();
     }
 
+    const userId: string = this.#userService.normalizeId(command.userId);
     const claims: OAuthIdTokenClaims = await this.oauthIdTokenOutputPort.verify(
       command.idToken,
     );
 
     try {
-      await this.userPersistenceOutputPort.linkOAuthIdentity(command.userId, {
+      await this.userPersistenceOutputPort.linkOAuthIdentity(userId, {
         id: command.identityId,
         issuer: claims.issuer,
         subject: claims.subject,
@@ -58,7 +59,7 @@ export class LinkOAuthIdentityCommandHandler {
         throw error;
       }
 
-      if (!(await this.#isAlreadyLinkedTo(command.userId, claims))) {
+      if (!(await this.#isAlreadyLinkedTo(userId, claims))) {
         throw error;
       }
     }

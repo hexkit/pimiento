@@ -155,7 +155,7 @@ Command handlers use `@CommandHandler` and `transports: [new SyncTransportDeclar
 
 `CreateUserWithOAuthIdentityCommandHandler` calls the ID token port, requires `emailVerified === true`, normalizes the email, checks it and the roles, and calls `createWithOAuthIdentity` with the verified issuer and subject. A false or missing `emailVerified`, including the string `"true"`, a missing email, or an invalid email throws `UserInvalidError` and does not call the persistence port.
 
-`LinkOAuthIdentityCommandHandler` verifies the token and calls `linkOAuthIdentity`. It does not require `emailVerified`. An explicit link is the caller attaching a provider to a user it has already authenticated. Two concurrent links of the same pair to the same user make one insert break a unique index, so on `OAuthIdentityAlreadyUsedError` or `OAuthIssuerAlreadyLinkedError` the handler reads the pair again: linked to the requested user, it returns; otherwise the error propagates.
+`LinkOAuthIdentityCommandHandler` verifies the token and calls `linkOAuthIdentity`. It does not require `emailVerified`. An explicit link is the caller attaching a provider to a user it has already authenticated. It lowercases the user id first, so the adapter's existing-link check and the re-read compare it with the stored id. Two concurrent links of the same pair to the same user make one insert break a unique index, so on `OAuthIdentityAlreadyUsedError` or `OAuthIssuerAlreadyLinkedError` the handler reads the pair again: linked to the requested user, it returns; otherwise the error propagates.
 
 `AuthenticateWithOAuthCommandHandler` makes the whole sign-in decision. The persistence port has no sign-in method; it only stores what the handler asks for.
 

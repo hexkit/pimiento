@@ -113,6 +113,10 @@ export class UserFixtures {
     return 'not-a-uuid';
   }
 
+  public static get withIdUppercase(): string {
+    return UserFixtures.any.id.toUpperCase();
+  }
+
   public static get withIdWithoutHyphens(): string {
     return UserFixtures.any.id.replaceAll('-', '');
   }
