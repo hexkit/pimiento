@@ -34,3 +34,5 @@ Each feature keeps the same layers:
 - **Adapter** holds infrastructure, including persistence and composition.
 
 A command handler and a query handler both depend on output ports. An output port is how the application calls outward. An adapter implements that port. A driving service calls an input port. The input port sends commands and queries on the buses. A driving service does not use the command bus, the query bus, or an event bus. The [hexagonal](./hexagonal.md) doc describes both directions. The [CQRS](./cqrs.md) doc describes how to declare commands, queries, and handlers. The [gRPC](./grpc.md) doc describes a driving gRPC service. The [HTTP](./http.md) doc describes a public driving HTTP service.
+
+Every service runs as many instances behind an autoscaling group. [Running many instances](./instances.md) describes which state goes to a shared store and what process memory may hold.

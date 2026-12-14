@@ -22,6 +22,8 @@ Middleware that answers by itself, such as CORS preflight, the body limit, and t
 
 Every failure is `application/problem+json` with `type` `about:blank`, `title`, `status`, and a stable `code`. A global `@CatchError()` filter maps application errors to codes. An unknown error is a 500 `internal-error` whose cause is logged, never sent. The validator's messages are never sent either.
 
+Attempt limits and the ID token nonce record live in Redis, because the service runs as [many instances](./instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`. In auth that is all four operations.
+
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service does not load `UserManagementContainerModule`, and lint forbids importing the management input port, its commands, and `UserRole` in production code.

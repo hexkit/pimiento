@@ -1,0 +1,38 @@
+# Running many instances
+
+Every service runs as several instances at once. An autoscaling group starts and stops them as load changes, and a load balancer spreads requests across them. Two requests from one client, even two in a row, can reach two different instances. Any instance can start or stop at any moment.
+
+Write every service as if other copies of it run beside it, because they do.
+
+## Shared state lives in a shared store
+
+State that a rule depends on across requests lives in a store every instance reads and writes: PostgreSQL or Redis. That includes:
+
+- attempt counts and rate limits;
+- one-time markers, such as a consumed nonce;
+- locks and leases;
+- sessions, and anything else a later request reads back.
+
+Never keep that state in process memory: not in a `Map`, a module variable, or a singleton, and not as a fallback either. A count in memory sees one instance's share of the traffic. With N instances, a limit of 10 lets 10 × N attempts through, and a restart or a scale-in resets it to zero.
+
+## Fail closed when the shared store is down
+
+If the store that enforces a rule cannot be read or written, refuse the operation. The HTTP service answers 503 `service-unavailable`. Do not count in memory instead, and do not skip the check: a limit or a replay check that stops working during an outage is no limit at all. Each Redis call has a timeout (`withRedisCallTimeout`), so an outage fails fast and does not hang requests.
+
+The adapter's spec covers this path: a store call that rejects and one that does not answer in time each throw the adapter's unavailable error.
+
+## What process memory may hold
+
+Process memory holds only things that keep each instance correct on its own:
+
+- caches of data that any instance can fetch again, such as an OpenID provider's metadata and public keys, with a maximum age;
+- one call in flight shared by concurrent requests to the same instance;
+- configuration read at start-up.
+
+With N instances these cost up to N times the work of one instance. They never change an answer. The test is this: if losing the value, or having N different copies of it, could let through a request that a single instance would refuse, the value is shared state and belongs in a shared store.
+
+## In auth
+
+- `SelfServiceAttemptRedisAdapter` counts self-service attempts in Redis with `INCR` and `PEXPIRE NX`. When Redis fails it throws `SelfServiceAttemptStoreUnavailableError`, and the HTTP service answers 503.
+- `OAuthNonceRedisAdapter` records each used nonce in Redis with `SET NX`. When Redis fails it throws `OAuthNonceStoreUnavailableError`, and the HTTP service answers 503.
+- `OAuthIdTokenJoseAdapter` caches provider key sets in Redis and keeps the last one it fetched in memory. That is allowed: a key set is public data that any instance can fetch again.

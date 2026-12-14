@@ -10,6 +10,7 @@ Read these before changing code:
 - [Hexagonal architecture](docs/architecture/hexagonal.md)
 - [gRPC](docs/architecture/grpc.md)
 - [HTTP](docs/architecture/http.md)
+- [Running many instances](docs/architecture/instances.md)
 - [Unit testing](docs/testing/unit-testing.md)
 - [Fixtures](docs/testing/fixtures.md)
 
@@ -31,12 +32,15 @@ There is exactly one HTTP service, `@pimiento/backend-http-service`. Many gRPC s
 
 The HTTP service is public. It owns the checks the gRPC trust boundary gives the caller. It never takes a role from a request and never exposes an operation that grants one: admin users are created only through the internal auth gRPC service.
 
+Every service runs as several instances behind an autoscaling group, and any request can reach any instance. State that a rule depends on, such as attempt counts, rate limits, used nonces, locks, and sessions, lives in PostgreSQL or Redis and never in process memory, not even as a fallback. When that store is unavailable, refuse the operation instead of counting or checking per instance. [Running many instances](docs/architecture/instances.md) describes what process memory may hold.
+
 Configuration comes from the environment. Do not hardcode infrastructure addresses.
 
 `start` runs a service. `start:dev` also starts that service's dev dependencies. Those dependencies live in `packages/backend/tools`.
 
 ## Rules
 
+- Never keep shared state in process memory. Every service runs as many instances. Counts, limits, nonces, locks, and sessions go to PostgreSQL or Redis and fail closed when it is down.
 - Follow [unit testing](docs/testing/unit-testing.md) for every new module. Colocate `*.spec.ts` with the source. Cover each input and each code path with the nested `describe` structure in that doc.
 - Shared test data goes in fixture classes, as described in [fixtures](docs/testing/fixtures.md).
 - Domain models are interfaces and type aliases. When a new concept is close to an existing model, add new interfaces and aliases. Leave the existing model unchanged.
