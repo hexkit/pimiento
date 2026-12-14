@@ -36,7 +36,9 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     createUserWithOAuthIdentityCommandHandler =

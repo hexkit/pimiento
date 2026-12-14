@@ -6,6 +6,11 @@ import {
   EnvironmentInvalidError,
   EnvironmentService,
 } from '@pimiento/backend-auth-application';
+import {
+  type Environment as MailEnvironment,
+  EnvironmentInvalidError as MailEnvironmentInvalidError,
+  EnvironmentService as MailEnvironmentService,
+} from '@pimiento/backend-mail-application';
 import { type Container } from 'inversify';
 
 import {
@@ -74,16 +79,32 @@ vitest.mock(import('@grpc/grpc-js'), async (importOriginal) => {
   };
 });
 
-function createContainer(environment: Environment): Container {
+const MAIL_ENVIRONMENT: MailEnvironment = {
+  fromAddress: 'no-reply@pimiento.test',
+  fromName: 'Pimiento',
+  smtpUrl: 'smtp://127.0.0.1:1025',
+};
+
+function createContainer(
+  environment: Environment,
+  readMailEnvironment: () => MailEnvironment = (): MailEnvironment =>
+    MAIL_ENVIRONMENT,
+): Container {
   return {
-    get: (serviceIdentifier: unknown): { get: () => Environment } => {
-      if (serviceIdentifier !== EnvironmentService) {
-        throw new Error('Unexpected service identifier');
+    get: (serviceIdentifier: unknown): { get: () => unknown } => {
+      if (serviceIdentifier === EnvironmentService) {
+        return {
+          get: (): Environment => environment,
+        };
       }
 
-      return {
-        get: (): Environment => environment,
-      };
+      if (serviceIdentifier === MailEnvironmentService) {
+        return {
+          get: readMailEnvironment,
+        };
+      }
+
+      throw new Error('Unexpected service identifier');
     },
   } as unknown as Container;
 }
@@ -126,6 +147,7 @@ describe(startAuthGrpcServer, () => {
     const environment: Environment = {
       databaseUrl:
         'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_auth',
+      emailVerificationUrl: 'http://localhost:5173/verify-email',
       grpcHost: '127.0.0.1',
       grpcPort: '0',
       oauthIssuers: [],
@@ -258,6 +280,54 @@ describe(startAuthGrpcServer, () => {
 
       it('should reject with the environment error', () => {
         expect(thrown).toBe(environmentError);
+      });
+    });
+  });
+
+  describe('having an invalid mail environment', () => {
+    describe('when called', () => {
+      let mailEnvironmentError: MailEnvironmentInvalidError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        mailEnvironmentError = new MailEnvironmentInvalidError(
+          'PIMIENTO_MAIL_SMTP_URL is invalid',
+        );
+
+        buildAuthGrpcContainerMock.mockResolvedValue(
+          createContainer(
+            {
+              databaseUrl:
+                'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_auth',
+              emailVerificationUrl: 'http://localhost:5173/verify-email',
+              grpcHost: '127.0.0.1',
+              grpcPort: '0',
+              oauthIssuers: [],
+              redisUrl: 'redis://127.0.0.1:6379',
+            },
+            (): MailEnvironment => {
+              throw mailEnvironmentError;
+            },
+          ),
+        );
+
+        try {
+          await startAuthGrpcServer();
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not build the gRPC server', () => {
+        expect(adapterBuildMock).not.toHaveBeenCalled();
+      });
+
+      it('should reject with the mail environment error', () => {
+        expect(thrown).toBe(mailEnvironmentError);
       });
     });
   });

@@ -1,27 +1,28 @@
+import { EmailAddressService } from '@pimiento/backend-email-address';
+
 import { UserRole } from '../models/UserRole.js';
 
-const EMAIL_PATTERN: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADDRESS_LITERAL_START: string = '[';
+const ADDRESS_SEPARATOR: string = '@';
+const DOMAIN_LABEL_SEPARATOR: string = '.';
 const LONE_SURROGATE_PATTERN: RegExp = /\p{Cs}/u;
-const MAXIMUM_EMAIL_CODE_POINTS: number = 254;
 const MAXIMUM_PASSWORD_CODE_POINTS: number = 128;
 const MINIMUM_PASSWORD_CODE_POINTS: number = 8;
-const NULL_CHARACTER: string = '\u0000';
 const UUID_PATTERN: RegExp =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class UserService {
+  readonly #emailAddressService: EmailAddressService =
+    new EmailAddressService();
   readonly #roles: ReadonlySet<string> = new Set<string>(
     Object.values(UserRole),
   );
 
   public isValidEmail(normalizedEmail: string): boolean {
-    const codePoints: number = this.#countCodePoints(normalizedEmail);
-
     return (
-      codePoints >= 1 &&
-      codePoints <= MAXIMUM_EMAIL_CODE_POINTS &&
-      !normalizedEmail.includes(NULL_CHARACTER) &&
-      EMAIL_PATTERN.test(normalizedEmail)
+      this.#emailAddressService.isValidAddress(normalizedEmail) &&
+      this.#emailAddressService.isCarriableAddress(normalizedEmail) &&
+      this.#isDomainNameWithDot(this.#domainOf(normalizedEmail))
     );
   }
 
@@ -71,5 +72,16 @@ export class UserService {
 
   #countCodePoints(value: string): number {
     return Array.from(value).length;
+  }
+
+  #domainOf(email: string): string {
+    return email.slice(email.lastIndexOf(ADDRESS_SEPARATOR) + 1);
+  }
+
+  #isDomainNameWithDot(domain: string): boolean {
+    return (
+      !domain.startsWith(ADDRESS_LITERAL_START) &&
+      domain.includes(DOMAIN_LABEL_SEPARATOR)
+    );
   }
 }

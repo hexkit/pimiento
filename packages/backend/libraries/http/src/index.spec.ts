@@ -219,6 +219,124 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('EmailVerification schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('EmailVerification');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a token of 43 base64url characters',
+        { token: `${'a'.repeat(42)}-` },
+        true,
+      ],
+      ['a token of 42 characters', { token: 'a'.repeat(42) }, false],
+      ['a token of 44 characters', { token: 'a'.repeat(44) }, false],
+      ['a token with "="', { token: `${'a'.repeat(42)}=` }, false],
+      [
+        'an email field',
+        { email: 'jsmith@example.com', token: 'a'.repeat(43) },
+        false,
+      ],
+      ['no token', {}, false],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('EmailVerificationRequest schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('EmailVerificationRequest');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      ['an email', { email: 'jsmith@example.com' }, true],
+      ['a malformed email', { email: 'not-an-email' }, true],
+      [
+        'a token field',
+        { email: 'jsmith@example.com', token: 'a'.repeat(43) },
+        false,
+      ],
+      ['a numeric email', { email: 1 }, false],
+      ['no email', {}, false],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('User schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('User');
+    });
+
+    describe('having no emailVerified', () => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate({
+            email: 'jsmith@example.com',
+            id: '20000000-0000-4000-8000-000000000001',
+            oauthIdentities: [],
+            passwordSet: true,
+            roles: ['member'],
+          });
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('having emailVerified', () => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate({
+            email: 'jsmith@example.com',
+            emailVerified: false,
+            id: '20000000-0000-4000-8000-000000000001',
+            oauthIdentities: [],
+            passwordSet: true,
+            roles: ['member'],
+          });
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+    });
+  });
+
   describe('info', () => {
     it('should state that the API never creates an admin', () => {
       expect(httpOpenApiObject.info.description).toContain(

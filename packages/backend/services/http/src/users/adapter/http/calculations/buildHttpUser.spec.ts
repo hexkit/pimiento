@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
-import { type User } from '@pimiento/backend-auth-application';
+import { type UserWithEmailVerification } from '@pimiento/backend-auth-application';
 import { type User as HttpUser } from '@pimiento/backend-http';
 
 import { UserFixtures } from '../fixtures/UserFixtures.js';
@@ -8,7 +8,7 @@ import { buildHttpUser } from './buildHttpUser.js';
 
 describe(buildHttpUser, () => {
   describe('having a User with an OAuth identity', () => {
-    let userFixture: User;
+    let userFixture: UserWithEmailVerification;
 
     beforeAll(() => {
       userFixture = UserFixtures.withOAuthIdentity;
@@ -28,6 +28,7 @@ describe(buildHttpUser, () => {
       it('should return an HttpUser without identity ids', () => {
         const expected: HttpUser = {
           email: userFixture.email,
+          emailVerified: true,
           id: userFixture.id,
           oauthIdentities: [
             {
@@ -45,7 +46,7 @@ describe(buildHttpUser, () => {
   });
 
   describe('having a User with roles admin and member', () => {
-    let userFixture: User;
+    let userFixture: UserWithEmailVerification;
 
     beforeAll(() => {
       userFixture = UserFixtures.withRolesAdminAndMember;
@@ -65,6 +66,7 @@ describe(buildHttpUser, () => {
       it('should return an HttpUser with the roles', () => {
         const expected: HttpUser = {
           email: userFixture.email,
+          emailVerified: false,
           id: userFixture.id,
           oauthIdentities: [],
           passwordSet: true,

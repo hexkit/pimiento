@@ -19,6 +19,8 @@ Never keep that state in process memory: not in a `Map`, a module variable, or a
 
 If the store that enforces a rule cannot be read or written, refuse the operation. The HTTP service answers 503 `service-unavailable`. Do not count in memory instead, and do not skip the check: a limit or a replay check that stops working during an outage is no limit at all. Each Redis call has a timeout (`withRedisCallTimeout`), so an outage fails fast and does not hang requests.
 
+The Redis client is created the first time a handler needs it, and it waits for its connection within that same timeout before the handler gets it. A new instance therefore answers its first request instead of refusing it while the connection opens. If Redis does not answer in time, the handler still gets the client, which keeps connecting in the background, and each call fails closed until the connection opens.
+
 The adapter's spec covers this path: a store call that rejects and one that does not answer in time each throw the adapter's unavailable error.
 
 ## What process memory may hold

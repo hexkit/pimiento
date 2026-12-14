@@ -23,6 +23,11 @@ import {
   eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
+import {
+  EnvContainerModule as MailEnvContainerModule,
+  MailContainerModule,
+  MailSmtpContainerModule,
+} from '@pimiento/backend-mail-application';
 import { Container } from 'inversify';
 
 import { HttpEnvContainerModule } from '../../env/adapter/inversify/modules/HttpEnvContainerModule.js';
@@ -32,6 +37,7 @@ import { UserHttpContainerModule } from '../../users/adapter/inversify/modules/U
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_AUTH_DATABASE_URL',
+  'PIMIENTO_AUTH_EMAIL_VERIFICATION_URL',
   'PIMIENTO_AUTH_GRPC_HOST',
   'PIMIENTO_AUTH_GRPC_PORT',
   'PIMIENTO_AUTH_OAUTH_ISSUERS',
@@ -40,6 +46,9 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_HTTP_HOST',
   'PIMIENTO_HTTP_PORT',
   'PIMIENTO_HTTP_TRUST_PROXY_HOPS',
+  'PIMIENTO_MAIL_FROM_ADDRESS',
+  'PIMIENTO_MAIL_FROM_NAME',
+  'PIMIENTO_MAIL_SMTP_URL',
 ];
 
 export async function buildHttpContainer(logger: Logger): Promise<Container> {
@@ -73,6 +82,9 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     new AuthRedisContainerModule(),
     new UserContainerModule(),
     new UserSelfServiceContainerModule(),
+    new MailEnvContainerModule(),
+    new MailSmtpContainerModule(),
+    new MailContainerModule(),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {

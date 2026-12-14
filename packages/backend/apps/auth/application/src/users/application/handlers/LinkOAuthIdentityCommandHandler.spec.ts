@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
@@ -37,7 +37,9 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       findByOAuthIdentity: vitest.fn(),
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
+      replaceEmailVerificationToken: vitest.fn(),
       setPassword: vitest.fn(),
+      verifyEmail: vitest.fn(),
     };
 
     linkOAuthIdentityCommandHandler = new LinkOAuthIdentityCommandHandler(
@@ -282,7 +284,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -324,7 +326,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves another user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let thrown: unknown;
 
         beforeAll(async () => {
@@ -417,7 +419,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let result: unknown;
 
         beforeAll(async () => {
@@ -459,7 +461,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves another user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
-        let userFixture: User;
+        let userFixture: UserWithEmailVerification;
         let thrown: unknown;
 
         beforeAll(async () => {

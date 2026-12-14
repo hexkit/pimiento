@@ -18,4 +18,6 @@ export {
   UserServiceClient,
   type UserServiceServer,
   UserServiceService,
+  VerifyEmailRequest,
+  VerifyEmailResponse,
 } from './generated/auth/user/v1/user.js';

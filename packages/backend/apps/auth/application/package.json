@@ -8,6 +8,8 @@
     "@inversifyjs/framework-cqrs": "0.0.2",
     "@inversifyjs/prisma": "1.0.0",
     "@pimiento/backend-common": "workspace:*",
+    "@pimiento/backend-email-address": "workspace:*",
+    "@pimiento/backend-mail-application": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "jose": "6.3.1",

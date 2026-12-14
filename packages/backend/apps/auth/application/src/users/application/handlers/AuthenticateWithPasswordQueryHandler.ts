@@ -4,10 +4,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserService } from '../../domain/services/UserService.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
+import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 import {
   type PasswordHasherOutputPort,
@@ -24,7 +25,7 @@ import {
 @injectable()
 export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
   AuthenticateWithPasswordQuery,
-  User
+  UserWithEmailVerification
 > {
   readonly #userService: UserService = new UserService();
 
@@ -35,7 +36,9 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
     private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
   ) {}
 
-  public async handle(query: AuthenticateWithPasswordQuery): Promise<User> {
+  public async handle(
+    query: AuthenticateWithPasswordQuery,
+  ): Promise<UserWithEmailVerification> {
     const email: string = this.#userService.normalizeEmail(query.email);
     const password: string = this.#userService.normalizePassword(
       query.password,
@@ -61,6 +64,10 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
 
     if (!matches) {
       throw new AuthenticationFailedError();
+    }
+
+    if (!credential.user.emailVerified) {
+      throw new EmailNotVerifiedError();
     }
 
     return credential.user;

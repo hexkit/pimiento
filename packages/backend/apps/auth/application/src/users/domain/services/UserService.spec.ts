@@ -75,13 +75,34 @@ describe(UserService, () => {
   });
 
   describe('.isValidEmail', () => {
-    describe('having a valid email', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        emailFixture = 'jsmith@example.com';
-      });
-
+    describe.each<[string, string, boolean]>([
+      ['a plain email', 'jsmith@example.com', true],
+      ['a quoted local part with a space', '"j smith"@example.com', true],
+      ['an internationalized email', 'añá@jõgeva.ee', true],
+      [
+        'an email of 254 octets',
+        `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(57)}.com`,
+        true,
+      ],
+      ['an empty email', '', false],
+      ['an email with no "@"', 'jsmith.example.com', false],
+      ['an email with two "@"', 'jsmith@foo@example.com', false],
+      ['two dots in a row', 'j..smith@example.com', false],
+      ['a domain with no dot', 'jsmith@localhost', false],
+      ['an IPv4 address literal', 'jsmith@[192.0.2.1]', false],
+      ['an IPv6 address literal', 'jsmith@[IPv6:2001:db8::1]', false],
+      [
+        'a quoted local part the mail cannot carry',
+        '"j<smith>"@example.com',
+        false,
+      ],
+      ['an email with U+0000', 'jsmith\u0000@example.com', false],
+      [
+        'an email of 255 code points',
+        `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(58)}.com`,
+        false,
+      ],
+    ])('having %s', (_: string, emailFixture: string, expected: boolean) => {
       describe('when called', () => {
         let result: unknown;
 
@@ -89,130 +110,8 @@ describe(UserService, () => {
           result = userService.isValidEmail(emailFixture);
         });
 
-        it('should return true', () => {
-          expect(result).toBe(true);
-        });
-      });
-    });
-
-    describe('having an empty email', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        emailFixture = '';
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = userService.isValidEmail(emailFixture);
-        });
-
-        it('should return false', () => {
-          expect(result).toBe(false);
-        });
-      });
-    });
-
-    describe('having an email with no "@"', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        emailFixture = 'jsmith.example.com';
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = userService.isValidEmail(emailFixture);
-        });
-
-        it('should return false', () => {
-          expect(result).toBe(false);
-        });
-      });
-    });
-
-    describe('having an email with two "@"', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        emailFixture = 'jsmith@foo@example.com';
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = userService.isValidEmail(emailFixture);
-        });
-
-        it('should return false', () => {
-          expect(result).toBe(false);
-        });
-      });
-    });
-
-    describe('having an email with a domain with no dot', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        emailFixture = 'jsmith@localhost';
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = userService.isValidEmail(emailFixture);
-        });
-
-        it('should return false', () => {
-          expect(result).toBe(false);
-        });
-      });
-    });
-
-    describe('having an email containing U+0000', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        emailFixture = 'jsmith\u0000@example.com';
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = userService.isValidEmail(emailFixture);
-        });
-
-        it('should return false', () => {
-          expect(result).toBe(false);
-        });
-      });
-    });
-
-    describe('having an email of 255 code points', () => {
-      let emailFixture: string;
-
-      beforeAll(() => {
-        const domain: string = '@example.com';
-
-        emailFixture = `${'a'.repeat(255 - domain.length)}${domain}`;
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = userService.isValidEmail(emailFixture);
-        });
-
-        it('should return false', () => {
-          expect(result).toBe(false);
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
         });
       });
     });

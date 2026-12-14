@@ -9,7 +9,7 @@ import {
 } from 'vitest';
 
 import {
-  type User,
+  type UserWithEmailVerification,
   type UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
@@ -54,7 +54,7 @@ describe(UserHttpController, () => {
     });
 
     describe('when called', () => {
-      let userFixture: User;
+      let userFixture: UserWithEmailVerification;
       let result: unknown;
 
       beforeAll(async () => {
@@ -130,7 +130,7 @@ describe(UserHttpController, () => {
     });
 
     describe('when called', () => {
-      let userFixture: User;
+      let userFixture: UserWithEmailVerification;
       let result: unknown;
 
       beforeAll(async () => {

@@ -4,7 +4,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserService } from '../../domain/services/UserService.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import {
@@ -18,7 +18,7 @@ import {
 @injectable()
 export class UserFindQueryHandler implements CqrsQueryHandler<
   UserFindQuery,
-  User | null
+  UserWithEmailVerification | null
 > {
   readonly #userService: UserService = new UserService();
 
@@ -27,7 +27,9 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
     private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
   ) {}
 
-  public async handle(query: UserFindQuery): Promise<User | null> {
+  public async handle(
+    query: UserFindQuery,
+  ): Promise<UserWithEmailVerification | null> {
     const email: string | undefined =
       query.email === undefined
         ? undefined
@@ -45,9 +47,8 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
       return null;
     }
 
-    const user: User | null = await this.userPersistenceOutputPort.findById(
-      query.id,
-    );
+    const user: UserWithEmailVerification | null =
+      await this.userPersistenceOutputPort.findById(query.id);
 
     if (user === null || (email !== undefined && user.email !== email)) {
       return null;

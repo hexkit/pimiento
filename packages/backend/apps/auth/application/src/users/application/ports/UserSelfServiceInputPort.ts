@@ -5,11 +5,17 @@ import {
   commandBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
+import {
+  MailRejectedError,
+  MailServerUnavailableError,
+  SendMailCommand,
+} from '@pimiento/backend-mail-application';
 import { inject, injectable } from 'inversify';
 
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
-import { type User } from '../../domain/models/User.js';
 import { UserRole } from '../../domain/models/UserRole.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
@@ -17,12 +23,18 @@ import { ConsumeOAuthNonceCommand } from '../models/ConsumeOAuthNonceCommand.js'
 import { ConsumeSelfServiceAttemptCommand } from '../models/ConsumeSelfServiceAttemptCommand.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
+import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { type OAuthIssuerSubject } from '../models/OAuthIssuerSubject.js';
+import { type SelfServiceEmailVerification } from '../models/SelfServiceEmailVerification.js';
+import { type SelfServiceEmailVerificationRequest } from '../models/SelfServiceEmailVerificationRequest.js';
 import { type SelfServiceIdTokenCredentials } from '../models/SelfServiceIdTokenCredentials.js';
 import { type SelfServicePasswordCredentials } from '../models/SelfServicePasswordCredentials.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
+import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
+import { EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
 import { IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
@@ -39,11 +51,15 @@ export class UserSelfServiceInputPort {
     private readonly uuidV4Generator: UuidV4Generator,
     @inject(IdTokenClaimsReader)
     private readonly idTokenClaimsReader: IdTokenClaimsReader,
+    @inject(EmailVerificationTokenGenerator)
+    private readonly emailVerificationTokenGenerator: EmailVerificationTokenGenerator,
+    @inject(EmailVerificationMailBuilder)
+    private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
   ) {}
 
   public async authenticateWithOAuth(
     credentials: SelfServiceIdTokenCredentials,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     await this.#consumeAttempt(
       SelfServiceAttemptAction.signInByClientAddress,
       credentials.clientAddress,
@@ -61,9 +77,10 @@ export class UserSelfServiceInputPort {
     const { issuer, subject }: OAuthIssuerSubject =
       this.idTokenClaimsReader.readIssuerAndSubject(credentials.idToken);
 
-    const user: User | null = await this.queryBus.send<User | null>(
-      new UserFindByOAuthIdentityQuery(issuer, subject),
-    );
+    const user: UserWithEmailVerification | null =
+      await this.queryBus.send<UserWithEmailVerification | null>(
+        new UserFindByOAuthIdentityQuery(issuer, subject),
+      );
 
     if (user === null) {
       throw new AuthenticationFailedError();
@@ -74,7 +91,7 @@ export class UserSelfServiceInputPort {
 
   public async authenticateWithPassword(
     credentials: SelfServicePasswordCredentials,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     await this.#consumeAttempt(
       SelfServiceAttemptAction.signInByClientAddress,
       credentials.clientAddress,
@@ -84,7 +101,7 @@ export class UserSelfServiceInputPort {
       credentials.email,
     );
 
-    return this.queryBus.send<User>(
+    return this.queryBus.send<UserWithEmailVerification>(
       new AuthenticateWithPasswordQuery(
         credentials.email,
         credentials.password,
@@ -94,7 +111,7 @@ export class UserSelfServiceInputPort {
 
   public async signUpWithOAuthIdentity(
     credentials: SelfServiceIdTokenCredentials,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     await this.#consumeAttempt(
       SelfServiceAttemptAction.signUpByClientAddress,
       credentials.clientAddress,
@@ -119,7 +136,7 @@ export class UserSelfServiceInputPort {
 
   public async signUpWithPassword(
     credentials: SelfServicePasswordCredentials,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     await this.#consumeAttempt(
       SelfServiceAttemptAction.signUpByClientAddress,
       credentials.clientAddress,
@@ -136,7 +153,53 @@ export class UserSelfServiceInputPort {
       ),
     );
 
-    return this.#findCreatedUser(id);
+    const user: UserWithEmailVerification = await this.#findCreatedUser(id);
+
+    await this.#startEmailVerification(user);
+
+    return user;
+  }
+
+  public async requestEmailVerification(
+    request: SelfServiceEmailVerificationRequest,
+  ): Promise<void> {
+    await this.#consumeAttempt(
+      SelfServiceAttemptAction.emailVerificationRequestByClientAddress,
+      request.clientAddress,
+    );
+    await this.#consumeAttempt(
+      SelfServiceAttemptAction.emailVerificationRequestByEmail,
+      request.email,
+    );
+
+    const user: UserWithEmailVerification | null =
+      await this.queryBus.send<UserWithEmailVerification | null>(
+        new UserFindQuery({
+          email: request.email,
+        }),
+      );
+
+    if (user === null || user.emailVerified) {
+      return;
+    }
+
+    try {
+      await this.#startEmailVerification(user);
+    } catch (error: unknown) {
+      if (!(error instanceof EmailAlreadyVerifiedError)) {
+        throw error;
+      }
+    }
+  }
+
+  public async verifyEmail(
+    verification: SelfServiceEmailVerification,
+  ): Promise<void> {
+    await this.#consumeAttempt(
+      SelfServiceAttemptAction.emailVerificationByClientAddress,
+      verification.clientAddress,
+    );
+    await this.commandBus.send(new VerifyEmailCommand(verification.token));
   }
 
   async #consumeAttempt(
@@ -148,17 +211,45 @@ export class UserSelfServiceInputPort {
     );
   }
 
-  async #findCreatedUser(id: string): Promise<User> {
-    const user: User | null = await this.queryBus.send<User | null>(
-      new UserFindQuery({
-        id,
-      }),
-    );
+  async #findCreatedUser(id: string): Promise<UserWithEmailVerification> {
+    const user: UserWithEmailVerification | null =
+      await this.queryBus.send<UserWithEmailVerification | null>(
+        new UserFindQuery({
+          id,
+        }),
+      );
 
     if (user === null) {
       throw new UserNotFoundError();
     }
 
     return user;
+  }
+
+  async #startEmailVerification(
+    user: UserWithEmailVerification,
+  ): Promise<void> {
+    const token: string = this.emailVerificationTokenGenerator.generate();
+
+    await this.commandBus.send(
+      new IssueEmailVerificationCommand(user.id, token),
+    );
+
+    try {
+      await this.commandBus.send(
+        new SendMailCommand({
+          ...this.emailVerificationMailBuilder.build(token),
+          id: this.uuidV4Generator.generate(),
+          to: user.email,
+        }),
+      );
+    } catch (error: unknown) {
+      if (
+        !(error instanceof MailServerUnavailableError) &&
+        !(error instanceof MailRejectedError)
+      ) {
+        throw error;
+      }
+    }
   }
 }

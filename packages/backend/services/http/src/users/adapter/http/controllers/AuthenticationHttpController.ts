@@ -15,7 +15,7 @@ import {
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
 import {
-  type User,
+  type UserWithEmailVerification,
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
@@ -33,6 +33,7 @@ import {
 import {
   badRequestResponseObject,
   contentTooLargeResponseObject,
+  forbiddenResponseObject,
   internalServerErrorResponseObject,
   serviceUnavailableResponseObject,
   tooManyRequestsResponseObject,
@@ -58,6 +59,7 @@ export class AuthenticationHttpController {
   @OasResponse(HttpStatusCode.OK, authenticatedUserResponseObject)
   @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
   @OasResponse(HttpStatusCode.UNAUTHORIZED, unauthorizedResponseObject)
+  @OasResponse(HttpStatusCode.FORBIDDEN, forbiddenResponseObject)
   @OasResponse(HttpStatusCode.PAYLOAD_TOO_LARGE, contentTooLargeResponseObject)
   @OasResponse(
     HttpStatusCode.UNSUPPORTED_MEDIA_TYPE,
@@ -78,7 +80,7 @@ export class AuthenticationHttpController {
     @ValidatedBody() credentials: IdTokenCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
-    const user: User =
+    const user: UserWithEmailVerification =
       await this.userSelfServiceInputPort.authenticateWithOAuth({
         clientAddress,
         idToken: credentials.idToken,
@@ -95,6 +97,7 @@ export class AuthenticationHttpController {
   @OasResponse(HttpStatusCode.OK, authenticatedUserResponseObject)
   @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
   @OasResponse(HttpStatusCode.UNAUTHORIZED, unauthorizedResponseObject)
+  @OasResponse(HttpStatusCode.FORBIDDEN, forbiddenResponseObject)
   @OasResponse(HttpStatusCode.PAYLOAD_TOO_LARGE, contentTooLargeResponseObject)
   @OasResponse(
     HttpStatusCode.UNSUPPORTED_MEDIA_TYPE,
@@ -115,7 +118,7 @@ export class AuthenticationHttpController {
     @ValidatedBody() credentials: PasswordCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
-    const user: User =
+    const user: UserWithEmailVerification =
       await this.userSelfServiceInputPort.authenticateWithPassword({
         clientAddress,
         email: credentials.email,

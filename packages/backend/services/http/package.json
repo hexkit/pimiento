@@ -18,6 +18,7 @@
     "@pimiento/backend-auth-application": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-http": "workspace:*",
+    "@pimiento/backend-mail-application": "workspace:*",
     "@pimiento/backend-patterns": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

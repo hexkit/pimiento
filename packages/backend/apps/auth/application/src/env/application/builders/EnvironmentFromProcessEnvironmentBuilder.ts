@@ -8,6 +8,14 @@ import { type OAuthIssuerConfiguration } from '../models/OAuthIssuerConfiguratio
 import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 
 const OAUTH_ISSUERS_VARIABLE: string = 'PIMIENTO_AUTH_OAUTH_ISSUERS';
+const INVALID_EMAIL_VERIFICATION_URL_MESSAGE: string =
+  'PIMIENTO_AUTH_EMAIL_VERIFICATION_URL is invalid: expected an https URL, or an http URL on localhost or 127.0.0.1, with no query, fragment, or credentials';
+const SECURE_PROTOCOL: string = 'https:';
+const LOCAL_PROTOCOL: string = 'http:';
+const LOCAL_HOSTNAMES: ReadonlySet<string> = new Set([
+  '127.0.0.1',
+  'localhost',
+]);
 const ENTRY_SEPARATOR: string = ',';
 const ISSUER_CLIENT_ID_SEPARATOR: string = '|';
 
@@ -21,6 +29,9 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
   public build(processEnvironment: ProcessEnvironment): Environment {
     return {
       databaseUrl: processEnvironment.PIMIENTO_AUTH_DATABASE_URL,
+      emailVerificationUrl: this.#buildEmailVerificationUrl(
+        processEnvironment.PIMIENTO_AUTH_EMAIL_VERIFICATION_URL,
+      ),
       grpcHost: processEnvironment.PIMIENTO_AUTH_GRPC_HOST,
       grpcPort: processEnvironment.PIMIENTO_AUTH_GRPC_PORT,
       oauthIssuers: this.#buildOAuthIssuers(
@@ -96,6 +107,40 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
     });
 
     return configurations;
+  }
+
+  #buildEmailVerificationUrl(emailVerificationUrl: string | undefined): string {
+    if (
+      emailVerificationUrl === undefined ||
+      !this.#isVerificationPageUrl(emailVerificationUrl)
+    ) {
+      throw new EnvironmentInvalidError(INVALID_EMAIL_VERIFICATION_URL_MESSAGE);
+    }
+
+    return emailVerificationUrl;
+  }
+
+  #isAllowedProtocolAndHost(url: URL): boolean {
+    return (
+      url.protocol === SECURE_PROTOCOL ||
+      (url.protocol === LOCAL_PROTOCOL && LOCAL_HOSTNAMES.has(url.hostname))
+    );
+  }
+
+  #isVerificationPageUrl(value: string): boolean {
+    if (!URL.canParse(value)) {
+      return false;
+    }
+
+    const url: URL = new URL(value);
+
+    return (
+      this.#isAllowedProtocolAndHost(url) &&
+      url.search === '' &&
+      url.hash === '' &&
+      url.username === '' &&
+      url.password === ''
+    );
   }
 
   #buildError(position: number, reason: string): EnvironmentInvalidError {

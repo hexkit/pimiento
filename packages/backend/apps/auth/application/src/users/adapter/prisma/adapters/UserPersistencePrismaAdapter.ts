@@ -4,6 +4,7 @@ import { injectPrismaClient } from '@inversifyjs/prisma';
 import { injectable } from 'inversify';
 
 import {
+  type EmailVerificationToken as PrismaEmailVerificationToken,
   type OAuthIdentity as PrismaOAuthIdentity,
   Prisma,
   type PrismaClient,
@@ -18,8 +19,8 @@ import { type UserWithOAuthIdentityToPersist } from '../../../application/models
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
 import { type UserPersistenceOutputPort } from '../../../application/ports/UserPersistenceOutputPort.js';
 import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
-import { type User } from '../../../domain/models/User.js';
 import { UserRole } from '../../../domain/models/UserRole.js';
+import { type UserWithEmailVerification } from '../../../domain/models/UserWithEmailVerification.js';
 
 type UniqueConstraint = 'email' | 'issuerSubject' | 'userIssuer';
 
@@ -73,6 +74,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
       await this.prismaClient.user.create({
         data: {
           email: user.email,
+          emailVerified: true,
           id: user.id,
           oauthIdentities: {
             create: {
@@ -110,7 +112,9 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     }
   }
 
-  public async findByEmail(email: string): Promise<User | null> {
+  public async findByEmail(
+    email: string,
+  ): Promise<UserWithEmailVerification | null> {
     const row: UserRow | null = await this.prismaClient.user.findUnique({
       include: USER_INCLUDE,
       where: {
@@ -121,7 +125,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     return row === null ? null : this.#toUser(row);
   }
 
-  public async findById(id: string): Promise<User | null> {
+  public async findById(id: string): Promise<UserWithEmailVerification | null> {
     const row: UserRow | null = await this.prismaClient.user.findUnique({
       include: USER_INCLUDE,
       where: {
@@ -135,7 +139,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   public async findByOAuthIdentity(
     issuer: string,
     subject: string,
-  ): Promise<User | null> {
+  ): Promise<UserWithEmailVerification | null> {
     const row: UserRow | null = await this.prismaClient.user.findFirst({
       include: USER_INCLUDE,
       where: {
@@ -226,6 +230,31 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     }
   }
 
+  public async replaceEmailVerificationToken(
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    try {
+      await this.prismaClient.emailVerificationToken.upsert({
+        create: {
+          expiresAt,
+          tokenHash,
+          userId,
+        },
+        update: {
+          expiresAt,
+          tokenHash,
+        },
+        where: {
+          userId,
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
   public async setPassword(
     userId: string,
     passwordHash: string,
@@ -251,6 +280,45 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);
     }
+  }
+
+  public async verifyEmail(tokenHash: string, now: Date): Promise<boolean> {
+    return this.prismaClient.$transaction(
+      async (transaction: Prisma.TransactionClient): Promise<boolean> => {
+        const token: PrismaEmailVerificationToken | null =
+          await transaction.emailVerificationToken.findUnique({
+            where: {
+              tokenHash,
+            },
+          });
+
+        if (token === null || token.expiresAt <= now) {
+          return false;
+        }
+
+        const { count }: Prisma.BatchPayload =
+          await transaction.emailVerificationToken.deleteMany({
+            where: {
+              tokenHash,
+            },
+          });
+
+        if (count === 0) {
+          return false;
+        }
+
+        await transaction.user.update({
+          data: {
+            emailVerified: true,
+          },
+          where: {
+            id: token.userId,
+          },
+        });
+
+        return true;
+      },
+    );
   }
 
   #isStringArray(value: unknown): value is readonly string[] {
@@ -355,7 +423,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
         }
       }
 
-      if (error.code === 'P2025') {
+      if (error.code === 'P2003' || error.code === 'P2025') {
         return new UserNotFoundError(error);
       }
     }
@@ -367,9 +435,10 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     return new Error('User persistence failed', { cause: error });
   }
 
-  #toUser(row: UserRow): User {
+  #toUser(row: UserRow): UserWithEmailVerification {
     return {
       email: row.email,
+      emailVerified: row.emailVerified,
       id: row.id,
       oauthIdentities: row.oauthIdentities.map(
         (identity: PrismaOAuthIdentity): OAuthIdentity =>

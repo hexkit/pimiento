@@ -45,6 +45,8 @@ describe(EnvironmentService, () => {
       beforeAll(() => {
         processEnvironmentFixture = {
           PIMIENTO_AUTH_DATABASE_URL: 'postgres://localhost:5432/auth',
+          PIMIENTO_AUTH_EMAIL_VERIFICATION_URL:
+            'http://localhost:5173/verify-email',
           PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
           PIMIENTO_AUTH_GRPC_PORT: '50053',
           PIMIENTO_AUTH_OAUTH_ISSUERS: 'https://accounts.google.com|our-client',
@@ -52,6 +54,7 @@ describe(EnvironmentService, () => {
         };
         environmentFixture = {
           databaseUrl: processEnvironmentFixture.PIMIENTO_AUTH_DATABASE_URL,
+          emailVerificationUrl: 'http://localhost:5173/verify-email',
           grpcHost: processEnvironmentFixture.PIMIENTO_AUTH_GRPC_HOST,
           grpcPort: processEnvironmentFixture.PIMIENTO_AUTH_GRPC_PORT,
           oauthIssuers: [

@@ -12,10 +12,12 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
 > = {
   'authentication-failed': 401,
   'email-already-used': 409,
+  'email-not-verified': 403,
   'internal-error': 500,
   'invalid-id-token': 401,
   'invalid-request': 400,
   'invalid-user': 422,
+  'invalid-verification-token': 422,
   'method-not-allowed': 405,
   'not-found': 404,
   'oauth-identity-already-used': 409,

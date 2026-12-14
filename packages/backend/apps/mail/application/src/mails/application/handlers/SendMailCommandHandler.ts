@@ -2,6 +2,7 @@ import {
   CommandHandler,
   SyncTransportDeclaration,
 } from '@inversifyjs/framework-cqrs';
+import { EmailAddressService } from '@pimiento/backend-email-address';
 import { inject, injectable } from 'inversify';
 
 import { type Mail } from '../../domain/models/Mail.js';
@@ -19,6 +20,8 @@ import {
 })
 @injectable()
 export class SendMailCommandHandler {
+  readonly #emailAddressService: EmailAddressService =
+    new EmailAddressService();
   readonly #mailService: MailService = new MailService();
 
   constructor(
@@ -52,7 +55,7 @@ export class SendMailCommandHandler {
   #isValid(command: SendMailCommand): boolean {
     return (
       this.#mailService.isValidId(command.id) &&
-      this.#mailService.isValidAddress(command.to) &&
+      this.#emailAddressService.isValidAddress(command.to) &&
       this.#mailService.isValidSubject(command.subject) &&
       this.#mailService.isValidBody(command.text) &&
       (command.html === undefined ||

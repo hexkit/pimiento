@@ -5,14 +5,21 @@ import {
   commandBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
+import {
+  MailRejectedError,
+  MailServerUnavailableError,
+  SendMailCommand,
+} from '@pimiento/backend-mail-application';
 import { inject, injectable } from 'inversify';
 
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { type OAuthIssuerSubject } from '../models/OAuthIssuerSubject.js';
 import { SetUserPasswordCommand } from '../models/SetUserPasswordCommand.js';
@@ -21,6 +28,8 @@ import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserToCreateWithOAuthIdentity } from '../models/UserToCreateWithOAuthIdentity.js';
 import { type UserToCreateWithPassword } from '../models/UserToCreateWithPassword.js';
+import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
+import { EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
 import { IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
@@ -35,9 +44,15 @@ export class UserManagementInputPort {
     private readonly uuidV4Generator: UuidV4Generator,
     @inject(IdTokenClaimsReader)
     private readonly idTokenClaimsReader: IdTokenClaimsReader,
+    @inject(EmailVerificationTokenGenerator)
+    private readonly emailVerificationTokenGenerator: EmailVerificationTokenGenerator,
+    @inject(EmailVerificationMailBuilder)
+    private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
   ) {}
 
-  public async authenticateWithOAuth(idToken: string): Promise<User> {
+  public async authenticateWithOAuth(
+    idToken: string,
+  ): Promise<UserWithEmailVerification> {
     await this.commandBus.send(
       new AuthenticateWithOAuthCommand(
         this.uuidV4Generator.generate(),
@@ -48,9 +63,10 @@ export class UserManagementInputPort {
     const { issuer, subject }: OAuthIssuerSubject =
       this.idTokenClaimsReader.readIssuerAndSubject(idToken);
 
-    const user: User | null = await this.queryBus.send<User | null>(
-      new UserFindByOAuthIdentityQuery(issuer, subject),
-    );
+    const user: UserWithEmailVerification | null =
+      await this.queryBus.send<UserWithEmailVerification | null>(
+        new UserFindByOAuthIdentityQuery(issuer, subject),
+      );
 
     if (user === null) {
       throw new AuthenticationFailedError();
@@ -62,15 +78,15 @@ export class UserManagementInputPort {
   public async authenticateWithPassword(
     email: string,
     password: string,
-  ): Promise<User> {
-    return this.queryBus.send<User>(
+  ): Promise<UserWithEmailVerification> {
+    return this.queryBus.send<UserWithEmailVerification>(
       new AuthenticateWithPasswordQuery(email, password),
     );
   }
 
   public async createWithOAuthIdentity(
     user: UserToCreateWithOAuthIdentity,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     const id: string = this.uuidV4Generator.generate();
 
     await this.commandBus.send(
@@ -87,7 +103,7 @@ export class UserManagementInputPort {
 
   public async createWithPassword(
     user: UserToCreateWithPassword,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     const id: string = this.uuidV4Generator.generate();
 
     await this.commandBus.send(
@@ -99,17 +115,26 @@ export class UserManagementInputPort {
       ),
     );
 
-    return this.#findWrittenUser(id);
+    const createdUser: UserWithEmailVerification =
+      await this.#findWrittenUser(id);
+
+    await this.#startEmailVerification(createdUser);
+
+    return createdUser;
   }
 
-  public async find(properties: Partial<UserFindQuery>): Promise<User | null> {
-    return this.queryBus.send<User | null>(new UserFindQuery(properties));
+  public async find(
+    properties: Partial<UserFindQuery>,
+  ): Promise<UserWithEmailVerification | null> {
+    return this.queryBus.send<UserWithEmailVerification | null>(
+      new UserFindQuery(properties),
+    );
   }
 
   public async linkOAuthIdentity(
     userId: string,
     idToken: string,
-  ): Promise<User> {
+  ): Promise<UserWithEmailVerification> {
     await this.commandBus.send(
       new LinkOAuthIdentityCommand(
         userId,
@@ -121,23 +146,58 @@ export class UserManagementInputPort {
     return this.#findWrittenUser(userId);
   }
 
-  public async setPassword(userId: string, password: string): Promise<User> {
+  public async setPassword(
+    userId: string,
+    password: string,
+  ): Promise<UserWithEmailVerification> {
     await this.commandBus.send(new SetUserPasswordCommand(userId, password));
 
     return this.#findWrittenUser(userId);
   }
 
-  async #findWrittenUser(userId: string): Promise<User> {
-    const user: User | null = await this.queryBus.send<User | null>(
-      new UserFindQuery({
-        id: userId,
-      }),
-    );
+  public async verifyEmail(token: string): Promise<void> {
+    await this.commandBus.send(new VerifyEmailCommand(token));
+  }
+
+  async #findWrittenUser(userId: string): Promise<UserWithEmailVerification> {
+    const user: UserWithEmailVerification | null =
+      await this.queryBus.send<UserWithEmailVerification | null>(
+        new UserFindQuery({
+          id: userId,
+        }),
+      );
 
     if (user === null) {
       throw new UserNotFoundError();
     }
 
     return user;
+  }
+
+  async #startEmailVerification(
+    user: UserWithEmailVerification,
+  ): Promise<void> {
+    const token: string = this.emailVerificationTokenGenerator.generate();
+
+    await this.commandBus.send(
+      new IssueEmailVerificationCommand(user.id, token),
+    );
+
+    try {
+      await this.commandBus.send(
+        new SendMailCommand({
+          ...this.emailVerificationMailBuilder.build(token),
+          id: this.uuidV4Generator.generate(),
+          to: user.email,
+        }),
+      );
+    } catch (error: unknown) {
+      if (
+        !(error instanceof MailServerUnavailableError) &&
+        !(error instanceof MailRejectedError)
+      ) {
+        throw error;
+      }
+    }
   }
 }

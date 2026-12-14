@@ -5,6 +5,7 @@ import {
   type Environment,
   EnvironmentService,
 } from '@pimiento/backend-auth-application';
+import { EnvironmentService as MailEnvironmentService } from '@pimiento/backend-mail-application';
 import { type Container } from 'inversify';
 
 import { buildAuthGrpcContainer } from '../adapter/inversify/buildAuthGrpcContainer.js';
@@ -20,6 +21,7 @@ export async function startAuthGrpcServer(
 ): Promise<StartedAuthGrpcServer> {
   const container: Container = await buildAuthGrpcContainer();
   const environment: Environment = container.get(EnvironmentService).get();
+  container.get(MailEnvironmentService).get();
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {

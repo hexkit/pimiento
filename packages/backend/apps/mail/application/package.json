@@ -6,6 +6,7 @@
   "description": "Pimiento mail backend application package",
   "dependencies": {
     "@inversifyjs/framework-cqrs": "0.0.2",
+    "@pimiento/backend-email-address": "workspace:*",
     "nodemailer": "10.6.7",
     "reflect-metadata": "0.2.2"
   },

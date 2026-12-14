@@ -5,10 +5,11 @@ import {
 import { inject, injectable } from 'inversify';
 
 import { type OAuthIdentity } from '../../domain/models/OAuthIdentity.js';
-import { type User } from '../../domain/models/User.js';
+import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserService } from '../../domain/services/UserService.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
+import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
@@ -41,11 +42,23 @@ export class AuthenticateWithOAuthCommandHandler {
       command.idToken,
     );
 
-    if (await this.#isLinked(claims)) {
+    const linkedUser: UserWithEmailVerification | null =
+      await this.#findLinkedUser(claims);
+
+    if (linkedUser !== null) {
+      if (!linkedUser.emailVerified) {
+        throw new EmailNotVerifiedError();
+      }
+
       return;
     }
 
-    const user: User = await this.#findUserByVerifiedEmail(claims);
+    const user: UserWithEmailVerification =
+      await this.#findUserByVerifiedEmail(claims);
+
+    if (!user.emailVerified) {
+      throw new AuthenticationFailedError();
+    }
 
     const identityAtIssuer: OAuthIdentity | undefined =
       user.oauthIdentities.find(
@@ -63,7 +76,9 @@ export class AuthenticateWithOAuthCommandHandler {
     await this.#link(user, command.identityId, claims);
   }
 
-  async #findUserByVerifiedEmail(claims: OAuthIdTokenClaims): Promise<User> {
+  async #findUserByVerifiedEmail(
+    claims: OAuthIdTokenClaims,
+  ): Promise<UserWithEmailVerification> {
     if (
       typeof claims.emailVerified !== 'boolean' ||
       !claims.emailVerified ||
@@ -78,7 +93,7 @@ export class AuthenticateWithOAuthCommandHandler {
       throw new AuthenticationFailedError();
     }
 
-    const user: User | null =
+    const user: UserWithEmailVerification | null =
       await this.userPersistenceOutputPort.findByEmail(email);
 
     if (user === null) {
@@ -88,18 +103,21 @@ export class AuthenticateWithOAuthCommandHandler {
     return user;
   }
 
-  async #isLinked(claims: OAuthIdTokenClaims): Promise<boolean> {
-    const user: User | null =
-      await this.userPersistenceOutputPort.findByOAuthIdentity(
-        claims.issuer,
-        claims.subject,
-      );
+  async #findLinkedUser(
+    claims: OAuthIdTokenClaims,
+  ): Promise<UserWithEmailVerification | null> {
+    return this.userPersistenceOutputPort.findByOAuthIdentity(
+      claims.issuer,
+      claims.subject,
+    );
+  }
 
-    return user !== null;
+  async #isLinked(claims: OAuthIdTokenClaims): Promise<boolean> {
+    return (await this.#findLinkedUser(claims)) !== null;
   }
 
   async #link(
-    user: User,
+    user: UserWithEmailVerification,
     identityId: string,
     claims: OAuthIdTokenClaims,
   ): Promise<void> {

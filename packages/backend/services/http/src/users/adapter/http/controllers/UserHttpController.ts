@@ -15,7 +15,7 @@ import {
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
 import {
-  type User,
+  type UserWithEmailVerification,
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
@@ -85,7 +85,7 @@ export class UserHttpController {
     @ValidatedBody() credentials: IdTokenCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
-    const user: User =
+    const user: UserWithEmailVerification =
       await this.userSelfServiceInputPort.signUpWithOAuthIdentity({
         clientAddress,
         idToken: credentials.idToken,
@@ -126,11 +126,12 @@ export class UserHttpController {
     @ValidatedBody() credentials: PasswordCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
-    const user: User = await this.userSelfServiceInputPort.signUpWithPassword({
-      clientAddress,
-      email: credentials.email,
-      password: credentials.password,
-    });
+    const user: UserWithEmailVerification =
+      await this.userSelfServiceInputPort.signUpWithPassword({
+        clientAddress,
+        email: credentials.email,
+        password: credentials.password,
+      });
 
     return buildHttpUser(user);
   }

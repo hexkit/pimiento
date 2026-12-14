@@ -1,3 +1,4 @@
+import { EmailAddressService } from '@pimiento/backend-email-address';
 import { type Builder } from '@pimiento/backend-patterns';
 import { injectable } from 'inversify';
 
@@ -20,6 +21,8 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
   Environment,
   [ProcessEnvironment]
 > {
+  readonly #emailAddressService: EmailAddressService =
+    new EmailAddressService();
   readonly #mailService: MailService = new MailService();
 
   public build(processEnvironment: ProcessEnvironment): Environment {
@@ -35,8 +38,8 @@ export class EnvironmentFromProcessEnvironmentBuilder implements Builder<
   #buildFromAddress(fromAddress: string | undefined): string {
     if (
       fromAddress === undefined ||
-      !this.#mailService.isValidAddress(fromAddress) ||
-      !this.#mailService.isCarriableAddress(fromAddress)
+      !this.#emailAddressService.isValidAddress(fromAddress) ||
+      !this.#emailAddressService.isCarriableAddress(fromAddress)
     ) {
       throw new EnvironmentInvalidError(INVALID_FROM_ADDRESS_MESSAGE);
     }

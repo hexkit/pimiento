@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 
+import { EmailAddressService } from '@pimiento/backend-email-address';
 import { inject, injectable } from 'inversify';
 import { type NodemailerError, type Transporter } from 'nodemailer';
 
@@ -10,7 +11,6 @@ import { MailRejectedError } from '../../../application/models/MailRejectedError
 import { MailServerUnavailableError } from '../../../application/models/MailServerUnavailableError.js';
 import { type MailTransportOutputPort } from '../../../application/ports/MailTransportOutputPort.js';
 import { type Mail } from '../../../domain/models/Mail.js';
-import { MailService } from '../../../domain/services/MailService.js';
 
 const MAIL_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'EENVELOPE',
@@ -23,7 +23,8 @@ const NO_DISPLAY_NAME: string = '';
 
 @injectable()
 export class MailTransportNodemailerAdapter implements MailTransportOutputPort {
-  readonly #mailService: MailService = new MailService();
+  readonly #emailAddressService: EmailAddressService =
+    new EmailAddressService();
 
   constructor(
     @inject(mailSmtpTransporterIdentifier)
@@ -33,7 +34,7 @@ export class MailTransportNodemailerAdapter implements MailTransportOutputPort {
   ) {}
 
   public async send(mail: Mail): Promise<void> {
-    if (!this.#mailService.isCarriableAddress(mail.to)) {
+    if (!this.#emailAddressService.isCarriableAddress(mail.to)) {
       throw new MailRejectedError();
     }
 
@@ -46,7 +47,7 @@ export class MailTransportNodemailerAdapter implements MailTransportOutputPort {
           name: environment.fromName,
         },
         html: mail.html,
-        messageId: `<${mail.id}@${this.#mailService.asciiDomainOf(environment.fromAddress)}>`,
+        messageId: `<${mail.id}@${this.#emailAddressService.asciiDomainOf(environment.fromAddress)}>`,
         subject: mail.subject,
         text: mail.text,
         to: {
