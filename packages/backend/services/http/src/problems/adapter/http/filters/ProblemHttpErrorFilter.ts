@@ -1,0 +1,84 @@
+import { CatchError } from '@inversifyjs/http-core';
+import { type HonoErrorFilter } from '@inversifyjs/http-hono';
+import { type Logger } from '@inversifyjs/logger';
+import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validation';
+import {
+  AuthenticationFailedError,
+  OAuthIdentityAlreadyUsedError,
+  OAuthKeySetRefreshStoreUnavailableError,
+  OAuthNonceStoreUnavailableError,
+  OAuthProviderError,
+  SelfServiceAttemptStoreUnavailableError,
+  TooManyAttemptsError,
+  UserEmailAlreadyUsedError,
+  UserInvalidError,
+} from '@pimiento/backend-auth-application';
+import { type ProblemCode } from '@pimiento/backend-http';
+import { type Context, type HonoRequest } from 'hono';
+import { inject, type Newable } from 'inversify';
+
+import { loggerServiceIdentifier } from '../../../../logger/application/ports/loggerServiceIdentifier.js';
+import { buildProblemResponse } from '../../hono/calculations/buildProblemResponse.js';
+
+const RETRY_AFTER_HEADER: string = 'Retry-After';
+
+const PROBLEM_CODE_BY_ERROR_TYPE: ReadonlyMap<
+  Newable<Error>,
+  ProblemCode
+> = new Map<Newable<Error>, ProblemCode>([
+  [AuthenticationFailedError, 'authentication-failed'],
+  [InversifyOpenApiValidationError, 'invalid-request'],
+  [OAuthIdentityAlreadyUsedError, 'oauth-identity-already-used'],
+  [OAuthKeySetRefreshStoreUnavailableError, 'service-unavailable'],
+  [OAuthNonceStoreUnavailableError, 'service-unavailable'],
+  [OAuthProviderError, 'invalid-id-token'],
+  [SelfServiceAttemptStoreUnavailableError, 'service-unavailable'],
+  [UserEmailAlreadyUsedError, 'email-already-used'],
+  [UserInvalidError, 'invalid-user'],
+]);
+
+@CatchError()
+export class ProblemHttpErrorFilter implements HonoErrorFilter {
+  constructor(
+    @inject(loggerServiceIdentifier)
+    private readonly logger: Logger,
+  ) {}
+
+  public catch(
+    error: unknown,
+    _request: HonoRequest,
+    context: Context,
+  ): Response {
+    if (error instanceof TooManyAttemptsError) {
+      return buildProblemResponse(context, 'too-many-attempts', {
+        [RETRY_AFTER_HEADER]: error.retryAfterSeconds.toString(),
+      });
+    }
+
+    const code: ProblemCode | undefined = this.#findProblemCode(error);
+
+    if (code === undefined) {
+      this.logger.error(`Unexpected failure: ${this.#describe(error)}`);
+
+      return buildProblemResponse(context, 'internal-error');
+    }
+
+    return buildProblemResponse(context, code);
+  }
+
+  #describe(error: unknown): string {
+    return error instanceof Error
+      ? (error.stack ?? error.message)
+      : String(error);
+  }
+
+  #findProblemCode(error: unknown): ProblemCode | undefined {
+    for (const [errorType, code] of PROBLEM_CODE_BY_ERROR_TYPE) {
+      if (error instanceof errorType) {
+        return code;
+      }
+    }
+
+    return undefined;
+  }
+}

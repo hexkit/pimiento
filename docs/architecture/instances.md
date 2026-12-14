@@ -36,3 +36,4 @@ With N instances these cost up to N times the work of one instance. They never c
 - `SelfServiceAttemptRedisAdapter` counts self-service attempts in Redis with `INCR` and `PEXPIRE NX`. When Redis fails it throws `SelfServiceAttemptStoreUnavailableError`, and the HTTP service answers 503.
 - `OAuthNonceRedisAdapter` records each used nonce in Redis with `SET NX`. When Redis fails it throws `OAuthNonceStoreUnavailableError`, and the HTTP service answers 503.
 - `OAuthIdTokenJoseAdapter` caches provider key sets in Redis and keeps the last one it fetched in memory. That is allowed: a key set is public data that any instance can fetch again.
+- The 30 second wait between key set refetches is a claim in Redis (`SET NX PX`), not a timestamp in memory. A timestamp per instance would let a token fail on one instance and pass on another. When Redis cannot answer the claim, the refetch is refused with `OAuthKeySetRefreshStoreUnavailableError`, and the HTTP service answers 503.

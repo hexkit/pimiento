@@ -1,0 +1,68 @@
+import { type OpenApi3Dot1ResponseObject } from '@inversifyjs/open-api-types/v3Dot1';
+
+const PROBLEM_CONTENT: OpenApi3Dot1ResponseObject['content'] = {
+  'application/problem+json': {
+    schema: {
+      $ref: '#/components/schemas/Problem',
+    },
+  },
+};
+
+export const badRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the body is not JSON, does not match the schema, or the URL has a query string.',
+};
+
+export const conflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `email-already-used` or `oauth-identity-already-used`: the email or the OpenID identity belongs to another user.',
+};
+
+export const contentTooLargeResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description: 'Code `payload-too-large`: the body is larger than 16384 bytes.',
+};
+
+export const internalServerErrorResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description: 'Code `internal-error`: an unexpected failure.',
+};
+
+export const serviceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `service-unavailable`: the shared record of nonces, attempt counts, or signing key refreshes is unavailable.',
+};
+
+export const tooManyRequestsResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description: 'Code `too-many-attempts`: an attempt limit was reached.',
+  headers: {
+    'Retry-After': {
+      description: 'Whole seconds until the attempt window ends.',
+      schema: {
+        type: 'integer',
+      },
+    },
+  },
+};
+
+export const unauthorizedResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `authentication-failed` or `invalid-id-token`: the credentials or the ID token were refused.',
+};
+
+export const unprocessableContentResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-user`: the email, the password, or the ID token email breaks a user rule.',
+};
+
+export const unsupportedMediaTypeResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `unsupported-media-type`: the body is not `application/json`.',
+};

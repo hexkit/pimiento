@@ -1,0 +1,32 @@
+import { type HttpEnvironment } from '../models/HttpEnvironment.js';
+
+export class HttpEnvironmentFixtures {
+  public static get any(): HttpEnvironment {
+    const fixture: HttpEnvironment = {
+      allowedOrigins: [],
+      host: '127.0.0.1',
+      port: 20021,
+      trustProxyHops: 0,
+    };
+
+    return fixture;
+  }
+
+  public static get withAllowedOriginApp(): HttpEnvironment {
+    const fixture: HttpEnvironment = {
+      ...HttpEnvironmentFixtures.any,
+      allowedOrigins: ['https://app.example.com'],
+    };
+
+    return fixture;
+  }
+
+  public static get withTrustProxyHopsOne(): HttpEnvironment {
+    const fixture: HttpEnvironment = {
+      ...HttpEnvironmentFixtures.any,
+      trustProxyHops: 1,
+    };
+
+    return fixture;
+  }
+}

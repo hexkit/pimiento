@@ -11,6 +11,7 @@ import {
 import { type RedisClientType } from 'redis';
 
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
 import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
 import { OAuthProviderRedisCache } from './OAuthProviderRedisCache.js';
@@ -57,6 +58,125 @@ describe(OAuthProviderRedisCache, () => {
     oauthProviderRedisCache = new OAuthProviderRedisCache(
       redisClientMock as unknown as RedisClientType,
     );
+  });
+
+  describe('.claimKeySetRefresh', () => {
+    let jwksUriFixture: string;
+
+    beforeAll(() => {
+      jwksUriFixture = UserFixtures.anyJwksUri;
+    });
+
+    describe('when called, and redisClient.set() answers OK', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.set.mockResolvedValueOnce('OK');
+
+        result =
+          await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call redisClient.set() with NX and a 30 second expiry', () => {
+        expect(redisClientMock.set).toHaveBeenCalledExactlyOnceWith(
+          `auth:oauth:jwks-refresh:${jwksUriFixture}`,
+          '1',
+          {
+            condition: 'NX',
+            expiration: {
+              type: 'PX',
+              value: 30_000,
+            },
+          },
+        );
+      });
+
+      it('should return true', () => {
+        expect(result).toBe(true);
+      });
+    });
+
+    describe('when called, and redisClient.set() answers null', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.set.mockResolvedValueOnce(null);
+
+        result =
+          await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return false', () => {
+        expect(result).toBe(false);
+      });
+    });
+
+    describe('when called, and redisClient.set() rejects', () => {
+      let errorFixture: Error;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = new Error('Redis is down');
+
+        redisClientMock.set.mockRejectedValueOnce(errorFixture);
+
+        try {
+          await oauthProviderRedisCache.claimKeySetRefresh(jwksUriFixture);
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw an OAuthKeySetRefreshStoreUnavailableError', () => {
+        expect(result).toBeInstanceOf(OAuthKeySetRefreshStoreUnavailableError);
+        expect(result).toHaveProperty('cause', errorFixture);
+      });
+    });
+
+    describe('when called, and redisClient.set() does not settle within 250 ms', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        vitest.useFakeTimers();
+
+        redisClientMock.set.mockReturnValueOnce(
+          buildPendingPromise<string | null>(),
+        );
+
+        const resultPromise: Promise<unknown> = oauthProviderRedisCache
+          .claimKeySetRefresh(jwksUriFixture)
+          .catch((error: unknown): unknown => error);
+
+        await vitest.advanceTimersByTimeAsync(REDIS_CALL_TIMEOUT_MS);
+
+        result = await resultPromise;
+      });
+
+      afterAll(() => {
+        vitest.useRealTimers();
+        vitest.clearAllMocks();
+      });
+
+      it('should throw an OAuthKeySetRefreshStoreUnavailableError', () => {
+        expect(result).toBeInstanceOf(OAuthKeySetRefreshStoreUnavailableError);
+        expect(result).toHaveProperty(
+          'cause',
+          new Error('Redis call timed out'),
+        );
+      });
+    });
   });
 
   describe('.getMetadata', () => {

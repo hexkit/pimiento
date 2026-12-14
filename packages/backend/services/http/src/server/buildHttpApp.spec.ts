@@ -1,0 +1,1005 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import 'reflect-metadata';
+
+import { type Logger } from '@inversifyjs/logger';
+import {
+  AuthenticationFailedError,
+  OAuthIdentityAlreadyUsedError,
+  OAuthKeySetRefreshStoreUnavailableError,
+  OAuthNonceStoreUnavailableError,
+  OAuthProviderError,
+  SelfServiceAttemptStoreUnavailableError,
+  TooManyAttemptsError,
+  type User,
+  UserEmailAlreadyUsedError,
+  UserInvalidError,
+  UserSelfServiceInputPort,
+} from '@pimiento/backend-auth-application';
+import {
+  type Problem,
+  type ProblemCode,
+  type User as HttpUser,
+} from '@pimiento/backend-http';
+import { type Hono } from 'hono';
+import { Container } from 'inversify';
+
+import { HttpEnvironmentFixtures } from '../env/application/fixtures/HttpEnvironmentFixtures.js';
+import { type HttpEnvironment } from '../env/application/models/HttpEnvironment.js';
+import { loggerServiceIdentifier } from '../logger/application/ports/loggerServiceIdentifier.js';
+import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
+import { UserHttpContainerModule } from '../users/adapter/inversify/modules/UserHttpContainerModule.js';
+import { buildHttpApp } from './buildHttpApp.js';
+
+const CONNECTION_ADDRESS: string = '203.0.113.7';
+const ALLOWED_ORIGIN: string = 'https://app.example.com';
+const MAX_BODY_BYTES: number = 16_384;
+const NONCE: string = 'n-0S6_WzA2Mj4f9Gq1mL3x';
+const ID_TOKEN: string = 'header.payload.signature';
+const RETRY_AFTER_SECONDS: number = 91;
+const NONCE_MIN_LENGTH: number = 22;
+const NONCE_WITH_PLUS_LENGTH: number = 31;
+
+const PASSWORD_CREDENTIALS: Readonly<Record<string, unknown>> = {
+  email: 'jsmith@example.com',
+  password: 'correct-horse',
+};
+
+const ID_TOKEN_CREDENTIALS: Readonly<Record<string, unknown>> = {
+  idToken: ID_TOKEN,
+  nonce: NONCE,
+};
+
+interface AppRequest {
+  body?: string;
+  headers?: Record<string, string>;
+  method: string;
+  path: string;
+}
+
+interface AppResponse {
+  body: unknown;
+  headers: Headers;
+  status: number;
+}
+
+type UserSelfServiceInputPortMock = Mocked<
+  Pick<
+    UserSelfServiceInputPort,
+    | 'authenticateWithOAuth'
+    | 'authenticateWithPassword'
+    | 'signUpWithOAuthIdentity'
+    | 'signUpWithPassword'
+  >
+>;
+
+function buildJsonRequest(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): AppRequest {
+  return {
+    body: JSON.stringify(body),
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers,
+    },
+    method: 'POST',
+    path,
+  };
+}
+
+function buildProblem(
+  code: ProblemCode,
+  status: number,
+  title: string,
+): Problem {
+  return {
+    code,
+    status,
+    title,
+    type: 'about:blank',
+  };
+}
+
+async function handle(app: Hono, appRequest: AppRequest): Promise<AppResponse> {
+  const requestInit: RequestInit = {
+    method: appRequest.method,
+  };
+
+  if (appRequest.body !== undefined) {
+    requestInit.body = appRequest.body;
+  }
+
+  if (appRequest.headers !== undefined) {
+    requestInit.headers = appRequest.headers;
+  }
+
+  const response: Response = await app.request(appRequest.path, requestInit, {
+    incoming: {
+      socket: {
+        remoteAddress: CONNECTION_ADDRESS,
+      },
+    },
+  });
+
+  const text: string = await response.text();
+
+  return {
+    body: text === '' ? undefined : (JSON.parse(text) as unknown),
+    headers: response.headers,
+    status: response.status,
+  };
+}
+
+async function buildApp(
+  httpEnvironment: HttpEnvironment,
+  logger: Logger,
+  userSelfServiceInputPort: UserSelfServiceInputPortMock,
+): Promise<Hono> {
+  const container: Container = new Container();
+
+  container.bind(loggerServiceIdentifier).toConstantValue(logger);
+  container
+    .bind(UserSelfServiceInputPort)
+    .toConstantValue(
+      userSelfServiceInputPort as unknown as UserSelfServiceInputPort,
+    );
+  container.load(
+    new ProblemHttpContainerModule(),
+    new UserHttpContainerModule(),
+  );
+
+  return buildHttpApp(container, httpEnvironment, logger);
+}
+
+function buildHttpUser(user: User): HttpUser {
+  return {
+    email: user.email,
+    id: user.id,
+    oauthIdentities: user.oauthIdentities.map(
+      ({ issuer, subject }: User['oauthIdentities'][number]) => ({
+        issuer,
+        subject,
+      }),
+    ),
+    passwordSet: user.passwordSet,
+    roles: [...user.roles],
+  };
+}
+
+describe(buildHttpApp, () => {
+  let loggerMock: Mocked<Pick<Logger, 'error' | 'info' | 'warn'>>;
+  let userSelfServiceInputPortMock: UserSelfServiceInputPortMock;
+
+  beforeAll(() => {
+    loggerMock = {
+      error: vitest.fn(),
+      info: vitest.fn(),
+      warn: vitest.fn(),
+    };
+    userSelfServiceInputPortMock = {
+      authenticateWithOAuth: vitest.fn(),
+      authenticateWithPassword: vitest.fn(),
+      signUpWithOAuthIdentity: vitest.fn(),
+      signUpWithPassword: vitest.fn(),
+    };
+  });
+
+  describe('having an allowed origin and no trusted proxy hops', () => {
+    let app: Hono;
+
+    beforeAll(async () => {
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceInputPortMock,
+      );
+    });
+
+    describe('when called, and a valid password sign-up is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.signUpWithPassword.mockResolvedValueOnce(
+          UserFixtures.any,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS, {
+            'X-Forwarded-For': '198.51.100.1',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.signUpWithPassword() with the connection address', () => {
+        expect(
+          userSelfServiceInputPortMock.signUpWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: CONNECTION_ADDRESS,
+          email: PASSWORD_CREDENTIALS['email'],
+          password: PASSWORD_CREDENTIALS['password'],
+        });
+      });
+
+      it('should answer 201 with the user', () => {
+        expect(response).toStrictEqual({
+          body: buildHttpUser(UserFixtures.any),
+          headers: expect.any(Headers),
+          status: 201,
+        });
+      });
+
+      it('should answer application/json', () => {
+        expect(response.headers.get('Content-Type')).toMatch(
+          /^application\/json/,
+        );
+      });
+
+      it('should answer Cache-Control no-store', () => {
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+      });
+
+      it('should answer X-Content-Type-Options nosniff', () => {
+        expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      });
+    });
+
+    describe('when called, and a valid ID token sign-up is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.signUpWithOAuthIdentity.mockResolvedValueOnce(
+          UserFixtures.withOAuthIdentity,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/users/oauth', ID_TOKEN_CREDENTIALS),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.signUpWithOAuthIdentity()', () => {
+        expect(
+          userSelfServiceInputPortMock.signUpWithOAuthIdentity,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: CONNECTION_ADDRESS,
+          idToken: ID_TOKEN,
+          nonce: NONCE,
+        });
+      });
+
+      it('should answer 201 with the user without identity ids', () => {
+        expect(response).toStrictEqual({
+          body: buildHttpUser(UserFixtures.withOAuthIdentity),
+          headers: expect.any(Headers),
+          status: 201,
+        });
+      });
+    });
+
+    describe('when called, and a valid password sign-in of an admin is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.authenticateWithPassword.mockResolvedValueOnce(
+          UserFixtures.withRolesAdminAndMember,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest(
+            '/v1/authentications/password',
+            PASSWORD_CREDENTIALS,
+            {
+              'Content-Type': 'application/json; charset=utf-8',
+            },
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.authenticateWithPassword()', () => {
+        expect(
+          userSelfServiceInputPortMock.authenticateWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: CONNECTION_ADDRESS,
+          email: PASSWORD_CREDENTIALS['email'],
+          password: PASSWORD_CREDENTIALS['password'],
+        });
+      });
+
+      it('should answer 200 with the roles admin then member', () => {
+        expect(response).toStrictEqual({
+          body: buildHttpUser(UserFixtures.withRolesAdminAndMember),
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+
+      it('should answer no Set-Cookie header', () => {
+        expect(response.headers.get('Set-Cookie')).toBeNull();
+      });
+    });
+
+    describe('when called, and a valid ID token sign-in is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.authenticateWithOAuth.mockResolvedValueOnce(
+          UserFixtures.withOAuthIdentity,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/authentications/oauth', ID_TOKEN_CREDENTIALS),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.authenticateWithOAuth()', () => {
+        expect(
+          userSelfServiceInputPortMock.authenticateWithOAuth,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: CONNECTION_ADDRESS,
+          idToken: ID_TOKEN,
+          nonce: NONCE,
+        });
+      });
+
+      it('should answer 200 with the user', () => {
+        expect(response).toStrictEqual({
+          body: buildHttpUser(UserFixtures.withOAuthIdentity),
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+    });
+
+    describe.each<[string, AppRequest, Problem]>([
+      [
+        'a roles field asking for admin',
+        buildJsonRequest('/v1/users/password', {
+          ...PASSWORD_CREDENTIALS,
+          roles: ['admin'],
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a roles field asking for member',
+        buildJsonRequest('/v1/users/password', {
+          ...PASSWORD_CREDENTIALS,
+          roles: ['member'],
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a roles field on an ID token sign-up',
+        buildJsonRequest('/v1/users/oauth', {
+          ...ID_TOKEN_CREDENTIALS,
+          roles: ['admin'],
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a role in the query string',
+        buildJsonRequest(
+          '/v1/users/password?roles=admin',
+          PASSWORD_CREDENTIALS,
+        ),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a form content type',
+        {
+          body: 'email=jsmith%40example.com&password=correct-horse',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          method: 'POST',
+          path: '/v1/users/password',
+        },
+        buildProblem('unsupported-media-type', 415, 'Unsupported Media Type'),
+      ],
+      [
+        'a JSON content type with another charset',
+        buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS, {
+          'Content-Type': 'application/json; charset=latin1',
+        }),
+        buildProblem('unsupported-media-type', 415, 'Unsupported Media Type'),
+      ],
+      [
+        'no content type',
+        {
+          body: JSON.stringify(PASSWORD_CREDENTIALS),
+          method: 'POST',
+          path: '/v1/users/password',
+        },
+        buildProblem('unsupported-media-type', 415, 'Unsupported Media Type'),
+      ],
+      [
+        'a body of 16385 bytes',
+        {
+          body: `"${'a'.repeat(MAX_BODY_BYTES - 1)}"`,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          method: 'POST',
+          path: '/v1/users/password',
+        },
+        buildProblem('payload-too-large', 413, 'Payload Too Large'),
+      ],
+      [
+        'malformed JSON',
+        {
+          body: '{"email":',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          method: 'POST',
+          path: '/v1/authentications/password',
+        },
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a body that is not an object',
+        buildJsonRequest('/v1/authentications/password', [
+          'jsmith@example.com',
+          'correct-horse',
+        ]),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a body that is a string',
+        buildJsonRequest('/v1/authentications/password', 'jsmith@example.com'),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a missing password',
+        buildJsonRequest('/v1/users/password', {
+          email: PASSWORD_CREDENTIALS['email'],
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a numeric password',
+        buildJsonRequest('/v1/users/password', {
+          email: PASSWORD_CREDENTIALS['email'],
+          password: 12_345_678,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'an unknown field',
+        buildJsonRequest('/v1/authentications/password', {
+          ...PASSWORD_CREDENTIALS,
+          rememberMe: true,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a nonce of 21 characters',
+        buildJsonRequest('/v1/authentications/oauth', {
+          idToken: ID_TOKEN,
+          nonce: 'a'.repeat(NONCE_MIN_LENGTH - 1),
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a nonce with a plus sign',
+        buildJsonRequest('/v1/authentications/oauth', {
+          idToken: ID_TOKEN,
+          nonce: `${'a'.repeat(NONCE_WITH_PLUS_LENGTH)}+`,
+        }),
+        buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'an unknown path',
+        buildJsonRequest('/v1/users', PASSWORD_CREDENTIALS),
+        buildProblem('not-found', 404, 'Not Found'),
+      ],
+    ])('having %s', (_: string, appRequest: AppRequest, problem: Problem) => {
+      describe('when called, and the request is handled', () => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          response = await handle(app, appRequest);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the self-service input port', () => {
+          expect(
+            userSelfServiceInputPortMock.signUpWithPassword,
+          ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.signUpWithOAuthIdentity,
+          ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.authenticateWithPassword,
+          ).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceInputPortMock.authenticateWithOAuth,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should answer the problem', () => {
+          expect(response).toStrictEqual({
+            body: problem,
+            headers: expect.any(Headers),
+            status: problem.status,
+          });
+        });
+
+        it('should answer application/problem+json', () => {
+          expect(response.headers.get('Content-Type')).toBe(
+            'application/problem+json',
+          );
+        });
+
+        it('should answer Cache-Control no-store', () => {
+          expect(response.headers.get('Cache-Control')).toBe('no-store');
+        });
+      });
+    });
+
+    describe('when called, and another method on an operation path is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          method: 'GET',
+          path: '/v1/users/password',
+        });
+      });
+
+      it('should answer 405', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+          headers: expect.any(Headers),
+          status: 405,
+        });
+      });
+
+      it('should answer Allow POST', () => {
+        expect(response.headers.get('Allow')).toBe('POST');
+      });
+    });
+
+    describe.each<[string, Error, Problem]>([
+      [
+        'an authentication failure',
+        new AuthenticationFailedError(),
+        buildProblem('authentication-failed', 401, 'Unauthorized'),
+      ],
+      [
+        'an oauth-provider failure',
+        new OAuthProviderError('ID token is expired'),
+        buildProblem('invalid-id-token', 401, 'Unauthorized'),
+      ],
+      [
+        'an email-already-used failure',
+        new UserEmailAlreadyUsedError(),
+        buildProblem('email-already-used', 409, 'Conflict'),
+      ],
+      [
+        'an oauth-identity-already-used failure',
+        new OAuthIdentityAlreadyUsedError(),
+        buildProblem('oauth-identity-already-used', 409, 'Conflict'),
+      ],
+      [
+        'an invalid-user failure',
+        new UserInvalidError(),
+        buildProblem('invalid-user', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'a nonce store outage',
+        new OAuthNonceStoreUnavailableError(),
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a key set refresh store outage',
+        new OAuthKeySetRefreshStoreUnavailableError(),
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+    ])(
+      'having an ID token sign-in that fails with %s',
+      (_: string, error: Error, problem: Problem) => {
+        describe('when called, and the request is handled', () => {
+          let response: AppResponse;
+
+          beforeAll(async () => {
+            userSelfServiceInputPortMock.authenticateWithOAuth.mockRejectedValueOnce(
+              error,
+            );
+
+            response = await handle(
+              app,
+              buildJsonRequest(
+                '/v1/authentications/oauth',
+                ID_TOKEN_CREDENTIALS,
+              ),
+            );
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should answer the problem', () => {
+            expect(response).toStrictEqual({
+              body: problem,
+              headers: expect.any(Headers),
+              status: problem.status,
+            });
+          });
+
+          it('should not log', () => {
+            expect(loggerMock.error).not.toHaveBeenCalled();
+          });
+        });
+      },
+    );
+
+    describe('when called, and a password sign-in during an attempt store outage is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.authenticateWithPassword.mockRejectedValueOnce(
+          new SelfServiceAttemptStoreUnavailableError(),
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest(
+            '/v1/authentications/password',
+            PASSWORD_CREDENTIALS,
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer 503 service-unavailable', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('service-unavailable', 503, 'Service Unavailable'),
+          headers: expect.any(Headers),
+          status: 503,
+        });
+      });
+    });
+
+    describe('when called, and a sign-up over an attempt limit is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.signUpWithPassword.mockRejectedValueOnce(
+          new TooManyAttemptsError(RETRY_AFTER_SECONDS),
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer 429', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('too-many-attempts', 429, 'Too Many Requests'),
+          headers: expect.any(Headers),
+          status: 429,
+        });
+      });
+
+      it('should answer Retry-After', () => {
+        expect(response.headers.get('Retry-After')).toBe(
+          RETRY_AFTER_SECONDS.toString(),
+        );
+      });
+    });
+
+    describe('when called, and a sign-up with an unexpected failure is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.signUpWithPassword.mockRejectedValueOnce(
+          new Error('connect ECONNREFUSED 127.0.0.1:5432'),
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should log the cause', () => {
+        expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('connect ECONNREFUSED 127.0.0.1:5432'),
+        );
+      });
+
+      it('should answer 500 without the cause', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('internal-error', 500, 'Internal Server Error'),
+          headers: expect.any(Headers),
+          status: 500,
+        });
+      });
+    });
+
+    describe('when called, and the OpenAPI document is requested', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          method: 'GET',
+          path: '/docs/spec',
+        });
+      });
+
+      it('should answer an OpenAPI 3.1 document with the four operations', () => {
+        expect(response).toStrictEqual({
+          body: expect.objectContaining({
+            openapi: '3.1.1',
+            paths: {
+              '/v1/authentications/oauth': {
+                post: expect.objectContaining({
+                  operationId: 'signInWithOAuth',
+                }),
+              },
+              '/v1/authentications/password': {
+                post: expect.objectContaining({
+                  operationId: 'signInWithPassword',
+                }),
+              },
+              '/v1/users/oauth': {
+                post: expect.objectContaining({
+                  operationId: 'signUpWithOAuthIdentity',
+                }),
+              },
+              '/v1/users/password': {
+                post: expect.objectContaining({
+                  operationId: 'signUpWithPassword',
+                }),
+              },
+            },
+          }),
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+
+      it('should document 503 on every operation', () => {
+        expect(response.body).toStrictEqual(
+          expect.objectContaining({
+            paths: Object.fromEntries(
+              [
+                '/v1/authentications/oauth',
+                '/v1/authentications/password',
+                '/v1/users/oauth',
+                '/v1/users/password',
+              ].map((path: string): [string, unknown] => [
+                path,
+                {
+                  post: expect.objectContaining({
+                    responses: expect.objectContaining({
+                      '503': expect.any(Object),
+                    }),
+                  }),
+                },
+              ]),
+            ),
+          }),
+        );
+      });
+
+      it('should describe request schemas that forbid other properties', () => {
+        expect(response.body).toStrictEqual(
+          expect.objectContaining({
+            components: expect.objectContaining({
+              schemas: expect.objectContaining({
+                IdTokenCredentials: expect.objectContaining({
+                  additionalProperties: false,
+                  required: ['idToken', 'nonce'],
+                }),
+                PasswordCredentials: expect.objectContaining({
+                  additionalProperties: false,
+                  required: ['email', 'password'],
+                }),
+              }),
+            }),
+          }),
+        );
+      });
+    });
+
+    describe('when called, and the interactive reference is requested', () => {
+      let response: Response;
+
+      beforeAll(async () => {
+        response = await app.request('/docs');
+      });
+
+      it('should answer 200 with HTML', () => {
+        expect({
+          contentType: response.headers.get('Content-Type'),
+          status: response.status,
+        }).toStrictEqual({
+          contentType: expect.stringMatching(/^text\/html/),
+          status: 200,
+        });
+      });
+    });
+
+    describe('when called, and a sign-up from an allowed origin is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.signUpWithPassword.mockResolvedValueOnce(
+          UserFixtures.any,
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS, {
+            Origin: ALLOWED_ORIGIN,
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer Access-Control-Allow-Origin with that origin', () => {
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBe(
+          ALLOWED_ORIGIN,
+        );
+      });
+
+      it('should answer Vary Origin', () => {
+        expect(response.headers.get('Vary')).toBe('Origin');
+      });
+
+      it('should answer no Access-Control-Allow-Credentials header', () => {
+        expect(
+          response.headers.get('Access-Control-Allow-Credentials'),
+        ).toBeNull();
+      });
+    });
+
+    describe('when called, and a preflight from an allowed origin is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          headers: {
+            'Access-Control-Request-Headers': 'content-type',
+            'Access-Control-Request-Method': 'POST',
+            Origin: ALLOWED_ORIGIN,
+          },
+          method: 'OPTIONS',
+          path: '/v1/users/password',
+        });
+      });
+
+      it('should answer 204 with the allow headers', () => {
+        expect({
+          allowHeaders: response.headers.get('Access-Control-Allow-Headers'),
+          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
+          allowOrigin: response.headers.get('Access-Control-Allow-Origin'),
+          maxAge: response.headers.get('Access-Control-Max-Age'),
+          status: response.status,
+          vary: response.headers.get('Vary'),
+        }).toStrictEqual({
+          allowHeaders: 'Content-Type',
+          allowMethods: 'POST',
+          allowOrigin: ALLOWED_ORIGIN,
+          maxAge: '600',
+          status: 204,
+          vary: 'Origin, Access-Control-Request-Headers',
+        });
+      });
+    });
+
+    describe('when called, and a preflight from another origin is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          headers: {
+            'Access-Control-Request-Method': 'POST',
+            Origin: 'https://evil.example',
+          },
+          method: 'OPTIONS',
+          path: '/v1/users/password',
+        });
+      });
+
+      it('should answer no Access-Control-Allow-Origin header', () => {
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+      });
+    });
+  });
+
+  describe('having one trusted proxy hop', () => {
+    let app: Hono;
+
+    beforeAll(async () => {
+      app = await buildApp(
+        HttpEnvironmentFixtures.withTrustProxyHopsOne,
+        loggerMock as unknown as Logger,
+        userSelfServiceInputPortMock,
+      );
+    });
+
+    describe('when called, and a sign-in through the proxy is handled', () => {
+      beforeAll(async () => {
+        userSelfServiceInputPortMock.authenticateWithPassword.mockResolvedValueOnce(
+          UserFixtures.any,
+        );
+
+        await handle(
+          app,
+          buildJsonRequest(
+            '/v1/authentications/password',
+            PASSWORD_CREDENTIALS,
+            {
+              'X-Forwarded-For': '198.51.100.9, 198.51.100.1',
+            },
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call userSelfServiceInputPort.authenticateWithPassword() with the last forwarded address', () => {
+        expect(
+          userSelfServiceInputPortMock.authenticateWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith({
+          clientAddress: '198.51.100.1',
+          email: PASSWORD_CREDENTIALS['email'],
+          password: PASSWORD_CREDENTIALS['password'],
+        });
+      });
+    });
+  });
+});

@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
+
+import { type Problem, type ProblemCode } from '@pimiento/backend-http';
+import { type Context, Hono } from 'hono';
+
+import { buildProblemResponse } from './buildProblemResponse.js';
+
+const PROBLEM_PATH: string = '/problem';
+const PROBLEM_CONTENT_TYPE: string = 'application/problem+json';
+
+interface ProblemResponse {
+  body: unknown;
+  contentType: string | null;
+  status: number;
+}
+
+async function requestProblem(
+  code: ProblemCode,
+  headers?: Readonly<Record<string, string>>,
+): Promise<Response> {
+  const app: Hono = new Hono();
+
+  app.get(PROBLEM_PATH, (context: Context): Response =>
+    buildProblemResponse(context, code, headers),
+  );
+
+  return app.request(PROBLEM_PATH);
+}
+
+async function readProblemResponse(
+  response: Response,
+): Promise<ProblemResponse> {
+  return {
+    body: await response.json(),
+    contentType: response.headers.get('Content-Type'),
+    status: response.status,
+  };
+}
+
+describe(buildProblemResponse, () => {
+  describe.each<[ProblemCode, number, string]>([
+    ['invalid-request', 400, 'Bad Request'],
+    ['authentication-failed', 401, 'Unauthorized'],
+    ['invalid-id-token', 401, 'Unauthorized'],
+    ['not-found', 404, 'Not Found'],
+    ['method-not-allowed', 405, 'Method Not Allowed'],
+    ['email-already-used', 409, 'Conflict'],
+    ['oauth-identity-already-used', 409, 'Conflict'],
+    ['payload-too-large', 413, 'Payload Too Large'],
+    ['unsupported-media-type', 415, 'Unsupported Media Type'],
+    ['invalid-user', 422, 'Unprocessable Entity'],
+    ['too-many-attempts', 429, 'Too Many Requests'],
+    ['internal-error', 500, 'Internal Server Error'],
+    ['service-unavailable', 503, 'Service Unavailable'],
+  ])(
+    'having code %s and no headers',
+    (codeFixture: ProblemCode, status: number, title: string) => {
+      describe('when called', () => {
+        let result: ProblemResponse;
+
+        beforeAll(async () => {
+          result = await readProblemResponse(await requestProblem(codeFixture));
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return a problem response', () => {
+          const expected: ProblemResponse = {
+            body: {
+              code: codeFixture,
+              status,
+              title,
+              type: 'about:blank',
+            } satisfies Problem,
+            contentType: PROBLEM_CONTENT_TYPE,
+            status,
+          };
+
+          expect(result).toStrictEqual(expected);
+        });
+      });
+    },
+  );
+
+  describe('having code too-many-attempts and headers', () => {
+    let headersFixture: Readonly<Record<string, string>>;
+
+    beforeAll(() => {
+      headersFixture = {
+        'Content-Type': 'text/plain',
+        'Retry-After': '91',
+      };
+    });
+
+    describe('when called', () => {
+      let response: Response;
+
+      beforeAll(async () => {
+        response = await requestProblem('too-many-attempts', headersFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return a response with the extra headers', () => {
+        expect(response.headers.get('Retry-After')).toBe('91');
+      });
+
+      it('should return a response with the problem content type', () => {
+        expect(response.headers.get('Content-Type')).toBe(PROBLEM_CONTENT_TYPE);
+      });
+
+      it('should return a response with status 429', () => {
+        expect(response.status).toBe(429);
+      });
+    });
+  });
+});

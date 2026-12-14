@@ -346,7 +346,7 @@ The system SHALL reuse an issuer's metadata for 24 hours and an issuer's signing
 - **THEN** the system requests the metadata again
 
 ### Requirement: Signing key rotation
-When a token names a signing key that the reused keys do not contain, the system SHALL request the keys again if the reused keys are at least 30 seconds old, and SHALL validate the token against the new keys. Otherwise the token SHALL be an oauth-provider failure.
+When a token names a signing key that the reused keys do not contain, the system SHALL request the keys again if the reused keys are at least 30 seconds old and no instance of the system requested them in the last 30 seconds, and SHALL validate the token against the new keys. When the shared store cannot tell whether another instance requested them, the system SHALL NOT request them, and the token SHALL be a key-refresh-unavailable failure. Otherwise the token SHALL be an oauth-provider failure.
 
 #### Scenario: A rotated key is fetched
 - **WHEN** the reused keys are 10 minutes old and a caller submits a valid ID token signed with a key the provider published after that read
@@ -358,8 +358,13 @@ When a token names a signing key that the reused keys do not contain, the system
 - **THEN** the system does not request the signing keys
 - **AND** the caller receives an oauth-provider failure
 
+#### Scenario: Unknown keys are not refetched while the shared store is unavailable
+- **WHEN** the reused keys are 10 minutes old, the shared store is unavailable, and a caller submits an ID token signed with a key they do not contain
+- **THEN** the system does not request the signing keys
+- **AND** the caller receives a key-refresh-unavailable failure
+
 ### Requirement: Shared store outage
-When the shared store for reused provider data is unavailable, the system SHALL read from the provider and SHALL NOT fail the request because of the store.
+When the shared store for reused provider data is unavailable, the system SHALL read from the provider and SHALL NOT fail the request because of the store, except for the refetch of unknown signing keys that the signing key rotation requirement refuses.
 
 #### Scenario: An unavailable store does not fail sign-in
 - **WHEN** the shared store for reused data is unavailable and a caller authenticates with a valid ID token for a linked identity

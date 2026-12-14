@@ -5,12 +5,16 @@ import { type RedisClientType } from 'redis';
 
 import { withRedisCallTimeout } from '../../../../redis/adapter/calculations/withRedisCallTimeout.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { isOAuthProviderKeys } from '../../oauth/calculations/isOAuthProviderKeys.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
 import { type OAuthProviderMetadata } from '../../oauth/models/OAuthProviderMetadata.js';
 
 const KEY_SET_EXPIRY_SECONDS: number = 3600;
 const KEY_SET_KEY_PREFIX: string = 'auth:oauth:jwks:';
+const KEY_SET_REFRESH_INTERVAL_MS: number = 30_000;
+const KEY_SET_REFRESH_KEY_PREFIX: string = 'auth:oauth:jwks-refresh:';
+const SET_ACCEPTED_REPLY: string = 'OK';
 const METADATA_EXPIRY_SECONDS: number = 86400;
 const METADATA_KEY_PREFIX: string = 'auth:oauth:metadata:';
 
@@ -20,6 +24,24 @@ export class OAuthProviderRedisCache {
     @inject(authRedisClientIdentifier)
     private readonly redisClient: RedisClientType,
   ) {}
+
+  public async claimKeySetRefresh(jwksUri: string): Promise<boolean> {
+    try {
+      const reply: string | null = await withRedisCallTimeout(
+        this.redisClient.set(`${KEY_SET_REFRESH_KEY_PREFIX}${jwksUri}`, '1', {
+          condition: 'NX',
+          expiration: {
+            type: 'PX',
+            value: KEY_SET_REFRESH_INTERVAL_MS,
+          },
+        }),
+      );
+
+      return reply === SET_ACCEPTED_REPLY;
+    } catch (error: unknown) {
+      throw new OAuthKeySetRefreshStoreUnavailableError(error);
+    }
+  }
 
   public async getKeySet(
     jwksUri: string,

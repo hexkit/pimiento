@@ -1,0 +1,163 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import {
+  type CommandBus,
+  type EventBus,
+  type QueryBus,
+} from '@inversifyjs/framework-cqrs';
+import { type Logger } from '@inversifyjs/logger';
+import {
+  EnvironmentService,
+  UserManagementInputPort,
+} from '@pimiento/backend-auth-application';
+import {
+  commandBusIdentifier,
+  eventBusIdentifier,
+  queryBusIdentifier,
+} from '@pimiento/backend-common';
+import { type Container } from 'inversify';
+
+import { HttpEnvironmentService } from '../../env/application/services/HttpEnvironmentService.js';
+import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
+import { AuthenticationHttpController } from '../../users/adapter/http/controllers/AuthenticationHttpController.js';
+import { UserHttpController } from '../../users/adapter/http/controllers/UserHttpController.js';
+import { buildHttpContainer } from './buildHttpContainer.js';
+
+const { envFileMock } = vitest.hoisted(() => ({
+  envFileMock: vitest.fn(),
+}));
+
+vitest.mock(import('@inversifyjs/config-dotenv'), () => ({
+  envFile: envFileMock,
+}));
+
+const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
+  PIMIENTO_AUTH_DATABASE_URL:
+    'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_auth',
+  PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
+  PIMIENTO_AUTH_GRPC_PORT: '50053',
+  PIMIENTO_AUTH_OAUTH_ISSUERS: '',
+  PIMIENTO_AUTH_REDIS_URL: 'redis://127.0.0.1:6379',
+  PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://app.example.com',
+  PIMIENTO_HTTP_HOST: '127.0.0.1',
+  PIMIENTO_HTTP_PORT: '20021',
+  PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
+};
+const PROCESS_HTTP_PORT: string = '8999';
+const PROCESS_GRPC_PORT: string = '50999';
+
+describe(buildHttpContainer, () => {
+  describe('when called', () => {
+    let loggerMock: Mocked<Pick<Logger, 'error'>>;
+    let container: Container;
+
+    beforeAll(async () => {
+      for (const name of Object.keys(ENV_FILE_FIXTURE)) {
+        vitest.stubEnv(name, undefined);
+      }
+
+      vitest.stubEnv('PIMIENTO_AUTH_GRPC_PORT', PROCESS_GRPC_PORT);
+      vitest.stubEnv('PIMIENTO_HTTP_PORT', PROCESS_HTTP_PORT);
+
+      envFileMock.mockReturnValueOnce({
+        load: async (): Promise<Record<string, string>> => ({
+          ...ENV_FILE_FIXTURE,
+        }),
+      });
+
+      loggerMock = {
+        error: vitest.fn(),
+      };
+
+      container = await buildHttpContainer(loggerMock as unknown as Logger);
+    });
+
+    afterAll(async () => {
+      vitest.unstubAllEnvs();
+
+      await container.unbindAllAsync();
+    });
+
+    it('should call envFile()', () => {
+      expect(envFileMock).toHaveBeenCalledExactlyOnceWith({
+        path: ['.env'],
+      });
+    });
+
+    it('should bind the logger', () => {
+      expect(container.get(loggerServiceIdentifier)).toBe(loggerMock);
+    });
+
+    it('should bind AuthenticationHttpController as a singleton', () => {
+      const firstBinding: AuthenticationHttpController = container.get(
+        AuthenticationHttpController,
+      );
+
+      expect(firstBinding).toBeInstanceOf(AuthenticationHttpController);
+      expect(container.get(AuthenticationHttpController)).toBe(firstBinding);
+    });
+
+    it('should bind UserHttpController as a singleton', () => {
+      const firstBinding: UserHttpController =
+        container.get(UserHttpController);
+
+      expect(firstBinding).toBeInstanceOf(UserHttpController);
+      expect(container.get(UserHttpController)).toBe(firstBinding);
+    });
+
+    it('should bind ProblemHttpErrorFilter as a singleton', () => {
+      const firstBinding: ProblemHttpErrorFilter = container.get(
+        ProblemHttpErrorFilter,
+      );
+
+      expect(firstBinding).toBeInstanceOf(ProblemHttpErrorFilter);
+      expect(container.get(ProblemHttpErrorFilter)).toBe(firstBinding);
+    });
+
+    it('should not bind UserManagementInputPort', () => {
+      expect(container.isBound(UserManagementInputPort)).toBe(false);
+    });
+
+    it('should bind the process command bus as a singleton', () => {
+      const firstBinding: CommandBus = container.get(commandBusIdentifier);
+
+      expect(container.get(commandBusIdentifier)).toBe(firstBinding);
+    });
+
+    it('should bind the process event bus as a singleton', () => {
+      const firstBinding: EventBus = container.get(eventBusIdentifier);
+
+      expect(container.get(eventBusIdentifier)).toBe(firstBinding);
+    });
+
+    it('should bind the process query bus as a singleton', () => {
+      const firstBinding: QueryBus = container.get(queryBusIdentifier);
+
+      expect(container.get(queryBusIdentifier)).toBe(firstBinding);
+    });
+
+    it('should let a process variable override the .env value of the application environment', () => {
+      expect(container.get(EnvironmentService).get().grpcPort).toBe(
+        PROCESS_GRPC_PORT,
+      );
+    });
+
+    it('should let a process variable override the .env value of the HTTP environment', () => {
+      expect(container.get(HttpEnvironmentService).get()).toStrictEqual({
+        allowedOrigins: ['https://app.example.com'],
+        host: '127.0.0.1',
+        port: Number(PROCESS_HTTP_PORT),
+        trustProxyHops: 1,
+      });
+    });
+  });
+});

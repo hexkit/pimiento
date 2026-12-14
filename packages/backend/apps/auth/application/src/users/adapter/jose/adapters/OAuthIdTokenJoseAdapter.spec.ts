@@ -24,6 +24,7 @@ import { type Environment } from '../../../../env/application/models/Environment
 import { type EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { type OAuthIdTokenClaims } from '../../../application/models/OAuthIdTokenClaims.js';
+import { OAuthKeySetRefreshStoreUnavailableError } from '../../../application/models/OAuthKeySetRefreshStoreUnavailableError.js';
 import { OAuthProviderError } from '../../../application/models/OAuthProviderError.js';
 import { type OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { type OAuthProviderKeySet } from '../../oauth/models/OAuthProviderKeySet.js';
@@ -122,7 +123,11 @@ describe(OAuthIdTokenJoseAdapter, () => {
   let oauthProviderRedisCacheMock: Mocked<
     Pick<
       OAuthProviderRedisCache,
-      'getKeySet' | 'getMetadata' | 'setKeySet' | 'setMetadata'
+      | 'claimKeySetRefresh'
+      | 'getKeySet'
+      | 'getMetadata'
+      | 'setKeySet'
+      | 'setMetadata'
     >
   >;
   let oauthIdTokenJoseAdapter: OAuthIdTokenJoseAdapter;
@@ -170,6 +175,7 @@ describe(OAuthIdTokenJoseAdapter, () => {
       fetchMetadata: vitest.fn(),
     };
     oauthProviderRedisCacheMock = {
+      claimKeySetRefresh: vitest.fn(),
       getKeySet: vitest.fn(),
       getMetadata: vitest.fn(),
       setKeySet: vitest.fn(),
@@ -177,6 +183,7 @@ describe(OAuthIdTokenJoseAdapter, () => {
     };
 
     environmentServiceMock.get.mockReturnValue(environmentFixture);
+    oauthProviderRedisCacheMock.claimKeySetRefresh.mockResolvedValue(true);
     oauthProviderRedisCacheMock.setKeySet.mockResolvedValue(undefined);
     oauthProviderRedisCacheMock.setMetadata.mockResolvedValue(undefined);
 
@@ -1195,6 +1202,12 @@ describe(OAuthIdTokenJoseAdapter, () => {
           vitest.clearAllMocks();
         });
 
+        it('should call oauthProviderRedisCache.claimKeySetRefresh()', () => {
+          expect(
+            oauthProviderRedisCacheMock.claimKeySetRefresh,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
         it('should call oauthProviderHttpClient.fetchKeySet()', () => {
           expect(
             oauthProviderHttpClientMock.fetchKeySet,
@@ -1251,6 +1264,40 @@ describe(OAuthIdTokenJoseAdapter, () => {
         });
       });
 
+      describe('when called, and the cached key set is 10 minutes old, and the refresh claim cannot be checked', () => {
+        let errorFixture: OAuthKeySetRefreshStoreUnavailableError;
+        let result: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new OAuthKeySetRefreshStoreUnavailableError();
+
+          oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
+
+          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderRedisCacheMock.claimKeySetRefresh.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          result = await catchError(async () =>
+            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
+          expect(
+            oauthProviderHttpClientMock.fetchKeySet,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw the OAuthKeySetRefreshStoreUnavailableError', () => {
+          expect(result).toBe(errorFixture);
+        });
+      });
+
       describe('when called, and the cached key set is 5 seconds old', () => {
         let result: unknown;
 
@@ -1266,6 +1313,12 @@ describe(OAuthIdTokenJoseAdapter, () => {
 
         afterAll(() => {
           vitest.clearAllMocks();
+        });
+
+        it('should not call oauthProviderRedisCache.claimKeySetRefresh()', () => {
+          expect(
+            oauthProviderRedisCacheMock.claimKeySetRefresh,
+          ).not.toHaveBeenCalled();
         });
 
         it('should not call oauthProviderHttpClient.fetchKeySet()', () => {
@@ -1310,6 +1363,12 @@ describe(OAuthIdTokenJoseAdapter, () => {
           vitest.clearAllMocks();
         });
 
+        it('should call oauthProviderRedisCache.claimKeySetRefresh() once', () => {
+          expect(
+            oauthProviderRedisCacheMock.claimKeySetRefresh,
+          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.anyJwksUri);
+        });
+
         it('should call oauthProviderHttpClient.fetchKeySet() once', () => {
           expect(
             oauthProviderHttpClientMock.fetchKeySet,
@@ -1324,25 +1383,16 @@ describe(OAuthIdTokenJoseAdapter, () => {
         });
       });
 
-      describe('when called after a refresh 5 seconds ago, and the cached key set is 10 minutes old', () => {
+      describe('when called, and the cached key set is 10 minutes old, and the refresh claim is refused', () => {
         let result: unknown;
 
         beforeAll(async () => {
           oauthIdTokenJoseAdapter = buildOAuthIdTokenJoseAdapter();
 
           mockCachedDocuments(Date.now() - 10 * 60 * 1000);
-          oauthProviderHttpClientMock.fetchKeySet.mockResolvedValueOnce({
-            fetchedAt: Date.now(),
-            keys: [currentPublicJwk],
-          });
-
-          await catchError(async () =>
-            oauthIdTokenJoseAdapter.verify(idTokenFixture),
+          oauthProviderRedisCacheMock.claimKeySetRefresh.mockResolvedValueOnce(
+            false,
           );
-
-          vitest.clearAllMocks();
-
-          mockCachedDocuments(Date.now() - 10 * 60 * 1000);
 
           result = await catchError(async () =>
             oauthIdTokenJoseAdapter.verify(idTokenFixture),
@@ -1367,6 +1417,7 @@ describe(OAuthIdTokenJoseAdapter, () => {
           );
         });
       });
+
       describe('when called after a refresh whose cache write was lost, and the cached key set is 10 minutes old', () => {
         let result: unknown;
 
@@ -1433,6 +1484,9 @@ describe(OAuthIdTokenJoseAdapter, () => {
           vitest.clearAllMocks();
 
           mockCachedDocuments(Date.now() - 10 * 60 * 1000);
+          oauthProviderRedisCacheMock.claimKeySetRefresh.mockResolvedValueOnce(
+            false,
+          );
 
           result = await catchError(async () =>
             oauthIdTokenJoseAdapter.verify(idTokenFixture),
