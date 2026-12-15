@@ -3,12 +3,11 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import { type Server } from '@grpc/grpc-js';
 import {
   type Environment,
-  EnvironmentInvalidError,
   EnvironmentService,
 } from '@pimiento/backend-auth-application';
+import { EnvironmentInvalidError } from '@pimiento/backend-env';
 import {
   type Environment as MailEnvironment,
-  EnvironmentInvalidError as MailEnvironmentInvalidError,
   EnvironmentService as MailEnvironmentService,
 } from '@pimiento/backend-mail-application';
 import { type Container } from 'inversify';
@@ -287,11 +286,11 @@ describe(startAuthGrpcServer, () => {
 
   describe('having an invalid mail environment', () => {
     describe('when called', () => {
-      let mailEnvironmentError: MailEnvironmentInvalidError;
+      let mailEnvironmentError: EnvironmentInvalidError;
       let thrown: unknown;
 
       beforeAll(async () => {
-        mailEnvironmentError = new MailEnvironmentInvalidError(
+        mailEnvironmentError = new EnvironmentInvalidError(
           'PIMIENTO_MAIL_SMTP_URL is invalid',
         );
 

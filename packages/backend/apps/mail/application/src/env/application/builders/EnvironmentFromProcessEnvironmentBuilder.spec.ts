@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { EnvironmentInvalidError } from '@pimiento/backend-env';
+
 import { EnvironmentFixtures } from '../fixtures/EnvironmentFixtures.js';
 import { type Environment } from '../models/Environment.js';
-import { EnvironmentInvalidError } from '../models/EnvironmentInvalidError.js';
 import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentFromProcessEnvironmentBuilder } from './EnvironmentFromProcessEnvironmentBuilder.js';
 

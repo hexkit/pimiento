@@ -47,9 +47,9 @@ describe(EnvironmentService, () => {
           PIMIENTO_PRICE_GRPC_PORT: '50052',
         };
         environmentFixture = {
-          databaseUrl: processEnvironmentFixture.PIMIENTO_PRICE_DATABASE_URL,
-          grpcHost: processEnvironmentFixture.PIMIENTO_PRICE_GRPC_HOST,
-          grpcPort: processEnvironmentFixture.PIMIENTO_PRICE_GRPC_PORT,
+          databaseUrl: 'postgres://localhost:5432/price',
+          grpcHost: '127.0.0.1',
+          grpcPort: '50052',
         };
 
         configServiceMock.get.mockReturnValueOnce(processEnvironmentFixture);

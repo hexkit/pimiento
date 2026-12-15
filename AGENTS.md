@@ -77,6 +77,7 @@ Source is split into `src/app` (routes only) and feature folders with `models`, 
 - Copy `.gitignore` and `.npmignore` from an existing package when adding one.
 - A gRPC service uses `@inversifyjs/grpc-core` and `@inversifyjs/grpc-js`.
 - The HTTP service uses `@inversifyjs/http-core`, `@inversifyjs/http-hono`, `@inversifyjs/http-open-api`, and `@inversifyjs/open-api-validation`.
+- Backend environment variables are validated with a zod schema in the package's `env` feature and parsed with `parseEnvironment` from `@pimiento/backend-env`, as the [backend architecture](docs/architecture/backend/index.md#environment) describes. Never read an unvalidated variable.
 - Frontend configuration is read at request time with `readWebEnvironment()`. Never use `NEXT_PUBLIC_*` variables.
 - A frontend client component never imports a `server/` module. Secrets, Redis, and internal URLs stay on the server.
 

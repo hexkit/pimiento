@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { EnvironmentInvalidError } from '@pimiento/backend-env';
+
 import { type Environment } from '../models/Environment.js';
-import { EnvironmentInvalidError } from '../models/EnvironmentInvalidError.js';
 import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentFromProcessEnvironmentBuilder } from './EnvironmentFromProcessEnvironmentBuilder.js';
 
@@ -20,17 +21,16 @@ function buildProcessEnvironmentFixture(
 }
 
 function buildEnvironment(
-  processEnvironment: ProcessEnvironment,
   oauthIssuers: Environment['oauthIssuers'],
 ): Environment {
   return {
-    databaseUrl: processEnvironment.PIMIENTO_AUTH_DATABASE_URL,
+    databaseUrl: 'postgres://localhost:5432/auth',
     emailVerificationUrl: 'http://localhost:5173/verify-email',
-    grpcHost: processEnvironment.PIMIENTO_AUTH_GRPC_HOST,
-    grpcPort: processEnvironment.PIMIENTO_AUTH_GRPC_PORT,
+    grpcHost: '127.0.0.1',
+    grpcPort: '50053',
     oauthIssuers,
     passwordResetUrl: 'http://localhost:5173/reset-password',
-    redisUrl: processEnvironment.PIMIENTO_AUTH_REDIS_URL,
+    redisUrl: 'redis://localhost:6379',
   };
 }
 
@@ -72,15 +72,12 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
 
         it('should return an Environment', () => {
-          const expected: Environment = buildEnvironment(
-            processEnvironmentFixture,
-            [
-              {
-                clientId: 'our-client',
-                issuer: 'https://accounts.google.com',
-              },
-            ],
-          );
+          const expected: Environment = buildEnvironment([
+            {
+              clientId: 'our-client',
+              issuer: 'https://accounts.google.com',
+            },
+          ]);
 
           expect(result).toStrictEqual(expected);
         });
@@ -106,15 +103,12 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
 
         it('should return an Environment with trimmed issuer and client id', () => {
-          const expected: Environment = buildEnvironment(
-            processEnvironmentFixture,
-            [
-              {
-                clientId: 'our-client',
-                issuer: 'https://accounts.google.com',
-              },
-            ],
-          );
+          const expected: Environment = buildEnvironment([
+            {
+              clientId: 'our-client',
+              issuer: 'https://accounts.google.com',
+            },
+          ]);
 
           expect(result).toStrictEqual(expected);
         });
@@ -140,15 +134,12 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
 
         it('should return an Environment with one issuer', () => {
-          const expected: Environment = buildEnvironment(
-            processEnvironmentFixture,
-            [
-              {
-                clientId: 'our-client',
-                issuer: 'https://accounts.google.com',
-              },
-            ],
-          );
+          const expected: Environment = buildEnvironment([
+            {
+              clientId: 'our-client',
+              issuer: 'https://accounts.google.com',
+            },
+          ]);
 
           expect(result).toStrictEqual(expected);
         });
@@ -172,10 +163,7 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
 
         it('should return an Environment with no issuer', () => {
-          const expected: Environment = buildEnvironment(
-            processEnvironmentFixture,
-            [],
-          );
+          const expected: Environment = buildEnvironment([]);
 
           expect(result).toStrictEqual(expected);
         });
@@ -201,15 +189,12 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
 
         it('should return an Environment with the issuer case kept', () => {
-          const expected: Environment = buildEnvironment(
-            processEnvironmentFixture,
-            [
-              {
-                clientId: 'our-client',
-                issuer: 'https://Accounts.Google.com',
-              },
-            ],
-          );
+          const expected: Environment = buildEnvironment([
+            {
+              clientId: 'our-client',
+              issuer: 'https://Accounts.Google.com',
+            },
+          ]);
 
           expect(result).toStrictEqual(expected);
         });
@@ -235,15 +220,12 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         });
 
         it('should return an Environment with the client id after the first "|"', () => {
-          const expected: Environment = buildEnvironment(
-            processEnvironmentFixture,
-            [
-              {
-                clientId: 'our|client',
-                issuer: 'https://accounts.google.com',
-              },
-            ],
-          );
+          const expected: Environment = buildEnvironment([
+            {
+              clientId: 'our|client',
+              issuer: 'https://accounts.google.com',
+            },
+          ]);
 
           expect(result).toStrictEqual(expected);
         });

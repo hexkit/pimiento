@@ -17,6 +17,7 @@
     "@inversifyjs/open-api-validation": "3.6.14",
     "@pimiento/backend-auth-application": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
+    "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-http": "workspace:*",
     "@pimiento/backend-mail-application": "workspace:*",
     "@pimiento/backend-patterns": "workspace:*",
@@ -26,7 +27,8 @@
     "hono": "4.13.26",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
-    "winston": "3.19.0"
+    "winston": "3.19.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",
