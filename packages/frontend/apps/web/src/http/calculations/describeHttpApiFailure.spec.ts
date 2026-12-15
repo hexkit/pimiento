@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { type HttpApiFailureCode } from '../models/HttpApiResult.ts';
 import { describeHttpApiFailure } from './describeHttpApiFailure.ts';
 
 describe(describeHttpApiFailure, () => {
@@ -29,6 +30,27 @@ describe(describeHttpApiFailure, () => {
         expect(result).toBe(
           'We could not reach Pimiento. Check your connection and try again.',
         );
+      });
+    });
+  });
+
+  describe.each<[string, string]>([
+    [
+      'invalid-store',
+      'Use a store name of 1 to 128 characters, with no spaces at the start or end.',
+    ],
+    ['store-name-already-used', 'A store with that name already exists.'],
+    ['store-not-found', 'We could not find that store.'],
+  ])('having code "%s"', (code: string, message: string) => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        result = describeHttpApiFailure(code as HttpApiFailureCode);
+      });
+
+      it('should return a message', () => {
+        expect(result).toBe(message);
       });
     });
   });

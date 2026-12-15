@@ -20,6 +20,7 @@
     "@pimiento/backend-http": "workspace:*",
     "@pimiento/backend-mail-application": "workspace:*",
     "@pimiento/backend-patterns": "workspace:*",
+    "@pimiento/backend-store-application": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "hono": "4.13.26",

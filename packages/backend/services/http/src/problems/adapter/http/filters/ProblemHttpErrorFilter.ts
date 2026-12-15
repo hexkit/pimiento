@@ -20,6 +20,11 @@ import {
   UserInvalidError,
 } from '@pimiento/backend-auth-application';
 import { type ProblemCode } from '@pimiento/backend-http';
+import {
+  StoreInvalidError,
+  StoreNameAlreadyUsedError,
+  StoreNotFoundError,
+} from '@pimiento/backend-store-application';
 import { type Context, type HonoRequest } from 'hono';
 import { inject, type Newable } from 'inversify';
 
@@ -46,6 +51,9 @@ const PROBLEM_CODE_BY_ERROR_TYPE: ReadonlyMap<
   [OAuthProviderError, 'invalid-id-token'],
   [PasswordResetTokenInvalidError, 'invalid-password-reset-token'],
   [SelfServiceAttemptStoreUnavailableError, 'service-unavailable'],
+  [StoreInvalidError, 'invalid-store'],
+  [StoreNameAlreadyUsedError, 'store-name-already-used'],
+  [StoreNotFoundError, 'store-not-found'],
   [UserEmailAlreadyUsedError, 'email-already-used'],
   [UserInvalidError, 'invalid-user'],
 ]);

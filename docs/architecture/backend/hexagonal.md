@@ -95,6 +95,8 @@ options
 
 `@injectPrismaClient` reads `Symbol.for('@inversifyjs/prisma/PrismaClient')`. `PrismaContainerModule` binds that symbol when it is constructed with `options.factory`. The `options.value` constructor binds the `PrismaClient` class instead, so pair `@injectPrismaClient` with the factory options.
 
+That symbol is global, so a container holds one client under it. The HTTP service loads the auth and the store applications, and each has its own database. The store therefore binds its client under its own identifier, `Symbol.for('store.PrismaClient')`, with `toResolvedValue` in `StorePrismaContainerModule`, and `StorePersistencePrismaAdapter` injects it with `@inject`. An application that a process loads next to another Prisma application does the same.
+
 ## Package exports
 
 The package entry exports domain types, application commands and queries, and container modules. Adapters and handlers stay inside the package. Callers compose a container module. They do not construct an adapter.

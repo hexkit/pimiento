@@ -28,6 +28,12 @@ import {
   UserInvalidError,
 } from '@pimiento/backend-auth-application';
 import { type Problem } from '@pimiento/backend-http';
+import {
+  StoreInvalidError,
+  StoreNameAlreadyUsedError,
+  StoreNotFoundError,
+  StorePersistenceUnavailableError,
+} from '@pimiento/backend-store-application';
 import { type Context, Hono, type HonoRequest } from 'hono';
 
 import { ProblemHttpErrorFilter } from './ProblemHttpErrorFilter.js';
@@ -169,6 +175,21 @@ describe(ProblemHttpErrorFilter, () => {
         'a SelfServiceAttemptStoreUnavailableError',
         new SelfServiceAttemptStoreUnavailableError(),
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a StoreInvalidError',
+        new StoreInvalidError(),
+        buildProblem('invalid-store', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'a StoreNameAlreadyUsedError',
+        new StoreNameAlreadyUsedError(),
+        buildProblem('store-name-already-used', 409, 'Conflict'),
+      ],
+      [
+        'a StoreNotFoundError',
+        new StoreNotFoundError(),
+        buildProblem('store-not-found', 404, 'Not Found'),
       ],
       [
         'a UserEmailAlreadyUsedError',
@@ -317,6 +338,47 @@ describe(ProblemHttpErrorFilter, () => {
         });
 
         it('should return an internal-error problem response without the message', () => {
+          const expected: ProblemResponse = {
+            body: buildProblem('internal-error', 500, 'Internal Server Error'),
+            contentType: 'application/problem+json',
+            status: 500,
+          };
+
+          expect(result).toStrictEqual(expected);
+        });
+      });
+    });
+
+    describe('having a StorePersistenceUnavailableError', () => {
+      let errorFixture: StorePersistenceUnavailableError;
+
+      beforeAll(() => {
+        errorFixture = new StorePersistenceUnavailableError(
+          new Error('connect ECONNREFUSED 127.0.0.1:5432'),
+        );
+        errorFixture.stack = ERROR_STACK;
+      });
+
+      describe('when called', () => {
+        let result: ProblemResponse;
+
+        beforeAll(async () => {
+          result = await readProblemResponse(
+            await catchError(problemHttpErrorFilter, errorFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call logger.error()', () => {
+          expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
+            `Unexpected failure: ${ERROR_STACK}`,
+          );
+        });
+
+        it('should return an internal-error problem response', () => {
           const expected: ProblemResponse = {
             body: buildProblem('internal-error', 500, 'Internal Server Error'),
             contentType: 'application/problem+json',

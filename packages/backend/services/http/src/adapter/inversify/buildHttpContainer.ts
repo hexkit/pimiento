@@ -29,11 +29,17 @@ import {
   MailContainerModule,
   MailSmtpContainerModule,
 } from '@pimiento/backend-mail-application';
+import {
+  EnvContainerModule as StoreEnvContainerModule,
+  StoreContainerModule,
+  StorePrismaContainerModule,
+} from '@pimiento/backend-store-application';
 import { Container } from 'inversify';
 
 import { HttpEnvContainerModule } from '../../env/adapter/inversify/modules/HttpEnvContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpContainerModule } from '../../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { StoreHttpContainerModule } from '../../stores/adapter/inversify/modules/StoreHttpContainerModule.js';
 import { UserHttpContainerModule } from '../../users/adapter/inversify/modules/UserHttpContainerModule.js';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
@@ -52,6 +58,9 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_MAIL_FROM_ADDRESS',
   'PIMIENTO_MAIL_FROM_NAME',
   'PIMIENTO_MAIL_SMTP_URL',
+  'PIMIENTO_STORE_DATABASE_URL',
+  'PIMIENTO_STORE_GRPC_HOST',
+  'PIMIENTO_STORE_GRPC_PORT',
 ];
 
 export async function buildHttpContainer(logger: Logger): Promise<Container> {
@@ -89,6 +98,9 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     new MailEnvContainerModule(),
     new MailSmtpContainerModule(),
     new MailContainerModule(),
+    new StoreEnvContainerModule(),
+    new StorePrismaContainerModule(),
+    new StoreContainerModule(),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {
@@ -107,6 +119,7 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
 
   await container.loadAsync(
     new ProblemHttpContainerModule(),
+    new StoreHttpContainerModule(),
     new UserHttpContainerModule(),
   );
 
