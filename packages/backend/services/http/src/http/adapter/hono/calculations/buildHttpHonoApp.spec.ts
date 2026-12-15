@@ -492,4 +492,53 @@ describe(buildHttpHonoApp, () => {
       });
     });
   });
+
+  describe('having a forwarding secret', () => {
+    let app: Hono;
+
+    beforeAll(() => {
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withForwardingSecrets,
+        loggerMock as unknown as Logger,
+      );
+
+      app.post(REACHABLE_PATH, (context: Context): Response =>
+        context.json({
+          clientAddress: context.get('clientAddress'),
+        }),
+      );
+    });
+
+    describe('when called, and a valid request forwards a client address with the secret', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, REACHABLE_PATH, {
+            ...buildJsonRequestInit(JSON_BODY),
+            headers: {
+              'Content-Type': 'application/json',
+              'Pimiento-Client-Address': '203.0.113.7',
+              'Pimiento-Forwarding-Secret':
+                HttpEnvironmentFixtures.withForwardingSecrets
+                  .forwardingSecrets[1] ?? '',
+            },
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route with the forwarded address', () => {
+        expect(result).toStrictEqual({
+          body: {
+            clientAddress: '203.0.113.7',
+          },
+          status: 200,
+        });
+      });
+    });
+  });
 });

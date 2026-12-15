@@ -48,6 +48,8 @@ pnpm run build
 pnpm start:dev
 ```
 
-`pnpm start:dev` starts dev dependencies, runs `pnpm db:migrate`, and then starts the services. `pnpm db:migrate` runs the `db:migrate` script in every package that defines one. `pnpm start` starts the services only. Each service reads its own `.env`. The dev dependencies keep running after the services stop; `pnpm stop:dev` stops them.
+`pnpm start:dev` starts dev dependencies, runs `pnpm db:migrate`, and then starts the services and the storefront. `pnpm db:migrate` runs the `db:migrate` script in every package that defines one. `pnpm start` starts the services and the storefront, without the dev dependencies. Each service reads its own `.env`. The dev dependencies keep running after the services stop; `pnpm stop:dev` stops them.
+
+Open the storefront at http://localhost:5173. The dev mail server catches every mail the services send, such as the email confirmation and password reset links: read them at http://localhost:1080.
 
 Now you're all set. Enjoy coding!

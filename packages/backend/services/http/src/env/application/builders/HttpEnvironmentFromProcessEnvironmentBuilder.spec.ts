@@ -10,6 +10,7 @@ const ANY_HTTP_ENVIRONMENT: HttpEnvironment = HttpEnvironmentFixtures.any;
 
 const ANY_PROCESS_ENVIRONMENT: HttpProcessEnvironment = {
   PIMIENTO_HTTP_ALLOWED_ORIGINS: '',
+  PIMIENTO_HTTP_FORWARDING_SECRETS: '',
   PIMIENTO_HTTP_HOST: ANY_HTTP_ENVIRONMENT.host,
   PIMIENTO_HTTP_PORT: ANY_HTTP_ENVIRONMENT.port.toString(),
   PIMIENTO_HTTP_TRUST_PROXY_HOPS:
@@ -42,6 +43,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
         beforeAll(() => {
           result = httpEnvironmentFromProcessEnvironmentBuilder.build({
             PIMIENTO_HTTP_ALLOWED_ORIGINS: 'http://localhost:5173',
+            PIMIENTO_HTTP_FORWARDING_SECRETS: '',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
             PIMIENTO_HTTP_TRUST_PROXY_HOPS: '0',
@@ -51,6 +53,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
         it('should return an HttpEnvironment', () => {
           const expected: HttpEnvironment = {
             allowedOrigins: ['http://localhost:5173'],
+            forwardingSecrets: [],
             host: '127.0.0.1',
             port: 20021,
             trustProxyHops: 0,
@@ -132,6 +135,99 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
         });
       });
     });
+
+    describe('having two forwarding secrets with spaces and an empty entry', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = httpEnvironmentFromProcessEnvironmentBuilder.build({
+            ...ANY_PROCESS_ENVIRONMENT,
+            PIMIENTO_HTTP_FORWARDING_SECRETS:
+              ' storefront-forwarding-secret-0123456789 , ,storefront-forwarding-secret-abcdefghij',
+          });
+        });
+
+        it('should return an HttpEnvironment', () => {
+          expect(result).toStrictEqual(
+            HttpEnvironmentFixtures.withForwardingSecrets,
+          );
+        });
+      });
+    });
+
+    describe('having no forwarding secrets variable', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = httpEnvironmentFromProcessEnvironmentBuilder.build({
+            ...ANY_PROCESS_ENVIRONMENT,
+            PIMIENTO_HTTP_FORWARDING_SECRETS: undefined,
+          });
+        });
+
+        it('should return an HttpEnvironment', () => {
+          expect(result).toStrictEqual(ANY_HTTP_ENVIRONMENT);
+        });
+      });
+    });
+
+    describe('having three forwarding secrets', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = captureError(() =>
+            httpEnvironmentFromProcessEnvironmentBuilder.build({
+              ...ANY_PROCESS_ENVIRONMENT,
+              PIMIENTO_HTTP_FORWARDING_SECRETS: `storefront-forwarding-secret-0123456789,storefront-forwarding-secret-abcdefghij,storefront-forwarding-secret-0123456789x`,
+            }),
+          );
+        });
+
+        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+          expect(result).toStrictEqual(
+            new HttpEnvironmentInvalidError(
+              'PIMIENTO_HTTP_FORWARDING_SECRETS is invalid: expected at most 2 secrets',
+            ),
+          );
+        });
+      });
+    });
+
+    describe.each<[string, string, number]>([
+      ['a forwarding secret shorter than 32 characters', 'short-secret', 1],
+      [
+        'a second forwarding secret with a space',
+        'storefront-forwarding-secret-0123456789,storefront forwarding secret 0123456789',
+        2,
+      ],
+    ])(
+      'having %s',
+      (_: string, forwardingSecretsFixture: string, position: number) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = captureError(() =>
+              httpEnvironmentFromProcessEnvironmentBuilder.build({
+                ...ANY_PROCESS_ENVIRONMENT,
+                PIMIENTO_HTTP_FORWARDING_SECRETS: forwardingSecretsFixture,
+              }),
+            );
+          });
+
+          it('should throw an HttpEnvironmentInvalidError naming the entry', () => {
+            expect(result).toStrictEqual(
+              new HttpEnvironmentInvalidError(
+                `PIMIENTO_HTTP_FORWARDING_SECRETS entry ${position.toString()} is invalid: expected at least 32 visible ASCII characters other than a comma`,
+              ),
+            );
+          });
+        });
+      },
+    );
 
     describe('having an allowed origin with a path', () => {
       describe('when called', () => {

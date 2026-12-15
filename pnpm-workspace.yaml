@@ -4,6 +4,8 @@ packages:
   - packages/backend/services/*
   - packages/backend/tools
   - packages/foundation/tools/*
+  - packages/frontend/apps/*
+  - packages/frontend/libraries/*
 enablePrePostScripts: true
 strictPeerDependencies: false
 provenance: true

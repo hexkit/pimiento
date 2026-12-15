@@ -1,18 +1,29 @@
 # Agents
 
-Pimiento is a pnpm and Turborepo monorepo. The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API. Local databases live in `packages/backend/tools`.
+Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Local databases live in `packages/backend/tools`.
 
 Read these before changing code:
 
 - [Setup](docs/setup.md)
 - [Architecture](docs/architecture/index.md)
-- [CQRS](docs/architecture/cqrs.md)
-- [Hexagonal architecture](docs/architecture/hexagonal.md)
-- [gRPC](docs/architecture/grpc.md)
-- [HTTP](docs/architecture/http.md)
 - [Running many instances](docs/architecture/instances.md)
 - [Unit testing](docs/testing/unit-testing.md)
 - [Fixtures](docs/testing/fixtures.md)
+
+Backend work:
+
+- [Backend architecture](docs/architecture/backend/index.md)
+- [CQRS](docs/architecture/backend/cqrs.md)
+- [Hexagonal architecture](docs/architecture/backend/hexagonal.md)
+- [gRPC](docs/architecture/backend/grpc.md)
+- [HTTP](docs/architecture/backend/http.md)
+
+Frontend work:
+
+- [Frontend architecture](docs/architecture/frontend/index.md)
+- [Sessions](docs/architecture/frontend/sessions.md)
+- [Frontend tooling](docs/architecture/frontend/tooling.md)
+- [Component testing](docs/testing/component-testing.md)
 
 ## Application shape
 
@@ -20,7 +31,7 @@ Backend features are split into `domain`, `application`, and `adapter`. Handlers
 
 Persistence is an output port: the application calls outward. The gRPC service drives those use cases through an input port. The input port sends commands and queries. An input port the application fulfills is that class. Name every port for its direction (`OutputPort` or `InputPort`).
 
-One application calls another in the same process by sending, from an input port, a command or query the other package exports. The sending package depends on the other one, never the reverse. A handler never sends on a bus. [CQRS](docs/architecture/cqrs.md#calling-another-application) describes the rule.
+One application calls another in the same process by sending, from an input port, a command or query the other package exports. The sending package depends on the other one, never the reverse. A handler never sends on a bus. [CQRS](docs/architecture/backend/cqrs.md#calling-another-application) describes the rule.
 
 ## Services
 
@@ -28,7 +39,7 @@ A driving service uses the application package: domain types, application models
 
 The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, and the currency protobuf contract is `@pimiento/backend-price-currency-grpc`. The HTTP API contract is `@pimiento/backend-http`, one schema-first OpenAPI document for the whole HTTP service. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
 
-gRPC services are internal. They do not authenticate or authorize their callers. The calling process does that, as the trust boundary in [gRPC](docs/architecture/grpc.md) describes.
+gRPC services are internal. They do not authenticate or authorize their callers. The calling process does that, as the trust boundary in [gRPC](docs/architecture/backend/grpc.md) describes.
 
 There is exactly one HTTP service, `@pimiento/backend-http-service`. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature of that service, never a new HTTP service. It loads the container modules of each application it exposes and of every application those send commands or queries to.
 
@@ -40,10 +51,18 @@ Configuration comes from the environment. Do not hardcode infrastructure address
 
 `start` runs a service. `start:dev` also starts that service's dev dependencies. Those dependencies live in `packages/backend/tools`.
 
+## Frontend
+
+The storefront is a Next.js App Router application styled with Tailwind CSS. It owns no business rule: it calls the HTTP service and imports the contract types from `@pimiento/backend-http`.
+
+Operations that need no session (sign-up, email verification, password reset) call the HTTP API from the browser, so the attempt limits count the shopper's address. Operations that create, read or end a session (sign-in, sign-out, the account page) run on the storefront server through Server Actions and server components. Sessions live in Redis and fail closed, like any other shared state. Sign-in names the shopper's address to the HTTP service with the forwarding secret, as [sessions](docs/architecture/frontend/sessions.md#shopper-address) describes.
+
+Source is split into `src/app` (routes only) and feature folders with `models`, `calculations`, `data`, `api`, `server`, `actions`, `components`, and `fixtures`. Every module in `server/` imports `server-only`.
+
 ## Rules
 
 - Never keep shared state in process memory. Every service runs as many instances. Counts, limits, nonces, locks, and sessions go to PostgreSQL or Redis and fail closed when it is down.
-- Follow [unit testing](docs/testing/unit-testing.md) for every new module. Colocate `*.spec.ts` with the source. Cover each input and each code path with the nested `describe` structure in that doc.
+- Follow [unit testing](docs/testing/unit-testing.md) for every new module. Colocate `*.spec.ts` (or `*.spec.tsx` for a component) with the source. Cover each input and each code path with the nested `describe` structure in that doc.
 - Shared test data goes in fixture classes, as described in [fixtures](docs/testing/fixtures.md).
 - Domain models are interfaces and type aliases. When a new concept is close to an existing model, add new interfaces and aliases. Leave the existing model unchanged.
 - Commands and queries dispatched on the buses are classes decorated with `@Command` or `@Query` from `@inversifyjs/framework-cqrs`. Payload pieces that are not dispatched on their own stay interfaces or aliases.
@@ -53,11 +72,13 @@ Configuration comes from the environment. Do not hardcode infrastructure address
 - Bind handlers with `.toSelf().inSingletonScope()`. Bind a port identifier to the adapter in the feature `ContainerModule`.
 - In-process commands use `SyncTransportDeclaration`. Add another transport only when the task asks for it.
 - A package `index.ts` exports domain types, application commands and queries, and container modules. Adapters and handlers stay internal.
-- Import local ESM modules with a `.js` extension.
+- Backend packages import local ESM modules with a `.js` extension. Frontend packages import them with their source extension (`.ts`, `.tsx`), as [frontend tooling](docs/architecture/frontend/tooling.md) explains.
 - `src/generated/**` is generated. Change the source, then let `pnpm run build` regenerate it. Gitignore it, and ignore it in lint and format.
 - Copy `.gitignore` and `.npmignore` from an existing package when adding one.
 - A gRPC service uses `@inversifyjs/grpc-core` and `@inversifyjs/grpc-js`.
 - The HTTP service uses `@inversifyjs/http-core`, `@inversifyjs/http-hono`, `@inversifyjs/http-open-api`, and `@inversifyjs/open-api-validation`.
+- Frontend configuration is read at request time with `readWebEnvironment()`. Never use `NEXT_PUBLIC_*` variables.
+- A frontend client component never imports a `server/` module. Secrets, Redis, and internal URLs stay on the server.
 
 ## Checks
 

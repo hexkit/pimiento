@@ -1,0 +1,23 @@
+# Typescript compiled files
+/lib/**
+
+/tsconfig.tsbuildinfo
+
+# Test coverage report
+/coverage
+
+# Test mutation report
+/reports
+
+# node modules
+/node_modules/
+
+# Turborepo files
+.turbo/
+
+# Environment variables
+.env
+
+# Next.js
+/.next/
+/next-env.d.ts

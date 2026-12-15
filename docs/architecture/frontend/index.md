@@ -1,0 +1,83 @@
+# Frontend architecture
+
+The storefront is `@pimiento/frontend-web` at `packages/frontend/apps/web`. It is a Next.js App Router application styled with Tailwind CSS. It is the reference for new frontend behavior.
+
+`packages/frontend/apps/*` holds deployable frontend applications. `packages/frontend/libraries/*` is reserved for shared frontend code, such as a component library, once a second application needs it. Unlike `packages/backend/apps`, a frontend app is something that runs: it has `start` and `start:dev`.
+
+## The storefront is a client of the HTTP service
+
+The storefront owns no business rule. Sign-up, sign-in, email verification and password reset are use cases of the auth application, exposed by the public [HTTP service](../backend/http.md). The storefront calls that API, and imports its request and response types from the contract package `@pimiento/backend-http`. It never writes its own copy of a contract type.
+
+The storefront calls the API from two places, and the rule that picks one is:
+
+- **From the browser**, for every operation that needs no session: sign up, verify an email, request a verification mail, request a password reset, reset a password. The HTTP service counts attempts per client address, so the call must come from the shopper's own address. The service allows the storefront origin through `PIMIENTO_HTTP_ALLOWED_ORIGINS`.
+- **From the storefront server**, for every operation that creates, reads or ends a session: sign in, sign out, and any page that needs the signed-in user. The browser cannot be trusted to say who signed in, so the server calls the API and then stores the session itself.
+
+On sign-in the storefront server names the shopper's address in a [forwarded client address](../backend/http.md#forwarded-client-address), so the HTTP service still counts the attempt under the shopper, as [sessions](./sessions.md#shopper-address) describes.
+
+## Source layout
+
+```text
+src/
+  app/                  Routes only: layouts, pages, error and not-found files.
+  <feature>/
+    models/             Interfaces, type aliases, error classes, constants.
+    calculations/       Pure functions.
+    data/               Static data.
+    api/                Calls to the public HTTP API that run in the browser or the server.
+    server/             Server-only modules: Redis, cookies, environment, server-side API calls.
+    actions/            Server Actions ('use server'): the browser's only way into server/.
+    components/         React components.
+    fixtures/           Fixture classes for tests.
+```
+
+The features today are:
+
+| Feature | Responsibility |
+| --- | --- |
+| `catalog` | The landing page: hero, categories, featured products. Static data for now. |
+| `common` | Site chrome and UI primitives: header, footer, logo, buttons, fields, alerts. |
+| `environment` | Reads and validates the `PIMIENTO_WEB_*` variables at request time. |
+| `http` | `postToHttpApi`, the forwarded client address, and the mapping from a problem `code` to a message. |
+| `redis` | The Redis client and the call timeout. |
+| `sessions` | The session store, the session cookie, and the current session. |
+| `users` | Sign-up, sign-in, sign-out, email verification, password reset, account page. |
+
+### Dependency direction
+
+- `app/` imports features. Features never import `app/`.
+- `components/` may import `actions/`, `api/`, `calculations/` and `models/`. A component never imports `server/`, except a server component that only reads a cookie, like `SiteHeader`.
+- `actions/` and pages import `server/`.
+- Every module in `server/` starts with `import 'server-only'`, so the build fails if a client component reaches it. Secrets, Redis and internal URLs stay on the server.
+- `api/` modules take the API base URL as an argument and use `fetch`, so the same module runs on both sides.
+
+The backend's ports and container modules are not used here. Next.js has no composition root for Server Actions or components, and `vitest.mock` gives tests the seam that constructor injection gives the backend. A module depends on another module by importing it.
+
+## Components
+
+- Pages and layouts are server components. They read the environment and the session, and pass plain props down.
+- A component is a client component (`'use client'`) only when it needs state, effects or event handlers. The forms are client components; the catalog is not.
+- Every form uses `useActionState`. Its action is a Server Action when it touches the session (`signIn`, `signOut`) and a local async function that calls `api/` otherwise. The action returns the next form state, including the field values to keep, because React resets an uncontrolled form after its action.
+- Form states are interfaces in `users/models` with a `failureCode`. Components turn a code into text with `describeUserFormFailure`. Problem codes come from the contract; `unreachable` and `password-mismatch` are the only codes the storefront adds.
+- Tokens from mail links are checked against the contract pattern before any call. A malformed link shows the form that requests a new one.
+
+## Configuration
+
+Configuration comes from the environment at request time, not at build time, so one build runs in every environment. `readWebEnvironment()` calls `connection()` to opt the page into dynamic rendering and then validates the variables. Do not use `NEXT_PUBLIC_*` variables: they are inlined into the bundle at build time.
+
+| Variable | Use |
+| --- | --- |
+| `PIMIENTO_WEB_HTTP_API_URL` | The HTTP service, as the storefront server reaches it. |
+| `PIMIENTO_WEB_PUBLIC_HTTP_API_URL` | The HTTP service, as the browser reaches it. Pages pass it to client components. |
+| `PIMIENTO_WEB_REDIS_URL` | The Redis that stores sessions. |
+| `PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET` | One of the HTTP service's `PIMIENTO_HTTP_FORWARDING_SECRETS`. Set it together with `PIMIENTO_WEB_TRUST_PROXY_HOPS`, or leave both empty. |
+| `PIMIENTO_WEB_TRUST_PROXY_HOPS` | The number of proxies in front of the storefront that append to `X-Forwarded-For`, from 1 through 10. |
+| `PORT` | The port `next start` and `next dev` listen on. `.env.example` sets 5173, the origin the auth mail links and CORS settings expect. |
+
+## Styling
+
+Tailwind CSS v4, configured in CSS. `src/app/globals.css` holds the theme: the `pepper` red scale and the `cream` and `ink` colours from the logo, and the rounded `font-display` stack. Purple, lime and amber come from Tailwind's own palette. Write classes in `className`; oxfmt sorts them. Share a class string through a calculation such as `buildButtonClassName`, not through `@apply`.
+
+## Accessibility
+
+Every field has a label. Errors render with `role="alert"` and confirmations with `role="status"`, so screen readers announce them. Decorative icons and images have `aria-hidden` or an empty `alt`. The `jsx-a11y` lint rules enforce the rest.

@@ -4,6 +4,7 @@ export class HttpEnvironmentFixtures {
   public static get any(): HttpEnvironment {
     const fixture: HttpEnvironment = {
       allowedOrigins: [],
+      forwardingSecrets: [],
       host: '127.0.0.1',
       port: 20021,
       trustProxyHops: 0,
@@ -16,6 +17,18 @@ export class HttpEnvironmentFixtures {
     const fixture: HttpEnvironment = {
       ...HttpEnvironmentFixtures.any,
       allowedOrigins: ['https://app.example.com'],
+    };
+
+    return fixture;
+  }
+
+  public static get withForwardingSecrets(): HttpEnvironment {
+    const fixture: HttpEnvironment = {
+      ...HttpEnvironmentFixtures.any,
+      forwardingSecrets: [
+        'storefront-forwarding-secret-0123456789',
+        'storefront-forwarding-secret-abcdefghij',
+      ],
     };
 
     return fixture;

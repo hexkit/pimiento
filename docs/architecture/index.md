@@ -1,40 +1,25 @@
 # Architecture
 
-Pimiento backend code uses [CQRS](./cqrs.md) inside a [hexagonal](./hexagonal.md) layout.
+Pimiento has two kinds of code, with an architecture each:
 
-A use case enters as a command or a query. A handler in the application layer performs the use case by calling ports. Adapters implement those ports and talk to infrastructure.
+- [Backend architecture](./backend/index.md): application packages built with [CQRS](./backend/cqrs.md) inside a [hexagonal](./backend/hexagonal.md) layout, driven by [gRPC](./backend/grpc.md) services and the one public [HTTP](./backend/http.md) service. Backend packages live under `packages/backend`.
+- [Frontend architecture](./frontend/index.md): the Next.js storefront, its [sessions](./frontend/sessions.md), and its [tooling](./frontend/tooling.md). Frontend packages live under `packages/frontend`.
+
+Both follow one shared rule: [every service runs as many instances](./instances.md). That covers the backend services and the storefront server alike.
 
 ```mermaid
 flowchart LR
-  grpc[gRPC service]
+  browser[Browser]
+  web[Storefront web server]
   http[HTTP service]
-  inputPort[Input port]
-  commandBus[Command bus]
-  queryBus[Query bus]
-  commandHandler[Command handler]
-  queryHandler[Query handler]
-  port[Output port]
-  adapter[Prisma adapter]
-  otherHandler[Another application's handler]
+  grpc[gRPC services]
+  redis[(Redis)]
+  apps[Application packages]
 
-  grpc --> inputPort
-  http --> inputPort
-  inputPort --> commandBus
-  inputPort --> queryBus
-  commandBus --> commandHandler
-  commandBus --> otherHandler
-  queryBus --> queryHandler
-  commandHandler --> port
-  queryHandler --> port
-  port --> adapter
+  browser -- pages, Server Actions --> web
+  browser -- public API calls --> http
+  web -- sign-in --> http
+  web -- sessions --> redis
+  http --> apps
+  grpc --> apps
 ```
-
-Each feature keeps the same layers:
-
-- **Domain** holds models and calculations.
-- **Application** holds commands, queries, handlers, and ports.
-- **Adapter** holds infrastructure, including persistence and composition.
-
-A command handler and a query handler both depend on output ports. An output port is how the application calls outward. An adapter implements that port. A driving service calls an input port. The input port sends commands and queries on the buses. A driving service does not use the command bus, the query bus, or an event bus. An input port may also send the commands and queries another application package exports, which is how one application calls another in the same process. The [hexagonal](./hexagonal.md) doc describes both directions. The [CQRS](./cqrs.md) doc describes how to declare commands, queries, and handlers, and how to call another application. The [gRPC](./grpc.md) doc describes a driving gRPC service. The [HTTP](./http.md) doc describes a public driving HTTP service.
-
-Every service runs as many instances behind an autoscaling group. [Running many instances](./instances.md) describes which state goes to a shared store and what process memory may hold.

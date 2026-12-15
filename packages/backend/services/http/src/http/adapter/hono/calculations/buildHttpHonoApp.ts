@@ -39,7 +39,10 @@ export function buildHttpHonoApp(
         buildProblemResponse(context, 'payload-too-large'),
     }),
     requestShapeMiddleware,
-    buildClientAddressMiddleware(httpEnvironment.trustProxyHops),
+    buildClientAddressMiddleware(
+      httpEnvironment.trustProxyHops,
+      httpEnvironment.forwardingSecrets,
+    ),
   );
 
   app.notFound((context: Context): Response => {

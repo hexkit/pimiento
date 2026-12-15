@@ -53,6 +53,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_AUTH_PASSWORD_RESET_URL: 'http://localhost:5173/reset-password',
   PIMIENTO_AUTH_REDIS_URL: 'redis://127.0.0.1:6379',
   PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://app.example.com',
+  PIMIENTO_HTTP_FORWARDING_SECRETS: 'storefront-forwarding-secret-0123456789',
   PIMIENTO_HTTP_HOST: '127.0.0.1',
   PIMIENTO_HTTP_PORT: '20021',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
@@ -193,6 +194,7 @@ describe(buildHttpContainer, () => {
     it('should let a process variable override the .env value of the HTTP environment', () => {
       expect(container.get(HttpEnvironmentService).get()).toStrictEqual({
         allowedOrigins: ['https://app.example.com'],
+        forwardingSecrets: ['storefront-forwarding-secret-0123456789'],
         host: '127.0.0.1',
         port: Number(PROCESS_HTTP_PORT),
         trustProxyHops: 1,

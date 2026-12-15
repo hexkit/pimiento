@@ -6,17 +6,20 @@ import { HttpEnvironmentInvalidError } from '../models/HttpEnvironmentInvalidErr
 import { type HttpProcessEnvironment } from '../models/HttpProcessEnvironment.js';
 
 const ALLOWED_ORIGINS_VARIABLE: string = 'PIMIENTO_HTTP_ALLOWED_ORIGINS';
+const FORWARDING_SECRETS_VARIABLE: string = 'PIMIENTO_HTTP_FORWARDING_SECRETS';
 const HOST_VARIABLE: string = 'PIMIENTO_HTTP_HOST';
 const PORT_VARIABLE: string = 'PIMIENTO_HTTP_PORT';
 const TRUST_PROXY_HOPS_VARIABLE: string = 'PIMIENTO_HTTP_TRUST_PROXY_HOPS';
 
-const ORIGIN_SEPARATOR: string = ',';
+const LIST_SEPARATOR: string = ',';
 const DEFAULT_TRUST_PROXY_HOPS: number = 0;
 const MIN_PORT: number = 1;
 const MAX_PORT: number = 65_535;
 const MIN_TRUST_PROXY_HOPS: number = 0;
 const MAX_TRUST_PROXY_HOPS: number = 10;
 const DECIMAL_INTEGER_PATTERN: RegExp = /^\d+$/;
+const FORWARDING_SECRET_PATTERN: RegExp = /^[\x21-\x7E]{32,}$/;
+const MAX_FORWARDING_SECRETS: number = 2;
 const HTTPS_PROTOCOL: string = 'https:';
 const HTTP_PROTOCOL: string = 'http:';
 const LOCAL_HTTP_HOSTNAMES: ReadonlySet<string> = new Set([
@@ -33,6 +36,9 @@ export class HttpEnvironmentFromProcessEnvironmentBuilder implements Builder<
     return {
       allowedOrigins: this.#buildAllowedOrigins(
         processEnvironment.PIMIENTO_HTTP_ALLOWED_ORIGINS ?? '',
+      ),
+      forwardingSecrets: this.#buildForwardingSecrets(
+        processEnvironment.PIMIENTO_HTTP_FORWARDING_SECRETS ?? '',
       ),
       host: this.#buildHost(processEnvironment.PIMIENTO_HTTP_HOST ?? ''),
       port: this.#buildIntegerInRange(
@@ -56,7 +62,7 @@ export class HttpEnvironmentFromProcessEnvironmentBuilder implements Builder<
 
   #buildAllowedOrigins(value: string): string[] {
     return value
-      .split(ORIGIN_SEPARATOR)
+      .split(LIST_SEPARATOR)
       .map((entry: string): string => entry.trim())
       .filter((entry: string): boolean => entry !== '')
       .map((entry: string, index: number): string =>
@@ -95,6 +101,29 @@ export class HttpEnvironmentFromProcessEnvironmentBuilder implements Builder<
     return new HttpEnvironmentInvalidError(
       `${ALLOWED_ORIGINS_VARIABLE} entry ${position.toString()} is invalid: ${reason}`,
     );
+  }
+
+  #buildForwardingSecrets(value: string): string[] {
+    const forwardingSecrets: string[] = value
+      .split(LIST_SEPARATOR)
+      .map((entry: string): string => entry.trim())
+      .filter((entry: string): boolean => entry !== '');
+
+    if (forwardingSecrets.length > MAX_FORWARDING_SECRETS) {
+      throw new HttpEnvironmentInvalidError(
+        `${FORWARDING_SECRETS_VARIABLE} is invalid: expected at most ${MAX_FORWARDING_SECRETS.toString()} secrets`,
+      );
+    }
+
+    forwardingSecrets.forEach((entry: string, index: number): void => {
+      if (!FORWARDING_SECRET_PATTERN.test(entry)) {
+        throw new HttpEnvironmentInvalidError(
+          `${FORWARDING_SECRETS_VARIABLE} entry ${(index + 1).toString()} is invalid: expected at least 32 visible ASCII characters other than a comma`,
+        );
+      }
+    });
+
+    return forwardingSecrets;
   }
 
   #buildHost(value: string): string {

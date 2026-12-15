@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-cream: #fffaf3;
+  --color-ink: #1f1a17;
+
+  --color-pepper-50: #fff1f0;
+  --color-pepper-100: #ffdfdc;
+  --color-pepper-200: #ffc5bf;
+  --color-pepper-300: #ff9c93;
+  --color-pepper-400: #ff6357;
+  --color-pepper-500: #f8382a;
+  --color-pepper-600: #e5261c;
+  --color-pepper-700: #c1150a;
+  --color-pepper-800: #9f150d;
+  --color-pepper-900: #831812;
+  --color-pepper-950: #480704;
+
+  --font-display:
+    ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', system-ui,
+    sans-serif;
+}
+
+@layer base {
+  html {
+    @apply bg-cream text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-purple-200 text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-purple-500;
+  }
+}
