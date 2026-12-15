@@ -9,7 +9,6 @@ export { AccessTokenInputPort } from './accessTokens/application/ports/AccessTok
 export type { AccessTokenGrant } from './accessTokens/domain/models/AccessTokenGrant.js';
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
 export type { Environment } from './env/application/models/Environment.js';
-export { EnvironmentInvalidError } from './env/application/models/EnvironmentInvalidError.js';
 export type { OAuthIssuerConfiguration } from './env/application/models/OAuthIssuerConfiguration.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';
 export { AuthPrismaContainerModule } from './prisma/adapter/inversify/modules/AuthPrismaContainerModule.js';

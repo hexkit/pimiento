@@ -7,8 +7,10 @@
   "dependencies": {
     "@inversifyjs/framework-cqrs": "0.0.2",
     "@pimiento/backend-email-address": "workspace:*",
+    "@pimiento/backend-env": "workspace:*",
     "nodemailer": "10.6.7",
-    "reflect-metadata": "0.2.2"
+    "reflect-metadata": "0.2.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",

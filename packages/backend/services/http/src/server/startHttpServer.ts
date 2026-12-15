@@ -5,6 +5,7 @@ import { serve, type ServerType } from '@hono/node-server';
 import { type Logger } from '@inversifyjs/logger';
 import { EnvironmentService } from '@pimiento/backend-auth-application';
 import { EnvironmentService as MailEnvironmentService } from '@pimiento/backend-mail-application';
+import { EnvironmentService as StoreEnvironmentService } from '@pimiento/backend-store-application';
 import { type Hono } from 'hono';
 import { type Container } from 'inversify';
 
@@ -26,6 +27,7 @@ export async function startHttpServer(
 
   container.get(EnvironmentService).get();
   container.get(MailEnvironmentService).get();
+  container.get(StoreEnvironmentService).get();
 
   const httpEnvironment: HttpEnvironment = container
     .get(HttpEnvironmentService)

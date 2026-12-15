@@ -1,6 +1,5 @@
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
 export type { Environment } from './env/application/models/Environment.js';
-export { EnvironmentInvalidError } from './env/application/models/EnvironmentInvalidError.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';
 export { MailContainerModule } from './mails/adapter/inversify/modules/MailContainerModule.js';
 export { MailInvalidError } from './mails/application/models/MailInvalidError.js';

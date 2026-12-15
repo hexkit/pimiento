@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { EnvironmentInvalidError } from '@pimiento/backend-env';
+
 import { HttpEnvironmentFixtures } from '../fixtures/HttpEnvironmentFixtures.js';
 import { type HttpEnvironment } from '../models/HttpEnvironment.js';
-import { HttpEnvironmentInvalidError } from '../models/HttpEnvironmentInvalidError.js';
 import { type HttpProcessEnvironment } from '../models/HttpProcessEnvironment.js';
 import { HttpEnvironmentFromProcessEnvironmentBuilder } from './HttpEnvironmentFromProcessEnvironmentBuilder.js';
 
@@ -186,9 +187,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_FORWARDING_SECRETS is invalid: expected at most 2 secrets',
             ),
           );
@@ -218,9 +219,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             );
           });
 
-          it('should throw an HttpEnvironmentInvalidError naming the entry', () => {
+          it('should throw an EnvironmentInvalidError naming the entry', () => {
             expect(result).toStrictEqual(
-              new HttpEnvironmentInvalidError(
+              new EnvironmentInvalidError(
                 `PIMIENTO_HTTP_FORWARDING_SECRETS entry ${position.toString()} is invalid: expected at least 32 visible ASCII characters other than a comma`,
               ),
             );
@@ -242,9 +243,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_ALLOWED_ORIGINS entry 1 is invalid: it is not a bare origin without path, query, fragment, user, or password',
             ),
           );
@@ -265,9 +266,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_ALLOWED_ORIGINS entry 1 is invalid: it is not a bare origin without path, query, fragment, user, or password',
             ),
           );
@@ -289,9 +290,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_ALLOWED_ORIGINS entry 2 is invalid: it is not https, or http on localhost or 127.0.0.1',
             ),
           );
@@ -312,9 +313,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_ALLOWED_ORIGINS entry 1 is invalid: it is not a URL',
             ),
           );
@@ -335,9 +336,11 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError('PIMIENTO_HTTP_HOST is required'),
+            new EnvironmentInvalidError(
+              'PIMIENTO_HTTP_HOST is invalid: expected a non-empty value',
+            ),
           );
         });
       });
@@ -356,9 +359,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_PORT is invalid: expected an integer from 1 through 65535',
             ),
           );
@@ -379,9 +382,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_PORT is invalid: expected an integer from 1 through 65535',
             ),
           );
@@ -402,9 +405,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_PORT is invalid: expected an integer from 1 through 65535',
             ),
           );
@@ -425,9 +428,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_PORT is invalid: expected an integer from 1 through 65535',
             ),
           );
@@ -448,9 +451,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_PORT is invalid: expected an integer from 1 through 65535',
             ),
           );
@@ -471,9 +474,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_TRUST_PROXY_HOPS is invalid: expected an integer from 0 through 10',
             ),
           );
@@ -494,9 +497,9 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
           );
         });
 
-        it('should throw an HttpEnvironmentInvalidError naming the variable', () => {
+        it('should throw an EnvironmentInvalidError naming the variable', () => {
           expect(result).toStrictEqual(
-            new HttpEnvironmentInvalidError(
+            new EnvironmentInvalidError(
               'PIMIENTO_HTTP_TRUST_PROXY_HOPS is invalid: expected an integer from 0 through 10',
             ),
           );

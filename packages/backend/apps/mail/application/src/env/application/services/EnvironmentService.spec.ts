@@ -33,7 +33,7 @@ describe(EnvironmentService, () => {
 
     environmentService = new EnvironmentService(
       configServiceMock,
-      environmentFromProcessEnvironmentBuilderMock as unknown as EnvironmentFromProcessEnvironmentBuilder,
+      environmentFromProcessEnvironmentBuilderMock,
     );
   });
 

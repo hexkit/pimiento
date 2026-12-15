@@ -11,6 +11,7 @@ import {
 import { type ConfigService } from '@inversifyjs/config';
 
 import { type EnvironmentFromProcessEnvironmentBuilder } from '../builders/EnvironmentFromProcessEnvironmentBuilder.js';
+import { ProcessEnvironmentFixtures } from '../fixtures/ProcessEnvironmentFixtures.js';
 import { type Environment } from '../models/Environment.js';
 import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentService } from './EnvironmentService.js';
@@ -41,15 +42,11 @@ describe(EnvironmentService, () => {
       let result: unknown;
 
       beforeAll(() => {
-        processEnvironmentFixture = {
-          PIMIENTO_STORE_DATABASE_URL: 'postgres://localhost:5432/store',
-          PIMIENTO_STORE_GRPC_HOST: '127.0.0.1',
-          PIMIENTO_STORE_GRPC_PORT: '50054',
-        };
+        processEnvironmentFixture = ProcessEnvironmentFixtures.any;
         environmentFixture = {
-          databaseUrl: processEnvironmentFixture.PIMIENTO_STORE_DATABASE_URL,
-          grpcHost: processEnvironmentFixture.PIMIENTO_STORE_GRPC_HOST,
-          grpcPort: processEnvironmentFixture.PIMIENTO_STORE_GRPC_PORT,
+          databaseUrl: 'postgres://localhost:5432/store',
+          grpcHost: '127.0.0.1',
+          grpcPort: '50054',
         };
 
         configServiceMock.get.mockReturnValueOnce(processEnvironmentFixture);
