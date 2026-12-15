@@ -15,6 +15,8 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'invalid-password-reset-token':
     'This reset link is invalid or has expired. Request a new one below.',
   'invalid-request': 'Please check the form and try again.',
+  'invalid-store':
+    'Use a store name of 1 to 128 characters, with no spaces at the start or end.',
   'invalid-user':
     'Use a valid email address and a password of 8 to 128 characters.',
   'invalid-verification-token':
@@ -26,6 +28,8 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'payload-too-large': 'Please check the form and try again.',
   'service-unavailable':
     'We are having trouble right now. Please try again in a few minutes.',
+  'store-name-already-used': 'A store with that name already exists.',
+  'store-not-found': 'We could not find that store.',
   'too-many-attempts':
     'Too many attempts. Please wait a few minutes and try again.',
   unreachable:

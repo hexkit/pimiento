@@ -46,9 +46,27 @@ export const forbiddenResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `email-not-verified`: the credentials match a user whose email is not verified yet.',
 };
 
+export const storeConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-name-already-used`: another store has exactly this name.',
+};
+
+export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID.',
+};
+
 export const internalServerErrorResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description: 'Code `internal-error`: an unexpected failure.',
+};
+
+export const roleForbiddenResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `forbidden`: the signed-in user does not have the role the operation needs.',
 };
 
 export const serviceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
@@ -80,6 +98,12 @@ export const unprocessableContentResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
     'Code `invalid-user`: the email, the password, or the ID token email breaks a user rule.',
+};
+
+export const unprocessableStoreResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-store`: the name is empty, longer than 128 code points, has a control character, or starts or ends with white space.',
 };
 
 export const unprocessablePasswordResetResponseObject: OpenApi3Dot1ResponseObject =

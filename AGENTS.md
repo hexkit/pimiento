@@ -37,7 +37,7 @@ One application calls another in the same process by sending, from an input port
 
 A driving service uses the application package: domain types, application models, and container modules. Adapters and handlers stay inside the application. The service calls input ports. It does not use the command bus, the query bus, or an event bus, and it does not reimplement the use cases.
 
-The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, and the currency protobuf contract is `@pimiento/backend-price-currency-grpc`. The HTTP API contract is `@pimiento/backend-http`, one schema-first OpenAPI document for the whole HTTP service. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
+The service zone protobuf contract is `@pimiento/backend-fulfillment-service-zone-grpc`, the currency protobuf contract is `@pimiento/backend-price-currency-grpc`, and the store protobuf contract is `@pimiento/backend-store-store-grpc`. The HTTP API contract is `@pimiento/backend-http`, one schema-first OpenAPI document for the whole HTTP service. Each driving service imports the generated types from its contract package. Generate the contract there. Do not generate it inside the service.
 
 gRPC services are internal. They do not authenticate or authorize their callers. The calling process does that, as the trust boundary in [gRPC](docs/architecture/backend/grpc.md) describes.
 
@@ -68,7 +68,7 @@ Source is split into `src/app` (routes only) and feature folders with `models`, 
 - Commands and queries dispatched on the buses are classes decorated with `@Command` or `@Query` from `@inversifyjs/framework-cqrs`. Payload pieces that are not dispatched on their own stay interfaces or aliases.
 - A handler calls a port. It does not import Prisma or another infrastructure client, and it does not send on a bus.
 - Only an input port sends another application's commands and queries, and only those that package exports. Application package dependencies stay acyclic. A service that loads the sender loads the receiver's container modules.
-- A Prisma adapter implements the port and receives the client through `@injectPrismaClient`.
+- A Prisma adapter implements the port and receives the client through `@injectPrismaClient`. `@injectPrismaClient` reads one global identifier, so an application that a process loads next to another Prisma application binds its client under its own identifier (the store binds `Symbol.for('store.PrismaClient')`) and its adapter injects that, as [hexagonal architecture](docs/architecture/backend/hexagonal.md) describes.
 - Bind handlers with `.toSelf().inSingletonScope()`. Bind a port identifier to the adapter in the feature `ContainerModule`.
 - In-process commands use `SyncTransportDeclaration`. Add another transport only when the task asks for it.
 - A package `index.ts` exports domain types, application commands and queries, and container modules. Adapters and handlers stay internal.

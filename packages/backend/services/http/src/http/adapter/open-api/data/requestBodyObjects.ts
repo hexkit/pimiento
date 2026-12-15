@@ -70,3 +70,25 @@ export const passwordCredentialsRequestBodyObject: OpenApi3Dot1RequestBodyObject
     },
     required: true,
   };
+
+export const storeCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StoreCreation',
+      },
+    },
+  },
+  required: true,
+};
+
+export const storeUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StoreUpdate',
+      },
+    },
+  },
+  required: true,
+};

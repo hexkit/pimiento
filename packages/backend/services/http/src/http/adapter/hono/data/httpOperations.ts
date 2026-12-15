@@ -37,6 +37,21 @@ export const httpOperations: readonly HttpOperation[] = [
     path: '/v1/password-resets',
   },
   {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores',
+  },
+  {
+    body: false,
+    method: 'GET',
+    path: '/v1/stores/:storeId',
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId',
+  },
+  {
     body: false,
     method: 'GET',
     path: '/v1/users/me',

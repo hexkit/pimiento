@@ -41,7 +41,7 @@ Scaffold from the price application:
 - Copy `tsconfig.json`, `turbo.json`, `vitest.config.js`, `oxlint.config.ts`, `oxfmt.config.ts`, `.gitignore`, and `.npmignore`. `build` runs `prisma generate` and then `tsc`. `db:migrate` runs `prisma migrate deploy`.
 - `.env.example` defines `PIMIENTO_STORE_DATABASE_URL=postgresql://pimiento:pimiento@localhost:5432/pimiento_store`, `PIMIENTO_STORE_GRPC_HOST=127.0.0.1`, and `PIMIENTO_STORE_GRPC_PORT=50054`. Ports 50051 through 50053 are fulfillment, price, and auth.
 - `Environment` is `{ databaseUrl, grpcHost, grpcPort }`. `EnvironmentFromProcessEnvironmentBuilder`, `EnvironmentService`, and `EnvContainerModule` follow the price env feature.
-- `StorePrismaContainerModule` follows `PricePrismaContainerModule`. `prisma.config.ts` reads `PIMIENTO_STORE_DATABASE_URL`.
+- `StorePrismaContainerModule` binds the store `PrismaClient`, built with `PrismaPg` from the environment's database URL, under `Symbol.for('store.PrismaClient')` with `toResolvedValue` in singleton scope. It does not use `@inversifyjs/prisma`: that package binds every client to one global symbol, and the HTTP service also loads the auth client. `prisma.config.ts` reads `PIMIENTO_STORE_DATABASE_URL`.
 
 The local database is a new `pimiento_store` database on the existing `dev-db` container, as `pimiento_price` and `pimiento_auth` are. `packages/backend/tools` does not change.
 
@@ -124,7 +124,7 @@ The write and the read are separate dispatches, like the price application. The 
 
 Errors under `src/stores/application/models`, all exported: `StoreInvalidError`, `StoreNotFoundError`, `StoreNameAlreadyUsedError`, and `StorePersistenceUnavailableError`, which carries the Prisma error as `cause`.
 
-`StorePersistencePrismaAdapter` implements the port, receives `PrismaClient` through `@injectPrismaClient`, and is the only type that imports the generated client. Each write is one Prisma call and opens no transaction.
+`StorePersistencePrismaAdapter` implements the port, receives `PrismaClient` through `@inject(prismaClientServiceIdentifier)`, the store identifier above, and is the only type that imports the generated client. Each write is one Prisma call and opens no transaction.
 
 | Situation | Persistence call | Error |
 | --- | --- | --- |

@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package store.store.v1;
+
+service StoreService {
+  rpc Create(CreateStoreRequest) returns (CreateStoreResponse);
+  rpc Delete(DeleteStoreRequest) returns (DeleteStoreResponse);
+  rpc Find(FindStoreRequest) returns (FindStoreResponse);
+  rpc Update(UpdateStoreRequest) returns (UpdateStoreResponse);
+}
+
+message CreateStoreRequest {
+  string name = 1;
+}
+
+message CreateStoreResponse {
+  Store store = 1;
+}
+
+message DeleteStoreRequest {
+  string id = 1;
+}
+
+message DeleteStoreResponse {}
+
+message FindStoreRequest {
+  repeated string ids = 1;
+}
+
+message FindStoreResponse {
+  repeated Store stores = 1;
+}
+
+message UpdateStoreRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message UpdateStoreResponse {
+  Store store = 1;
+}
+
+message Store {
+  string id = 1;
+  string name = 2;
+}

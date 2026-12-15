@@ -11,6 +11,9 @@ export type {
   PasswordReset,
   PasswordResetRequest,
   Problem,
+  Store,
+  StoreCreation,
+  StoreUpdate,
   User,
 } from './generated/v1/schemas.js';
 

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "start": {
+      "env": [
+        "PIMIENTO_STORE_DATABASE_URL",
+        "PIMIENTO_STORE_GRPC_HOST",
+        "PIMIENTO_STORE_GRPC_PORT"
+      ]
+    },
+    "start:dev": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-tools#start:dev"],
+      "env": [
+        "PIMIENTO_STORE_DATABASE_URL",
+        "PIMIENTO_STORE_GRPC_HOST",
+        "PIMIENTO_STORE_GRPC_PORT"
+      ]
+    }
+  }
+}

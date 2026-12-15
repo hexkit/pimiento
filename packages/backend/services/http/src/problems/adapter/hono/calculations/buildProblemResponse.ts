@@ -19,6 +19,7 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'invalid-id-token': 401,
   'invalid-password-reset-token': 422,
   'invalid-request': 400,
+  'invalid-store': 422,
   'invalid-user': 422,
   'invalid-verification-token': 422,
   'method-not-allowed': 405,
@@ -26,6 +27,8 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'oauth-identity-already-used': 409,
   'payload-too-large': 413,
   'service-unavailable': 503,
+  'store-name-already-used': 409,
+  'store-not-found': 404,
   'too-many-attempts': 429,
   'unsupported-media-type': 415,
 };
