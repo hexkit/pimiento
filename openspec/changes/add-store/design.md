@@ -52,7 +52,7 @@ The local database is a new `pimiento_store` database on the existing `dev-db` c
 `StoreService` (`src/stores/domain/services`), with no decorators:
 
 ```ts
-const CONTROL_CHARACTER_PATTERN: RegExp = /\p{Cc}/u;
+const CONTROL_OR_LONE_SURROGATE_PATTERN: RegExp = /[\p{Cc}\p{Cs}]/u;
 const EDGE_WHITE_SPACE_PATTERN: RegExp = /^\p{White_Space}|\p{White_Space}$/u;
 const MAXIMUM_NAME_CODE_POINTS: number = 128;
 const UUID_PATTERN: RegExp =
@@ -60,16 +60,12 @@ const UUID_PATTERN: RegExp =
 
 export class StoreService {
   public isValidName(name: string): boolean {
-    if (!name.isWellFormed()) {
-      return false;
-    }
-
     const codePointCount: number = [...name].length;
 
     return (
       codePointCount >= 1 &&
       codePointCount <= MAXIMUM_NAME_CODE_POINTS &&
-      !CONTROL_CHARACTER_PATTERN.test(name) &&
+      !CONTROL_OR_LONE_SURROGATE_PATTERN.test(name) &&
       !EDGE_WHITE_SPACE_PATTERN.test(name)
     );
   }
@@ -84,9 +80,11 @@ export class StoreService {
 
 Each check keeps a name the database would store differently from out of it:
 
-- `isWellFormed()` rejects lone surrogates. JSON can carry them, and Node's UTF-8 encoder turns each into U+FFFD on the way to PostgreSQL. The stored name would then differ from the submitted one, and `Acme\uD800` would collide with `Acme\uFFFD`.
+- `\p{Cs}` rejects lone surrogates. JSON can carry them, and Node's UTF-8 encoder turns each into U+FFFD on the way to PostgreSQL. The stored name would then differ from the submitted one, and `Acme\uD800` would collide with `Acme\uFFFD`. With the `u` flag, a paired surrogate is one astral code point, so only a lone half matches. `String.prototype.isWellFormed()` would say the same, but it is ES2024 and the shared TypeScript configuration uses the ES2022 library.
 - `\p{Cc}` rejects control characters. PostgreSQL text cannot hold U+0000, so a NUL would otherwise fail as a 500. Line feeds and tabs have no place in a display name either.
-- `\p{White_Space}` at either edge rejects names like `Acme ` that look like `Acme`. It is the Unicode property, not `trim()`, because `trim()` also strips U+FEFF, which is not white space. Only the hyphenated UUID form passes `normalizeId`. PostgreSQL also accepts other spellings of a UUID, so an identifier that the handler rejects could otherwise still match a row. Lowercasing makes `normalizeId` return what the database returns.
+- `\p{White_Space}` at either edge rejects names like `Acme ` that look like `Acme`. It is the Unicode property, not `trim()`, because `trim()` also strips U+FEFF, which is not white space.
+
+Only the hyphenated UUID form passes `normalizeId`. PostgreSQL also accepts other spellings of a UUID, so an identifier that the handler rejects could otherwise still match a row. Lowercasing makes `normalizeId` return what the database returns.
 
 ### One store per command
 

@@ -105,7 +105,7 @@ Signing out with a live access token SHALL revoke that token and no other. Signi
 - **THEN** the second sign-out is an invalid-access-token failure
 
 ### Requirement: A password change ends every access token
-A password reset and a password set by an internal caller SHALL revoke every access token of that user before the new password is stored. When the tokens cannot be revoked, the password SHALL stay unchanged, and a reset token SHALL stay usable.
+A password reset and a password set by an internal caller SHALL end every access token of that user issued before the change, in the same step that stores the new password. A token issued after the change from a sign-in whose password check read the previous password SHALL be refused too. A refused password change SHALL end no token. A password change SHALL NOT depend on the token store.
 
 #### Scenario: A reset ends every token
 - **WHEN** a user signed in on two devices and then resets the password with a live reset token
@@ -120,14 +120,22 @@ A password reset and a password set by an internal caller SHALL revoke every acc
 - **THEN** the caller receives an invalid-password-reset-token failure
 - **AND** the user's token still authenticates
 
-#### Scenario: A token store outage keeps the password
-- **WHEN** the token store is unavailable and a caller resets a password with a live reset token
-- **THEN** the caller receives a token-store-unavailable failure
-- **AND** the stored password is unchanged
-- **AND** the same reset token still resets the password once the store is back
+#### Scenario: A losing concurrent reset ends no newer token
+- **WHEN** two callers reset with the same live reset token at the same time, one reset is stored, and the user then signs in with the new password before the other reset finishes
+- **THEN** the other caller receives an invalid-password-reset-token failure
+- **AND** the token from that later sign-in still authenticates
+
+#### Scenario: A sign-in that checked the old password gets a dead token
+- **WHEN** a password sign-in has checked the old password, and the password is reset before that sign-in issues its token
+- **THEN** authenticating with the issued token is an invalid-access-token failure
+
+#### Scenario: A password change works while the token store is down
+- **WHEN** a user signed in, the token store becomes unavailable, and an internal caller sets that user's password
+- **THEN** the new password is stored
+- **AND** once the token store is back, the token issued before the change is an invalid-access-token failure
 
 ### Requirement: Access tokens are shared state
-Every running instance SHALL see the same access tokens. When the token store cannot be read or written, sign-in, authentication, sign-out, and a password change SHALL be a token-store-unavailable failure. No instance SHALL keep tokens in process memory or accept a token it cannot check.
+Every running instance SHALL see the same access tokens. When the token store cannot be read or written, sign-in, authentication, and sign-out SHALL be a token-store-unavailable failure. No instance SHALL keep tokens in process memory or accept a token it cannot check.
 
 #### Scenario: A token issued by one instance works on another
 - **WHEN** a user signs in through one instance and authenticates through another

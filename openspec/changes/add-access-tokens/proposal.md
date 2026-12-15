@@ -10,8 +10,8 @@ Sign-in checks a password or an ID token and answers with the user, but it prove
 - An access token is opaque: 32 random bytes, base64url encoded. Only its SHA-256 hash is stored, in the auth Redis, and it expires 7 days after sign-in. Nothing extends it.
 - A request authenticates with `Authorization: Bearer <token>`. The API reads the user behind the token on every request, so the roles it checks are the stored ones, never a copy taken at sign-in. A missing, malformed, unknown, expired, or revoked token is 401 `authentication-required` with `WWW-Authenticate: Bearer`. A signed-in user without the role an operation needs is 403 `forbidden`.
 - New operations: `DELETE /v1/authentications/current` signs out by revoking the presented token. `GET /v1/users/me` returns the current user.
-- A password reset, and a password set through the internal gRPC service, revoke every access token of that user before the password changes.
-- The token store is shared state. When it cannot be read or written, sign-in, sign-out, the current user, and every password change answer 503 `service-unavailable` instead of passing.
+- A password reset, and a password set through the internal gRPC service, end every access token of that user in the same database write that stores the password. Each user carries a credential version that every password write increments, and a token is valid only while the version it was issued with is current. So a sign-in that checked the old password cannot keep a token after the change, and a password change never depends on Redis.
+- The token store is shared state. When it cannot be read or written, sign-in, sign-out, and the current user answer 503 `service-unavailable` instead of passing.
 - The CORS preflight allows `Authorization` as well as `Content-Type`, and the methods of the path it asks about.
 - The storefront keeps the access token in its session, signs out through the API, and reads the account page user from `GET /v1/users/me`.
 
@@ -23,7 +23,7 @@ Its `user-http-api` delta builds on the archived `add-password-reset` and `forwa
 
 ### New Capabilities
 
-- `access-token`: Issue an access token at sign-in, find the user behind a token, revoke one token, and revoke every token of a user when the password changes.
+- `access-token`: Issue an access token at sign-in, find the user behind a token, revoke one token, and end every token of a user when the password changes.
 
 ### Modified Capabilities
 
@@ -31,9 +31,8 @@ Its `user-http-api` delta builds on the archived `add-password-reset` and `forwa
 
 ## Impact
 
-- `@pimiento/backend-auth-application`: a new `accessTokens` feature with domain, application, and a Redis adapter. `UserSelfServiceInputPort` sign-in issues a token. The password reset and set-password handlers revoke tokens. The persistence port gains a read of the user behind a live reset token.
-- `@pimiento/backend-auth-grcp`: loads the new container module, because set-password revokes tokens.
+- `@pimiento/backend-auth-application`: a new `accessTokens` feature with domain, application, and a Redis adapter. `UserSelfServiceInputPort` sign-in issues a token. Password writes increment the user's credential version, and user reads return it.
 - `@pimiento/backend-http`: `Authentication` schema, `forbidden` and `authentication-required` problem codes, and a bearer security scheme.
 - `@pimiento/backend-http-service`: sign-in answers, two new operations, bearer reading, the preflight, and request shape rules for operations without a body.
 - `@pimiento/frontend-web`: the session holds the access token. Sign-out and the account page call the API.
-- New Redis keys `auth:access-token:<hash>` and `auth:user-access-tokens:<user id>`. No database migration.
+- A new Redis key `auth:access-token:<hash>`. An auth database migration adds `credentialVersion` to `User`.

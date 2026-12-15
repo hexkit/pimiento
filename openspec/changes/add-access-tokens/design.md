@@ -16,7 +16,7 @@ The `user-http-api` delta here modifies requirements that `add-password-reset` a
 
 - Sign-in issues an opaque access token. The HTTP service authenticates a request from `Authorization: Bearer`.
 - The auth application decides who the caller is and whether that caller is an admin. The HTTP service never handles a role.
-- Sign-out revokes one token. A password change revokes every token of the user.
+- Sign-out revokes one token. A password change ends every token of the user in the same database write, without depending on Redis.
 - Token state lives in Redis and fails closed.
 - The storefront uses the token, so its account page shows the stored user and sign-out ends the token.
 
@@ -75,6 +75,14 @@ export class AccessTokenService {
 }
 ```
 
+`src/users/domain/models/UserWithCredentialVersion.ts`:
+
+```ts
+export interface UserWithCredentialVersion extends UserWithEmailVerification {
+  credentialVersion: number;
+}
+```
+
 `User`, `UserWithEmailVerification`, and `UserRole` do not change.
 
 ### Application messages
@@ -83,15 +91,17 @@ Decorate only the classes the buses route. Import `reflect-metadata` from each m
 
 | Class | Identifier | Carries | Returns |
 | --- | --- | --- | --- |
-| `IssueAccessTokenCommand` | `auth.accessToken.issue` | `userId`, `token`, `expiresAt` | — |
+| `IssueAccessTokenCommand` | `auth.accessToken.issue` | `userId`, `credentialVersion`, `token`, `expiresAt` | — |
 | `RevokeAccessTokenCommand` | `auth.accessToken.revoke` | `token` | — |
-| `AccessTokenUserIdFindQuery` | `auth.accessToken.findUserId` | `token` | `string \| null` |
+| `AccessTokenFindQuery` | `auth.accessToken.find` | `token` | `AccessTokenRecord \| null` |
+
+`AccessTokenRecord` is an application interface, `{ credentialVersion, userId }`. It is what the store keeps for a token.
 
 Handlers use `SyncTransportDeclaration` for commands and implement `CqrsQueryHandler` for the query. Each constructs `AccessTokenService` and injects `AccessTokenPersistenceOutputPort`:
 
-- `IssueAccessTokenCommandHandler` hashes the token and calls `issue(tokenHash, userId, expiresAt)`.
+- `IssueAccessTokenCommandHandler` hashes the token and calls `issue(tokenHash, { credentialVersion, userId }, expiresAt)`.
 - `RevokeAccessTokenCommandHandler` calls `revoke(tokenHash)`. A malformed token calls nothing.
-- `AccessTokenUserIdFindQueryHandler` returns `null` for a malformed token without calling the port, and otherwise returns `findUserId(tokenHash)`.
+- `AccessTokenFindQueryHandler` returns `null` for a malformed token without calling the port, and otherwise returns `find(tokenHash)`.
 
 Errors under `src/accessTokens/application/models`, all exported:
 
@@ -105,10 +115,13 @@ Errors under `src/accessTokens/application/models`, all exported:
 
 ```ts
 export interface AccessTokenPersistenceOutputPort {
-  findUserId(tokenHash: string): Promise<string | null>;
-  issue(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
+  find(tokenHash: string): Promise<AccessTokenRecord | null>;
+  issue(
+    tokenHash: string,
+    record: AccessTokenRecord,
+    expiresAt: Date,
+  ): Promise<void>;
   revoke(tokenHash: string): Promise<void>;
-  revokeAllOfUser(userId: string): Promise<void>;
 }
 ```
 
@@ -116,22 +129,21 @@ The identifier is `Symbol.for('auth.AccessTokenPersistenceOutputPort')`. `Access
 
 | Method | Redis |
 | --- | --- |
-| `issue` | `MULTI`: `SET auth:access-token:<hash> <userId> PXAT <expiresAt>`, `SADD auth:user-access-tokens:<userId> <hash>`, `PEXPIREAT auth:user-access-tokens:<userId> <expiresAt>`, `EXEC` |
-| `findUserId` | `GET auth:access-token:<hash>`, `null` when missing |
-| `revoke` | `GET` the user id. If there is one, `MULTI`: `DEL` the token key, `SREM` the hash from the user set, `EXEC` |
-| `revokeAllOfUser` | one `EVAL` that deletes `auth:access-token:<hash>` for each member of `auth:user-access-tokens:<userId>`, then deletes the set |
+| `issue` | `SET auth:access-token:<hash> {"credentialVersion":<n>,"userId":"<id>"} PXAT <expiresAt>` |
+| `find` | `GET auth:access-token:<hash>`. A missing key, or a value that is not that JSON shape, is `null` |
+| `revoke` | `DEL auth:access-token:<hash>` |
 
-Every token has the same lifetime, so the newest token expires last, and `PEXPIREAT` on each issue keeps the user set alive exactly as long as its newest token. Redis expiry removes expired tokens. A set member whose token has expired is harmless: `revokeAllOfUser` deletes a key that is already gone.
-
-`revokeAllOfUser` runs as one script, so a sign-in that lands during a password reset either is in the set the script reads or runs after it. Reading the set and deleting in a later `MULTI` would let that token survive. The script builds token keys from set members, so it needs a single Redis node, which is what the auth cache is. A cluster would need hash tags on both keys. `revoke` can race with `revokeAllOfUser` only in ways that delete more, never less.
+Each method is one Redis command on one key, so there is nothing to keep atomic across keys and no per-user index. Redis expiry removes expired tokens. A token that a password change made stale stays in Redis until it expires, and `authenticate` refuses it.
 
 ### Sign-in issues a token
 
-`UserSelfServiceInputPort.authenticateWithPassword` and `authenticateWithOAuth` become `signInWithPassword` and `signInWithOAuth`, and return `AccessTokenGrant`. Each runs the same attempt, nonce, command, and query steps as before, then calls `#issueAccessToken(user)`:
+`UserSelfServiceInputPort.authenticateWithPassword` and `authenticateWithOAuth` become `signInWithPassword` and `signInWithOAuth`, and return `AccessTokenGrant`. Each runs the same attempt, nonce, command, and query steps as before, then calls `#issueAccessToken(user)` with the `UserWithCredentialVersion` that step returned:
 
 1. `issuedAt = new Date()`, `expiresAt = accessTokenService.expiresAtFrom(issuedAt)`, `token = accessTokenGenerator.generate()`.
-2. Send `IssueAccessTokenCommand(user.id, token, expiresAt)`.
+2. Send `IssueAccessTokenCommand(user.id, user.credentialVersion, token, expiresAt)`.
 3. Return `{ accessToken: token, expiresAt, user }`.
+
+For a password sign-in, the version comes from the same read that loaded the password hash (see the credential version section below). So the token records the version under which the password was proved. For an ID token sign-in, it comes from the read after the identity check. The proof does not involve the password, so the version current at that read is the right one.
 
 A refused sign-in throws before step 1, so it issues nothing. A token store failure in step 2 comes after the attempt was counted and, for an ID token, after the nonce was used and a first sign-in linked the identity. Those steps stay: undoing them would need a second write to stores that may be failing too. The caller starts a new sign-in, which for an ID token means a new authorization request. The HTTP controllers are the only callers of the old names, so the rename has no other effect. The storefront calls the HTTP API.
 
@@ -139,32 +151,35 @@ A refused sign-in throws before step 1, so it issues nothing. A token store fail
 
 `AccessTokenInputPort` (`src/accessTokens/application/ports`) injects the command bus and the query bus:
 
-- `authenticate(accessToken)` sends `AccessTokenUserIdFindQuery`. On `null` it throws `AccessTokenInvalidError`. Otherwise it sends `UserFindQuery({ id })` and returns that user, or throws `AccessTokenInvalidError` when the user is gone.
+- `authenticate(accessToken)` sends `AccessTokenFindQuery`. On `null` it throws `AccessTokenInvalidError`. Otherwise it sends `UserFindQuery({ id: record.userId })`. It throws `AccessTokenInvalidError` when the user is gone or the user's `credentialVersion` differs from the record's, and otherwise returns the user.
 - `authenticateAdmin(accessToken)` calls `authenticate` and throws `AccessForbiddenError` unless the user's roles include `UserRole.admin`.
 - `signOut(accessToken)` calls `authenticate`, then sends `RevokeAccessTokenCommand`.
 
 Keeping the role check here means the HTTP service never imports `UserRole`, and its existing lint rule stays as it is. A future role check is another method on this port, such as an `authenticateMember`, not a role argument from the HTTP service. The first operation that calls `authenticateAdmin` arrives with `add-store`.
 
-### A password change revokes first
+### A credential version ends tokens with the password change
 
-Revoking after the password changed would leave tokens alive when Redis fails between the two steps, so both handlers revoke first. Both inject `AccessTokenPersistenceOutputPort` next to the user persistence port. Handlers call ports and send nothing on a bus, so this stays within the rules.
+Each `User` row has `credentialVersion Int @default(0)`. Every write that stores a password increments it in the same transaction. Each token records the version it was issued with, and `authenticate` refuses a token whose version is not current. So the password write itself ends every earlier token, and nothing about it touches Redis.
 
-`ResetPasswordCommandHandler`:
+Revoking through Redis instead would need the password write and the revocation, two stores, to be ordered. Revoking first lets a reset that then loses its race end tokens issued after the winning reset. Revoking after leaves tokens alive when Redis fails in between. Either way, a sign-in that checked the old password just before the write can still issue a token afterwards. The version closes all three gaps with one database column.
 
-1. Check the reset token shape and the new password, as today.
-2. Call the new `UserPersistenceOutputPort.findUserIdByPasswordResetToken(tokenHash, now)`. The Prisma adapter reads `passwordResetToken` by `tokenHash` and returns its `userId` when `expiresAt > now`, otherwise `null`. On `null`, throw `PasswordResetTokenInvalidError`.
-3. `revokeAllOfUser(userId)`. On failure, `AccessTokenStoreUnavailableError` propagates and the reset token is not consumed.
-4. Hash the password and call `resetPassword` as today. A reset that loses a race for the same token still returns `false` and throws `PasswordResetTokenInvalidError`, after revoking tokens that the winning reset revokes anyway.
+- `UserPersistencePrismaAdapter.resetPassword` already runs a transaction that consumes the reset token and upserts the credential. It also runs `user.update({ data: { credentialVersion: { increment: 1 } } })` in that transaction. A reset whose token was already consumed returns `false` before any write, so it increments nothing and ends no token.
+- `setPassword` becomes a transaction: upsert the credential, then increment the version.
+- `findPasswordCredentialByEmail` reads the credential and its user, version included, inside `$transaction(..., { isolationLevel: 'RepeatableRead' })`. That makes both reads one snapshot, so the version always belongs to the hash that was verified. Reading the hash and then the version outside a snapshot could pair an old hash with a new version and let an old password mint a valid token.
+- Every user read the application exposes (`UserFindQuery`, `UserFindByOAuthIdentityQuery`, `AuthenticateWithPasswordQuery`) returns `UserWithCredentialVersion`. Callers that expect `UserWithEmailVerification` keep working, and `buildHttpUser` and the gRPC mapping copy only the fields they name, so the version never leaves the process.
+- The OpenID takeover of an unverified account removes a password, but an unverified user holds no tokens. It does not increment the version.
 
-`SetUserPasswordCommandHandler` calls `revokeAllOfUser(command.userId)` after the id and password checks and before `setPassword`.
+`ResetPasswordCommandHandler` and `SetUserPasswordCommandHandler` do not change: the adapter does the increment. Neither needs the token port, so `@pimiento/backend-auth-grcp` does not load `AccessTokenContainerModule`.
+
+The migration adds `credentialVersion INTEGER NOT NULL DEFAULT 0` to `User`. Existing users start at 0, and no tokens exist yet.
 
 ### Composition
 
 `AccessTokenContainerModule` binds the three handlers, `AccessTokenInputPort`, and `AccessTokenGenerator` with `.toSelf().inSingletonScope()`, and binds `accessTokenPersistenceOutputPortIdentifier` to `AccessTokenRedisAdapter` in singleton scope. `AccessTokenService` is not bound.
 
-`UserContainerModule`'s password handlers now need the access token port. So every container that loads `UserContainerModule` also loads `AccessTokenContainerModule`: the HTTP service and `@pimiento/backend-auth-grcp`. `UserSelfServiceContainerModule` relies on `AccessTokenGenerator` from the same module.
+Only the HTTP service loads `AccessTokenContainerModule`. `UserSelfServiceContainerModule` relies on `AccessTokenGenerator` from it.
 
-`index.ts` adds `AccessTokenGrant`, the three messages, the three errors, `AccessTokenInputPort`, and `AccessTokenContainerModule`. The Redis adapter and the handlers stay internal.
+`index.ts` adds `AccessTokenGrant`, `UserWithCredentialVersion`, the three messages, the three errors, `AccessTokenInputPort`, and `AccessTokenContainerModule`. The Redis adapter and the handlers stay internal.
 
 ### HTTP contract
 
@@ -209,14 +224,14 @@ The body is not read for an operation without one, so `DELETE` with an arbitrary
 - [One Redis read and one database read per authenticated request] → Both stores already serve every sign-in. The user read is what makes role changes and removed users apply at once. Caching the user would bring back the stale copy.
 - [The storefront session value holds a live token] → The session key is hashed, but the value is not. Anyone who reads the storefront Redis can act as a signed-in shopper for up to 7 days. Keep that Redis private, as today. Encrypting the value is a follow-up.
 - [Shoppers sign in again every 7 days] → This is accepted until a refresh flow exists.
-- [The revoke-all script needs a single Redis node] → The auth cache is one node. Moving to a cluster means hash-tagging both keys by user id.
-- [A sign-in can slip between revoking and the password write] → A sign-in with the old password that finishes after the revoke script and before the new password is stored keeps its token. The window is one database write. That token expires within 7 days, and the next password change revokes it.
+- [Stale tokens stay in Redis until they expire] → A password change makes them unusable without deleting them. Each is one small key with a 7-day expiry.
+- [A repeatable-read transaction on every password sign-in] → It wraps two reads and no write, so it cannot fail with a serialization error. It costs one round trip for `BEGIN` and `COMMIT`.
 - [Breaking change to the sign-in response] → The storefront and the HTTP service deploy together. Old sessions sign the shopper out once.
 
 ## Migration Plan
 
-No database migration. The Redis keys start empty.
+One auth database migration adds `credentialVersion` to `User`. Run it before deploying the services that read it. The Redis keys start empty.
 
 Deploy the auth gRPC service, the HTTP service, and the storefront together. Sign-in's response shape changes, and an older storefront would store a session with no user. After deploy, sessions without a token count as signed out.
 
-Rollback is redeploying the previous HTTP service and storefront. Tokens left in Redis expire within 7 days. Sessions written by the new storefront hold `user`, so the old storefront still renders them.
+Rollback is redeploying the previous HTTP service and storefront. The column can stay, because older code ignores it. Tokens left in Redis expire within 7 days. Sessions written by the new storefront hold `user`, so the old storefront still renders them.
