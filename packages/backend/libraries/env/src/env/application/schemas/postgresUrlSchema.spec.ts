@@ -12,6 +12,18 @@ describe('the postgres URL schema', () => {
         'a postgresql URL',
         'postgresql://pimiento:pimiento@localhost:5432/pimiento',
       ],
+      [
+        'a URL with user information and an empty host',
+        'postgres://pimiento:pimiento@/pimiento',
+      ],
+      [
+        'a URL with user information and a socket directory host parameter',
+        'postgresql://pimiento@/pimiento?host=/var/run/postgresql',
+      ],
+      [
+        'a URL with an empty authority and a socket directory host parameter',
+        'postgresql:///pimiento?host=/var/run/postgresql',
+      ],
     ])('having %s', (_: string, valueFixture: string) => {
       describe('when called', () => {
         let result: z.ZodSafeParseResult<string>;
@@ -28,6 +40,10 @@ describe('the postgres URL schema', () => {
 
     describe.each<[string, unknown]>([
       ['an http URL', 'http://localhost:5432/pimiento'],
+      [
+        'a MySQL URL with user information and an empty host',
+        'mysql://pimiento@/pimiento',
+      ],
       ['a value that is not a URL', 'pimiento'],
       ['no value', undefined],
     ])('having %s', (_: string, valueFixture: unknown) => {

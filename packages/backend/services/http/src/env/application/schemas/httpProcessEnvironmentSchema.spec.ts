@@ -28,6 +28,32 @@ describe('the HTTP process environment schema', () => {
       });
     });
 
+    describe.each<[string, string]>([
+      ['empty trusted proxy hops', ''],
+      ['whitespace-only trusted proxy hops', '  '],
+    ])('having %s', (_: string, trustProxyHopsFixture: string) => {
+      describe('when called', () => {
+        let result: z.ZodSafeParseResult<HttpEnvironment>;
+
+        beforeAll(() => {
+          result = httpProcessEnvironmentSchema.safeParse({
+            PIMIENTO_HTTP_HOST: '127.0.0.1',
+            PIMIENTO_HTTP_PORT: '20021',
+            PIMIENTO_HTTP_TRUST_PROXY_HOPS: trustProxyHopsFixture,
+          });
+        });
+
+        it('should return an HttpEnvironment with no trusted proxy hops', () => {
+          const expected: HttpEnvironment = {
+            ...HttpEnvironmentFixtures.any,
+            trustProxyHops: 0,
+          };
+
+          expect(result).toStrictEqual({ data: expected, success: true });
+        });
+      });
+    });
+
     describe('having an empty process environment', () => {
       describe('when called', () => {
         let result: z.ZodSafeParseResult<HttpEnvironment>;

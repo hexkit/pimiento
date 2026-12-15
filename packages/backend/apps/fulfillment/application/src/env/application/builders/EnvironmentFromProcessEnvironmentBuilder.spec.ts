@@ -2,15 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvironmentInvalidError } from '@pimiento/backend-env';
 
+import { ProcessEnvironmentFixtures } from '../fixtures/ProcessEnvironmentFixtures.js';
 import { type Environment } from '../models/Environment.js';
-import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentFromProcessEnvironmentBuilder } from './EnvironmentFromProcessEnvironmentBuilder.js';
-
-const PROCESS_ENVIRONMENT_FIXTURE: ProcessEnvironment = {
-  PIMIENTO_FULFULLMENT_DATABASE_URL: 'postgres://localhost:5432/fulfillment',
-  PIMIENTO_FULFULLMENT_GRPC_HOST: '127.0.0.1',
-  PIMIENTO_FULFULLMENT_GRPC_PORT: '50051',
-};
 
 function captureError(callback: () => unknown): unknown {
   try {
@@ -37,7 +31,7 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
 
         beforeAll(() => {
           result = environmentFromProcessEnvironmentBuilder.build(
-            PROCESS_ENVIRONMENT_FIXTURE,
+            ProcessEnvironmentFixtures.any,
           );
         });
 
@@ -59,7 +53,7 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
 
         beforeAll(() => {
           result = environmentFromProcessEnvironmentBuilder.build({
-            ...PROCESS_ENVIRONMENT_FIXTURE,
+            ...ProcessEnvironmentFixtures.any,
             PIMIENTO_FULFULLMENT_GRPC_HOST: ' 0.0.0.0 ',
             PIMIENTO_FULFULLMENT_GRPC_PORT: ' 0 ',
           });
@@ -112,7 +106,7 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         beforeAll(() => {
           result = captureError(() =>
             environmentFromProcessEnvironmentBuilder.build({
-              ...PROCESS_ENVIRONMENT_FIXTURE,
+              ...ProcessEnvironmentFixtures.any,
               PIMIENTO_FULFULLMENT_GRPC_PORT: '65536',
             }),
           );

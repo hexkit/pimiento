@@ -12,6 +12,7 @@ import { type ConfigService } from '@inversifyjs/config';
 
 import { type EnvironmentFromProcessEnvironmentBuilder } from '../builders/EnvironmentFromProcessEnvironmentBuilder.js';
 import { EnvironmentFixtures } from '../fixtures/EnvironmentFixtures.js';
+import { ProcessEnvironmentFixtures } from '../fixtures/ProcessEnvironmentFixtures.js';
 import { type Environment } from '../models/Environment.js';
 import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentService } from './EnvironmentService.js';
@@ -44,17 +45,8 @@ describe(EnvironmentService, () => {
       let result: unknown;
 
       beforeAll(() => {
-        processEnvironmentFixture = {
-          PIMIENTO_AUTH_DATABASE_URL: 'postgres://localhost:5432/auth',
-          PIMIENTO_AUTH_EMAIL_VERIFICATION_URL:
-            'http://localhost:5173/verify-email',
-          PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
-          PIMIENTO_AUTH_GRPC_PORT: '50053',
-          PIMIENTO_AUTH_OAUTH_ISSUERS: 'https://accounts.google.com|our-client',
-          PIMIENTO_AUTH_PASSWORD_RESET_URL:
-            'http://localhost:5173/reset-password',
-          PIMIENTO_AUTH_REDIS_URL: 'redis://localhost:6379',
-        };
+        processEnvironmentFixture =
+          ProcessEnvironmentFixtures.withOAuthIssuerGoogle;
         environmentFixture = EnvironmentFixtures.withOAuthIssuerGoogle;
 
         configServiceMock.get.mockReturnValueOnce(processEnvironmentFixture);
