@@ -159,19 +159,20 @@ Keeping the role check here means the HTTP service never imports `UserRole`, and
 
 ### A credential version ends tokens with the password change
 
-Each `User` row has `credentialVersion Int @default(0)`. Every write that stores a password increments it in the same transaction. Each token records the version it was issued with, and `authenticate` refuses a token whose version is not current. So the password write itself ends every earlier token, and nothing about it touches Redis.
+Each `User` row has `credentialVersion Int @default(0)`. A database trigger increments it in the same transaction as every write that stores or removes a password. Each token records the version it was issued with, and `authenticate` refuses a token whose version is not current. So the password write itself ends every earlier token, and nothing about it touches Redis.
 
 Revoking through Redis instead would need the password write and the revocation, two stores, to be ordered. Revoking first lets a reset that then loses its race end tokens issued after the winning reset. Revoking after leaves tokens alive when Redis fails in between. Either way, a sign-in that checked the old password just before the write can still issue a token afterwards. The version closes all three gaps with one database column.
 
-- `UserPersistencePrismaAdapter.resetPassword` already runs a transaction that consumes the reset token and upserts the credential. It also runs `user.update({ data: { credentialVersion: { increment: 1 } } })` in that transaction. A reset whose token was already consumed returns `false` before any write, so it increments nothing and ends no token.
-- `setPassword` becomes a transaction: upsert the credential, then increment the version.
+- The migration creates `increment_credential_version()` and an `AFTER INSERT OR DELETE OR UPDATE OF "passwordHash"` row trigger on `PasswordCredential`. It runs `UPDATE "User" SET "credentialVersion" = "credentialVersion" + 1 WHERE "id"` is the row's `userId`. The trigger runs inside the statement that writes the credential, so the `resetPassword` transaction and the `setPassword` upsert increment the version with no adapter change.
+- The increment lives in the database, not in the adapter, so it does not depend on which code wrote the password. During a rollback, the previous HTTP service and the previous `auth-grcp` still store passwords through their own adapters. With an adapter increment, a password changed then would leave the version alone, and a token issued before the rollback would authenticate again once this change is redeployed. The trigger keeps the version in step with every password write, whatever the deploy.
+- A reset whose token was already consumed returns `false` before it writes the credential, so it fires no trigger and ends no token.
 - `findPasswordCredentialByEmail` reads the credential and its user, version included, inside `$transaction(..., { isolationLevel: 'RepeatableRead' })`. That makes both reads one snapshot, so the version always belongs to the hash that was verified. Reading the hash and then the version outside a snapshot could pair an old hash with a new version and let an old password mint a valid token.
 - Every user read the application exposes (`UserFindQuery`, `UserFindByOAuthIdentityQuery`, `AuthenticateWithPasswordQuery`) returns `UserWithCredentialVersion`. Callers that expect `UserWithEmailVerification` keep working, and `buildHttpUser` and the gRPC mapping copy only the fields they name, so the version never leaves the process.
-- The OpenID takeover of an unverified account removes a password, but an unverified user holds no tokens. It does not increment the version.
+- The OpenID takeover of an unverified account removes a password, so the trigger increments the version. An unverified user holds no tokens, so this ends nothing.
 
-`ResetPasswordCommandHandler` and `SetUserPasswordCommandHandler` do not change: the adapter does the increment. Neither needs the token port, so `@pimiento/backend-auth-grcp` does not load `AccessTokenContainerModule`.
+`ResetPasswordCommandHandler`, `SetUserPasswordCommandHandler`, and the password writes in `UserPersistencePrismaAdapter` do not change: the trigger does the increment. Neither needs the token port, so `@pimiento/backend-auth-grcp` does not load `AccessTokenContainerModule`.
 
-The migration adds `credentialVersion INTEGER NOT NULL DEFAULT 0` to `User`. Existing users start at 0, and no tokens exist yet.
+The migration adds `credentialVersion INTEGER NOT NULL DEFAULT 0` to `User`, then the function and the trigger, in raw SQL in the Prisma migration. Prisma does not model triggers, so `prisma migrate dev` leaves them alone. Existing users start at 0, and no tokens exist yet.
 
 ### Composition
 
@@ -225,13 +226,14 @@ The body is not read for an operation without one, so `DELETE` with an arbitrary
 - [The storefront session value holds a live token] → The session key is hashed, but the value is not. Anyone who reads the storefront Redis can act as a signed-in shopper for up to 7 days. Keep that Redis private, as today. Encrypting the value is a follow-up.
 - [Shoppers sign in again every 7 days] → This is accepted until a refresh flow exists.
 - [Stale tokens stay in Redis until they expire] → A password change makes them unusable without deleting them. Each is one small key with a 7-day expiry.
+- [The version increment is not visible in the Prisma schema or covered by unit tests] → The migration holds it, and `design.md` and the schema comment on `credentialVersion` name the trigger. Unit tests mock Prisma, as they do for the unique indexes.
 - [A repeatable-read transaction on every password sign-in] → It wraps two reads and no write, so it cannot fail with a serialization error. It costs one round trip for `BEGIN` and `COMMIT`.
 - [Breaking change to the sign-in response] → The storefront and the HTTP service deploy together. Old sessions sign the shopper out once.
 
 ## Migration Plan
 
-One auth database migration adds `credentialVersion` to `User`. Run it before deploying the services that read it. The Redis keys start empty.
+One auth database migration adds `credentialVersion` to `User` and the trigger that increments it. Run it before deploying the services that read it. From then on every password write increments the version, whichever service version made it. The Redis keys start empty.
 
 Deploy the auth gRPC service, the HTTP service, and the storefront together. Sign-in's response shape changes, and an older storefront would store a session with no user. After deploy, sessions without a token count as signed out.
 
-Rollback is redeploying the previous HTTP service and storefront. The column can stay, because older code ignores it. Tokens left in Redis expire within 7 days. Sessions written by the new storefront hold `user`, so the old storefront still renders them.
+Rollback is redeploying the previous auth gRPC service, HTTP service, and storefront, and leaving the migration in place. Older code ignores the column, and the trigger keeps incrementing it on every password write the older code makes. So when this change is redeployed, a token issued before the rollback authenticates only if its user's password has not changed since. Reverting the migration would drop the trigger and lose that guarantee, so a rollback does not revert it. Tokens left in Redis expire within 7 days. Sessions written by the new storefront hold `user`, so the old storefront still renders them.

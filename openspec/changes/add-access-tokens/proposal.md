@@ -35,4 +35,4 @@ Its `user-http-api` delta builds on the archived `add-password-reset` and `forwa
 - `@pimiento/backend-http`: `Authentication` schema, `forbidden` and `authentication-required` problem codes, and a bearer security scheme.
 - `@pimiento/backend-http-service`: sign-in answers, two new operations, bearer reading, the preflight, and request shape rules for operations without a body.
 - `@pimiento/frontend-web`: the session holds the access token. Sign-out and the account page call the API.
-- A new Redis key `auth:access-token:<hash>`. An auth database migration adds `credentialVersion` to `User`.
+- A new Redis key `auth:access-token:<hash>`. An auth database migration adds `credentialVersion` to `User`, and a trigger that increments it on every password write, so the increment holds whichever service version writes the password.
