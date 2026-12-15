@@ -29,6 +29,23 @@ describe(SelfServiceAttemptService, () => {
       });
     });
 
+    describe('having an email for passwordResetRequestByEmail', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = selfServiceAttemptService.countedValue(
+            SelfServiceAttemptAction.passwordResetRequestByEmail,
+            ' JSmith@Example.com ',
+          );
+        });
+
+        it('should return jsmith@example.com', () => {
+          expect(result).toBe('jsmith@example.com');
+        });
+      });
+    });
+
     describe('having an IPv4-mapped address for emailVerificationByClientAddress', () => {
       describe('when called', () => {
         let result: unknown;
@@ -195,6 +212,18 @@ describe(SelfServiceAttemptService, () => {
       ],
       [
         SelfServiceAttemptAction.emailVerificationRequestByEmail,
+        { limit: 3, windowMs: 3_600_000 },
+      ],
+      [
+        SelfServiceAttemptAction.passwordResetByClientAddress,
+        { limit: 30, windowMs: 3_600_000 },
+      ],
+      [
+        SelfServiceAttemptAction.passwordResetRequestByClientAddress,
+        { limit: 10, windowMs: 3_600_000 },
+      ],
+      [
+        SelfServiceAttemptAction.passwordResetRequestByEmail,
         { limit: 3, windowMs: 3_600_000 },
       ],
     ])(

@@ -28,6 +28,8 @@ describe(UserFindByOAuthIdentityQueryHandler, () => {
       findPasswordCredentialByEmail: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
+      replacePasswordResetToken: vitest.fn(),
+      resetPassword: vitest.fn(),
       setPassword: vitest.fn(),
       takeOverWithOAuthIdentity: vitest.fn(),
       verifyEmail: vitest.fn(),

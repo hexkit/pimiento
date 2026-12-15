@@ -7,7 +7,7 @@ import { injectable } from 'inversify';
 const TOKEN_BYTES: number = 32;
 
 @injectable()
-export class EmailVerificationTokenGenerator {
+export class EmailLinkTokenGenerator {
   public generate(): string {
     return randomBytes(TOKEN_BYTES).toString('base64url');
   }

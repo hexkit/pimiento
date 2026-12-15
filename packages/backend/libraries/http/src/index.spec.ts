@@ -288,6 +288,90 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('PasswordReset schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('PasswordReset');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a token of 43 base64url characters and a password',
+        { password: 'new-secret', token: `${'a'.repeat(42)}_` },
+        true,
+      ],
+      [
+        'a token of 42 characters',
+        { password: 'new-secret', token: 'a'.repeat(42) },
+        false,
+      ],
+      [
+        'a token with "="',
+        { password: 'new-secret', token: `${'a'.repeat(42)}=` },
+        false,
+      ],
+      ['no password', { token: 'a'.repeat(43) }, false],
+      [
+        'a numeric password',
+        { password: 12345678, token: 'a'.repeat(43) },
+        false,
+      ],
+      [
+        'an email field',
+        {
+          email: 'jsmith@example.com',
+          password: 'new-secret',
+          token: 'a'.repeat(43),
+        },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('PasswordResetRequest schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('PasswordResetRequest');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      ['an email', { email: 'jsmith@example.com' }, true],
+      ['a malformed email', { email: 'not-an-email' }, true],
+      [
+        'a password field',
+        { email: 'jsmith@example.com', password: 'new-secret' },
+        false,
+      ],
+      ['no email', {}, false],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('User schema', () => {
     let validate: ValidateFunction;
 

@@ -14,6 +14,7 @@ import {
   AuthenticationFailedError,
   EmailNotVerifiedError,
   EmailVerificationTokenInvalidError,
+  PasswordResetTokenInvalidError,
   OAuthIdentityAlreadyUsedError,
   OAuthKeySetRefreshStoreUnavailableError,
   OAuthNonceStoreUnavailableError,
@@ -113,6 +114,15 @@ describe(ProblemHttpErrorFilter, () => {
         'an EmailVerificationTokenInvalidError',
         new EmailVerificationTokenInvalidError(),
         buildProblem('invalid-verification-token', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'a PasswordResetTokenInvalidError',
+        new PasswordResetTokenInvalidError(),
+        buildProblem(
+          'invalid-password-reset-token',
+          422,
+          'Unprocessable Entity',
+        ),
       ],
       [
         'an InversifyOpenApiValidationError',

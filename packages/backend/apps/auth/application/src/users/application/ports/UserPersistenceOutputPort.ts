@@ -27,6 +27,16 @@ export interface UserPersistenceOutputPort {
     tokenHash: string,
     expiresAt: Date,
   ): Promise<void>;
+  replacePasswordResetToken(
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void>;
+  resetPassword(
+    tokenHash: string,
+    passwordHash: string,
+    now: Date,
+  ): Promise<boolean>;
   setPassword(userId: string, passwordHash: string): Promise<void>;
   takeOverWithOAuthIdentity(
     userId: string,

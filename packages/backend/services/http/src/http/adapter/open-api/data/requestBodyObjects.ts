@@ -36,6 +36,29 @@ export const idTokenCredentialsRequestBodyObject: OpenApi3Dot1RequestBodyObject 
     required: true,
   };
 
+export const passwordResetRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/PasswordReset',
+      },
+    },
+  },
+  required: true,
+};
+
+export const passwordResetRequestRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/PasswordResetRequest',
+        },
+      },
+    },
+    required: true,
+  };
+
 export const passwordCredentialsRequestBodyObject: OpenApi3Dot1RequestBodyObject =
   {
     content: {

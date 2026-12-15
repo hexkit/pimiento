@@ -134,6 +134,10 @@ describe(UserPersistencePrismaAdapter, () => {
   let oAuthIdentityCreateMock: ReturnType<typeof vitest.fn>;
   let oAuthIdentityFindUniqueMock: ReturnType<typeof vitest.fn>;
   let passwordCredentialDeleteManyMock: ReturnType<typeof vitest.fn>;
+  let passwordCredentialUpsertMock: ReturnType<typeof vitest.fn>;
+  let passwordResetTokenDeleteManyMock: ReturnType<typeof vitest.fn>;
+  let passwordResetTokenFindUniqueMock: ReturnType<typeof vitest.fn>;
+  let passwordResetTokenUpsertMock: ReturnType<typeof vitest.fn>;
   let transactionClientMock: Prisma.TransactionClient;
   let transactionMock: ReturnType<typeof vitest.fn>;
   let transactionUserFindUniqueMock: ReturnType<typeof vitest.fn>;
@@ -152,6 +156,10 @@ describe(UserPersistencePrismaAdapter, () => {
     oAuthIdentityCreateMock = vitest.fn();
     oAuthIdentityFindUniqueMock = vitest.fn();
     passwordCredentialDeleteManyMock = vitest.fn();
+    passwordCredentialUpsertMock = vitest.fn();
+    passwordResetTokenDeleteManyMock = vitest.fn();
+    passwordResetTokenFindUniqueMock = vitest.fn();
+    passwordResetTokenUpsertMock = vitest.fn();
     transactionUserFindUniqueMock = vitest.fn();
     transactionUserUpdateManyMock = vitest.fn();
     transactionUserUpdateMock = vitest.fn();
@@ -171,6 +179,11 @@ describe(UserPersistencePrismaAdapter, () => {
       },
       passwordCredential: {
         deleteMany: passwordCredentialDeleteManyMock,
+        upsert: passwordCredentialUpsertMock,
+      },
+      passwordResetToken: {
+        deleteMany: passwordResetTokenDeleteManyMock,
+        findUnique: passwordResetTokenFindUniqueMock,
       },
       user: {
         findUnique: transactionUserFindUniqueMock,
@@ -191,6 +204,9 @@ describe(UserPersistencePrismaAdapter, () => {
       $transaction: transactionMock,
       emailVerificationToken: {
         upsert: emailVerificationTokenUpsertMock,
+      },
+      passwordResetToken: {
+        upsert: passwordResetTokenUpsertMock,
       },
       user: {
         create: userCreateMock,
@@ -2310,6 +2326,311 @@ describe(UserPersistencePrismaAdapter, () => {
         it('should throw OAuthIssuerAlreadyLinkedError caused by the prisma error', () => {
           expect(thrown).toBeInstanceOf(OAuthIssuerAlreadyLinkedError);
           expect((thrown as Error).cause).toBe(prismaErrorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.replacePasswordResetToken', () => {
+    describe('having a user id, a token hash, and an expiry', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          passwordResetTokenUpsertMock.mockResolvedValueOnce({});
+
+          result = await userPersistencePrismaAdapter.replacePasswordResetToken(
+            UserFixtures.any.id,
+            UserFixtures.anyPasswordResetTokenHash,
+            UserFixtures.anyPasswordResetExpiresAt,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call passwordResetToken.upsert() keyed by the user id', () => {
+          expect(passwordResetTokenUpsertMock).toHaveBeenCalledExactlyOnceWith({
+            create: {
+              expiresAt: UserFixtures.anyPasswordResetExpiresAt,
+              tokenHash: UserFixtures.anyPasswordResetTokenHash,
+              userId: UserFixtures.any.id,
+            },
+            update: {
+              expiresAt: UserFixtures.anyPasswordResetExpiresAt,
+              tokenHash: UserFixtures.anyPasswordResetTokenHash,
+            },
+            where: {
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and prisma rejects P2003', () => {
+        let prismaErrorFixture: Prisma.PrismaClientKnownRequestError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          prismaErrorFixture = knownRequestError('P2003', {
+            modelName: 'PasswordResetToken',
+          });
+          passwordResetTokenUpsertMock.mockRejectedValueOnce(
+            prismaErrorFixture,
+          );
+
+          thrown = await rejectionOf(
+            userPersistencePrismaAdapter.replacePasswordResetToken(
+              UserFixtures.any.id,
+              UserFixtures.anyPasswordResetTokenHash,
+              UserFixtures.anyPasswordResetExpiresAt,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw UserNotFoundError caused by the prisma error', () => {
+          expect(thrown).toBeInstanceOf(UserNotFoundError);
+          expect((thrown as Error).cause).toBe(prismaErrorFixture);
+        });
+      });
+
+      describe('when called, and prisma rejects an error', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('Database is unavailable');
+          passwordResetTokenUpsertMock.mockRejectedValueOnce(errorFixture);
+
+          thrown = await rejectionOf(
+            userPersistencePrismaAdapter.replacePasswordResetToken(
+              UserFixtures.any.id,
+              UserFixtures.anyPasswordResetTokenHash,
+              UserFixtures.anyPasswordResetExpiresAt,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.resetPassword', () => {
+    describe('having a token hash, a password hash, and the current time', () => {
+      let nowFixture: Date;
+
+      beforeAll(() => {
+        nowFixture = new Date('2026-12-15T12:59:59.999Z');
+      });
+
+      describe('when called, and the token is live', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          passwordResetTokenFindUniqueMock.mockResolvedValueOnce({
+            expiresAt: UserFixtures.anyPasswordResetExpiresAt,
+            tokenHash: UserFixtures.anyPasswordResetTokenHash,
+            userId: UserFixtures.any.id,
+          });
+          passwordResetTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 1,
+          });
+          passwordCredentialUpsertMock.mockResolvedValueOnce({});
+          transactionUserUpdateMock.mockResolvedValueOnce({});
+          emailVerificationTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 1,
+          });
+
+          result = await userPersistencePrismaAdapter.resetPassword(
+            UserFixtures.anyPasswordResetTokenHash,
+            UserFixtures.anyPasswordHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call passwordResetToken.findUnique() by the hash', () => {
+          expect(
+            passwordResetTokenFindUniqueMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              tokenHash: UserFixtures.anyPasswordResetTokenHash,
+            },
+          });
+        });
+
+        it('should call passwordResetToken.deleteMany() by the hash', () => {
+          expect(
+            passwordResetTokenDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              tokenHash: UserFixtures.anyPasswordResetTokenHash,
+            },
+          });
+        });
+
+        it('should call passwordCredential.upsert() with the password hash', () => {
+          expect(passwordCredentialUpsertMock).toHaveBeenCalledExactlyOnceWith({
+            create: {
+              passwordHash: UserFixtures.anyPasswordHash,
+              userId: UserFixtures.any.id,
+            },
+            update: {
+              passwordHash: UserFixtures.anyPasswordHash,
+            },
+            where: {
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should call user.update() to mark the email verified', () => {
+          expect(transactionUserUpdateMock).toHaveBeenCalledExactlyOnceWith({
+            data: {
+              emailVerified: true,
+            },
+            where: {
+              id: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should call emailVerificationToken.deleteMany() for the user', () => {
+          expect(
+            emailVerificationTokenDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              userId: UserFixtures.any.id,
+            },
+          });
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+
+      describe('when called, and the token is not stored', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          passwordResetTokenFindUniqueMock.mockResolvedValueOnce(null);
+
+          result = await userPersistencePrismaAdapter.resetPassword(
+            UserFixtures.anyPasswordResetTokenHash,
+            UserFixtures.anyPasswordHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call passwordResetToken.deleteMany()', () => {
+          expect(passwordResetTokenDeleteManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call passwordCredential.upsert()', () => {
+          expect(passwordCredentialUpsertMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+
+      describe('when called, and the token expires at the current time', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          passwordResetTokenFindUniqueMock.mockResolvedValueOnce({
+            expiresAt: nowFixture,
+            tokenHash: UserFixtures.anyPasswordResetTokenHash,
+            userId: UserFixtures.any.id,
+          });
+
+          result = await userPersistencePrismaAdapter.resetPassword(
+            UserFixtures.anyPasswordResetTokenHash,
+            UserFixtures.anyPasswordHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call passwordResetToken.deleteMany()', () => {
+          expect(passwordResetTokenDeleteManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call passwordCredential.upsert()', () => {
+          expect(passwordCredentialUpsertMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call user.update()', () => {
+          expect(transactionUserUpdateMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
+        });
+      });
+
+      describe('when called, and a concurrent call deleted the token first', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          passwordResetTokenFindUniqueMock.mockResolvedValueOnce({
+            expiresAt: UserFixtures.anyPasswordResetExpiresAt,
+            tokenHash: UserFixtures.anyPasswordResetTokenHash,
+            userId: UserFixtures.any.id,
+          });
+          passwordResetTokenDeleteManyMock.mockResolvedValueOnce({
+            count: 0,
+          });
+
+          result = await userPersistencePrismaAdapter.resetPassword(
+            UserFixtures.anyPasswordResetTokenHash,
+            UserFixtures.anyPasswordHash,
+            nowFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call passwordCredential.upsert()', () => {
+          expect(passwordCredentialUpsertMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call user.update()', () => {
+          expect(transactionUserUpdateMock).not.toHaveBeenCalled();
+        });
+
+        it('should return false', () => {
+          expect(result).toBe(false);
         });
       });
     });

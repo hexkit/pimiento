@@ -29,7 +29,7 @@ import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserToCreateWithOAuthIdentity } from '../models/UserToCreateWithOAuthIdentity.js';
 import { type UserToCreateWithPassword } from '../models/UserToCreateWithPassword.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
-import { EmailVerificationTokenGenerator } from '../services/EmailVerificationTokenGenerator.js';
+import { EmailLinkTokenGenerator } from '../services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
@@ -44,8 +44,8 @@ export class UserManagementInputPort {
     private readonly uuidV4Generator: UuidV4Generator,
     @inject(IdTokenClaimsReader)
     private readonly idTokenClaimsReader: IdTokenClaimsReader,
-    @inject(EmailVerificationTokenGenerator)
-    private readonly emailVerificationTokenGenerator: EmailVerificationTokenGenerator,
+    @inject(EmailLinkTokenGenerator)
+    private readonly emailLinkTokenGenerator: EmailLinkTokenGenerator,
     @inject(EmailVerificationMailBuilder)
     private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
   ) {}
@@ -177,7 +177,7 @@ export class UserManagementInputPort {
   async #startEmailVerification(
     user: UserWithEmailVerification,
   ): Promise<void> {
-    const token: string = this.emailVerificationTokenGenerator.generate();
+    const token: string = this.emailLinkTokenGenerator.generate();
 
     await this.commandBus.send(
       new IssueEmailVerificationCommand(user.id, token),

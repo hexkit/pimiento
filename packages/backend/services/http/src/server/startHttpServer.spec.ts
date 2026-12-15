@@ -64,6 +64,7 @@ const ENVIRONMENT: Environment = {
   grpcHost: '127.0.0.1',
   grpcPort: '50053',
   oauthIssuers: [],
+  passwordResetUrl: 'http://localhost:5173/reset-password',
   redisUrl: 'redis://127.0.0.1:6379',
 };
 

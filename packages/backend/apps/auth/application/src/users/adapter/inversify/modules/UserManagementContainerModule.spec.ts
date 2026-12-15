@@ -13,7 +13,7 @@ import { EnvironmentFixtures } from '../../../../env/application/fixtures/Enviro
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { EmailVerificationMailBuilder } from '../../../application/builders/EmailVerificationMailBuilder.js';
 import { UserManagementInputPort } from '../../../application/ports/UserManagementInputPort.js';
-import { EmailVerificationTokenGenerator } from '../../../application/services/EmailVerificationTokenGenerator.js';
+import { EmailLinkTokenGenerator } from '../../../application/services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { UserManagementContainerModule } from './UserManagementContainerModule.js';
@@ -38,7 +38,7 @@ describe(UserManagementContainerModule, () => {
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(UuidV4Generator).toSelf();
         container.bind(IdTokenClaimsReader).toSelf();
-        container.bind(EmailVerificationTokenGenerator).toSelf();
+        container.bind(EmailLinkTokenGenerator).toSelf();
         container.bind(EmailVerificationMailBuilder).toSelf();
         container.bind(EnvironmentService).toConstantValue({
           get: () => EnvironmentFixtures.any,

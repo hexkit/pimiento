@@ -22,6 +22,18 @@ const LIMITS: Readonly<
     limit: 3,
     windowMs: ONE_HOUR_MS,
   },
+  [SelfServiceAttemptAction.passwordResetByClientAddress]: {
+    limit: 30,
+    windowMs: ONE_HOUR_MS,
+  },
+  [SelfServiceAttemptAction.passwordResetRequestByClientAddress]: {
+    limit: 10,
+    windowMs: ONE_HOUR_MS,
+  },
+  [SelfServiceAttemptAction.passwordResetRequestByEmail]: {
+    limit: 3,
+    windowMs: ONE_HOUR_MS,
+  },
   [SelfServiceAttemptAction.passwordSignInByEmail]: {
     limit: 10,
     windowMs: FIFTEEN_MINUTES_MS,
@@ -38,6 +50,7 @@ const LIMITS: Readonly<
 
 const EMAIL_ACTIONS: ReadonlySet<SelfServiceAttemptAction> = new Set([
   SelfServiceAttemptAction.emailVerificationRequestByEmail,
+  SelfServiceAttemptAction.passwordResetRequestByEmail,
   SelfServiceAttemptAction.passwordSignInByEmail,
 ]);
 

@@ -67,6 +67,13 @@ export const unprocessableContentResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `invalid-user`: the email, the password, or the ID token email breaks a user rule.',
 };
 
+export const unprocessablePasswordResetResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-password-reset-token`: the token is unknown, used, replaced by a newer one, or more than 1 hour old. Code `invalid-user`: the new password breaks the password rule, and the token stays usable.',
+  };
+
 export const unprocessableVerificationTokenResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,

@@ -7,6 +7,8 @@ export type {
   IdTokenCredentials,
   OAuthIdentity,
   PasswordCredentials,
+  PasswordReset,
+  PasswordResetRequest,
   Problem,
   User,
 } from './generated/v1/schemas.js';

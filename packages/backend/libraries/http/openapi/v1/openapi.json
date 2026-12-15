@@ -26,6 +26,38 @@
           }
         }
       },
+      "PasswordReset": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "The token from the reset link's `token` query parameter. It resets the password once, within 1 hour of the mail."
+          },
+          "password": {
+            "type": "string",
+            "description": "The new password: 8 through 128 Unicode code points after NFKC normalization."
+          }
+        }
+      },
+      "PasswordResetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The email to send a password reset mail to. Case and surrounding spaces are ignored."
+          }
+        }
+      },
       "IdTokenCredentials": {
         "type": "object",
         "additionalProperties": false,
@@ -166,6 +198,7 @@
               "unsupported-media-type",
               "invalid-user",
               "invalid-verification-token",
+              "invalid-password-reset-token",
               "too-many-attempts",
               "internal-error",
               "service-unavailable"

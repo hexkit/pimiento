@@ -8,6 +8,8 @@ import { Container } from 'inversify';
 import { AuthenticationHttpController } from '../../http/controllers/AuthenticationHttpController.js';
 import { EmailVerificationHttpController } from '../../http/controllers/EmailVerificationHttpController.js';
 import { EmailVerificationRequestHttpController } from '../../http/controllers/EmailVerificationRequestHttpController.js';
+import { PasswordResetHttpController } from '../../http/controllers/PasswordResetHttpController.js';
+import { PasswordResetRequestHttpController } from '../../http/controllers/PasswordResetRequestHttpController.js';
 import { UserHttpController } from '../../http/controllers/UserHttpController.js';
 import { UserHttpContainerModule } from './UserHttpContainerModule.js';
 
@@ -74,6 +76,26 @@ describe(UserHttpContainerModule, () => {
           EmailVerificationRequestHttpController,
         );
         expect(container.get(EmailVerificationRequestHttpController)).toBe(
+          firstBinding,
+        );
+      });
+
+      it('should bind PasswordResetHttpController as a singleton', () => {
+        const firstBinding: PasswordResetHttpController = container.get(
+          PasswordResetHttpController,
+        );
+
+        expect(firstBinding).toBeInstanceOf(PasswordResetHttpController);
+        expect(container.get(PasswordResetHttpController)).toBe(firstBinding);
+      });
+
+      it('should bind PasswordResetRequestHttpController as a singleton', () => {
+        const firstBinding: PasswordResetRequestHttpController = container.get(
+          PasswordResetRequestHttpController,
+        );
+
+        expect(firstBinding).toBeInstanceOf(PasswordResetRequestHttpController);
+        expect(container.get(PasswordResetRequestHttpController)).toBe(
           firstBinding,
         );
       });
