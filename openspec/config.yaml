@@ -3,6 +3,7 @@ schema: spec-driven
 context: |
   Express each concept with this repository's hexagonal layers, CQRS buses, Prisma adapters, and gRPC driving services, as AGENTS.md describes.
   The fulfillment application at packages/backend/apps/fulfillment/application is the reference for a backend package. The fulfillment gRPC service at packages/backend/services/fulfillment-grcp is the reference for a driving service.
+  The storefront at packages/frontend/apps/web is the reference for frontend work, as docs/architecture/frontend/index.md describes.
   Run OpenSpec as `pnpm exec openspec` so the CLI is the @fission-ai/openspec version pinned in the root package.json.
 
 rules:

@@ -47,6 +47,7 @@ describe(HttpEnvironmentService, () => {
         httpEnvironmentFixture = HttpEnvironmentFixtures.any;
         processEnvironmentFixture = {
           PIMIENTO_HTTP_ALLOWED_ORIGINS: '',
+          PIMIENTO_HTTP_FORWARDING_SECRETS: '',
           PIMIENTO_HTTP_HOST: '127.0.0.1',
           PIMIENTO_HTTP_PORT: '20021',
           PIMIENTO_HTTP_TRUST_PROXY_HOPS: '0',

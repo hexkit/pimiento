@@ -1,0 +1,36 @@
+import { type HttpApiFailureCode } from '../models/HttpApiResult.ts';
+
+const GENERIC_FAILURE_MESSAGE: string =
+  'Something went wrong on our side. Please try again in a moment.';
+
+const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
+  'authentication-failed': 'That email and password do not match.',
+  'email-already-used': 'An account with that email already exists.',
+  'email-not-verified':
+    'Please confirm your email first. We can send you a new link.',
+  'internal-error': GENERIC_FAILURE_MESSAGE,
+  'invalid-id-token': 'We could not verify that sign-in. Please try again.',
+  'invalid-password-reset-token':
+    'This reset link is invalid or has expired. Request a new one below.',
+  'invalid-request': 'Please check the form and try again.',
+  'invalid-user':
+    'Use a valid email address and a password of 8 to 128 characters.',
+  'invalid-verification-token':
+    'This confirmation link is invalid or has expired. Request a new one below.',
+  'method-not-allowed': GENERIC_FAILURE_MESSAGE,
+  'not-found': GENERIC_FAILURE_MESSAGE,
+  'oauth-identity-already-used':
+    'That account is already linked to another Pimiento account.',
+  'payload-too-large': 'Please check the form and try again.',
+  'service-unavailable':
+    'We are having trouble right now. Please try again in a few minutes.',
+  'too-many-attempts':
+    'Too many attempts. Please wait a few minutes and try again.',
+  unreachable:
+    'We could not reach Pimiento. Check your connection and try again.',
+  'unsupported-media-type': GENERIC_FAILURE_MESSAGE,
+};
+
+export function describeHttpApiFailure(code: HttpApiFailureCode): string {
+  return FAILURE_MESSAGES[code];
+}

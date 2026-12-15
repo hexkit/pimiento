@@ -1,0 +1,59 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "next.config.ts",
+        "postcss.config.mjs",
+        "public/**",
+        "src/**/*.{css,ts,tsx}",
+        "tsconfig.json"
+      ],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "format": {
+      "inputs": ["oxfmt.config.ts", "src/**/*.{css,ts,tsx}"],
+      "outputs": ["src/**/*.{css,ts,tsx}"]
+    },
+    "lint": {
+      "inputs": ["oxlint.config.ts", "src/**/*.{ts,tsx}"]
+    },
+    "start": {
+      "env": [
+        "PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET",
+        "PIMIENTO_WEB_HTTP_API_URL",
+        "PIMIENTO_WEB_PUBLIC_HTTP_API_URL",
+        "PIMIENTO_WEB_REDIS_URL",
+        "PIMIENTO_WEB_TRUST_PROXY_HOPS",
+        "PORT"
+      ]
+    },
+    "start:dev": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-tools#start:dev"],
+      "env": [
+        "PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET",
+        "PIMIENTO_WEB_HTTP_API_URL",
+        "PIMIENTO_WEB_PUBLIC_HTTP_API_URL",
+        "PIMIENTO_WEB_REDIS_URL",
+        "PIMIENTO_WEB_TRUST_PROXY_HOPS",
+        "PORT"
+      ]
+    },
+    "test": {
+      "inputs": ["src/**/*.{ts,tsx}", "vitest.config.ts"]
+    },
+    "test:coverage": {
+      "inputs": ["src/**/*.{ts,tsx}", "vitest.config.ts"]
+    },
+    "test:integration": {
+      "inputs": ["src/**/*.{ts,tsx}", "vitest.config.ts"]
+    },
+    "test:uncommitted": {
+      "inputs": ["src/**/*.{ts,tsx}", "vitest.config.ts"]
+    },
+    "test:unit": {
+      "inputs": ["src/**/*.{ts,tsx}", "vitest.config.ts"]
+    }
+  }
+}

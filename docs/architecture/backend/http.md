@@ -22,10 +22,22 @@ Middleware that answers by itself, such as CORS preflight, the body limit, and t
 
 Every failure is `application/problem+json` with `type` `about:blank`, `title`, `status`, and a stable `code`. A global `@CatchError()` filter maps application errors to codes. An unknown error is a 500 `internal-error` whose cause is logged, never sent. The validator's messages are never sent either.
 
-Attempt limits and the ID token nonce record live in Redis, because the service runs as [many instances](./instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`. In auth that is all four operations.
+Attempt limits and the ID token nonce record live in Redis, because the service runs as [many instances](../instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`. In auth that is all four operations.
 
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service does not load `UserManagementContainerModule`, and lint forbids importing the management input port, its commands, and `UserRole` in production code.
 
-The listen address, the trusted proxy hops, and the allowed origins come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `X-Forwarded-For`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under. `start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools`.
+The listen address, the trusted proxy hops, the allowed origins, and the forwarding secrets come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `X-Forwarded-For`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+
+## Forwarded client address
+
+A trusted server that calls the API for a browser, such as the storefront signing a shopper in, names the browser's address in `Pimiento-Client-Address` and proves it is trusted with `Pimiento-Forwarding-Secret`. `PIMIENTO_HTTP_FORWARDING_SECRETS` lists the accepted secrets, separated by commas: none, one, or two during a rotation. Each is at least 32 visible ASCII characters other than a comma, and each is compared in constant time. A request that carries `Pimiento-Client-Address` without an accepted secret, or with a value that is not an IP address, is refused with 400 `invalid-request`, so a misconfigured caller fails loudly instead of being counted under its own address. Browsers cannot send either header, because the CORS preflight allows only `Content-Type`. Never give a secret to a browser.
+
+To rotate the secret without failed sign-ins:
+
+1. Add the new secret to the HTTP service, after the old one: `PIMIENTO_HTTP_FORWARDING_SECRETS=<old>,<new>`. Deploy it.
+2. Give the storefront the new secret in `PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET`. Deploy it.
+3. Remove the old secret from the HTTP service. Deploy it.
+
+`start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools`.
