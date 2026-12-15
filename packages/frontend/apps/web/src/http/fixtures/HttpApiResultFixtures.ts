@@ -13,6 +13,15 @@ export class HttpApiResultFixtures {
     return fixture;
   }
 
+  public static get withCodeAuthenticationRequired(): HttpApiFailure {
+    const fixture: HttpApiFailure = {
+      code: 'authentication-required',
+      isSuccess: false,
+    };
+
+    return fixture;
+  }
+
   public static get withCodeEmailNotVerified(): HttpApiFailure {
     const fixture: HttpApiFailure = {
       code: 'email-not-verified',

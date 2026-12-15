@@ -1,12 +1,12 @@
 # Sessions
 
-The HTTP service authenticates a password and answers with the user, but it issues no token and keeps no session. The storefront server keeps the session.
+The HTTP service authenticates a password and answers with an access token, its expiry, and the user, as [authentication](../backend/http.md#authentication) describes. It keeps no session. The storefront server keeps the session, and the token in it.
 
 ## Sign-in
 
 1. The sign-in form posts to the `signIn` Server Action. Next.js rejects a Server Action whose `Origin` does not match the host, which protects it against cross-site requests.
 2. `signIn` calls `POST /v1/authentications/password` from the server, with `PIMIENTO_WEB_HTTP_API_URL` and the [shopper's address](#shopper-address).
-3. On success it creates a session in Redis and sets the session cookie, then redirects to `/account`.
+3. On success it stores the authentication as a session in Redis and sets the session cookie, then redirects to `/account`.
 4. On a problem it returns the code to the form. `email-not-verified` also shows the form that sends a new confirmation link.
 
 ## Shopper address
@@ -23,7 +23,9 @@ A session lives in Redis, never in process memory, because the storefront runs a
 
 - The session id is 32 random bytes, base64url encoded.
 - The Redis key is `web:session:` followed by the SHA-256 of the id, so a leaked Redis dump holds no usable cookie value.
-- The value is the user the API returned. The session expires after 7 days (`SET … EX`), and so does the cookie.
+- The value is the authentication the API returned: `{ accessToken, expiresAt, user }`. The key expires when the token does (`SET … PXAT`), and so does the cookie, so a session never outlives its token.
+- A stored value without `accessToken`, written before sessions held tokens, counts as no session. The shopper signs in again once.
+- The value is a live token. Keep the storefront Redis private: anyone who reads it can act as a signed-in shopper until the token expires.
 - The cookie is `pimiento_session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` in production.
 
 Each Redis call has a 250 ms timeout. The client is created on first use and keeps reconnecting in the background, like the auth application's client. Process memory holds that client and nothing else.
@@ -33,18 +35,23 @@ Each Redis call has a 250 ms timeout. The client is created on first use and kee
 When Redis cannot be read or written, the storefront refuses instead of guessing:
 
 - Sign-in answers `service-unavailable` and sets no cookie.
-- Sign-out answers `service-unavailable` and keeps the cookie, so the shopper knows the session is still alive and can try again.
+- Sign-out answers `service-unavailable` and keeps the cookie, so the shopper knows the session is still alive and can try again. It does the same when the HTTP API cannot revoke the token.
 - The account page throws `SessionStoreUnavailableError`, and its error boundary asks the shopper to retry.
 
 The header only checks whether the cookie exists, so the landing page renders while Redis is down. It grants nothing: the account page still checks the session in Redis.
 
+## Ended sessions
+
+A page cannot delete a cookie, so the account page sends the shopper through the `/session-ended` route handler, which can. It deletes the cookie only when Redis no longer holds its session, then redirects to `/login`. The header then stops showing the shopper as signed in.
+
+The route never deletes the cookie of a live session, so a cross-site link to it cannot sign anyone out. When Redis is down it keeps the cookie and still redirects.
+
 ## Account page
 
-`/account` reads the session with `getCurrentSession()`. With no cookie, or a cookie Redis does not know, it redirects to `/login`. The page shows the user from the session, offers a password reset mail to the session email, and signs out.
+`/account` renders the user from `getCurrentUser()`, which reads the session and calls `GET /v1/users/me` with its token, so the page always shows the user as stored now. With no cookie, or a cookie Redis does not know, it redirects to `/session-ended`. When the API answers `authentication-required`, because the token expired, was revoked, or a password change ended it, it deletes the session and redirects there too. Any other failure throws, and the error boundary asks the shopper to retry. The page offers a password reset mail to the user's email, and signs out.
+
+## Sign-out
+
+The `signOut` Server Action calls `DELETE /v1/authentications/current` with the session token. On `204`, or on `authentication-required` because the token had already ended, it deletes the session and the cookie. On any other failure it keeps both and answers `service-unavailable`, so the token is never left alive behind a deleted session.
 
 The password reset mail and the reset itself are sessionless, so the browser calls the API for both. The mail links to `/reset-password?token=…`, the address `PIMIENTO_AUTH_PASSWORD_RESET_URL` sets in the HTTP service. Email verification works the same way with `/verify-email?token=…`.
-
-## Open issues
-
-- **A password reset does not end other sessions.** The reset answers `204` without the user id, so the storefront cannot find that user's sessions. Sessions still expire after 7 days.
-- **The session holds a snapshot of the user.** It does not change when the user confirms the email in another tab. The HTTP API has no operation that reads the current user yet.

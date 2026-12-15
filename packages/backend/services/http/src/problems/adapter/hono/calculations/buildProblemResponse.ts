@@ -11,8 +11,10 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   Record<ProblemCode, ContentfulStatusCode>
 > = {
   'authentication-failed': 401,
+  'authentication-required': 401,
   'email-already-used': 409,
   'email-not-verified': 403,
+  forbidden: 403,
   'internal-error': 500,
   'invalid-id-token': 401,
   'invalid-password-reset-token': 422,

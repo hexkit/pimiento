@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import {
   Controller,
+  Delete,
   HttpStatusCode,
   Post,
   StatusCode,
@@ -10,27 +11,31 @@ import {
   OasOperationId,
   OasRequestBody,
   OasResponse,
+  OasSecurity,
   OasSummary,
   OasTag,
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
 import {
-  type UserWithEmailVerification,
+  type AccessTokenGrant,
+  AccessTokenInputPort,
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
+  type Authentication as HttpAuthentication,
   type IdTokenCredentials,
   type PasswordCredentials,
-  type User as HttpUser,
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import { BearerToken } from '../../../../http/adapter/http/decorators/BearerToken.js';
 import { ClientAddress } from '../../../../http/adapter/http/decorators/ClientAddress.js';
 import {
   idTokenCredentialsRequestBodyObject,
   passwordCredentialsRequestBodyObject,
 } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
+  authenticationRequiredResponseObject,
   badRequestResponseObject,
   contentTooLargeResponseObject,
   forbiddenResponseObject,
@@ -40,8 +45,11 @@ import {
   unauthorizedResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
-import { authenticatedUserResponseObject } from '../../open-api/data/userResponseObjects.js';
-import { buildHttpUser } from '../calculations/buildHttpUser.js';
+import {
+  authenticationResponseObject,
+  signedOutResponseObject,
+} from '../../open-api/data/userResponseObjects.js';
+import { buildHttpAuthentication } from '../calculations/buildHttpAuthentication.js';
 
 const AUTHENTICATIONS_TAG: string = 'authentications';
 
@@ -50,13 +58,41 @@ export class AuthenticationHttpController {
   constructor(
     @inject(UserSelfServiceInputPort)
     private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
+    @inject(AccessTokenInputPort)
+    private readonly accessTokenInputPort: AccessTokenInputPort,
   ) {}
+
+  @OasOperationId('signOut')
+  @OasSummary('Sign out, revoking the access token of the request')
+  @OasTag(AUTHENTICATIONS_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasResponse(HttpStatusCode.NO_CONTENT, signedOutResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    serviceUnavailableResponseObject,
+  )
+  @Delete('/current')
+  @StatusCode(HttpStatusCode.NO_CONTENT)
+  public async signOut(@BearerToken() accessToken: string): Promise<void> {
+    await this.accessTokenInputPort.signOut(accessToken);
+  }
 
   @OasOperationId('signInWithOAuth')
   @OasSummary('Sign in with an OpenID Connect ID token')
   @OasTag(AUTHENTICATIONS_TAG)
   @OasRequestBody(idTokenCredentialsRequestBodyObject)
-  @OasResponse(HttpStatusCode.OK, authenticatedUserResponseObject)
+  @OasResponse(HttpStatusCode.OK, authenticationResponseObject)
   @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
   @OasResponse(HttpStatusCode.UNAUTHORIZED, unauthorizedResponseObject)
   @OasResponse(HttpStatusCode.FORBIDDEN, forbiddenResponseObject)
@@ -79,22 +115,22 @@ export class AuthenticationHttpController {
   public async signInWithOAuth(
     @ValidatedBody() credentials: IdTokenCredentials,
     @ClientAddress() clientAddress: string,
-  ): Promise<HttpUser> {
-    const user: UserWithEmailVerification =
-      await this.userSelfServiceInputPort.authenticateWithOAuth({
+  ): Promise<HttpAuthentication> {
+    const grant: AccessTokenGrant =
+      await this.userSelfServiceInputPort.signInWithOAuth({
         clientAddress,
         idToken: credentials.idToken,
         nonce: credentials.nonce,
       });
 
-    return buildHttpUser(user);
+    return buildHttpAuthentication(grant);
   }
 
   @OasOperationId('signInWithPassword')
   @OasSummary('Sign in with an email and a password')
   @OasTag(AUTHENTICATIONS_TAG)
   @OasRequestBody(passwordCredentialsRequestBodyObject)
-  @OasResponse(HttpStatusCode.OK, authenticatedUserResponseObject)
+  @OasResponse(HttpStatusCode.OK, authenticationResponseObject)
   @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
   @OasResponse(HttpStatusCode.UNAUTHORIZED, unauthorizedResponseObject)
   @OasResponse(HttpStatusCode.FORBIDDEN, forbiddenResponseObject)
@@ -117,14 +153,14 @@ export class AuthenticationHttpController {
   public async signInWithPassword(
     @ValidatedBody() credentials: PasswordCredentials,
     @ClientAddress() clientAddress: string,
-  ): Promise<HttpUser> {
-    const user: UserWithEmailVerification =
-      await this.userSelfServiceInputPort.authenticateWithPassword({
+  ): Promise<HttpAuthentication> {
+    const grant: AccessTokenGrant =
+      await this.userSelfServiceInputPort.signInWithPassword({
         clientAddress,
         email: credentials.email,
         password: credentials.password,
       });
 
-    return buildHttpUser(user);
+    return buildHttpAuthentication(grant);
   }
 }

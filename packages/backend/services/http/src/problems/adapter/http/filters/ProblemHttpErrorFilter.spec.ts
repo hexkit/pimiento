@@ -11,6 +11,9 @@ import {
 import { type Logger } from '@inversifyjs/logger';
 import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validation';
 import {
+  AccessForbiddenError,
+  AccessTokenInvalidError,
+  AccessTokenStoreUnavailableError,
   AuthenticationFailedError,
   EmailNotVerifiedError,
   EmailVerificationTokenInvalidError,
@@ -100,6 +103,16 @@ describe(ProblemHttpErrorFilter, () => {
 
   describe('.catch', () => {
     describe.each<[string, Error, Problem]>([
+      [
+        'an AccessForbiddenError',
+        new AccessForbiddenError(),
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+      [
+        'an AccessTokenStoreUnavailableError',
+        new AccessTokenStoreUnavailableError(),
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
       [
         'an AuthenticationFailedError',
         new AuthenticationFailedError(),
@@ -193,6 +206,43 @@ describe(ProblemHttpErrorFilter, () => {
           };
 
           expect(result).toStrictEqual(expected);
+        });
+      });
+    });
+
+    describe('having an AccessTokenInvalidError', () => {
+      describe('when called', () => {
+        let response: Response;
+        let result: ProblemResponse;
+
+        beforeAll(async () => {
+          response = await catchError(
+            problemHttpErrorFilter,
+            new AccessTokenInvalidError(),
+          );
+          result = await readProblemResponse(response);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call logger.error()', () => {
+          expect(loggerMock.error).not.toHaveBeenCalled();
+        });
+
+        it('should return an authentication-required problem response', () => {
+          const expected: ProblemResponse = {
+            body: buildProblem('authentication-required', 401, 'Unauthorized'),
+            contentType: 'application/problem+json',
+            status: 401,
+          };
+
+          expect(result).toStrictEqual(expected);
+        });
+
+        it('should return a WWW-Authenticate Bearer header', () => {
+          expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
         });
       });
     });

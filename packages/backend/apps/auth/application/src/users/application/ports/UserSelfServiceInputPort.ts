@@ -12,8 +12,13 @@ import {
 } from '@pimiento/backend-mail-application';
 import { inject, injectable } from 'inversify';
 
+import { IssueAccessTokenCommand } from '../../../accessTokens/application/models/IssueAccessTokenCommand.js';
+import { AccessTokenGenerator } from '../../../accessTokens/application/services/AccessTokenGenerator.js';
+import { type AccessTokenGrant } from '../../../accessTokens/domain/models/AccessTokenGrant.js';
+import { AccessTokenService } from '../../../accessTokens/domain/services/AccessTokenService.js';
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
 import { UserRole } from '../../domain/models/UserRole.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { PasswordResetMailBuilder } from '../builders/PasswordResetMailBuilder.js';
@@ -48,6 +53,8 @@ const SELF_SERVICE_ROLES: readonly UserRole[] = [UserRole.member];
 
 @injectable()
 export class UserSelfServiceInputPort {
+  readonly #accessTokenService: AccessTokenService = new AccessTokenService();
+
   constructor(
     @inject(commandBusIdentifier)
     private readonly commandBus: CommandBus,
@@ -63,11 +70,13 @@ export class UserSelfServiceInputPort {
     private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
     @inject(PasswordResetMailBuilder)
     private readonly passwordResetMailBuilder: PasswordResetMailBuilder,
+    @inject(AccessTokenGenerator)
+    private readonly accessTokenGenerator: AccessTokenGenerator,
   ) {}
 
-  public async authenticateWithOAuth(
+  public async signInWithOAuth(
     credentials: SelfServiceIdTokenCredentials,
-  ): Promise<UserWithEmailVerification> {
+  ): Promise<AccessTokenGrant> {
     await this.#consumeAttempt(
       SelfServiceAttemptAction.signInByClientAddress,
       credentials.clientAddress,
@@ -85,8 +94,8 @@ export class UserSelfServiceInputPort {
     const { issuer, subject }: OAuthIssuerSubject =
       this.idTokenClaimsReader.readIssuerAndSubject(credentials.idToken);
 
-    const user: UserWithEmailVerification | null =
-      await this.queryBus.send<UserWithEmailVerification | null>(
+    const user: UserWithCredentialVersion | null =
+      await this.queryBus.send<UserWithCredentialVersion | null>(
         new UserFindByOAuthIdentityQuery(issuer, subject),
       );
 
@@ -94,12 +103,12 @@ export class UserSelfServiceInputPort {
       throw new AuthenticationFailedError();
     }
 
-    return user;
+    return this.#issueAccessToken(user);
   }
 
-  public async authenticateWithPassword(
+  public async signInWithPassword(
     credentials: SelfServicePasswordCredentials,
-  ): Promise<UserWithEmailVerification> {
+  ): Promise<AccessTokenGrant> {
     await this.#consumeAttempt(
       SelfServiceAttemptAction.signInByClientAddress,
       credentials.clientAddress,
@@ -109,12 +118,15 @@ export class UserSelfServiceInputPort {
       credentials.email,
     );
 
-    return this.queryBus.send<UserWithEmailVerification>(
-      new AuthenticateWithPasswordQuery(
-        credentials.email,
-        credentials.password,
-      ),
-    );
+    const user: UserWithCredentialVersion =
+      await this.queryBus.send<UserWithCredentialVersion>(
+        new AuthenticateWithPasswordQuery(
+          credentials.email,
+          credentials.password,
+        ),
+      );
+
+    return this.#issueAccessToken(user);
   }
 
   public async signUpWithOAuthIdentity(
@@ -253,6 +265,28 @@ export class UserSelfServiceInputPort {
     await this.commandBus.send(
       new ConsumeSelfServiceAttemptCommand(action, value),
     );
+  }
+
+  async #issueAccessToken(
+    user: UserWithCredentialVersion,
+  ): Promise<AccessTokenGrant> {
+    const expiresAt: Date = this.#accessTokenService.expiresAtFrom(new Date());
+    const accessToken: string = this.accessTokenGenerator.generate();
+
+    await this.commandBus.send(
+      new IssueAccessTokenCommand(
+        user.id,
+        user.credentialVersion,
+        accessToken,
+        expiresAt,
+      ),
+    );
+
+    return {
+      accessToken,
+      expiresAt,
+      user,
+    };
   }
 
   async #findCreatedUser(id: string): Promise<UserWithEmailVerification> {

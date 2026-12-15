@@ -2,8 +2,10 @@ import { type ProblemCode } from '@pimiento/backend-http';
 
 const PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
   'authentication-failed',
+  'authentication-required',
   'email-already-used',
   'email-not-verified',
+  'forbidden',
   'internal-error',
   'invalid-id-token',
   'invalid-password-reset-token',

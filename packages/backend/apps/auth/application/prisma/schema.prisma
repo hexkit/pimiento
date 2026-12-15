@@ -19,6 +19,8 @@ model User {
   id                     String                  @id @db.Uuid
   email                  String                  @unique @db.VarChar(254)
   emailVerified          Boolean                 @default(false)
+  /// Incremented by the increment_credential_version trigger on every PasswordCredential write.
+  credentialVersion      Int                     @default(0)
   roles                  UserRole[]
   passwordCredential     PasswordCredential?
   oauthIdentities        OAuthIdentity[]

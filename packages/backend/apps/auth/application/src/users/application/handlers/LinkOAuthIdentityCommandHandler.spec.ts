@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
@@ -287,7 +287,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
@@ -329,7 +329,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves another user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let thrown: unknown;
 
         beforeAll(async () => {
@@ -422,7 +422,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
@@ -464,7 +464,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves another user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let thrown: unknown;
 
         beforeAll(async () => {

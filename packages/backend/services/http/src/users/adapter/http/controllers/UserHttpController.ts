@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import {
   Controller,
+  Get,
   HttpStatusCode,
   Post,
   StatusCode,
@@ -10,11 +11,13 @@ import {
   OasOperationId,
   OasRequestBody,
   OasResponse,
+  OasSecurity,
   OasSummary,
   OasTag,
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
 import {
+  AccessTokenInputPort,
   type UserWithEmailVerification,
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
@@ -25,12 +28,14 @@ import {
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import { BearerToken } from '../../../../http/adapter/http/decorators/BearerToken.js';
 import { ClientAddress } from '../../../../http/adapter/http/decorators/ClientAddress.js';
 import {
   idTokenCredentialsRequestBodyObject,
   passwordCredentialsRequestBodyObject,
 } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
+  authenticationRequiredResponseObject,
   badRequestResponseObject,
   conflictResponseObject,
   contentTooLargeResponseObject,
@@ -41,7 +46,10 @@ import {
   unprocessableContentResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
-import { createdMemberResponseObject } from '../../open-api/data/userResponseObjects.js';
+import {
+  createdMemberResponseObject,
+  currentUserResponseObject,
+} from '../../open-api/data/userResponseObjects.js';
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
 
 const USERS_TAG: string = 'users';
@@ -51,7 +59,39 @@ export class UserHttpController {
   constructor(
     @inject(UserSelfServiceInputPort)
     private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
+    @inject(AccessTokenInputPort)
+    private readonly accessTokenInputPort: AccessTokenInputPort,
   ) {}
+
+  @OasOperationId('findCurrentUser')
+  @OasSummary('Read the user the access token belongs to')
+  @OasTag(USERS_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasResponse(HttpStatusCode.OK, currentUserResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    serviceUnavailableResponseObject,
+  )
+  @Get('/me')
+  public async findCurrentUser(
+    @BearerToken() accessToken: string,
+  ): Promise<HttpUser> {
+    const user: UserWithEmailVerification =
+      await this.accessTokenInputPort.authenticate(accessToken);
+
+    return buildHttpUser(user);
+  }
 
   @OasOperationId('signUpWithOAuthIdentity')
   @OasSummary('Sign up as a member with an OpenID Connect ID token')

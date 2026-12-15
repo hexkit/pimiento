@@ -1,3 +1,12 @@
+export { AccessTokenContainerModule } from './accessTokens/adapter/inversify/modules/AccessTokenContainerModule.js';
+export { AccessForbiddenError } from './accessTokens/application/models/AccessForbiddenError.js';
+export { AccessTokenFindQuery } from './accessTokens/application/models/AccessTokenFindQuery.js';
+export { AccessTokenInvalidError } from './accessTokens/application/models/AccessTokenInvalidError.js';
+export { AccessTokenStoreUnavailableError } from './accessTokens/application/models/AccessTokenStoreUnavailableError.js';
+export { IssueAccessTokenCommand } from './accessTokens/application/models/IssueAccessTokenCommand.js';
+export { RevokeAccessTokenCommand } from './accessTokens/application/models/RevokeAccessTokenCommand.js';
+export { AccessTokenInputPort } from './accessTokens/application/ports/AccessTokenInputPort.js';
+export type { AccessTokenGrant } from './accessTokens/domain/models/AccessTokenGrant.js';
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
 export type { Environment } from './env/application/models/Environment.js';
 export { EnvironmentInvalidError } from './env/application/models/EnvironmentInvalidError.js';
@@ -51,4 +60,5 @@ export type { OAuthIdentity } from './users/domain/models/OAuthIdentity.js';
 export { SelfServiceAttemptAction } from './users/domain/models/SelfServiceAttemptAction.js';
 export type { User } from './users/domain/models/User.js';
 export { UserRole } from './users/domain/models/UserRole.js';
+export type { UserWithCredentialVersion } from './users/domain/models/UserWithCredentialVersion.js';
 export type { UserWithEmailVerification } from './users/domain/models/UserWithEmailVerification.js';

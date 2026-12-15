@@ -1,7 +1,7 @@
 import { type ServiceIdentifier } from 'inversify';
 
 import { type OAuthIdentity } from '../../domain/models/OAuthIdentity.js';
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 import { type UserWithOAuthIdentityToPersist } from '../models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../models/UserWithPasswordToPersist.js';
@@ -12,12 +12,12 @@ export const userPersistenceOutputPortIdentifier: ServiceIdentifier<UserPersiste
 export interface UserPersistenceOutputPort {
   createWithOAuthIdentity(user: UserWithOAuthIdentityToPersist): Promise<void>;
   createWithPassword(user: UserWithPasswordToPersist): Promise<void>;
-  findByEmail(email: string): Promise<UserWithEmailVerification | null>;
-  findById(id: string): Promise<UserWithEmailVerification | null>;
+  findByEmail(email: string): Promise<UserWithCredentialVersion | null>;
+  findById(id: string): Promise<UserWithCredentialVersion | null>;
   findByOAuthIdentity(
     issuer: string,
     subject: string,
-  ): Promise<UserWithEmailVerification | null>;
+  ): Promise<UserWithCredentialVersion | null>;
   findPasswordCredentialByEmail(
     email: string,
   ): Promise<PasswordCredential | null>;

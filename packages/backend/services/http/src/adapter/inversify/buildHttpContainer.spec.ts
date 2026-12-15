@@ -15,6 +15,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AccessTokenInputPort,
   EnvironmentService,
   UserManagementInputPort,
 } from '@pimiento/backend-auth-application';
@@ -161,6 +162,14 @@ describe(buildHttpContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(ProblemHttpErrorFilter);
       expect(container.get(ProblemHttpErrorFilter)).toBe(firstBinding);
+    });
+
+    it('should bind AccessTokenInputPort as a singleton', () => {
+      const firstBinding: AccessTokenInputPort =
+        container.get(AccessTokenInputPort);
+
+      expect(firstBinding).toBeInstanceOf(AccessTokenInputPort);
+      expect(container.get(AccessTokenInputPort)).toBe(firstBinding);
     });
 
     it('should not bind UserManagementInputPort', () => {

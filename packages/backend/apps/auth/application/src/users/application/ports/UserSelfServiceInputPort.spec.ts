@@ -16,8 +16,13 @@ import {
   SendMailCommand,
 } from '@pimiento/backend-mail-application';
 
+import { AccessTokenFixtures } from '../../../accessTokens/application/fixtures/AccessTokenFixtures.js';
+import { AccessTokenStoreUnavailableError } from '../../../accessTokens/application/models/AccessTokenStoreUnavailableError.js';
+import { IssueAccessTokenCommand } from '../../../accessTokens/application/models/IssueAccessTokenCommand.js';
+import { type AccessTokenGenerator } from '../../../accessTokens/application/services/AccessTokenGenerator.js';
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
 import { UserRole } from '../../domain/models/UserRole.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { type EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { type PasswordResetMailBuilder } from '../builders/PasswordResetMailBuilder.js';
@@ -151,7 +156,19 @@ async function catchError(run: () => Promise<unknown>): Promise<unknown> {
   return undefined;
 }
 
+function buildIssueAccessTokenCommand(
+  user: UserWithCredentialVersion,
+): IssueAccessTokenCommand {
+  return new IssueAccessTokenCommand(
+    user.id,
+    user.credentialVersion,
+    AccessTokenFixtures.any,
+    AccessTokenFixtures.anyExpiresAt,
+  );
+}
+
 describe(UserSelfServiceInputPort, () => {
+  let accessTokenGeneratorMock: Mocked<AccessTokenGenerator>;
   let commandBusMock: Mocked<CommandBus>;
   let emailVerificationMailBuilderMock: Mocked<
     Pick<EmailVerificationMailBuilder, 'build'>
@@ -189,6 +206,9 @@ describe(UserSelfServiceInputPort, () => {
     passwordResetMailBuilderMock = {
       build: vitest.fn(),
     };
+    accessTokenGeneratorMock = {
+      generate: vitest.fn(),
+    };
 
     userSelfServiceInputPort = new UserSelfServiceInputPort(
       commandBusMock,
@@ -198,8 +218,20 @@ describe(UserSelfServiceInputPort, () => {
       emailLinkTokenGeneratorMock,
       emailVerificationMailBuilderMock as unknown as EmailVerificationMailBuilder,
       passwordResetMailBuilderMock as unknown as PasswordResetMailBuilder,
+      accessTokenGeneratorMock,
     );
   });
+
+  function arrangeAccessToken(): void {
+    vitest.useFakeTimers({
+      toFake: ['Date'],
+    });
+    vitest.setSystemTime(AccessTokenFixtures.anyIssuedAt);
+
+    accessTokenGeneratorMock.generate.mockReturnValueOnce(
+      AccessTokenFixtures.any,
+    );
+  }
 
   function arrangeVerificationMail(): void {
     emailLinkTokenGeneratorMock.generate.mockReturnValueOnce(
@@ -1258,7 +1290,7 @@ describe(UserSelfServiceInputPort, () => {
     });
   });
 
-  describe('.authenticateWithPassword', () => {
+  describe('.signInWithPassword', () => {
     describe('having password credentials', () => {
       let credentialsFixture: SelfServicePasswordCredentials;
 
@@ -1267,26 +1299,28 @@ describe(UserSelfServiceInputPort, () => {
       });
 
       describe('when called', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
           userFixture = UserFixtures.any;
 
+          arrangeAccessToken();
           commandBusMock.send.mockResolvedValue(undefined);
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
           result =
-            await userSelfServiceInputPort.authenticateWithPassword(
+            await userSelfServiceInputPort.signInWithPassword(
               credentialsFixture,
             );
         });
 
         afterAll(() => {
+          vitest.useRealTimers();
           vitest.resetAllMocks();
         });
 
-        it('should count the address and the email', () => {
+        it('should count the address and the email, then issue an access token', () => {
           expect(commandBusMock.send.mock.calls).toStrictEqual([
             [
               new ConsumeSelfServiceAttemptCommand(
@@ -1300,6 +1334,7 @@ describe(UserSelfServiceInputPort, () => {
                 credentialsFixture.email,
               ),
             ],
+            [buildIssueAccessTokenCommand(userFixture)],
           ]);
         });
 
@@ -1312,8 +1347,41 @@ describe(UserSelfServiceInputPort, () => {
           );
         });
 
-        it('should return the user', () => {
-          expect(result).toBe(userFixture);
+        it('should return the grant', () => {
+          expect(result).toStrictEqual({
+            accessToken: AccessTokenFixtures.any,
+            expiresAt: AccessTokenFixtures.anyExpiresAt,
+            user: userFixture,
+          });
+        });
+      });
+
+      describe('when called, and the issue command rejects', () => {
+        let storeErrorFixture: AccessTokenStoreUnavailableError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          storeErrorFixture = new AccessTokenStoreUnavailableError();
+
+          arrangeAccessToken();
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(storeErrorFixture);
+          queryBusMock.send.mockResolvedValueOnce(UserFixtures.any);
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.signInWithPassword(credentialsFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.useRealTimers();
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the store error', () => {
+          expect(thrown).toBe(storeErrorFixture);
         });
       });
 
@@ -1327,9 +1395,7 @@ describe(UserSelfServiceInputPort, () => {
           commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithPassword(
-              credentialsFixture,
-            ),
+            userSelfServiceInputPort.signInWithPassword(credentialsFixture),
           );
         });
 
@@ -1362,9 +1428,7 @@ describe(UserSelfServiceInputPort, () => {
             .mockRejectedValueOnce(attemptErrorFixture);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithPassword(
-              credentialsFixture,
-            ),
+            userSelfServiceInputPort.signInWithPassword(credentialsFixture),
           );
         });
 
@@ -1392,9 +1456,7 @@ describe(UserSelfServiceInputPort, () => {
           queryBusMock.send.mockRejectedValueOnce(authenticationErrorFixture);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithPassword(
-              credentialsFixture,
-            ),
+            userSelfServiceInputPort.signInWithPassword(credentialsFixture),
           );
         });
 
@@ -1405,11 +1467,16 @@ describe(UserSelfServiceInputPort, () => {
         it('should reject with the authentication error', () => {
           expect(thrown).toBe(authenticationErrorFixture);
         });
+
+        it('should not issue an access token', () => {
+          expect(accessTokenGeneratorMock.generate).not.toHaveBeenCalled();
+          expect(commandBusMock.send).toHaveBeenCalledTimes(2);
+        });
       });
     });
   });
 
-  describe('.authenticateWithOAuth', () => {
+  describe('.signInWithOAuth', () => {
     describe('having ID token credentials', () => {
       let credentialsFixture: SelfServiceIdTokenCredentials;
 
@@ -1418,12 +1485,13 @@ describe(UserSelfServiceInputPort, () => {
       });
 
       describe('when called, and the find by identity resolves a user', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
 
+          arrangeAccessToken();
           uuidV4GeneratorMock.generate.mockReturnValueOnce(
             UserFixtures.anyIdentityId,
           );
@@ -1435,16 +1503,15 @@ describe(UserSelfServiceInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(userFixture);
 
           result =
-            await userSelfServiceInputPort.authenticateWithOAuth(
-              credentialsFixture,
-            );
+            await userSelfServiceInputPort.signInWithOAuth(credentialsFixture);
         });
 
         afterAll(() => {
+          vitest.useRealTimers();
           vitest.resetAllMocks();
         });
 
-        it('should count the sign-in, consume the nonce, then authenticate', () => {
+        it('should count the sign-in, consume the nonce, authenticate, then issue an access token', () => {
           expect(commandBusMock.send.mock.calls).toStrictEqual([
             [
               new ConsumeSelfServiceAttemptCommand(
@@ -1464,6 +1531,7 @@ describe(UserSelfServiceInputPort, () => {
                 credentialsFixture.idToken,
               ),
             ],
+            [buildIssueAccessTokenCommand(userFixture)],
           ]);
         });
 
@@ -1476,8 +1544,51 @@ describe(UserSelfServiceInputPort, () => {
           );
         });
 
-        it('should return the user', () => {
-          expect(result).toBe(userFixture);
+        it('should return the grant', () => {
+          expect(result).toStrictEqual({
+            accessToken: AccessTokenFixtures.any,
+            expiresAt: AccessTokenFixtures.anyExpiresAt,
+            user: userFixture,
+          });
+        });
+      });
+
+      describe('when called, and the issue command rejects', () => {
+        let storeErrorFixture: AccessTokenStoreUnavailableError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          storeErrorFixture = new AccessTokenStoreUnavailableError();
+
+          arrangeAccessToken();
+          uuidV4GeneratorMock.generate.mockReturnValueOnce(
+            UserFixtures.anyIdentityId,
+          );
+          commandBusMock.send
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(storeErrorFixture);
+          idTokenClaimsReaderMock.readIssuerAndSubject.mockReturnValueOnce({
+            issuer: UserFixtures.anyIssuer,
+            subject: UserFixtures.anySubject,
+          });
+          queryBusMock.send.mockResolvedValueOnce(
+            UserFixtures.withOAuthIdentity,
+          );
+
+          thrown = await catchError(async () =>
+            userSelfServiceInputPort.signInWithOAuth(credentialsFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.useRealTimers();
+          vitest.resetAllMocks();
+        });
+
+        it('should reject with the store error', () => {
+          expect(thrown).toBe(storeErrorFixture);
         });
       });
 
@@ -1496,7 +1607,7 @@ describe(UserSelfServiceInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(null);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithOAuth(credentialsFixture),
+            userSelfServiceInputPort.signInWithOAuth(credentialsFixture),
           );
         });
 
@@ -1506,6 +1617,11 @@ describe(UserSelfServiceInputPort, () => {
 
         it('should throw AuthenticationFailedError', () => {
           expect(thrown).toBeInstanceOf(AuthenticationFailedError);
+        });
+
+        it('should not issue an access token', () => {
+          expect(accessTokenGeneratorMock.generate).not.toHaveBeenCalled();
+          expect(commandBusMock.send).toHaveBeenCalledTimes(3);
         });
       });
 
@@ -1521,7 +1637,7 @@ describe(UserSelfServiceInputPort, () => {
             .mockRejectedValueOnce(nonceErrorFixture);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithOAuth(credentialsFixture),
+            userSelfServiceInputPort.signInWithOAuth(credentialsFixture),
           );
         });
 
@@ -1554,7 +1670,7 @@ describe(UserSelfServiceInputPort, () => {
           commandBusMock.send.mockRejectedValueOnce(attemptErrorFixture);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithOAuth(credentialsFixture),
+            userSelfServiceInputPort.signInWithOAuth(credentialsFixture),
           );
         });
 
@@ -1599,7 +1715,7 @@ describe(UserSelfServiceInputPort, () => {
             .mockRejectedValueOnce(authenticationErrorFixture);
 
           thrown = await catchError(async () =>
-            userSelfServiceInputPort.authenticateWithOAuth(credentialsFixture),
+            userSelfServiceInputPort.signInWithOAuth(credentialsFixture),
           );
         });
 

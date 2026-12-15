@@ -1,6 +1,6 @@
 import { type OAuthIdentity } from '../../domain/models/OAuthIdentity.js';
 import { UserRole } from '../../domain/models/UserRole.js';
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { type AccountMailContent } from '../models/AccountMailContent.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
@@ -8,8 +8,9 @@ import { type PasswordCredential } from '../models/PasswordCredential.js';
 const EXPIRES_AT_YEAR_2100_SECONDS: number = 4_102_444_800;
 
 export class UserFixtures {
-  public static get any(): UserWithEmailVerification {
-    const fixture: UserWithEmailVerification = {
+  public static get any(): UserWithCredentialVersion {
+    const fixture: UserWithCredentialVersion = {
+      credentialVersion: 3,
       email: 'jsmith@example.com',
       emailVerified: true,
       id: '20000000-0000-4000-8000-000000000001',
@@ -153,8 +154,8 @@ export class UserFixtures {
     return fixture;
   }
 
-  public static get withEmailVerifiedFalse(): UserWithEmailVerification {
-    const fixture: UserWithEmailVerification = {
+  public static get withEmailVerifiedFalse(): UserWithCredentialVersion {
+    const fixture: UserWithCredentialVersion = {
       ...UserFixtures.any,
       emailVerified: false,
     };
@@ -205,8 +206,8 @@ export class UserFixtures {
     return 'other-0S6_WzA2Mj4f9Gq1';
   }
 
-  public static get withOAuthIdentity(): UserWithEmailVerification {
-    const fixture: UserWithEmailVerification = {
+  public static get withOAuthIdentity(): UserWithCredentialVersion {
+    const fixture: UserWithCredentialVersion = {
       ...UserFixtures.any,
       oauthIdentities: [UserFixtures.anyOAuthIdentity],
     };
@@ -214,8 +215,8 @@ export class UserFixtures {
     return fixture;
   }
 
-  public static get withOAuthIdentityOfAnotherSubject(): UserWithEmailVerification {
-    const fixture: UserWithEmailVerification = {
+  public static get withOAuthIdentityOfAnotherSubject(): UserWithCredentialVersion {
+    const fixture: UserWithCredentialVersion = {
       ...UserFixtures.any,
       oauthIdentities: [
         {
@@ -244,8 +245,8 @@ export class UserFixtures {
     return 'abcdefg\uD800';
   }
 
-  public static get withPasswordSetFalse(): UserWithEmailVerification {
-    const fixture: UserWithEmailVerification = {
+  public static get withPasswordSetFalse(): UserWithCredentialVersion {
+    const fixture: UserWithCredentialVersion = {
       ...UserFixtures.any,
       passwordSet: false,
     };

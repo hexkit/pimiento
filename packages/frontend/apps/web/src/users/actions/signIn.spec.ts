@@ -82,11 +82,11 @@ describe(signIn, () => {
     });
   });
 
-  describe('when called, and signInWithPassword() resolves a user', () => {
+  describe('when called, and signInWithPassword() resolves an authentication', () => {
     beforeAll(async () => {
       (
         signInWithPassword as Mock<typeof signInWithPassword>
-      ).mockResolvedValueOnce({ isSuccess: true, value: UserFixtures.any });
+      ).mockResolvedValueOnce({ isSuccess: true, value: SessionFixtures.any });
       (createSession as Mock<typeof createSession>).mockResolvedValueOnce(
         SessionFixtures.anySessionId,
       );
@@ -98,15 +98,16 @@ describe(signIn, () => {
       vitest.clearAllMocks();
     });
 
-    it('should call createSession()', () => {
-      expect(createSession).toHaveBeenCalledExactlyOnceWith({
-        user: UserFixtures.any,
-      });
+    it('should call createSession() with the authentication', () => {
+      expect(createSession).toHaveBeenCalledExactlyOnceWith(
+        SessionFixtures.any,
+      );
     });
 
-    it('should call writeSessionCookie()', () => {
+    it('should call writeSessionCookie() with the token expiry', () => {
       expect(writeSessionCookie).toHaveBeenCalledExactlyOnceWith(
         SessionFixtures.anySessionId,
+        new Date(SessionFixtures.any.expiresAt),
       );
     });
 
@@ -121,7 +122,7 @@ describe(signIn, () => {
     beforeAll(async () => {
       (
         signInWithPassword as Mock<typeof signInWithPassword>
-      ).mockResolvedValueOnce({ isSuccess: true, value: UserFixtures.any });
+      ).mockResolvedValueOnce({ isSuccess: true, value: SessionFixtures.any });
       (createSession as Mock<typeof createSession>).mockRejectedValueOnce(
         new SessionStoreUnavailableError(),
       );
@@ -157,7 +158,7 @@ describe(signIn, () => {
 
       (
         signInWithPassword as Mock<typeof signInWithPassword>
-      ).mockResolvedValueOnce({ isSuccess: true, value: UserFixtures.any });
+      ).mockResolvedValueOnce({ isSuccess: true, value: SessionFixtures.any });
       (createSession as Mock<typeof createSession>).mockRejectedValueOnce(
         errorFixture,
       );

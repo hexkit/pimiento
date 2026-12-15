@@ -9,7 +9,9 @@ import {
 } from 'vitest';
 
 import {
-  type UserWithEmailVerification,
+  type AccessTokenGrant,
+  type AccessTokenInputPort,
+  AccessTokenInvalidError,
   type UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
@@ -17,30 +19,87 @@ import {
   type PasswordCredentials,
 } from '@pimiento/backend-http';
 
-import { buildHttpUser } from '../calculations/buildHttpUser.js';
+import { buildHttpAuthentication } from '../calculations/buildHttpAuthentication.js';
+import { AccessTokenFixtures } from '../fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticationHttpController } from './AuthenticationHttpController.js';
 
 const CLIENT_ADDRESS: string = '203.0.113.7';
 
 describe(AuthenticationHttpController, () => {
+  let accessTokenInputPortMock: Mocked<Pick<AccessTokenInputPort, 'signOut'>>;
   let userSelfServiceInputPortMock: Mocked<
-    Pick<
-      UserSelfServiceInputPort,
-      'authenticateWithOAuth' | 'authenticateWithPassword'
-    >
+    Pick<UserSelfServiceInputPort, 'signInWithOAuth' | 'signInWithPassword'>
   >;
   let authenticationHttpController: AuthenticationHttpController;
 
   beforeAll(() => {
     userSelfServiceInputPortMock = {
-      authenticateWithOAuth: vitest.fn(),
-      authenticateWithPassword: vitest.fn(),
+      signInWithOAuth: vitest.fn(),
+      signInWithPassword: vitest.fn(),
+    };
+
+    accessTokenInputPortMock = {
+      signOut: vitest.fn(),
     };
 
     authenticationHttpController = new AuthenticationHttpController(
       userSelfServiceInputPortMock as unknown as UserSelfServiceInputPort,
+      accessTokenInputPortMock as unknown as AccessTokenInputPort,
     );
+  });
+
+  describe('.signOut', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        accessTokenInputPortMock.signOut.mockResolvedValueOnce(undefined);
+
+        result = await authenticationHttpController.signOut(
+          AccessTokenFixtures.any,
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call accessTokenInputPort.signOut()', () => {
+        expect(
+          accessTokenInputPortMock.signOut,
+        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+      });
+
+      it('should return undefined', () => {
+        expect(result).toBeUndefined();
+      });
+    });
+
+    describe('when called, and accessTokenInputPort.signOut() rejects', () => {
+      let errorFixture: AccessTokenInvalidError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = new AccessTokenInvalidError();
+
+        accessTokenInputPortMock.signOut.mockRejectedValueOnce(errorFixture);
+
+        try {
+          await authenticationHttpController.signOut(AccessTokenFixtures.any);
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the rejection', () => {
+        expect(result).toBe(errorFixture);
+      });
+    });
   });
 
   describe('.signInWithOAuth', () => {
@@ -54,14 +113,17 @@ describe(AuthenticationHttpController, () => {
     });
 
     describe('when called', () => {
-      let userFixture: UserWithEmailVerification;
+      let grantFixture: AccessTokenGrant;
       let result: unknown;
 
       beforeAll(async () => {
-        userFixture = UserFixtures.withOAuthIdentity;
+        grantFixture = {
+          ...AccessTokenFixtures.anyGrant,
+          user: UserFixtures.withOAuthIdentity,
+        };
 
-        userSelfServiceInputPortMock.authenticateWithOAuth.mockResolvedValueOnce(
-          userFixture,
+        userSelfServiceInputPortMock.signInWithOAuth.mockResolvedValueOnce(
+          grantFixture,
         );
 
         result = await authenticationHttpController.signInWithOAuth(
@@ -74,9 +136,9 @@ describe(AuthenticationHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.authenticateWithOAuth()', () => {
+      it('should call userSelfServiceInputPort.signInWithOAuth()', () => {
         expect(
-          userSelfServiceInputPortMock.authenticateWithOAuth,
+          userSelfServiceInputPortMock.signInWithOAuth,
         ).toHaveBeenCalledExactlyOnceWith({
           clientAddress: CLIENT_ADDRESS,
           idToken: credentialsFixture.idToken,
@@ -84,19 +146,19 @@ describe(AuthenticationHttpController, () => {
         });
       });
 
-      it('should return an HttpUser', () => {
-        expect(result).toStrictEqual(buildHttpUser(userFixture));
+      it('should return an HttpAuthentication', () => {
+        expect(result).toStrictEqual(buildHttpAuthentication(grantFixture));
       });
     });
 
-    describe('when called, and userSelfServiceInputPort.authenticateWithOAuth() rejects', () => {
+    describe('when called, and userSelfServiceInputPort.signInWithOAuth() rejects', () => {
       let errorFixture: Error;
       let result: unknown;
 
       beforeAll(async () => {
         errorFixture = new Error('self-service failure');
 
-        userSelfServiceInputPortMock.authenticateWithOAuth.mockRejectedValueOnce(
+        userSelfServiceInputPortMock.signInWithOAuth.mockRejectedValueOnce(
           errorFixture,
         );
 
@@ -130,14 +192,17 @@ describe(AuthenticationHttpController, () => {
     });
 
     describe('when called', () => {
-      let userFixture: UserWithEmailVerification;
+      let grantFixture: AccessTokenGrant;
       let result: unknown;
 
       beforeAll(async () => {
-        userFixture = UserFixtures.withRolesAdminAndMember;
+        grantFixture = {
+          ...AccessTokenFixtures.anyGrant,
+          user: UserFixtures.withRolesAdminAndMember,
+        };
 
-        userSelfServiceInputPortMock.authenticateWithPassword.mockResolvedValueOnce(
-          userFixture,
+        userSelfServiceInputPortMock.signInWithPassword.mockResolvedValueOnce(
+          grantFixture,
         );
 
         result = await authenticationHttpController.signInWithPassword(
@@ -150,9 +215,9 @@ describe(AuthenticationHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.authenticateWithPassword()', () => {
+      it('should call userSelfServiceInputPort.signInWithPassword()', () => {
         expect(
-          userSelfServiceInputPortMock.authenticateWithPassword,
+          userSelfServiceInputPortMock.signInWithPassword,
         ).toHaveBeenCalledExactlyOnceWith({
           clientAddress: CLIENT_ADDRESS,
           email: credentialsFixture.email,
@@ -160,19 +225,19 @@ describe(AuthenticationHttpController, () => {
         });
       });
 
-      it('should return an HttpUser', () => {
-        expect(result).toStrictEqual(buildHttpUser(userFixture));
+      it('should return an HttpAuthentication', () => {
+        expect(result).toStrictEqual(buildHttpAuthentication(grantFixture));
       });
     });
 
-    describe('when called, and userSelfServiceInputPort.authenticateWithPassword() rejects', () => {
+    describe('when called, and userSelfServiceInputPort.signInWithPassword() rejects', () => {
       let errorFixture: Error;
       let result: unknown;
 
       beforeAll(async () => {
         errorFixture = new Error('self-service failure');
 
-        userSelfServiceInputPortMock.authenticateWithPassword.mockRejectedValueOnce(
+        userSelfServiceInputPortMock.signInWithPassword.mockRejectedValueOnce(
           errorFixture,
         );
 

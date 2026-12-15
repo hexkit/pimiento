@@ -12,6 +12,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AccessTokenContainerModule,
   AuthPrismaContainerModule,
   AuthRedisContainerModule,
   EnvContainerModule,
@@ -84,6 +85,7 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     new AuthRedisContainerModule(),
     new UserContainerModule(),
     new UserSelfServiceContainerModule(),
+    new AccessTokenContainerModule(),
     new MailEnvContainerModule(),
     new MailSmtpContainerModule(),
     new MailContainerModule(),

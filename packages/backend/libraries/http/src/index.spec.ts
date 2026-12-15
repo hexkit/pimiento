@@ -421,7 +421,141 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('Authentication schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('Authentication');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a token, an expiry, and a user',
+        {
+          accessToken: 'Xt4Lq9Wm2Zr7Bn0Kc5Vy8Hd3Fs6Gj1Pa-Ue_Io4Np7R',
+          expiresAt: '2026-12-22T12:00:00.000Z',
+          user: {
+            email: 'jsmith@example.com',
+            emailVerified: true,
+            id: '20000000-0000-4000-8000-000000000001',
+            oauthIdentities: [],
+            passwordSet: true,
+            roles: ['member'],
+          },
+        },
+        true,
+      ],
+      [
+        'a token of 42 characters',
+        {
+          accessToken: 'Xt4Lq9Wm2Zr7Bn0Kc5Vy8Hd3Fs6Gj1Pa-Ue_Io4Np7',
+          expiresAt: '2026-12-22T12:00:00.000Z',
+          user: {
+            email: 'jsmith@example.com',
+            emailVerified: true,
+            id: '20000000-0000-4000-8000-000000000001',
+            oauthIdentities: [],
+            passwordSet: true,
+            roles: ['member'],
+          },
+        },
+        false,
+      ],
+      [
+        'no token',
+        {
+          expiresAt: '2026-12-22T12:00:00.000Z',
+          user: {
+            email: 'jsmith@example.com',
+            emailVerified: true,
+            id: '20000000-0000-4000-8000-000000000001',
+            oauthIdentities: [],
+            passwordSet: true,
+            roles: ['member'],
+          },
+        },
+        false,
+      ],
+      [
+        'an unknown field',
+        {
+          accessToken: 'Xt4Lq9Wm2Zr7Bn0Kc5Vy8Hd3Fs6Gj1Pa-Ue_Io4Np7R',
+          expiresAt: '2026-12-22T12:00:00.000Z',
+          refreshToken: 'Xt4Lq9Wm2Zr7Bn0Kc5Vy8Hd3Fs6Gj1Pa-Ue_Io4Np7R',
+          user: {
+            email: 'jsmith@example.com',
+            emailVerified: true,
+            id: '20000000-0000-4000-8000-000000000001',
+            oauthIdentities: [],
+            passwordSet: true,
+            roles: ['member'],
+          },
+        },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('Problem schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('Problem');
+    });
+
+    describe.each<[string]>([['authentication-required'], ['forbidden']])(
+      'having the code %s',
+      (codeFixture: string) => {
+        describe('when validated', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = validate({
+              code: codeFixture,
+              status: 401,
+              title: 'Unauthorized',
+              type: 'about:blank',
+            });
+          });
+
+          it('should return true', () => {
+            expect(result).toBe(true);
+          });
+        });
+      },
+    );
+  });
+
+  describe('bearerAuth security scheme', () => {
+    it('should be an HTTP bearer scheme', () => {
+      expect(
+        httpOpenApiObject.components?.securitySchemes?.['bearerAuth'],
+      ).toMatchObject({
+        scheme: 'bearer',
+        type: 'http',
+      });
+    });
+  });
+
   describe('info', () => {
+    it('should describe bearer access tokens', () => {
+      expect(httpOpenApiObject.info.description).toContain(
+        'Authorization: Bearer <token>',
+      );
+    });
+
     it('should state that the API never creates an admin', () => {
       expect(httpOpenApiObject.info.description).toContain(
         'never creates an admin',

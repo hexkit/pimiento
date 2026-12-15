@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `Authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified."
   },
   "paths": {},
   "components": {
@@ -163,6 +163,30 @@
           }
         }
       },
+      "Authentication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accessToken",
+          "expiresAt",
+          "user"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "The opaque access token. Send it as `Authorization: Bearer <token>`."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the token stops authenticating, 7 days after it was issued."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -188,6 +212,8 @@
             "enum": [
               "invalid-request",
               "authentication-failed",
+              "authentication-required",
+              "forbidden",
               "email-not-verified",
               "invalid-id-token",
               "not-found",
@@ -206,16 +232,23 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The access token a sign-in returned."
+      }
     }
   },
   "tags": [
     {
       "name": "authentications",
-      "description": "Sign in with a password or an OpenID Connect ID token."
+      "description": "Sign in with a password or an OpenID Connect ID token, and sign out."
     },
     {
       "name": "users",
-      "description": "Sign up as a member."
+      "description": "Sign up as a member, and read the signed-in user."
     }
   ]
 }

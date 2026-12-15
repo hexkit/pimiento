@@ -9,6 +9,7 @@ import {
 } from '@pimiento/backend-common';
 import { Container } from 'inversify';
 
+import { AccessTokenGenerator } from '../../../../accessTokens/application/services/AccessTokenGenerator.js';
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { EmailVerificationMailBuilder } from '../../../application/builders/EmailVerificationMailBuilder.js';
@@ -42,6 +43,7 @@ describe(UserSelfServiceContainerModule, () => {
         container.bind(EmailLinkTokenGenerator).toSelf();
         container.bind(EmailVerificationMailBuilder).toSelf();
         container.bind(PasswordResetMailBuilder).toSelf();
+        container.bind(AccessTokenGenerator).toSelf();
         container.bind(EnvironmentService).toConstantValue({
           get: () => EnvironmentFixtures.any,
         } as unknown as EnvironmentService);

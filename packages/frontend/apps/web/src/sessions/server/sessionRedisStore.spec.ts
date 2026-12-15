@@ -62,11 +62,16 @@ describe('sessionRedisStore', () => {
         expect(result).toMatch(SESSION_ID_PATTERN);
       });
 
-      it('should call redisClient.set() with the hashed id and a 7 day expiry', () => {
+      it('should call redisClient.set() with the hashed id and the session expiry', () => {
         expect(redisClientMock.set).toHaveBeenCalledExactlyOnceWith(
           `web:session:${hashSessionId(result as string)}`,
           JSON.stringify(SessionFixtures.any),
-          { expiration: { type: 'EX', value: 604_800 } },
+          {
+            expiration: {
+              type: 'PXAT',
+              value: Date.parse(SessionFixtures.any.expiresAt),
+            },
+          },
         );
       });
     });
@@ -190,6 +195,26 @@ describe('sessionRedisStore', () => {
 
       it('should return the Session', () => {
         expect(result).toStrictEqual(SessionFixtures.any);
+      });
+    });
+
+    describe('when called, and redisClient.get() resolves a session without an access token', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.get.mockResolvedValueOnce(
+          JSON.stringify(SessionFixtures.withoutAccessToken),
+        );
+
+        result = await findSession(SessionFixtures.anySessionId);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return undefined', () => {
+        expect(result).toBeUndefined();
       });
     });
 

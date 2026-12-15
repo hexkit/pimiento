@@ -8,9 +8,21 @@ const USER_CONTENT: OpenApi3Dot1ResponseObject['content'] = {
   },
 };
 
-export const authenticatedUserResponseObject: OpenApi3Dot1ResponseObject = {
+export const authenticationResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/Authentication',
+      },
+    },
+  },
+  description:
+    'The signed-in user and an access token that expires 7 days later. No session or cookie is issued.',
+};
+
+export const currentUserResponseObject: OpenApi3Dot1ResponseObject = {
   content: USER_CONTENT,
-  description: 'The signed-in user. No session, cookie, or token is issued.',
+  description: 'The user the access token belongs to, as stored now.',
 };
 
 export const emailVerificationRequestAcceptedResponseObject: OpenApi3Dot1ResponseObject =
@@ -30,9 +42,14 @@ export const passwordResetRequestAcceptedResponseObject: OpenApi3Dot1ResponseObj
       'The request was accepted. The answer is the same whether or not the email belongs to a user. A stored user receives a reset mail, and its link replaces the earlier one.',
   };
 
+export const signedOutResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The access token is revoked. Other tokens of the same user stay valid.',
+};
+
 export const passwordResetResponseObject: OpenApi3Dot1ResponseObject = {
   description:
-    'The password is replaced and the email is verified. No user, session, cookie, or token is returned.',
+    'The password is replaced, the email is verified, and every access token of the user stops authenticating. No user, session, cookie, or token is returned.',
 };
 
 export const createdMemberResponseObject: OpenApi3Dot1ResponseObject = {

@@ -20,6 +20,8 @@ const ALLOWED_ORIGIN: string = 'https://app.example.com';
 const MAX_BODY_BYTES: number = 16_384;
 const FAILING_PATH: string = '/v1/authentications/password';
 const REACHABLE_PATH: string = '/v1/users/password';
+const CURRENT_AUTHENTICATION_PATH: string = '/v1/authentications/current';
+const CURRENT_USER_PATH: string = '/v1/users/me';
 const FAILURE_MESSAGE: string = 'boom';
 const STACKLESS_FAILING_PATH: string = '/v1/authentications/oauth';
 const STACKLESS_FAILURE_MESSAGE: string = 'stackless boom';
@@ -535,6 +537,203 @@ describe(buildHttpHonoApp, () => {
         expect(result).toStrictEqual({
           body: {
             clientAddress: '203.0.113.7',
+          },
+          status: 200,
+        });
+      });
+    });
+  });
+  describe('having an allowed origin and a forwarding secret, with operations without a body', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        {
+          ...HttpEnvironmentFixtures.withForwardingSecrets,
+          allowedOrigins: [ALLOWED_ORIGIN],
+        },
+        loggerMock as unknown as Logger,
+      );
+
+      app.get(CURRENT_USER_PATH, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.json({
+          clientAddress: context.get('clientAddress'),
+        });
+      });
+      app.delete(CURRENT_AUTHENTICATION_PATH, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.body(null, 204);
+      });
+    });
+
+    describe('when called, and a query string is sent to an operation without a body', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, `${CURRENT_USER_PATH}?roles=admin`, {
+            method: 'GET',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not reach the route', () => {
+        expect(routeHandlerMock).not.toHaveBeenCalled();
+      });
+
+      it('should answer an invalid-request problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          status: 400,
+        });
+      });
+    });
+
+    describe('when called, and a DELETE with a text content type is sent to an operation without a body', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, CURRENT_AUTHENTICATION_PATH, {
+            body: 'ignored',
+            headers: {
+              'Content-Type': 'text/plain',
+            },
+            method: 'DELETE',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route', () => {
+        expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+        expect(result.status).toBe(204);
+      });
+    });
+
+    describe('when called, and a preflight from the allowed origin is sent to the sign-out path', () => {
+      let response: Response;
+
+      beforeAll(async () => {
+        response = await request(app, CURRENT_AUTHENTICATION_PATH, {
+          headers: {
+            'Access-Control-Request-Headers': 'authorization',
+            'Access-Control-Request-Method': 'DELETE',
+            Origin: ALLOWED_ORIGIN,
+          },
+          method: 'OPTIONS',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer the DELETE method and the Authorization header', () => {
+        expect({
+          allowHeaders: response.headers.get('Access-Control-Allow-Headers'),
+          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
+          status: response.status,
+        }).toStrictEqual({
+          allowHeaders: 'Authorization,Content-Type',
+          allowMethods: 'DELETE',
+          status: 204,
+        });
+      });
+    });
+
+    describe('when called, and a POST is sent to the sign-out path', () => {
+      let response: Response;
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        response = await request(
+          app,
+          CURRENT_AUTHENTICATION_PATH,
+          buildJsonRequestInit(JSON_BODY),
+        );
+        result = await readAppResponse(response);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer a method-not-allowed problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+          status: 405,
+        });
+      });
+
+      it('should answer Allow DELETE', () => {
+        expect(response.headers.get('Allow')).toBe('DELETE');
+      });
+    });
+
+    describe('when called, and a forwarded client address with a wrong secret is sent to an operation without a body', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, CURRENT_USER_PATH, {
+            headers: {
+              'Pimiento-Client-Address': '198.51.100.1',
+              'Pimiento-Forwarding-Secret': 'wrong-forwarding-secret',
+            },
+            method: 'GET',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not reach the route', () => {
+        expect(routeHandlerMock).not.toHaveBeenCalled();
+      });
+
+      it('should answer an invalid-request problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          status: 400,
+        });
+      });
+    });
+
+    describe('when called, and an operation without a body is requested directly', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, CURRENT_USER_PATH, {
+            method: 'GET',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route with the connection address', () => {
+        expect(result).toStrictEqual({
+          body: {
+            clientAddress: CONNECTION_ADDRESS,
           },
           status: 200,
         });

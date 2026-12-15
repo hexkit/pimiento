@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -54,7 +54,7 @@ describe(UserFindQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findById() resolves a user', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
@@ -117,7 +117,7 @@ describe(UserFindQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findByEmail() resolves a user', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
@@ -179,7 +179,7 @@ describe(UserFindQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findById() resolves a user with that email', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
