@@ -19,20 +19,21 @@ vitest.mock(
   () => ({ buildHttpApiForwardingHeaders: vitest.fn() }),
 );
 
-import { type User } from '@pimiento/backend-http';
+import { type Authentication } from '@pimiento/backend-http';
 
 import { WebEnvironmentFixtures } from '../../environment/fixtures/WebEnvironmentFixtures.ts';
 import { readWebEnvironment } from '../../environment/server/readWebEnvironment.ts';
 import { postToHttpApi } from '../../http/api/postToHttpApi.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { buildHttpApiForwardingHeaders } from '../../http/server/buildHttpApiForwardingHeaders.ts';
+import { SessionFixtures } from '../../sessions/fixtures/SessionFixtures.ts';
 import { UserFixtures } from '../fixtures/UserFixtures.ts';
 import { signInWithPassword } from './signInWithPassword.ts';
 
 describe(signInWithPassword, () => {
   describe('when called', () => {
     let forwardingHeadersFixture: Readonly<Record<string, string>>;
-    let resultFixture: HttpApiResult<User>;
+    let resultFixture: HttpApiResult<Authentication>;
 
     let result: unknown;
 
@@ -40,7 +41,7 @@ describe(signInWithPassword, () => {
       forwardingHeadersFixture = {
         'Pimiento-Client-Address': '203.0.113.7',
       };
-      resultFixture = { isSuccess: true, value: UserFixtures.any };
+      resultFixture = { isSuccess: true, value: SessionFixtures.any };
 
       (
         readWebEnvironment as Mock<typeof readWebEnvironment>

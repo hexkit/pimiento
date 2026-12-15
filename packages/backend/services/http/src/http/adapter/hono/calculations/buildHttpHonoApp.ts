@@ -5,14 +5,18 @@ import { cors } from 'hono/cors';
 
 import { type HttpEnvironment } from '../../../../env/application/models/HttpEnvironment.js';
 import { buildProblemResponse } from '../../../../problems/adapter/hono/calculations/buildProblemResponse.js';
-import { authHttpOperationPaths } from '../data/authHttpOperationPaths.js';
+import { httpOperations } from '../data/httpOperations.js';
 import { buildClientAddressMiddleware } from '../middlewares/buildClientAddressMiddleware.js';
+import { queryStringMiddleware } from '../middlewares/queryStringMiddleware.js';
 import { requestShapeMiddleware } from '../middlewares/requestShapeMiddleware.js';
 import { securityHeadersMiddleware } from '../middlewares/securityHeadersMiddleware.js';
+import { type HttpOperation } from '../models/HttpOperation.js';
+import { matchesHttpPathPattern } from './matchesHttpPathPattern.js';
 
+const ALLOWED_REQUEST_HEADERS: string[] = ['Authorization', 'Content-Type'];
+const ALLOW_HEADER_SEPARATOR: string = ', ';
 const MAX_BODY_BYTES: number = 16_384;
 const PREFLIGHT_MAX_AGE_SECONDS: number = 600;
-const OPERATION_METHOD: string = 'POST';
 
 type MiddlewareContext = Parameters<MiddlewareHandler>[0];
 
@@ -21,34 +25,56 @@ export function buildHttpHonoApp(
   logger: Logger,
 ): Hono {
   const app: Hono = new Hono();
-  const allowedOriginCorsMiddleware: MiddlewareHandler =
-    buildAllowedOriginCorsMiddleware(httpEnvironment.allowedOrigins);
-
-  app.use(securityHeadersMiddleware);
-
-  for (const operationPath of authHttpOperationPaths) {
-    app.use(operationPath, allowedOriginCorsMiddleware);
-  }
-
-  app.on(
-    OPERATION_METHOD,
-    [...authHttpOperationPaths],
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (context: Context): Response =>
-        buildProblemResponse(context, 'payload-too-large'),
-    }),
-    requestShapeMiddleware,
+  const methodsByPath: ReadonlyMap<string, readonly string[]> =
+    groupMethodsByPath(httpOperations);
+  const clientAddressMiddleware: MiddlewareHandler =
     buildClientAddressMiddleware(
       httpEnvironment.trustProxyHops,
       httpEnvironment.forwardingSecrets,
-    ),
-  );
+    );
+  const bodyLimitMiddleware: MiddlewareHandler = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (context: Context): Response =>
+      buildProblemResponse(context, 'payload-too-large'),
+  });
+
+  app.use(securityHeadersMiddleware);
+
+  for (const [path, methods] of methodsByPath) {
+    app.use(
+      path,
+      buildAllowedOriginCorsMiddleware(httpEnvironment.allowedOrigins, methods),
+    );
+  }
+
+  for (const operation of httpOperations) {
+    if (operation.body) {
+      app.on(
+        operation.method,
+        operation.path,
+        bodyLimitMiddleware,
+        requestShapeMiddleware,
+        clientAddressMiddleware,
+      );
+    } else {
+      app.on(
+        operation.method,
+        operation.path,
+        queryStringMiddleware,
+        clientAddressMiddleware,
+      );
+    }
+  }
 
   app.notFound((context: Context): Response => {
-    if (authHttpOperationPaths.includes(context.req.path)) {
+    const allowedMethods: readonly string[] | undefined = findAllowedMethods(
+      methodsByPath,
+      context.req.path,
+    );
+
+    if (allowedMethods !== undefined) {
       return buildProblemResponse(context, 'method-not-allowed', {
-        Allow: OPERATION_METHOD,
+        Allow: allowedMethods.join(ALLOW_HEADER_SEPARATOR),
       });
     }
 
@@ -66,11 +92,12 @@ export function buildHttpHonoApp(
 
 function buildAllowedOriginCorsMiddleware(
   allowedOrigins: readonly string[],
+  allowedMethods: readonly string[],
 ): MiddlewareHandler {
   const allowedOriginSet: ReadonlySet<string> = new Set(allowedOrigins);
   const corsMiddleware: MiddlewareHandler = cors({
-    allowHeaders: ['Content-Type'],
-    allowMethods: [OPERATION_METHOD],
+    allowHeaders: ALLOWED_REQUEST_HEADERS,
+    allowMethods: [...allowedMethods],
     credentials: false,
     maxAge: PREFLIGHT_MAX_AGE_SECONDS,
     origin: [...allowedOrigins],
@@ -88,4 +115,32 @@ function buildAllowedOriginCorsMiddleware(
 
     return corsMiddleware(context, next) as Promise<Response | undefined>;
   };
+}
+
+function findAllowedMethods(
+  methodsByPath: ReadonlyMap<string, readonly string[]>,
+  requestPath: string,
+): readonly string[] | undefined {
+  for (const [path, methods] of methodsByPath) {
+    if (matchesHttpPathPattern(path, requestPath)) {
+      return methods;
+    }
+  }
+
+  return undefined;
+}
+
+function groupMethodsByPath(
+  operations: readonly HttpOperation[],
+): ReadonlyMap<string, readonly string[]> {
+  const methodsByPath: Map<string, string[]> = new Map();
+
+  for (const operation of operations) {
+    methodsByPath.set(operation.path, [
+      ...(methodsByPath.get(operation.path) ?? []),
+      operation.method,
+    ]);
+  }
+
+  return methodsByPath;
 }

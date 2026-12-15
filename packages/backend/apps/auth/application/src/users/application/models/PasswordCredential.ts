@@ -1,6 +1,6 @@
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 
 export interface PasswordCredential {
   passwordHash: string;
-  user: UserWithEmailVerification;
+  user: UserWithCredentialVersion;
 }

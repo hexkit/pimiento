@@ -22,7 +22,21 @@ Middleware that answers by itself, such as CORS preflight, the body limit, and t
 
 Every failure is `application/problem+json` with `type` `about:blank`, `title`, `status`, and a stable `code`. A global `@CatchError()` filter maps application errors to codes. An unknown error is a 500 `internal-error` whose cause is logged, never sent. The validator's messages are never sent either.
 
-Attempt limits and the ID token nonce record live in Redis, because the service runs as [many instances](../instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`. In auth that is all four operations.
+Attempt limits, the ID token nonce record, and access tokens live in Redis, because the service runs as [many instances](../instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`.
+
+## Authentication
+
+Sign-in answers with an opaque access token, its expiry, and the user. The token is 32 random bytes, base64url encoded, and lives 7 days. Nothing extends it. A caller sends it back as `Authorization: Bearer <token>`, and an operation that needs a caller declares `@OasSecurity({ bearerAuth: [] })`. The service issues no cookie, because a cookie across the API and storefront origins would need CSRF protection and credentialed CORS.
+
+The auth application stores the SHA-256 of each token in Redis (`auth:access-token:<hash>`) with the user id and the user's credential version, expiring at the token's expiry. The database increments the credential version on every password write, so a password change or reset ends every token issued before it. `DELETE /v1/authentications/current` revokes the token of the request and no other.
+
+Controllers read the token with `@BearerToken()` and pass it to `AccessTokenInputPort`, which checks it on every request:
+
+- A missing, malformed, unknown, expired, or revoked token, or one older than the user's last password change, answers 401 `authentication-required` with `WWW-Authenticate: Bearer`. A wrong password at sign-in stays 401 `authentication-failed`.
+- A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth application (`AccessTokenInputPort.authenticateAdmin`), so the HTTP service never reads or compares roles itself.
+- An unreachable token store answers 503 `service-unavailable`. Tokens are never checked from process memory.
+
+The CORS preflight allows `Authorization` and `Content-Type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body.
 
 ## Roles
 
@@ -32,7 +46,7 @@ The listen address, the trusted proxy hops, the allowed origins, and the forward
 
 ## Forwarded client address
 
-A trusted server that calls the API for a browser, such as the storefront signing a shopper in, names the browser's address in `Pimiento-Client-Address` and proves it is trusted with `Pimiento-Forwarding-Secret`. `PIMIENTO_HTTP_FORWARDING_SECRETS` lists the accepted secrets, separated by commas: none, one, or two during a rotation. Each is at least 32 visible ASCII characters other than a comma, and each is compared in constant time. A request that carries `Pimiento-Client-Address` without an accepted secret, or with a value that is not an IP address, is refused with 400 `invalid-request`, so a misconfigured caller fails loudly instead of being counted under its own address. Browsers cannot send either header, because the CORS preflight allows only `Content-Type`. Never give a secret to a browser.
+A trusted server that calls the API for a browser, such as the storefront signing a shopper in, names the browser's address in `Pimiento-Client-Address` and proves it is trusted with `Pimiento-Forwarding-Secret`. `PIMIENTO_HTTP_FORWARDING_SECRETS` lists the accepted secrets, separated by commas: none, one, or two during a rotation. Each is at least 32 visible ASCII characters other than a comma, and each is compared in constant time. A request that carries `Pimiento-Client-Address` without an accepted secret, or with a value that is not an IP address, is refused with 400 `invalid-request`, so a misconfigured caller fails loudly instead of being counted under its own address. Browsers cannot send either header, because the CORS preflight allows only `Authorization` and `Content-Type`. Never give a secret to a browser.
 
 To rotate the secret without failed sign-ins:
 

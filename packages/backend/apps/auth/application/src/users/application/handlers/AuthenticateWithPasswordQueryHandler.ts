@@ -4,7 +4,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserService } from '../../domain/services/UserService.js';
 import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswordQuery.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
@@ -25,7 +25,7 @@ import {
 @injectable()
 export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
   AuthenticateWithPasswordQuery,
-  UserWithEmailVerification
+  UserWithCredentialVersion
 > {
   readonly #userService: UserService = new UserService();
 
@@ -38,7 +38,7 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
 
   public async handle(
     query: AuthenticateWithPasswordQuery,
-  ): Promise<UserWithEmailVerification> {
+  ): Promise<UserWithCredentialVersion> {
     const email: string = this.#userService.normalizeEmail(query.email);
     const password: string = this.#userService.normalizePassword(
       query.password,

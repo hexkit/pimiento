@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import 'reflect-metadata';
 
-import { UserSelfServiceInputPort } from '@pimiento/backend-auth-application';
+import {
+  AccessTokenInputPort,
+  UserSelfServiceInputPort,
+} from '@pimiento/backend-auth-application';
 import { Container } from 'inversify';
 
 import { AuthenticationHttpController } from '../../http/controllers/AuthenticationHttpController.js';
@@ -33,6 +36,9 @@ describe(UserHttpContainerModule, () => {
           .toConstantValue(
             userSelfServiceInputPortStub as unknown as UserSelfServiceInputPort,
           );
+        container
+          .bind(AccessTokenInputPort)
+          .toConstantValue({} as AccessTokenInputPort);
         container.load(new UserHttpContainerModule());
       });
 

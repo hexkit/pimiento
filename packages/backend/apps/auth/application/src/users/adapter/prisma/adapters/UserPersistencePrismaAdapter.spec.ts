@@ -13,7 +13,7 @@ import { UserNotFoundError } from '../../../application/models/UserNotFoundError
 import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
 import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
-import { type UserWithEmailVerification } from '../../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../../domain/models/UserWithCredentialVersion.js';
 import { UserPersistencePrismaAdapter } from './UserPersistencePrismaAdapter.js';
 
 interface OAuthIdentityRowFixture {
@@ -25,6 +25,7 @@ interface OAuthIdentityRowFixture {
 
 interface UserRowFixture {
   created_at: Date;
+  credentialVersion: number;
   email: string;
   emailVerified: boolean;
   id: string;
@@ -71,11 +72,12 @@ function uniqueConstraintError(
 }
 
 function userRow(
-  user: UserWithEmailVerification,
+  user: UserWithCredentialVersion,
   passwordHash: string | null,
 ): UserRowFixture {
   return {
     created_at: new Date('2026-12-09T00:00:00.000Z'),
+    credentialVersion: user.credentialVersion,
     email: user.email,
     emailVerified: user.emailVerified,
     id: user.id,
@@ -1682,7 +1684,7 @@ describe(UserPersistencePrismaAdapter, () => {
     describe('having a user id', () => {
       describe('when called, and a user with a credential and an identity is found', () => {
         let result: unknown;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
@@ -1715,7 +1717,7 @@ describe(UserPersistencePrismaAdapter, () => {
 
       describe('when called, and a user without a credential is found', () => {
         let result: unknown;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
           userFixture = {
@@ -1764,7 +1766,7 @@ describe(UserPersistencePrismaAdapter, () => {
     describe('having an email', () => {
       describe('when called, and a user with a credential and an identity is found', () => {
         let result: unknown;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
@@ -1797,7 +1799,7 @@ describe(UserPersistencePrismaAdapter, () => {
 
       describe('when called, and a user without a credential is found', () => {
         let result: unknown;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
           userFixture = {
@@ -1846,7 +1848,7 @@ describe(UserPersistencePrismaAdapter, () => {
     describe('having an issuer and a subject', () => {
       describe('when called, and a user with a credential and an identity is found', () => {
         let result: unknown;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
           userFixture = UserFixtures.withOAuthIdentity;
@@ -1885,7 +1887,7 @@ describe(UserPersistencePrismaAdapter, () => {
 
       describe('when called, and a user without a credential is found', () => {
         let result: unknown;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
           userFixture = {
@@ -1943,7 +1945,7 @@ describe(UserPersistencePrismaAdapter, () => {
             passwordHash: UserFixtures.anyPasswordHash,
             user: UserFixtures.withOAuthIdentity,
           };
-          userFindUniqueMock.mockResolvedValueOnce(
+          transactionUserFindUniqueMock.mockResolvedValueOnce(
             userRow(credentialFixture.user, credentialFixture.passwordHash),
           );
 
@@ -1957,20 +1959,31 @@ describe(UserPersistencePrismaAdapter, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call user.findUnique() once by email, including identities and the credential', () => {
-          expect(userFindUniqueMock).toHaveBeenCalledExactlyOnceWith({
-            include: USER_INCLUDE_FIXTURE,
-            where: {
-              email: UserFixtures.any.email,
+        it('should call $transaction() once with the repeatable read isolation level', () => {
+          expect(transactionMock).toHaveBeenCalledExactlyOnceWith(
+            expect.any(Function),
+            {
+              isolationLevel: 'RepeatableRead',
             },
-          });
+          );
+        });
+
+        it('should call user.findUnique() once by email in the transaction, including identities and the credential', () => {
+          expect(transactionUserFindUniqueMock).toHaveBeenCalledExactlyOnceWith(
+            {
+              include: USER_INCLUDE_FIXTURE,
+              where: {
+                email: UserFixtures.any.email,
+              },
+            },
+          );
         });
 
         it('should not call user.findFirst()', () => {
           expect(userFindFirstMock).not.toHaveBeenCalled();
         });
 
-        it('should return the password hash and the user', () => {
+        it('should return the password hash and the user with its credential version', () => {
           expect(result).toStrictEqual(credentialFixture);
         });
       });
@@ -1979,7 +1992,7 @@ describe(UserPersistencePrismaAdapter, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          userFindUniqueMock.mockResolvedValueOnce(
+          transactionUserFindUniqueMock.mockResolvedValueOnce(
             userRow(UserFixtures.withPasswordSetFalse, null),
           );
 
@@ -2002,7 +2015,7 @@ describe(UserPersistencePrismaAdapter, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          userFindUniqueMock.mockResolvedValueOnce(null);
+          transactionUserFindUniqueMock.mockResolvedValueOnce(null);
 
           result =
             await userPersistencePrismaAdapter.findPasswordCredentialByEmail(

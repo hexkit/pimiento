@@ -19,8 +19,8 @@ vitest.mock(
     readWebEnvironment: vitest.fn(),
   }),
 );
-vitest.mock(import('../../../sessions/server/getCurrentSession.ts'), () => ({
-  getCurrentSession: vitest.fn(),
+vitest.mock(import('../../../users/server/getCurrentUser.ts'), () => ({
+  getCurrentUser: vitest.fn(),
 }));
 vitest.mock(import('../../../users/components/AccountOverview.tsx'), () => ({
   AccountOverview: vitest.fn<() => React.JSX.Element>(),
@@ -30,19 +30,19 @@ import { redirect } from 'next/navigation';
 
 import { WebEnvironmentFixtures } from '../../../environment/fixtures/WebEnvironmentFixtures.ts';
 import { readWebEnvironment } from '../../../environment/server/readWebEnvironment.ts';
-import { SessionFixtures } from '../../../sessions/fixtures/SessionFixtures.ts';
-import { getCurrentSession } from '../../../sessions/server/getCurrentSession.ts';
 import { AccountOverview } from '../../../users/components/AccountOverview.tsx';
+import { UserFixtures } from '../../../users/fixtures/UserFixtures.ts';
+import { getCurrentUser } from '../../../users/server/getCurrentUser.ts';
 import AccountPage from './page.tsx';
 
 describe(AccountPage, () => {
-  describe('when called, and getCurrentSession() resolves undefined', () => {
+  describe('when called, and getCurrentUser() resolves undefined', () => {
     let result: unknown;
 
     beforeAll(async () => {
-      (
-        getCurrentSession as Mock<typeof getCurrentSession>
-      ).mockResolvedValueOnce(undefined);
+      (getCurrentUser as Mock<typeof getCurrentUser>).mockResolvedValueOnce(
+        undefined,
+      );
 
       try {
         await AccountPage();
@@ -56,18 +56,18 @@ describe(AccountPage, () => {
     });
 
     it('should call redirect()', () => {
-      expect(redirect).toHaveBeenCalledExactlyOnceWith('/login');
+      expect(redirect).toHaveBeenCalledExactlyOnceWith('/session-ended');
       expect(result).toStrictEqual(new Error('NEXT_REDIRECT'));
     });
   });
 
-  describe('when called, and getCurrentSession() resolves a session', () => {
+  describe('when called, and getCurrentUser() resolves a user', () => {
     let result: unknown;
 
     beforeAll(async () => {
-      (
-        getCurrentSession as Mock<typeof getCurrentSession>
-      ).mockResolvedValueOnce(SessionFixtures.any);
+      (getCurrentUser as Mock<typeof getCurrentUser>).mockResolvedValueOnce(
+        UserFixtures.any,
+      );
       (
         readWebEnvironment as Mock<typeof readWebEnvironment>
       ).mockResolvedValueOnce(WebEnvironmentFixtures.any);
@@ -79,13 +79,44 @@ describe(AccountPage, () => {
       vitest.clearAllMocks();
     });
 
-    it('should return the account overview of the session user', () => {
+    it('should return the account overview of the current user', () => {
       expect(result).toStrictEqual(
         <AccountOverview
           httpApiUrl={WebEnvironmentFixtures.any.publicHttpApiUrl}
-          user={SessionFixtures.any.user}
+          user={UserFixtures.any}
         />,
       );
+    });
+  });
+
+  describe('when called, and getCurrentUser() rejects', () => {
+    let errorFixture: Error;
+    let result: unknown;
+
+    beforeAll(async () => {
+      errorFixture = new Error('service unavailable');
+
+      (getCurrentUser as Mock<typeof getCurrentUser>).mockRejectedValueOnce(
+        errorFixture,
+      );
+
+      try {
+        await AccountPage();
+      } catch (error: unknown) {
+        result = error;
+      }
+    });
+
+    afterAll(() => {
+      vitest.clearAllMocks();
+    });
+
+    it('should not call redirect()', () => {
+      expect(redirect).not.toHaveBeenCalled();
+    });
+
+    it('should throw the rejection', () => {
+      expect(result).toBe(errorFixture);
     });
   });
 });

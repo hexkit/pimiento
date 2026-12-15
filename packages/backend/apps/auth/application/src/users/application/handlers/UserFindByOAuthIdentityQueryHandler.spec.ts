@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -51,7 +51,7 @@ describe(UserFindByOAuthIdentityQueryHandler, () => {
       });
 
       describe('when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves a user', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {

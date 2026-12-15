@@ -8,7 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
-import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
@@ -164,7 +164,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
 
       describe('when called, and the verified lowercase email belongs to a user with no identity at that issuer', () => {
         let claimsFixture: OAuthIdTokenClaims;
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
@@ -229,7 +229,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
       });
 
       describe('when called, and the verified email in another case belongs to a user', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {
@@ -278,7 +278,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
       });
 
       describe('when called, and the verified email belongs to a user with an identity at another issuer', () => {
-        let userFixture: UserWithEmailVerification;
+        let userFixture: UserWithCredentialVersion;
         let result: unknown;
 
         beforeAll(async () => {

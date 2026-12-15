@@ -1,6 +1,9 @@
 import 'server-only';
 
-import { type PasswordCredentials, type User } from '@pimiento/backend-http';
+import {
+  type Authentication,
+  type PasswordCredentials,
+} from '@pimiento/backend-http';
 
 import { type WebEnvironment } from '../../environment/models/WebEnvironment.ts';
 import { readWebEnvironment } from '../../environment/server/readWebEnvironment.ts';
@@ -10,11 +13,11 @@ import { buildHttpApiForwardingHeaders } from '../../http/server/buildHttpApiFor
 
 export async function signInWithPassword(
   credentials: PasswordCredentials,
-): Promise<HttpApiResult<User>> {
+): Promise<HttpApiResult<Authentication>> {
   const { httpApiForwarding, httpApiUrl }: WebEnvironment =
     await readWebEnvironment();
 
-  return postToHttpApi<User>(
+  return postToHttpApi<Authentication>(
     httpApiUrl,
     '/v1/authentications/password',
     credentials,

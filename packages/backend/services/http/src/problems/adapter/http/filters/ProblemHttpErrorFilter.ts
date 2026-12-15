@@ -3,6 +3,9 @@ import { type HonoErrorFilter } from '@inversifyjs/http-hono';
 import { type Logger } from '@inversifyjs/logger';
 import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validation';
 import {
+  AccessForbiddenError,
+  AccessTokenInvalidError,
+  AccessTokenStoreUnavailableError,
   AuthenticationFailedError,
   EmailNotVerifiedError,
   EmailVerificationTokenInvalidError,
@@ -23,12 +26,16 @@ import { inject, type Newable } from 'inversify';
 import { loggerServiceIdentifier } from '../../../../logger/application/ports/loggerServiceIdentifier.js';
 import { buildProblemResponse } from '../../hono/calculations/buildProblemResponse.js';
 
+const BEARER_AUTHENTICATION_SCHEME: string = 'Bearer';
 const RETRY_AFTER_HEADER: string = 'Retry-After';
+const WWW_AUTHENTICATE_HEADER: string = 'WWW-Authenticate';
 
 const PROBLEM_CODE_BY_ERROR_TYPE: ReadonlyMap<
   Newable<Error>,
   ProblemCode
 > = new Map<Newable<Error>, ProblemCode>([
+  [AccessForbiddenError, 'forbidden'],
+  [AccessTokenStoreUnavailableError, 'service-unavailable'],
   [AuthenticationFailedError, 'authentication-failed'],
   [EmailNotVerifiedError, 'email-not-verified'],
   [EmailVerificationTokenInvalidError, 'invalid-verification-token'],
@@ -58,6 +65,12 @@ export class ProblemHttpErrorFilter implements HonoErrorFilter {
     if (error instanceof TooManyAttemptsError) {
       return buildProblemResponse(context, 'too-many-attempts', {
         [RETRY_AFTER_HEADER]: error.retryAfterSeconds.toString(),
+      });
+    }
+
+    if (error instanceof AccessTokenInvalidError) {
+      return buildProblemResponse(context, 'authentication-required', {
+        [WWW_AUTHENTICATE_HEADER]: BEARER_AUTHENTICATION_SCHEME,
       });
     }
 

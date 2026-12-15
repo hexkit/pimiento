@@ -1,24 +1,24 @@
+import { type User } from '@pimiento/backend-http';
 import { type Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { type WebEnvironment } from '../../../environment/models/WebEnvironment.ts';
 import { readWebEnvironment } from '../../../environment/server/readWebEnvironment.ts';
-import { type Session } from '../../../sessions/models/Session.ts';
-import { getCurrentSession } from '../../../sessions/server/getCurrentSession.ts';
 import { AccountOverview } from '../../../users/components/AccountOverview.tsx';
+import { getCurrentUser } from '../../../users/server/getCurrentUser.ts';
 
 export const metadata: Metadata = {
   title: 'My account',
 };
 
 export default async function AccountPage(): Promise<React.JSX.Element> {
-  const session: Session | undefined = await getCurrentSession();
+  const user: User | undefined = await getCurrentUser();
 
-  if (session === undefined) {
-    redirect('/login');
+  if (user === undefined) {
+    redirect('/session-ended');
   }
 
   const { publicHttpApiUrl }: WebEnvironment = await readWebEnvironment();
 
-  return <AccountOverview httpApiUrl={publicHttpApiUrl} user={session.user} />;
+  return <AccountOverview httpApiUrl={publicHttpApiUrl} user={user} />;
 }

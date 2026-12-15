@@ -8,6 +8,21 @@ const PROBLEM_CONTENT: OpenApi3Dot1ResponseObject['content'] = {
   },
 };
 
+export const authenticationRequiredResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `authentication-required`: the `Authorization: Bearer` access token is missing, malformed, unknown, expired, revoked, or ended by a password change.',
+    headers: {
+      'WWW-Authenticate': {
+        description: 'Always `Bearer`.',
+        schema: {
+          type: 'string',
+        },
+      },
+    },
+  };
+
 export const badRequestResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
@@ -39,7 +54,7 @@ export const internalServerErrorResponseObject: OpenApi3Dot1ResponseObject = {
 export const serviceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
-    'Code `service-unavailable`: the shared record of nonces, attempt counts, or signing key refreshes is unavailable.',
+    'Code `service-unavailable`: the shared record of nonces, attempt counts, signing key refreshes, or access tokens is unavailable.',
 };
 
 export const tooManyRequestsResponseObject: OpenApi3Dot1ResponseObject = {

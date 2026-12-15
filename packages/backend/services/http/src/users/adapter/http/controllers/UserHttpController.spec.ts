@@ -9,6 +9,8 @@ import {
 } from 'vitest';
 
 import {
+  type AccessTokenInputPort,
+  AccessTokenInvalidError,
   type UserWithEmailVerification,
   type UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
@@ -18,12 +20,16 @@ import {
 } from '@pimiento/backend-http';
 
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
+import { AccessTokenFixtures } from '../fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserHttpController } from './UserHttpController.js';
 
 const CLIENT_ADDRESS: string = '203.0.113.7';
 
 describe(UserHttpController, () => {
+  let accessTokenInputPortMock: Mocked<
+    Pick<AccessTokenInputPort, 'authenticate'>
+  >;
   let userSelfServiceInputPortMock: Mocked<
     Pick<
       UserSelfServiceInputPort,
@@ -38,9 +44,74 @@ describe(UserHttpController, () => {
       signUpWithPassword: vitest.fn(),
     };
 
+    accessTokenInputPortMock = {
+      authenticate: vitest.fn(),
+    };
+
     userHttpController = new UserHttpController(
       userSelfServiceInputPortMock as unknown as UserSelfServiceInputPort,
+      accessTokenInputPortMock as unknown as AccessTokenInputPort,
     );
+  });
+
+  describe('.findCurrentUser', () => {
+    describe('when called', () => {
+      let userFixture: UserWithEmailVerification;
+      let result: unknown;
+
+      beforeAll(async () => {
+        userFixture = UserFixtures.withOAuthIdentity;
+
+        accessTokenInputPortMock.authenticate.mockResolvedValueOnce(
+          userFixture,
+        );
+
+        result = await userHttpController.findCurrentUser(
+          AccessTokenFixtures.any,
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call accessTokenInputPort.authenticate()', () => {
+        expect(
+          accessTokenInputPortMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+      });
+
+      it('should return an HttpUser', () => {
+        expect(result).toStrictEqual(buildHttpUser(userFixture));
+      });
+    });
+
+    describe('when called, and accessTokenInputPort.authenticate() rejects', () => {
+      let errorFixture: AccessTokenInvalidError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = new AccessTokenInvalidError();
+
+        accessTokenInputPortMock.authenticate.mockRejectedValueOnce(
+          errorFixture,
+        );
+
+        try {
+          await userHttpController.findCurrentUser(AccessTokenFixtures.any);
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the rejection', () => {
+        expect(result).toBe(errorFixture);
+      });
+    });
   });
 
   describe('.signUpWithOAuthIdentity', () => {

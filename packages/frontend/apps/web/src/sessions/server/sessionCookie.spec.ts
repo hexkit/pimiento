@@ -105,20 +105,23 @@ describe('sessionCookie', () => {
   describe(writeSessionCookie, () => {
     describe('when called', () => {
       beforeAll(async () => {
-        await writeSessionCookie(SessionFixtures.anySessionId);
+        await writeSessionCookie(
+          SessionFixtures.anySessionId,
+          new Date(SessionFixtures.any.expiresAt),
+        );
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
       });
 
-      it('should call cookieStore.set() with an HTTP-only cookie', () => {
+      it('should call cookieStore.set() with an HTTP-only cookie that expires with the session', () => {
         expect(cookieStoreMock.set).toHaveBeenCalledExactlyOnceWith(
           'pimiento_session',
           SessionFixtures.anySessionId,
           {
+            expires: new Date(SessionFixtures.any.expiresAt),
             httpOnly: true,
-            maxAge: 604_800,
             path: '/',
             sameSite: 'lax',
             secure: false,

@@ -2,6 +2,7 @@ import { type Problem } from './generated/v1/schemas.js';
 
 export { openApiObject as httpOpenApiObject } from './generated/v1/openApiObject.js';
 export type {
+  Authentication,
   EmailVerification,
   EmailVerificationRequest,
   IdTokenCredentials,

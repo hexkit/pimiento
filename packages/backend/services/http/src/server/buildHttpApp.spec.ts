@@ -12,6 +12,8 @@ import 'reflect-metadata';
 
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AccessTokenInputPort,
+  AccessTokenInvalidError,
   AuthenticationFailedError,
   EmailNotVerifiedError,
   EmailVerificationTokenInvalidError,
@@ -28,6 +30,7 @@ import {
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
+  type Authentication as HttpAuthentication,
   type Problem,
   type ProblemCode,
   type User as HttpUser,
@@ -39,6 +42,7 @@ import { HttpEnvironmentFixtures } from '../env/application/fixtures/HttpEnviron
 import { type HttpEnvironment } from '../env/application/models/HttpEnvironment.js';
 import { loggerServiceIdentifier } from '../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
 import { UserHttpContainerModule } from '../users/adapter/inversify/modules/UserHttpContainerModule.js';
 import { buildHttpApp } from './buildHttpApp.js';
@@ -55,16 +59,27 @@ const VERIFICATION_TOKEN: string =
   'q9Vb2Xc7Nf4Lk0Ws8Rt6Yp1Hm3Jd5Ga-Ze_Uo7Ix2Qv';
 const RESET_TOKEN: string = 'Rk3Pw8Zx1Vb6Nm0Qa5Ls9Dt2Hy7Gc4Je-Uf_Oi3Kp8W';
 const NEW_PASSWORD: string = 'new-secret';
-const OPERATION_PATHS: readonly string[] = [
-  '/v1/authentications/oauth',
-  '/v1/authentications/password',
-  '/v1/email-verification-requests',
-  '/v1/email-verifications',
-  '/v1/password-reset-requests',
-  '/v1/password-resets',
-  '/v1/users/oauth',
-  '/v1/users/password',
+interface Operation {
+  method: string;
+  path: string;
+}
+
+const OPERATIONS: readonly Operation[] = [
+  { method: 'POST', path: '/v1/authentications/oauth' },
+  { method: 'POST', path: '/v1/authentications/password' },
+  { method: 'DELETE', path: '/v1/authentications/current' },
+  { method: 'POST', path: '/v1/email-verification-requests' },
+  { method: 'POST', path: '/v1/email-verifications' },
+  { method: 'POST', path: '/v1/password-reset-requests' },
+  { method: 'POST', path: '/v1/password-resets' },
+  { method: 'GET', path: '/v1/users/me' },
+  { method: 'POST', path: '/v1/users/oauth' },
+  { method: 'POST', path: '/v1/users/password' },
 ];
+
+const BEARER_HEADERS: Readonly<Record<string, string>> = {
+  Authorization: `Bearer ${AccessTokenFixtures.any}`,
+};
 
 const PASSWORD_CREDENTIALS: Readonly<Record<string, unknown>> = {
   email: 'jsmith@example.com',
@@ -89,11 +104,15 @@ interface AppResponse {
   status: number;
 }
 
+type AccessTokenInputPortMock = Mocked<
+  Pick<AccessTokenInputPort, 'authenticate' | 'signOut'>
+>;
+
 type UserSelfServiceInputPortMock = Mocked<
   Pick<
     UserSelfServiceInputPort,
-    | 'authenticateWithOAuth'
-    | 'authenticateWithPassword'
+    | 'signInWithOAuth'
+    | 'signInWithPassword'
     | 'requestEmailVerification'
     | 'requestPasswordReset'
     | 'resetPassword'
@@ -166,10 +185,14 @@ async function buildApp(
   httpEnvironment: HttpEnvironment,
   logger: Logger,
   userSelfServiceInputPort: UserSelfServiceInputPortMock,
+  accessTokenInputPort: AccessTokenInputPortMock,
 ): Promise<Hono> {
   const container: Container = new Container();
 
   container.bind(loggerServiceIdentifier).toConstantValue(logger);
+  container
+    .bind(AccessTokenInputPort)
+    .toConstantValue(accessTokenInputPort as unknown as AccessTokenInputPort);
   container
     .bind(UserSelfServiceInputPort)
     .toConstantValue(
@@ -202,7 +225,18 @@ function buildHttpUser(user: UserWithEmailVerification): HttpUser {
   };
 }
 
+function buildHttpAuthentication(
+  user: UserWithEmailVerification,
+): HttpAuthentication {
+  return {
+    accessToken: AccessTokenFixtures.anyGrant.accessToken,
+    expiresAt: AccessTokenFixtures.anyGrant.expiresAt.toISOString(),
+    user: buildHttpUser(user),
+  };
+}
+
 describe(buildHttpApp, () => {
+  let accessTokenInputPortMock: AccessTokenInputPortMock;
   let loggerMock: Mocked<Pick<Logger, 'error' | 'info' | 'warn'>>;
   let userSelfServiceInputPortMock: UserSelfServiceInputPortMock;
 
@@ -212,12 +246,16 @@ describe(buildHttpApp, () => {
       info: vitest.fn(),
       warn: vitest.fn(),
     };
+    accessTokenInputPortMock = {
+      authenticate: vitest.fn(),
+      signOut: vitest.fn(),
+    };
     userSelfServiceInputPortMock = {
-      authenticateWithOAuth: vitest.fn(),
-      authenticateWithPassword: vitest.fn(),
       requestEmailVerification: vitest.fn(),
       requestPasswordReset: vitest.fn(),
       resetPassword: vitest.fn(),
+      signInWithOAuth: vitest.fn(),
+      signInWithPassword: vitest.fn(),
       signUpWithOAuthIdentity: vitest.fn(),
       signUpWithPassword: vitest.fn(),
       verifyEmail: vitest.fn(),
@@ -232,6 +270,7 @@ describe(buildHttpApp, () => {
         HttpEnvironmentFixtures.withAllowedOriginApp,
         loggerMock as unknown as Logger,
         userSelfServiceInputPortMock,
+        accessTokenInputPortMock,
       );
     });
 
@@ -329,9 +368,10 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.authenticateWithPassword.mockResolvedValueOnce(
-          UserFixtures.withRolesAdminAndMember,
-        );
+        userSelfServiceInputPortMock.signInWithPassword.mockResolvedValueOnce({
+          ...AccessTokenFixtures.anyGrant,
+          user: UserFixtures.withRolesAdminAndMember,
+        });
 
         response = await handle(
           app,
@@ -349,9 +389,9 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.authenticateWithPassword()', () => {
+      it('should call userSelfServiceInputPort.signInWithPassword()', () => {
         expect(
-          userSelfServiceInputPortMock.authenticateWithPassword,
+          userSelfServiceInputPortMock.signInWithPassword,
         ).toHaveBeenCalledExactlyOnceWith({
           clientAddress: CONNECTION_ADDRESS,
           email: PASSWORD_CREDENTIALS['email'],
@@ -359,9 +399,9 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer 200 with the roles admin then member', () => {
+      it('should answer 200 with an access token and the roles admin then member', () => {
         expect(response).toStrictEqual({
-          body: buildHttpUser(UserFixtures.withRolesAdminAndMember),
+          body: buildHttpAuthentication(UserFixtures.withRolesAdminAndMember),
           headers: expect.any(Headers),
           status: 200,
         });
@@ -376,9 +416,10 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.authenticateWithOAuth.mockResolvedValueOnce(
-          UserFixtures.withOAuthIdentity,
-        );
+        userSelfServiceInputPortMock.signInWithOAuth.mockResolvedValueOnce({
+          ...AccessTokenFixtures.anyGrant,
+          user: UserFixtures.withOAuthIdentity,
+        });
 
         response = await handle(
           app,
@@ -390,9 +431,9 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.authenticateWithOAuth()', () => {
+      it('should call userSelfServiceInputPort.signInWithOAuth()', () => {
         expect(
-          userSelfServiceInputPortMock.authenticateWithOAuth,
+          userSelfServiceInputPortMock.signInWithOAuth,
         ).toHaveBeenCalledExactlyOnceWith({
           clientAddress: CONNECTION_ADDRESS,
           idToken: ID_TOKEN,
@@ -400,11 +441,117 @@ describe(buildHttpApp, () => {
         });
       });
 
+      it('should answer 200 with an access token and the user', () => {
+        expect(response).toStrictEqual({
+          body: buildHttpAuthentication(UserFixtures.withOAuthIdentity),
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+    });
+
+    describe('when called, and the current user is requested with a live token', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenInputPortMock.authenticate.mockResolvedValueOnce(
+          UserFixtures.withOAuthIdentity,
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: '/v1/users/me',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call accessTokenInputPort.authenticate() with the token', () => {
+        expect(
+          accessTokenInputPortMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+      });
+
       it('should answer 200 with the user', () => {
         expect(response).toStrictEqual({
           body: buildHttpUser(UserFixtures.withOAuthIdentity),
           headers: expect.any(Headers),
           status: 200,
+        });
+      });
+    });
+
+    describe('when called, and the current user is requested without a token', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenInputPortMock.authenticate.mockRejectedValueOnce(
+          new AccessTokenInvalidError(),
+        );
+
+        response = await handle(app, {
+          method: 'GET',
+          path: '/v1/users/me',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call accessTokenInputPort.authenticate() with an empty token', () => {
+        expect(
+          accessTokenInputPortMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith('');
+      });
+
+      it('should answer 401 with authentication-required', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('authentication-required', 401, 'Unauthorized'),
+          headers: expect.any(Headers),
+          status: 401,
+        });
+      });
+
+      it('should answer WWW-Authenticate Bearer', () => {
+        expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
+      });
+    });
+
+    describe('when called, and a sign-out with a live token is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenInputPortMock.signOut.mockResolvedValueOnce(undefined);
+
+        response = await handle(app, {
+          headers: {
+            ...BEARER_HEADERS,
+            'Content-Type': 'text/plain',
+          },
+          method: 'DELETE',
+          path: '/v1/authentications/current',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call accessTokenInputPort.signOut() with the token', () => {
+        expect(
+          accessTokenInputPortMock.signOut,
+        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+      });
+
+      it('should answer 204 without a body', () => {
+        expect(response).toStrictEqual({
+          body: undefined,
+          headers: expect.any(Headers),
+          status: 204,
         });
       });
     });
@@ -647,7 +794,7 @@ describe(buildHttpApp, () => {
           let response: AppResponse;
 
           beforeAll(async () => {
-            userSelfServiceInputPortMock.authenticateWithPassword.mockRejectedValueOnce(
+            userSelfServiceInputPortMock.signInWithPassword.mockRejectedValueOnce(
               error,
             );
             userSelfServiceInputPortMock.verifyEmail.mockRejectedValueOnce(
@@ -934,10 +1081,10 @@ describe(buildHttpApp, () => {
             userSelfServiceInputPortMock.signUpWithOAuthIdentity,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.authenticateWithPassword,
+            userSelfServiceInputPortMock.signInWithPassword,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.authenticateWithOAuth,
+            userSelfServiceInputPortMock.signInWithOAuth,
           ).not.toHaveBeenCalled();
           expect(
             userSelfServiceInputPortMock.verifyEmail,
@@ -1062,7 +1209,7 @@ describe(buildHttpApp, () => {
           let response: AppResponse;
 
           beforeAll(async () => {
-            userSelfServiceInputPortMock.authenticateWithOAuth.mockRejectedValueOnce(
+            userSelfServiceInputPortMock.signInWithOAuth.mockRejectedValueOnce(
               error,
             );
 
@@ -1098,7 +1245,7 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.authenticateWithPassword.mockRejectedValueOnce(
+        userSelfServiceInputPortMock.signInWithPassword.mockRejectedValueOnce(
           new SelfServiceAttemptStoreUnavailableError(),
         );
 
@@ -1200,11 +1347,21 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer an OpenAPI 3.1 document with the eight operations', () => {
+      it('should answer an OpenAPI 3.1 document with the ten operations', () => {
         expect(response).toStrictEqual({
           body: expect.objectContaining({
             openapi: '3.1.1',
             paths: {
+              '/v1/authentications/current': {
+                delete: expect.objectContaining({
+                  operationId: 'signOut',
+                  security: [
+                    {
+                      bearerAuth: [],
+                    },
+                  ],
+                }),
+              },
               '/v1/authentications/oauth': {
                 post: expect.objectContaining({
                   operationId: 'signInWithOAuth',
@@ -1235,6 +1392,16 @@ describe(buildHttpApp, () => {
                   operationId: 'resetPassword',
                 }),
               },
+              '/v1/users/me': {
+                get: expect.objectContaining({
+                  operationId: 'findCurrentUser',
+                  security: [
+                    {
+                      bearerAuth: [],
+                    },
+                  ],
+                }),
+              },
               '/v1/users/oauth': {
                 post: expect.objectContaining({
                   operationId: 'signUpWithOAuthIdentity',
@@ -1256,16 +1423,18 @@ describe(buildHttpApp, () => {
         expect(response.body).toStrictEqual(
           expect.objectContaining({
             paths: Object.fromEntries(
-              OPERATION_PATHS.map((path: string): [string, unknown] => [
-                path,
-                {
-                  post: expect.objectContaining({
-                    responses: expect.objectContaining({
-                      '503': expect.any(Object),
+              OPERATIONS.map(
+                ({ method, path }: Operation): [string, unknown] => [
+                  path,
+                  {
+                    [method.toLowerCase()]: expect.objectContaining({
+                      responses: expect.objectContaining({
+                        '503': expect.any(Object),
+                      }),
                     }),
-                  }),
-                },
-              ]),
+                  },
+                ],
+              ),
             ),
           }),
         );
@@ -1362,16 +1531,21 @@ describe(buildHttpApp, () => {
       });
     });
 
-    describe.each<[string]>(OPERATION_PATHS.map((path: string) => [path]))(
+    describe.each<[string, string]>(
+      OPERATIONS.map(({ method, path }: Operation): [string, string] => [
+        path,
+        method,
+      ]),
+    )(
       'when called, and a preflight from an allowed origin to %s is handled',
-      (path: string) => {
+      (path: string, method: string) => {
         let response: AppResponse;
 
         beforeAll(async () => {
           response = await handle(app, {
             headers: {
-              'Access-Control-Request-Headers': 'content-type',
-              'Access-Control-Request-Method': 'POST',
+              'Access-Control-Request-Headers': 'authorization, content-type',
+              'Access-Control-Request-Method': method,
               Origin: ALLOWED_ORIGIN,
             },
             method: 'OPTIONS',
@@ -1388,8 +1562,8 @@ describe(buildHttpApp, () => {
             status: response.status,
             vary: response.headers.get('Vary'),
           }).toStrictEqual({
-            allowHeaders: 'Content-Type',
-            allowMethods: 'POST',
+            allowHeaders: 'Authorization,Content-Type',
+            allowMethods: method,
             allowOrigin: ALLOWED_ORIGIN,
             maxAge: '600',
             status: 204,
@@ -1427,13 +1601,14 @@ describe(buildHttpApp, () => {
         HttpEnvironmentFixtures.withTrustProxyHopsOne,
         loggerMock as unknown as Logger,
         userSelfServiceInputPortMock,
+        accessTokenInputPortMock,
       );
     });
 
     describe('when called, and a sign-in through the proxy is handled', () => {
       beforeAll(async () => {
-        userSelfServiceInputPortMock.authenticateWithPassword.mockResolvedValueOnce(
-          UserFixtures.any,
+        userSelfServiceInputPortMock.signInWithPassword.mockResolvedValueOnce(
+          AccessTokenFixtures.anyGrant,
         );
 
         await handle(
@@ -1452,9 +1627,9 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.authenticateWithPassword() with the last forwarded address', () => {
+      it('should call userSelfServiceInputPort.signInWithPassword() with the last forwarded address', () => {
         expect(
-          userSelfServiceInputPortMock.authenticateWithPassword,
+          userSelfServiceInputPortMock.signInWithPassword,
         ).toHaveBeenCalledExactlyOnceWith({
           clientAddress: '198.51.100.1',
           email: PASSWORD_CREDENTIALS['email'],

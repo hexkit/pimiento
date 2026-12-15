@@ -21,7 +21,7 @@ import { type UserWithPasswordToPersist } from '../../../application/models/User
 import { type UserPersistenceOutputPort } from '../../../application/ports/UserPersistenceOutputPort.js';
 import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
 import { UserRole } from '../../../domain/models/UserRole.js';
-import { type UserWithEmailVerification } from '../../../domain/models/UserWithEmailVerification.js';
+import { type UserWithCredentialVersion } from '../../../domain/models/UserWithCredentialVersion.js';
 
 type UniqueConstraint = 'email' | 'issuerSubject' | 'userIssuer';
 
@@ -115,7 +115,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
 
   public async findByEmail(
     email: string,
-  ): Promise<UserWithEmailVerification | null> {
+  ): Promise<UserWithCredentialVersion | null> {
     const row: UserRow | null = await this.prismaClient.user.findUnique({
       include: USER_INCLUDE,
       where: {
@@ -126,7 +126,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     return row === null ? null : this.#toUser(row);
   }
 
-  public async findById(id: string): Promise<UserWithEmailVerification | null> {
+  public async findById(id: string): Promise<UserWithCredentialVersion | null> {
     const row: UserRow | null = await this.prismaClient.user.findUnique({
       include: USER_INCLUDE,
       where: {
@@ -140,7 +140,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   public async findByOAuthIdentity(
     issuer: string,
     subject: string,
-  ): Promise<UserWithEmailVerification | null> {
+  ): Promise<UserWithCredentialVersion | null> {
     const row: UserRow | null = await this.prismaClient.user.findFirst({
       include: USER_INCLUDE,
       where: {
@@ -159,12 +159,18 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   public async findPasswordCredentialByEmail(
     email: string,
   ): Promise<PasswordCredential | null> {
-    const row: UserRow | null = await this.prismaClient.user.findUnique({
-      include: USER_INCLUDE,
-      where: {
-        email,
+    const row: UserRow | null = await this.prismaClient.$transaction(
+      async (transaction: Prisma.TransactionClient): Promise<UserRow | null> =>
+        transaction.user.findUnique({
+          include: USER_INCLUDE,
+          where: {
+            email,
+          },
+        }),
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
       },
-    });
+    );
 
     if (row?.passwordCredential === null || row === null) {
       return null;
@@ -579,8 +585,9 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     return new Error('User persistence failed', { cause: error });
   }
 
-  #toUser(row: UserRow): UserWithEmailVerification {
+  #toUser(row: UserRow): UserWithCredentialVersion {
     return {
+      credentialVersion: row.credentialVersion,
       email: row.email,
       emailVerified: row.emailVerified,
       id: row.id,

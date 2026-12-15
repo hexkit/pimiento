@@ -43,7 +43,7 @@ gRPC services are internal. They do not authenticate or authorize their callers.
 
 There is exactly one HTTP service, `@pimiento/backend-http-service`. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature of that service, never a new HTTP service. It loads the container modules of each application it exposes and of every application those send commands or queries to.
 
-The HTTP service is public. It owns the checks the gRPC trust boundary gives the caller. It never takes a role from a request and never exposes an operation that grants one: admin users are created only through the internal auth gRPC service.
+The HTTP service is public. It owns the checks the gRPC trust boundary gives the caller. Sign-in issues an opaque access token, and an operation that needs a caller reads it from `Authorization: Bearer` with `@BearerToken()` and checks it through `AccessTokenInputPort`, which also checks roles. It never takes a role from a request and never exposes an operation that grants one: admin users are created only through the internal auth gRPC service.
 
 Every service runs as several instances behind an autoscaling group, and any request can reach any instance. State that a rule depends on, such as attempt counts, rate limits, used nonces, locks, and sessions, lives in PostgreSQL or Redis and never in process memory, not even as a fallback. When that store is unavailable, refuse the operation instead of counting or checking per instance. [Running many instances](docs/architecture/instances.md) describes what process memory may hold.
 
@@ -55,7 +55,7 @@ Configuration comes from the environment. Do not hardcode infrastructure address
 
 The storefront is a Next.js App Router application styled with Tailwind CSS. It owns no business rule: it calls the HTTP service and imports the contract types from `@pimiento/backend-http`.
 
-Operations that need no session (sign-up, email verification, password reset) call the HTTP API from the browser, so the attempt limits count the shopper's address. Operations that create, read or end a session (sign-in, sign-out, the account page) run on the storefront server through Server Actions and server components. Sessions live in Redis and fail closed, like any other shared state. Sign-in names the shopper's address to the HTTP service with the forwarding secret, as [sessions](docs/architecture/frontend/sessions.md#shopper-address) describes.
+Operations that need no session (sign-up, email verification, password reset) call the HTTP API from the browser, so the attempt limits count the shopper's address. Operations that create, read or end a session (sign-in, sign-out, the account page) run on the storefront server through Server Actions and server components. Sessions hold the access token, live in Redis, and fail closed, like any other shared state. Sign-in names the shopper's address to the HTTP service with the forwarding secret, as [sessions](docs/architecture/frontend/sessions.md#shopper-address) describes.
 
 Source is split into `src/app` (routes only) and feature folders with `models`, `calculations`, `data`, `api`, `server`, `actions`, `components`, and `fixtures`. Every module in `server/` imports `server-only`.
 

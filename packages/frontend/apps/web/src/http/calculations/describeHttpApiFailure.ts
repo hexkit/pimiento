@@ -5,9 +5,11 @@ const GENERIC_FAILURE_MESSAGE: string =
 
 const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'authentication-failed': 'That email and password do not match.',
+  'authentication-required': 'Your session has ended. Please sign in again.',
   'email-already-used': 'An account with that email already exists.',
   'email-not-verified':
     'Please confirm your email first. We can send you a new link.',
+  forbidden: GENERIC_FAILURE_MESSAGE,
   'internal-error': GENERIC_FAILURE_MESSAGE,
   'invalid-id-token': 'We could not verify that sign-in. Please try again.',
   'invalid-password-reset-token':

@@ -1,0 +1,54 @@
+import { type HttpOperation } from '../models/HttpOperation.js';
+
+export const httpOperations: readonly HttpOperation[] = [
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/authentications/oauth',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/authentications/password',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/authentications/current',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/email-verification-requests',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/email-verifications',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/password-reset-requests',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/password-resets',
+  },
+  {
+    body: false,
+    method: 'GET',
+    path: '/v1/users/me',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/users/oauth',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/users/password',
+  },
+];

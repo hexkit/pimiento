@@ -8,7 +8,6 @@ import { withRedisCallTimeout } from '../../redis/calculations/withRedisCallTime
 import { getRedisClient } from '../../redis/server/getRedisClient.ts';
 import { hashSessionId } from '../calculations/hashSessionId.ts';
 import { type Session } from '../models/Session.ts';
-import { SESSION_LIFETIME_SECONDS } from '../models/sessionLifetime.ts';
 import { SessionStoreUnavailableError } from '../models/SessionStoreUnavailableError.ts';
 
 const KEY_PREFIX: string = 'web:session:';
@@ -19,7 +18,7 @@ export async function createSession(session: Session): Promise<string> {
 
   await callRedis(async (redisClient: RedisClientType) =>
     redisClient.set(buildKey(sessionId), JSON.stringify(session), {
-      expiration: { type: 'EX', value: SESSION_LIFETIME_SECONDS },
+      expiration: { type: 'PXAT', value: Date.parse(session.expiresAt) },
     }),
   );
 
@@ -44,7 +43,18 @@ export async function findSession(
     return undefined;
   }
 
-  return JSON.parse(serializedSession) as Session;
+  const storedSession: unknown = JSON.parse(serializedSession);
+
+  return hasAccessToken(storedSession) ? storedSession : undefined;
+}
+
+function hasAccessToken(storedSession: unknown): storedSession is Session {
+  return (
+    typeof storedSession === 'object' &&
+    storedSession !== null &&
+    'accessToken' in storedSession &&
+    typeof storedSession.accessToken === 'string'
+  );
 }
 
 function buildKey(sessionId: string): string {
