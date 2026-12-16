@@ -108,9 +108,11 @@ A process has one command bus, one query bus, and one event bus. `@pimiento/back
 
 The input port uses the command bus to call commands and the query bus to call queries. A driving adapter calls the input port. It does not use the command bus, the query bus, or an event bus.
 
-## Calling another application
+## Other applications and libraries
 
-One application calls another in the same process through the process buses. An input port sends a command or a query that the other application package exports, the same way it sends its own. For example, an auth input port sends `SendMailCommand` from `@pimiento/backend-mail-application`, and the mail handler delivers it.
+The process buses carry only the application's own commands and queries. An input port never sends another application's command or query, and an application package never depends on another application package. Reaching another application's gRPC service or a library with infrastructure is an outward call, so a handler makes it through an output port, as [applications, libraries, and services](./index.md#applications-libraries-and-services) describes.
+
+Auth sends a mail through its own command. The input port sends it like any other:
 
 ```ts
 await this.commandBus.send(
@@ -124,11 +126,4 @@ await this.commandBus.send(
 );
 ```
 
-- Only input ports send another application's commands and queries. A handler calls its output ports and never sends on a bus, so a use case's writes stay in one handler.
-- Send only what the other package exports from its `index.ts`. Never import its handlers, adapters, or ports.
-- The sending package lists the other package in `dependencies`. Application packages form an acyclic graph: if B sends to A, A never depends on B.
-- Every service that loads the sending application also loads the container modules of each application it sends to. It reads their environment too: their variable names join the service's process environment list, its `turbo.json` `start` environment, and its `.env.example`. A missing handler is a runtime failure, so the service's container spec sends each such command or query once.
-- When two packages export the same name, such as `EnvironmentService`, the service aliases one on import.
-- With `SyncTransportDeclaration` the other handler runs inside the same call. Its errors reach the input port's caller unchanged, and its writes are not part of the sender's transaction. The sender decides what to do when its own write succeeded and the other application failed.
-
-Do not wrap another application's command in an output port whose adapter only forwards it to the bus. The bus already separates the sender from the handler, and another transport can later carry the same command to another process without changing the sender.
+`SendMailCommandHandler` calls `MailDeliveryOutputPort`, which the container binds to `MailSender` from `@pimiento/backend-mail`. With `SyncTransportDeclaration` the handler runs inside the same call, so a delivery error reaches the input port, which decides what to do when its own writes succeeded and the mail failed.

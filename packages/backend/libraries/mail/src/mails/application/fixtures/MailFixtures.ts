@@ -1,5 +1,4 @@
 import { type Mail } from '../../domain/models/Mail.js';
-import { SendMailCommand } from '../models/SendMailCommand.js';
 
 export class MailFixtures {
   public static get any(): Mail {
@@ -11,10 +10,6 @@ export class MailFixtures {
     };
 
     return fixture;
-  }
-
-  public static get anyCommand(): SendMailCommand {
-    return new SendMailCommand(MailFixtures.any);
   }
 
   public static get withEmptyHtml(): Mail {
@@ -51,10 +46,6 @@ export class MailFixtures {
     };
 
     return fixture;
-  }
-
-  public static get withHtmlCommand(): SendMailCommand {
-    return new SendMailCommand(MailFixtures.withHtml);
   }
 
   public static get withIdNotUuid(): Mail {

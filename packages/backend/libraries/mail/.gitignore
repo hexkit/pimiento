@@ -14,9 +14,3 @@
 
 # Turborepo files
 .turbo/
-
-# Environment variables
-.env
-
-# Generated files
-src/generated/**

@@ -9,6 +9,7 @@ import { type Logger } from '@inversifyjs/logger';
 import {
   AccessTokenInputPort,
   EnvironmentService,
+  SendMailCommand,
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
 import {
@@ -16,7 +17,6 @@ import {
   eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
-import { SendMailCommand } from '@pimiento/backend-mail-application';
 import { type Container } from 'inversify';
 
 import { AccessTokenGrpcService } from '../../accessTokens/adapter/grpc/services/AccessTokenGrpcService.js';

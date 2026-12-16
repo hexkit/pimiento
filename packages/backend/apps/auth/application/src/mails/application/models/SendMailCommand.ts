@@ -1,11 +1,10 @@
 import 'reflect-metadata';
 
 import { Command } from '@inversifyjs/framework-cqrs';
-
-import { type Mail } from '../../domain/models/Mail.js';
+import { type Mail } from '@pimiento/backend-mail';
 
 @Command({
-  identifier: 'mail.mail.send',
+  identifier: 'auth.mail.send',
 })
 export class SendMailCommand {
   public readonly html: string | undefined;

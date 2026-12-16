@@ -16,7 +16,7 @@
     "@pimiento/backend-auth-user-grpc": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
-    "@pimiento/backend-mail-application": "workspace:*",
+    "@pimiento/backend-mail": "workspace:*",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
     "winston": "3.19.0"

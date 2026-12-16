@@ -3,9 +3,8 @@
   "bugs": {
     "url": "https://github.com/hexkit/pimiento/issues"
   },
-  "description": "Pimiento mail backend application package",
+  "description": "Mail delivery over SMTP shared by backend packages",
   "dependencies": {
-    "@inversifyjs/framework-cqrs": "0.0.2",
     "@pimiento/backend-email-address": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
     "nodemailer": "10.6.7",
@@ -32,17 +31,17 @@
     "pnpm": "^12.0.0"
   },
   "keywords": [
-    "application",
     "javascript",
     "mail",
     "node",
+    "smtp",
     "typescript"
   ],
   "license": "MIT",
   "exports": {
     ".": "./lib/index.js"
   },
-  "name": "@pimiento/backend-mail-application",
+  "name": "@pimiento/backend-mail",
   "peerDependencies": {
     "@inversifyjs/config": "^1.0.2",
     "inversify": "^8.3.1"
@@ -53,7 +52,7 @@
     "provenance": true
   },
   "repository": {
-    "directory": "packages/backend/apps/mail/application",
+    "directory": "packages/backend/libraries/mail",
     "type": "git",
     "url": "git+https://github.com/hexkit/pimiento.git"
   },

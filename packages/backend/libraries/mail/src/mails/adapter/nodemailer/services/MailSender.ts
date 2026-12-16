@@ -7,10 +7,11 @@ import { type NodemailerError, type Transporter } from 'nodemailer';
 import { type Environment } from '../../../../env/application/models/Environment.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { mailSmtpTransporterIdentifier } from '../../../../smtp/adapter/inversify/models/mailSmtpTransporterIdentifier.js';
+import { MailInvalidError } from '../../../application/models/MailInvalidError.js';
 import { MailRejectedError } from '../../../application/models/MailRejectedError.js';
 import { MailServerUnavailableError } from '../../../application/models/MailServerUnavailableError.js';
-import { type MailTransportOutputPort } from '../../../application/ports/MailTransportOutputPort.js';
 import { type Mail } from '../../../domain/models/Mail.js';
+import { MailService } from '../../../domain/services/MailService.js';
 
 const MAIL_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'EENVELOPE',
@@ -22,9 +23,10 @@ const SENDER_COMMAND: string = 'MAIL FROM';
 const NO_DISPLAY_NAME: string = '';
 
 @injectable()
-export class MailTransportNodemailerAdapter implements MailTransportOutputPort {
+export class MailSender {
   readonly #emailAddressService: EmailAddressService =
     new EmailAddressService();
+  readonly #mailService: MailService = new MailService();
 
   constructor(
     @inject(mailSmtpTransporterIdentifier)
@@ -34,6 +36,10 @@ export class MailTransportNodemailerAdapter implements MailTransportOutputPort {
   ) {}
 
   public async send(mail: Mail): Promise<void> {
+    if (!this.#isValid(mail)) {
+      throw new MailInvalidError();
+    }
+
     if (!this.#emailAddressService.isCarriableAddress(mail.to)) {
       throw new MailRejectedError();
     }
@@ -72,6 +78,16 @@ export class MailTransportNodemailerAdapter implements MailTransportOutputPort {
       MAIL_REFUSAL_CODES.has(nodemailerError.code) &&
       nodemailerError.command !== SENDER_COMMAND &&
       nodemailerError.permanent === true
+    );
+  }
+
+  #isValid(mail: Mail): boolean {
+    return (
+      this.#mailService.isValidId(mail.id) &&
+      this.#emailAddressService.isValidAddress(mail.to) &&
+      this.#mailService.isValidSubject(mail.subject) &&
+      this.#mailService.isValidBody(mail.text) &&
+      (mail.html === undefined || this.#mailService.isValidBody(mail.html))
     );
   }
 

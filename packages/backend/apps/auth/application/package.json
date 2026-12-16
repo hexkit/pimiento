@@ -10,7 +10,7 @@
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-email-address": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
-    "@pimiento/backend-mail-application": "workspace:*",
+    "@pimiento/backend-mail": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "jose": "6.3.1",

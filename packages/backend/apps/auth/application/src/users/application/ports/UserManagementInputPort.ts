@@ -8,10 +8,10 @@ import {
 import {
   MailRejectedError,
   MailServerUnavailableError,
-  SendMailCommand,
-} from '@pimiento/backend-mail-application';
+} from '@pimiento/backend-mail';
 import { inject, injectable } from 'inversify';
 
+import { SendMailCommand } from '../../../mails/application/models/SendMailCommand.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { AuthenticateWithOAuthCommand } from '../models/AuthenticateWithOAuthCommand.js';

@@ -21,10 +21,11 @@ import { EnvironmentFixtures } from '../../../../env/application/fixtures/Enviro
 import { type Environment } from '../../../../env/application/models/Environment.js';
 import { type EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { MailFixtures } from '../../../application/fixtures/MailFixtures.js';
+import { MailInvalidError } from '../../../application/models/MailInvalidError.js';
 import { MailRejectedError } from '../../../application/models/MailRejectedError.js';
 import { MailServerUnavailableError } from '../../../application/models/MailServerUnavailableError.js';
 import { type Mail } from '../../../domain/models/Mail.js';
-import { MailTransportNodemailerAdapter } from './MailTransportNodemailerAdapter.js';
+import { MailSender } from './MailSender.js';
 
 interface StreamTransportInfo {
   envelope: {
@@ -46,9 +47,9 @@ function buildNodemailerError(
   return Object.assign(new Error('Mail delivery failed'), properties);
 }
 
-describe(MailTransportNodemailerAdapter, () => {
+describe(MailSender, () => {
   let environmentServiceMock: Mocked<Pick<EnvironmentService, 'get'>>;
-  let mailTransportNodemailerAdapter: MailTransportNodemailerAdapter;
+  let mailSender: MailSender;
   let transporterMock: TransporterFake;
 
   beforeAll(() => {
@@ -59,13 +60,45 @@ describe(MailTransportNodemailerAdapter, () => {
       sendMail: vitest.fn(),
     };
 
-    mailTransportNodemailerAdapter = new MailTransportNodemailerAdapter(
+    mailSender = new MailSender(
       transporterMock as unknown as Transporter,
       environmentServiceMock as unknown as EnvironmentService,
     );
   });
 
   describe('.send', () => {
+    describe.each<[string, Mail]>([
+      ['an identifier that is not a UUID', MailFixtures.withIdNotUuid],
+      ['two recipient addresses', MailFixtures.withToTwoAddresses],
+      ['an empty subject', MailFixtures.withEmptySubject],
+      ['an empty text body', MailFixtures.withEmptyText],
+      ['an empty HTML body', MailFixtures.withEmptyHtml],
+    ])('having a mail with %s', (_: string, mailFixture: Mail) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          try {
+            await mailSender.send(mailFixture);
+          } catch (error: unknown) {
+            result = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw MailInvalidError', () => {
+          expect(result).toBeInstanceOf(MailInvalidError);
+        });
+
+        it('should not call transporter.sendMail()', () => {
+          expect(transporterMock.sendMail).not.toHaveBeenCalled();
+        });
+      });
+    });
+
     describe.each<[string, Mail, Environment, string]>([
       [
         'a text mail',
@@ -106,7 +139,7 @@ describe(MailTransportNodemailerAdapter, () => {
             environmentServiceMock.get.mockReturnValueOnce(environmentFixture);
             transporterMock.sendMail.mockResolvedValueOnce(undefined);
 
-            result = await mailTransportNodemailerAdapter.send(mailFixture);
+            result = await mailSender.send(mailFixture);
           });
 
           afterAll(() => {
@@ -149,7 +182,7 @@ describe(MailTransportNodemailerAdapter, () => {
 
         beforeAll(async () => {
           try {
-            await mailTransportNodemailerAdapter.send(mailFixture);
+            await mailSender.send(mailFixture);
           } catch (error: unknown) {
             result = error;
           }
@@ -273,7 +306,7 @@ describe(MailTransportNodemailerAdapter, () => {
             transporterMock.sendMail.mockRejectedValueOnce(errorFixture);
 
             try {
-              await mailTransportNodemailerAdapter.send(MailFixtures.any);
+              await mailSender.send(MailFixtures.any);
             } catch (error: unknown) {
               result = error;
             }
@@ -339,7 +372,7 @@ describe(MailTransportNodemailerAdapter, () => {
               EnvironmentFixtures.any,
             );
 
-            await new MailTransportNodemailerAdapter(
+            await new MailSender(
               streamTransporter,
               environmentServiceMock as unknown as EnvironmentService,
             ).send({
