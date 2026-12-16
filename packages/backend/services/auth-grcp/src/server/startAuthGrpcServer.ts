@@ -5,7 +5,7 @@ import {
   type Environment,
   EnvironmentService,
 } from '@pimiento/backend-auth-application';
-import { EnvironmentService as MailEnvironmentService } from '@pimiento/backend-mail-application';
+import { EnvironmentService as MailEnvironmentService } from '@pimiento/backend-mail';
 import { type Container } from 'inversify';
 
 import { buildAuthGrpcContainer } from '../adapter/inversify/buildAuthGrpcContainer.js';

@@ -25,7 +25,7 @@ src/<feature>/
 
 An output port is an interface the application owns, plus a `ServiceIdentifier` symbol. Handlers inject the symbol. The container binds that symbol to an adapter.
 
-An output port is how the application calls outward: persistence, another process, or any driven dependency. Another application in the same process is not an output port: an input port sends that application's exported commands and queries on the process buses, as [calling another application](./cqrs.md#calling-another-application) describes. For example:
+An output port is how the application calls outward: persistence, a library with infrastructure such as mail delivery, another application's gRPC service, or any other driven dependency. An application never reaches another application in the same process, as [applications, libraries, and services](./index.md#applications-libraries-and-services) describes. For example:
 
 ```ts
 export const serviceZonePersistenceOutputPortIdentifier: ServiceIdentifier<ServiceZonePersistenceOutputPort> =
@@ -90,6 +90,15 @@ The container binds the port symbol to the adapter:
 options
   .bind(serviceZonePersistenceOutputPortIdentifier)
   .to(ServiceZonePersistencePrismaAdapter)
+  .inSingletonScope();
+```
+
+When a library class already has the port's shape, the container binds the port to that class, with no adapter that only forwards to it. Auth binds its mail port to `MailSender` from `@pimiento/backend-mail`:
+
+```ts
+options
+  .bind(mailDeliveryOutputPortIdentifier)
+  .to(MailSender)
   .inSingletonScope();
 ```
 

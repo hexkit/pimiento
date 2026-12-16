@@ -1,6 +1,6 @@
 # Agents
 
-Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API, an API gateway in front of the gRPC services. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Local databases live in `packages/backend/tools`.
+Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. Backend packages are applications (`packages/backend/apps`), libraries (`packages/backend/libraries`), and services (`packages/backend/services`). The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API, an API gateway in front of the gRPC services. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Local databases live in `packages/backend/tools`.
 
 Read these before changing code:
 
@@ -31,7 +31,7 @@ Backend features are split into `domain`, `application`, and `adapter`. Handlers
 
 Persistence is an output port: the application calls outward. The gRPC service drives those use cases through an input port. The input port sends commands and queries. An input port the application fulfills is that class. Name every port for its direction (`OutputPort` or `InputPort`).
 
-One application calls another in the same process by sending, from an input port, a command or query the other package exports. The sending package depends on the other one, never the reverse. A handler never sends on a bus. [CQRS](docs/architecture/backend/cqrs.md#calling-another-application) describes the rule.
+Applications never call each other in process, and no application package depends on another. Services call services: the HTTP service calls gRPC services, and a gRPC service may call another gRPC service through an output port of the application it drives, implemented with the other service's contract client. Shared code with no use case of its own, such as mail delivery in `@pimiento/backend-mail`, is a library. An application reaches a library with infrastructure through an output port, and the service loads the library's container modules. [Applications, libraries, and services](docs/architecture/backend/index.md#applications-libraries-and-services) describes the rules.
 
 ## Services
 
@@ -71,7 +71,8 @@ Source is split into `src/app` (routes only) and feature folders with `models`, 
 - Domain models are interfaces and type aliases. When a new concept is close to an existing model, add new interfaces and aliases. Leave the existing model unchanged.
 - Commands and queries dispatched on the buses are classes decorated with `@Command` or `@Query` from `@inversifyjs/framework-cqrs`. Payload pieces that are not dispatched on their own stay interfaces or aliases.
 - A handler calls a port. It does not import Prisma or another infrastructure client, and it does not send on a bus.
-- Only an input port sends another application's commands and queries, and only those that package exports. Application package dependencies stay acyclic. A service that loads the sender loads the receiver's container modules.
+- An application never depends on another application package, and an input port sends only its own application's commands and queries. Another application is reached through its gRPC service, from an adapter behind an output port.
+- A library has no commands, queries, handlers, or input ports, and never depends on an application. An application imports a library's models and errors, never its infrastructure classes: those sit behind an output port. A service that loads an application also loads the container modules of the libraries it uses and validates their environment.
 - A Prisma adapter implements the port and receives the client through `@injectPrismaClient`. `@injectPrismaClient` reads one global identifier, so a process loads one Prisma application, as [hexagonal architecture](docs/architecture/backend/hexagonal.md) describes.
 - Bind handlers with `.toSelf().inSingletonScope()`. Bind a port identifier to the adapter in the feature `ContainerModule`.
 - In-process commands use `SyncTransportDeclaration`. Add another transport only when the task asks for it.

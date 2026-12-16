@@ -16,6 +16,7 @@ import {
   EnvContainerModule,
   AuthPrismaContainerModule,
   AuthRedisContainerModule,
+  MailContainerModule,
   UserContainerModule,
 } from '@pimiento/backend-auth-application';
 import {
@@ -25,9 +26,8 @@ import {
 } from '@pimiento/backend-common';
 import {
   EnvContainerModule as MailEnvContainerModule,
-  MailContainerModule,
   MailSmtpContainerModule,
-} from '@pimiento/backend-mail-application';
+} from '@pimiento/backend-mail';
 import { Container } from 'inversify';
 
 import { AccessTokenGrpcContainerModule } from '../../accessTokens/adapter/inversify/modules/AccessTokenGrpcContainerModule.js';

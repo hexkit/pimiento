@@ -11,6 +11,8 @@ export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainer
 export type { Environment } from './env/application/models/Environment.js';
 export type { OAuthIssuerConfiguration } from './env/application/models/OAuthIssuerConfiguration.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';
+export { MailContainerModule } from './mails/adapter/inversify/modules/MailContainerModule.js';
+export { SendMailCommand } from './mails/application/models/SendMailCommand.js';
 export { AuthPrismaContainerModule } from './prisma/adapter/inversify/modules/AuthPrismaContainerModule.js';
 export { AuthRedisContainerModule } from './redis/adapter/inversify/modules/AuthRedisContainerModule.js';
 export { UserContainerModule } from './users/adapter/inversify/modules/UserContainerModule.js';

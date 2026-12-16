@@ -13,9 +13,9 @@ import {
   MailInvalidError,
   MailRejectedError,
   MailServerUnavailableError,
-  SendMailCommand,
-} from '@pimiento/backend-mail-application';
+} from '@pimiento/backend-mail';
 
+import { SendMailCommand } from '../../../mails/application/models/SendMailCommand.js';
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { type EmailVerificationMailBuilder } from '../builders/EmailVerificationMailBuilder.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';

@@ -10,7 +10,7 @@ import { EnvironmentInvalidError } from '@pimiento/backend-env';
 import {
   type Environment as MailEnvironment,
   EnvironmentService as MailEnvironmentService,
-} from '@pimiento/backend-mail-application';
+} from '@pimiento/backend-mail';
 import { type Container } from 'inversify';
 
 import {

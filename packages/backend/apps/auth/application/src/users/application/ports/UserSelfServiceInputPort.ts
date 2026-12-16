@@ -8,14 +8,14 @@ import {
 import {
   MailRejectedError,
   MailServerUnavailableError,
-  SendMailCommand,
-} from '@pimiento/backend-mail-application';
+} from '@pimiento/backend-mail';
 import { inject, injectable } from 'inversify';
 
 import { IssueAccessTokenCommand } from '../../../accessTokens/application/models/IssueAccessTokenCommand.js';
 import { AccessTokenGenerator } from '../../../accessTokens/application/services/AccessTokenGenerator.js';
 import { type AccessTokenGrant } from '../../../accessTokens/domain/models/AccessTokenGrant.js';
 import { AccessTokenService } from '../../../accessTokens/domain/services/AccessTokenService.js';
+import { SendMailCommand } from '../../../mails/application/models/SendMailCommand.js';
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
 import { UserRole } from '../../domain/models/UserRole.js';
 import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';

@@ -13,13 +13,13 @@ import {
   MailInvalidError,
   MailRejectedError,
   MailServerUnavailableError,
-  SendMailCommand,
-} from '@pimiento/backend-mail-application';
+} from '@pimiento/backend-mail';
 
 import { AccessTokenFixtures } from '../../../accessTokens/application/fixtures/AccessTokenFixtures.js';
 import { AccessTokenStoreUnavailableError } from '../../../accessTokens/application/models/AccessTokenStoreUnavailableError.js';
 import { IssueAccessTokenCommand } from '../../../accessTokens/application/models/IssueAccessTokenCommand.js';
 import { type AccessTokenGenerator } from '../../../accessTokens/application/services/AccessTokenGenerator.js';
+import { SendMailCommand } from '../../../mails/application/models/SendMailCommand.js';
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
 import { UserRole } from '../../domain/models/UserRole.js';
 import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';

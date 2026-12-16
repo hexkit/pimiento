@@ -11,27 +11,36 @@ import {
 import 'reflect-metadata';
 
 import { CqrsProvider } from '@inversifyjs/framework-cqrs';
+import {
+  type Environment,
+  EnvironmentService,
+  MailSender,
+} from '@pimiento/backend-mail';
 import { Container } from 'inversify';
-import { type SendMailOptions, type Transporter } from 'nodemailer';
 
-import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
-import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
-import { mailSmtpTransporterIdentifier } from '../../../../smtp/adapter/inversify/models/mailSmtpTransporterIdentifier.js';
 import { MailFixtures } from '../../../application/fixtures/MailFixtures.js';
 import { SendMailCommandHandler } from '../../../application/handlers/SendMailCommandHandler.js';
-import { mailTransportOutputPortIdentifier } from '../../../application/ports/MailTransportOutputPort.js';
-import { MailService } from '../../../domain/services/MailService.js';
-import { MailTransportNodemailerAdapter } from '../../nodemailer/adapters/MailTransportNodemailerAdapter.js';
+import { mailDeliveryOutputPortIdentifier } from '../../../application/ports/MailDeliveryOutputPort.js';
 import { MailContainerModule } from './MailContainerModule.js';
 
+const mailSmtpTransporterIdentifier: symbol = Symbol.for(
+  'mail.SmtpTransporter',
+);
+
+const MAIL_ENVIRONMENT: Environment = {
+  fromAddress: 'no-reply@pimiento.test',
+  fromName: 'Pimiento',
+  smtpUrl: 'smtp://127.0.0.1:1025',
+};
+
 interface TransporterFake {
-  sendMail: Mock<(options: SendMailOptions) => Promise<unknown>>;
+  sendMail: Mock<(options: unknown) => Promise<unknown>>;
 }
 
 function buildContainer(transporterFake: TransporterFake): Container {
   const container: Container = new Container();
   const environmentServiceStub: Pick<EnvironmentService, 'get'> = {
-    get: () => EnvironmentFixtures.any,
+    get: () => MAIL_ENVIRONMENT,
   };
 
   container
@@ -39,7 +48,7 @@ function buildContainer(transporterFake: TransporterFake): Container {
     .toConstantValue(environmentServiceStub as EnvironmentService);
   container
     .bind(mailSmtpTransporterIdentifier)
-    .toConstantValue(transporterFake as unknown as Transporter);
+    .toConstantValue(transporterFake);
   container.load(new MailContainerModule());
 
   return container;
@@ -65,17 +74,13 @@ describe(MailContainerModule, () => {
         );
       });
 
-      it('should bind mailTransportOutputPortIdentifier as a singleton', () => {
-        expect(container.get(mailTransportOutputPortIdentifier)).toBeInstanceOf(
-          MailTransportNodemailerAdapter,
+      it('should bind mailDeliveryOutputPortIdentifier to MailSender as a singleton', () => {
+        expect(container.get(mailDeliveryOutputPortIdentifier)).toBeInstanceOf(
+          MailSender,
         );
-        expect(container.get(mailTransportOutputPortIdentifier)).toBe(
-          container.get(mailTransportOutputPortIdentifier),
+        expect(container.get(mailDeliveryOutputPortIdentifier)).toBe(
+          container.get(mailDeliveryOutputPortIdentifier),
         );
-      });
-
-      it('should not bind MailService', () => {
-        expect(container.isBound(MailService)).toBe(false);
       });
     });
   });
@@ -103,11 +108,11 @@ describe(MailContainerModule, () => {
         vitest.clearAllMocks();
       });
 
-      it('should hand the mail to the transporter through the sync transport', () => {
+      it('should hand the mail to the transporter', () => {
         expect(transporterFake.sendMail).toHaveBeenCalledExactlyOnceWith({
           from: {
-            address: EnvironmentFixtures.any.fromAddress,
-            name: EnvironmentFixtures.any.fromName,
+            address: MAIL_ENVIRONMENT.fromAddress,
+            name: MAIL_ENVIRONMENT.fromName,
           },
           html: MailFixtures.withHtml.html,
           messageId: `<${MailFixtures.withHtml.id}@pimiento.test>`,

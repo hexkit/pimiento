@@ -1,8 +1,8 @@
+import { MailSender } from '@pimiento/backend-mail';
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
 import { SendMailCommandHandler } from '../../../application/handlers/SendMailCommandHandler.js';
-import { mailTransportOutputPortIdentifier } from '../../../application/ports/MailTransportOutputPort.js';
-import { MailTransportNodemailerAdapter } from '../../nodemailer/adapters/MailTransportNodemailerAdapter.js';
+import { mailDeliveryOutputPortIdentifier } from '../../../application/ports/MailDeliveryOutputPort.js';
 
 export class MailContainerModule extends ContainerModule {
   constructor() {
@@ -10,8 +10,8 @@ export class MailContainerModule extends ContainerModule {
       options.bind(SendMailCommandHandler).toSelf().inSingletonScope();
 
       options
-        .bind(mailTransportOutputPortIdentifier)
-        .to(MailTransportNodemailerAdapter)
+        .bind(mailDeliveryOutputPortIdentifier)
+        .to(MailSender)
         .inSingletonScope();
     });
   }
