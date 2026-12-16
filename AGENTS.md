@@ -1,6 +1,6 @@
 # Agents
 
-Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. Backend packages are applications (`packages/backend/apps`), libraries (`packages/backend/libraries`), and services (`packages/backend/services`). The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API, an API gateway in front of the gRPC services. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Local databases live in `packages/backend/tools`.
+Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. Backend packages are applications (`packages/backend/apps`), libraries (`packages/backend/libraries`), and services (`packages/backend/services`). The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API, an API gateway in front of the gRPC services. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Backend tools live in `packages/backend/tools`: the local databases and dev dependencies in `packages/backend/tools/docker`, and the end-to-end suite `@pimiento/backend-e2e` in `packages/backend/tools/e2e`.
 
 Read these before changing code:
 
@@ -9,6 +9,7 @@ Read these before changing code:
 - [Running many instances](docs/architecture/instances.md)
 - [Unit testing](docs/testing/unit-testing.md)
 - [Fixtures](docs/testing/fixtures.md)
+- [End-to-end tests](packages/backend/tools/e2e/docs/index.md)
 
 Backend work:
 
@@ -53,7 +54,7 @@ Every service runs as several instances behind an autoscaling group, and any req
 
 Configuration comes from the environment. Do not hardcode infrastructure addresses.
 
-`start` runs a service. `start:dev` also starts that service's dev dependencies. Those dependencies live in `packages/backend/tools`.
+`start` runs a service. `start:dev` also starts that service's dev dependencies. Those dependencies live in `packages/backend/tools/docker`.
 
 ## Frontend
 
@@ -97,3 +98,9 @@ pnpm run test:uncommitted
 ```
 
 Turbo runs `build` before `lint` and `test:uncommitted`. `build` regenerates generated code and typechecks.
+
+When a change affects the HTTP API, also run the end-to-end suite with the system running (`pnpm start:dev`), as its [AGENTS.md](packages/backend/tools/e2e/AGENTS.md) describes:
+
+```bash
+pnpm test:e2e
+```

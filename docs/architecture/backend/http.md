@@ -110,4 +110,4 @@ To rotate the secret without failed sign-ins:
 2. Give the storefront the new secret in `PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET`. Deploy it.
 3. Remove the old secret from the HTTP service. Deploy it.
 
-`start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools`. Turbo cannot make one persistent task depend on another, so the gRPC services the gateway calls are not started for it: run `pnpm run start:dev` from the repository root, which starts every service.
+`start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools/docker`. Turbo cannot make one persistent task depend on another, so the gRPC services the gateway calls are not started for it: run `pnpm run start:dev` from the repository root, which starts every service.

@@ -1,3 +1,5 @@
+name: pimiento
+
 services:
   dev-db:
     container_name: pimiento-dev-db

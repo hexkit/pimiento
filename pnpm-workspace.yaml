@@ -2,7 +2,7 @@ packages:
   - packages/backend/apps/*/*
   - packages/backend/libraries/*
   - packages/backend/services/*
-  - packages/backend/tools
+  - packages/backend/tools/*
   - packages/foundation/tools/*
   - packages/frontend/apps/*
   - packages/frontend/libraries/*

@@ -45,4 +45,4 @@ The calling process owns authentication and authorization. A public-facing proce
 
 A spec for a gRPC-exposed concept names the internal caller and says which checks that caller performs before each call.
 
-`start` runs the service. `start:dev` also starts the dev dependencies declared for that service. Those dependencies live in `packages/backend/tools`. After they are up, startup runs the root `db:migrate` task.
+`start` runs the service. `start:dev` also starts the dev dependencies declared for that service. Those dependencies live in `packages/backend/tools/docker`. After they are up, startup runs the root `db:migrate` task.

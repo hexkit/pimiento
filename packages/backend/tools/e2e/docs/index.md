@@ -1,0 +1,61 @@
+# End-to-end tests
+
+`@pimiento/backend-e2e` is the end-to-end suite of the backend. It is a backend tool, like the docker dev dependencies next to it, and it ships no code to any service.
+
+The suite treats the public HTTP API as the whole system. A scenario does what a client of `@pimiento/backend-http-service` can do: it sends HTTP requests and reads the mail the platform sends. It never calls a gRPC service, never reads a database or Redis, and never loads an application package. When the HTTP service answers, every service behind it took part: the auth gRPC service, PostgreSQL, Redis, and the mail server.
+
+```mermaid
+flowchart LR
+  suite[E2E suite]
+  http[HTTP service]
+  grpc[gRPC services]
+  stores[(PostgreSQL, Redis)]
+  maildev[MailDev]
+
+  suite -- HTTP requests --> http
+  http -- gRPC --> grpc
+  grpc --> stores
+  grpc -- SMTP --> maildev
+  suite -- reads the inbox --> maildev
+```
+
+Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features written in Gherkin. The [architecture](./architecture.md) describes how a step reaches the system, and [writing scenarios](./writing-scenarios.md) describes how to add one.
+
+## Coverage
+
+| Feature | File |
+| --- | --- |
+| Sign up with email and password, and verify the email | `features/users/sign-up.feature` |
+| Sign in with email and password, read the account, and sign out | `features/users/sign-in.feature` |
+| Reset the password | `features/users/reset-password.feature` |
+
+## Running the suite
+
+The suite needs the system running with the docker dev dependencies, so mail reaches MailDev instead of a real inbox.
+
+1. Copy `.env.example` to `.env` in this package.
+2. Set `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` to a secret listed in `PIMIENTO_HTTP_FORWARDING_SECRETS` of the HTTP service. [Isolation](./architecture.md#isolation) explains why the suite needs it. Generate one with `openssl rand -base64 36`, which gives 48 characters.
+3. Start the system from the repository root with `pnpm start:dev`.
+4. Run the suite from the repository root:
+
+```bash
+pnpm test:e2e
+```
+
+`test:e2e` builds this package first, then runs `cucumber-js` with `.env` loaded by dotenvx. Before the first scenario, the suite checks that the HTTP API and MailDev answer, and stops with a message naming the one that does not.
+
+The suite can run against any environment that exposes the HTTP API and a MailDev inbox. It leaves accounts behind, so never point it at production.
+
+## Environment
+
+The environment is validated with a zod schema in `src/env` and parsed with `parseEnvironment` from `@pimiento/backend-env`.
+
+| Variable | Meaning |
+| --- | --- |
+| `PIMIENTO_E2E_HTTP_API_URL` | Origin of the HTTP service, such as `http://127.0.0.1:20021`. |
+| `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` | A forwarding secret the HTTP service accepts: at least 32 visible ASCII characters other than a comma. |
+| `PIMIENTO_E2E_MAILDEV_URL` | Origin of the MailDev web API, such as `http://127.0.0.1:1080`. |
+
+## Unit tests
+
+The support code under `src` has colocated `*.spec.ts` files, run by `pnpm test` like any other package. Steps, hooks, and the world are exercised by the suite itself and have no unit tests.
