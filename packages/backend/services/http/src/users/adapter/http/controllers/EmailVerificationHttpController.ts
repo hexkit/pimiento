@@ -14,7 +14,8 @@ import {
   OasTag,
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
-import { UserSelfServiceInputPort } from '@pimiento/backend-auth-application';
+import { UserSelfServiceClient } from '@pimiento/backend-auth-user-grpc';
+import { callGrpcUnary } from '@pimiento/backend-grpc';
 import { type EmailVerification } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
@@ -29,6 +30,7 @@ import {
   unprocessableVerificationTokenResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { AUTH_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/authGrpcTimeoutMilliseconds.js';
 import { emailVerifiedResponseObject } from '../../open-api/data/userResponseObjects.js';
 
 const EMAIL_VERIFICATIONS_TAG: string = 'email-verifications';
@@ -36,8 +38,8 @@ const EMAIL_VERIFICATIONS_TAG: string = 'email-verifications';
 @Controller('/v1/email-verifications')
 export class EmailVerificationHttpController {
   constructor(
-    @inject(UserSelfServiceInputPort)
-    private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
+    @inject(UserSelfServiceClient)
+    private readonly userSelfServiceClient: UserSelfServiceClient,
   ) {}
 
   @OasOperationId('verifyEmail')
@@ -70,9 +72,13 @@ export class EmailVerificationHttpController {
     @ValidatedBody() verification: EmailVerification,
     @ClientAddress() clientAddress: string,
   ): Promise<void> {
-    await this.userSelfServiceInputPort.verifyEmail({
-      clientAddress,
-      token: verification.token,
-    });
+    await callGrpcUnary(
+      this.userSelfServiceClient.verifyEmail.bind(this.userSelfServiceClient),
+      {
+        clientAddress,
+        token: verification.token,
+      },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
   }
 }

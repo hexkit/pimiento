@@ -1,8 +1,7 @@
 import 'reflect-metadata';
 
-import { RPC, Service } from '@inversifyjs/grpc-core';
+import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import {
-  type OAuthIdentity,
   UserManagementInputPort,
   type UserWithEmailVerification,
 } from '@pimiento/backend-auth-application';
@@ -19,17 +18,19 @@ import {
   type FindUserResponse,
   type LinkOAuthIdentityRequest,
   type LinkOAuthIdentityResponse,
-  type OAuthIdentity as OAuthIdentityMessage,
   type SetPasswordRequest,
   type SetPasswordResponse,
-  type User as UserMessage,
   UserServiceService,
   type VerifyEmailRequest,
   type VerifyEmailResponse,
 } from '@pimiento/backend-auth-user-grpc';
 import { inject } from 'inversify';
 
+import { buildUserMessage } from '../calculations/buildUserMessage.js';
+import { UserGrpcErrorFilter } from '../filters/UserGrpcErrorFilter.js';
+
 @Service(UserServiceService)
+@UseErrorFilter(UserGrpcErrorFilter)
 export class UserGrpcService {
   constructor(
     @inject(UserManagementInputPort)
@@ -46,7 +47,7 @@ export class UserGrpcService {
       );
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -61,7 +62,7 @@ export class UserGrpcService {
       );
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -76,7 +77,7 @@ export class UserGrpcService {
       });
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -92,7 +93,7 @@ export class UserGrpcService {
       });
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -111,7 +112,7 @@ export class UserGrpcService {
     }
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -126,7 +127,7 @@ export class UserGrpcService {
       );
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -141,7 +142,7 @@ export class UserGrpcService {
       );
 
     return {
-      user: this.#toUserMessage(user),
+      user: buildUserMessage(user),
     };
   }
 
@@ -152,26 +153,5 @@ export class UserGrpcService {
     await this.userManagementInputPort.verifyEmail(call.request.token);
 
     return {};
-  }
-
-  #toOAuthIdentityMessage(identity: OAuthIdentity): OAuthIdentityMessage {
-    return {
-      issuer: identity.issuer,
-      subject: identity.subject,
-    };
-  }
-
-  #toUserMessage(user: UserWithEmailVerification): UserMessage {
-    return {
-      email: user.email,
-      emailVerified: user.emailVerified,
-      id: user.id,
-      identities: user.oauthIdentities.map(
-        (identity: OAuthIdentity): OAuthIdentityMessage =>
-          this.#toOAuthIdentityMessage(identity),
-      ),
-      passwordSet: user.passwordSet,
-      roles: [...user.roles],
-    };
   }
 }

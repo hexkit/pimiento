@@ -12,6 +12,8 @@ import {
   type DeleteStoreResponse,
   type FindStoreRequest,
   type FindStoreResponse,
+  type GetStoreRequest,
+  type GetStoreResponse,
   type Store as StoreMessage,
   StoreServiceService,
   type UpdateStoreRequest,
@@ -63,6 +65,19 @@ export class StoreGrpcService {
       stores: stores.map((store: Store): StoreMessage =>
         this.#toStoreMessage(store),
       ),
+    };
+  }
+
+  @RPC('get')
+  public async get(call: {
+    request: GetStoreRequest;
+  }): Promise<GetStoreResponse> {
+    const store: Store = await this.storeManagementInputPort.findById(
+      call.request.id,
+    );
+
+    return {
+      store: this.#toStoreMessage(store),
     };
   }
 

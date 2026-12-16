@@ -1,0 +1,158 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { type GrpcErrorDetails } from '@pimiento/backend-grpc';
+import { type ProblemCode } from '@pimiento/backend-http';
+
+import { findGrpcProblemCode } from './findGrpcProblemCode.js';
+
+describe(findGrpcProblemCode, () => {
+  describe.each<[string, GrpcErrorDetails, ProblemCode | undefined]>([
+    [
+      'the INVALID_STORE store reason',
+      { domain: 'store.store.v1', reason: 'INVALID_STORE' },
+      'invalid-store',
+    ],
+    [
+      'the STORE_DATABASE_UNAVAILABLE store reason',
+      { domain: 'store.store.v1', reason: 'STORE_DATABASE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the STORE_NAME_ALREADY_USED store reason',
+      { domain: 'store.store.v1', reason: 'STORE_NAME_ALREADY_USED' },
+      'store-name-already-used',
+    ],
+    [
+      'the STORE_NOT_FOUND store reason',
+      { domain: 'store.store.v1', reason: 'STORE_NOT_FOUND' },
+      'store-not-found',
+    ],
+    [
+      'an unknown store reason',
+      { domain: 'store.store.v1', reason: 'STORE_ARCHIVED' },
+      undefined,
+    ],
+    [
+      'a store reason that is an object prototype key',
+      { domain: 'store.store.v1', reason: 'constructor' },
+      undefined,
+    ],
+    [
+      'the ACCESS_FORBIDDEN user reason',
+      { domain: 'auth.user.v1', reason: 'ACCESS_FORBIDDEN' },
+      'forbidden',
+    ],
+    [
+      'the ACCESS_TOKEN_STORE_UNAVAILABLE user reason',
+      { domain: 'auth.user.v1', reason: 'ACCESS_TOKEN_STORE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the ATTEMPT_STORE_UNAVAILABLE user reason',
+      { domain: 'auth.user.v1', reason: 'ATTEMPT_STORE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the AUTHENTICATION_FAILED user reason',
+      { domain: 'auth.user.v1', reason: 'AUTHENTICATION_FAILED' },
+      'authentication-failed',
+    ],
+    [
+      'the EMAIL_ALREADY_VERIFIED user reason',
+      { domain: 'auth.user.v1', reason: 'EMAIL_ALREADY_VERIFIED' },
+      undefined,
+    ],
+    [
+      'the EMAIL_NOT_VERIFIED user reason',
+      { domain: 'auth.user.v1', reason: 'EMAIL_NOT_VERIFIED' },
+      'email-not-verified',
+    ],
+    [
+      'the INVALID_ACCESS_TOKEN user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_ACCESS_TOKEN' },
+      'authentication-required',
+    ],
+    [
+      'the INVALID_EMAIL_VERIFICATION_TOKEN user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_EMAIL_VERIFICATION_TOKEN' },
+      'invalid-verification-token',
+    ],
+    [
+      'the INVALID_ID_TOKEN user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_ID_TOKEN' },
+      'invalid-id-token',
+    ],
+    [
+      'the INVALID_PASSWORD_RESET_TOKEN user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_PASSWORD_RESET_TOKEN' },
+      'invalid-password-reset-token',
+    ],
+    [
+      'the INVALID_USER user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_USER' },
+      'invalid-user',
+    ],
+    [
+      'the OAUTH_IDENTITY_ALREADY_USED user reason',
+      { domain: 'auth.user.v1', reason: 'OAUTH_IDENTITY_ALREADY_USED' },
+      'oauth-identity-already-used',
+    ],
+    [
+      'the OAUTH_ISSUER_ALREADY_LINKED user reason',
+      { domain: 'auth.user.v1', reason: 'OAUTH_ISSUER_ALREADY_LINKED' },
+      undefined,
+    ],
+    [
+      'the OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE user reason',
+      {
+        domain: 'auth.user.v1',
+        reason: 'OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE',
+      },
+      'service-unavailable',
+    ],
+    [
+      'the OAUTH_NONCE_STORE_UNAVAILABLE user reason',
+      { domain: 'auth.user.v1', reason: 'OAUTH_NONCE_STORE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the TOO_MANY_ATTEMPTS user reason',
+      { domain: 'auth.user.v1', reason: 'TOO_MANY_ATTEMPTS' },
+      'too-many-attempts',
+    ],
+    [
+      'the USER_EMAIL_ALREADY_USED user reason',
+      { domain: 'auth.user.v1', reason: 'USER_EMAIL_ALREADY_USED' },
+      'email-already-used',
+    ],
+    [
+      'the USER_NOT_FOUND user reason',
+      { domain: 'auth.user.v1', reason: 'USER_NOT_FOUND' },
+      undefined,
+    ],
+    [
+      'an unknown domain',
+      { domain: 'price.currency.v1', reason: 'STORE_NOT_FOUND' },
+      undefined,
+    ],
+  ])(
+    'having %s',
+    (
+      _: string,
+      detailsFixture: GrpcErrorDetails,
+      expected: ProblemCode | undefined,
+    ) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = findGrpcProblemCode(detailsFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    },
+  );
+});

@@ -4,7 +4,13 @@ package auth.user.v1;
 
 // Internal service: it does not authenticate or authorize its caller. The
 // calling process authenticates the end user and authorizes each RPC before it
-// calls this service. See docs/architecture/grpc.md.
+// calls this service. See docs/architecture/backend/grpc.md.
+//
+// Every service of this package answers an expected failure with a canonical
+// status and a google.rpc.ErrorInfo in the grpc-status-details-bin trailer:
+// its domain is "auth.user.v1" and its reason a UserErrorReason value name.
+// TOO_MANY_ATTEMPTS also carries a google.rpc.RetryInfo. Any other failure is
+// INTERNAL without details.
 service UserService {
   rpc AuthenticateWithOAuth(AuthenticateWithOAuthRequest) returns (AuthenticateWithOAuthResponse);
   rpc AuthenticateWithPassword(AuthenticateWithPasswordRequest) returns (AuthenticateWithPasswordResponse);
@@ -97,4 +103,44 @@ message User {
   bool password_set = 4;
   repeated OAuthIdentity identities = 5;
   bool email_verified = 6;
+}
+
+enum UserErrorReason {
+  USER_ERROR_REASON_UNSPECIFIED = 0;
+  // INVALID_ARGUMENT
+  INVALID_USER = 1;
+  // NOT_FOUND
+  USER_NOT_FOUND = 2;
+  // ALREADY_EXISTS
+  USER_EMAIL_ALREADY_USED = 3;
+  // ALREADY_EXISTS
+  OAUTH_IDENTITY_ALREADY_USED = 4;
+  // ALREADY_EXISTS
+  OAUTH_ISSUER_ALREADY_LINKED = 5;
+  // UNAUTHENTICATED
+  AUTHENTICATION_FAILED = 6;
+  // UNAUTHENTICATED
+  INVALID_ID_TOKEN = 7;
+  // FAILED_PRECONDITION
+  EMAIL_NOT_VERIFIED = 8;
+  // FAILED_PRECONDITION
+  EMAIL_ALREADY_VERIFIED = 9;
+  // INVALID_ARGUMENT
+  INVALID_EMAIL_VERIFICATION_TOKEN = 10;
+  // INVALID_ARGUMENT
+  INVALID_PASSWORD_RESET_TOKEN = 11;
+  // RESOURCE_EXHAUSTED, with a google.rpc.RetryInfo
+  TOO_MANY_ATTEMPTS = 12;
+  // UNAUTHENTICATED
+  INVALID_ACCESS_TOKEN = 13;
+  // PERMISSION_DENIED
+  ACCESS_FORBIDDEN = 14;
+  // UNAVAILABLE
+  ACCESS_TOKEN_STORE_UNAVAILABLE = 15;
+  // UNAVAILABLE
+  ATTEMPT_STORE_UNAVAILABLE = 16;
+  // UNAVAILABLE
+  OAUTH_NONCE_STORE_UNAVAILABLE = 17;
+  // UNAVAILABLE
+  OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE = 18;
 }

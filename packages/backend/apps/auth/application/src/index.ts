@@ -14,8 +14,6 @@ export { EnvironmentService } from './env/application/services/EnvironmentServic
 export { AuthPrismaContainerModule } from './prisma/adapter/inversify/modules/AuthPrismaContainerModule.js';
 export { AuthRedisContainerModule } from './redis/adapter/inversify/modules/AuthRedisContainerModule.js';
 export { UserContainerModule } from './users/adapter/inversify/modules/UserContainerModule.js';
-export { UserManagementContainerModule } from './users/adapter/inversify/modules/UserManagementContainerModule.js';
-export { UserSelfServiceContainerModule } from './users/adapter/inversify/modules/UserSelfServiceContainerModule.js';
 export { AuthenticateWithOAuthCommand } from './users/application/models/AuthenticateWithOAuthCommand.js';
 export { AuthenticateWithPasswordQuery } from './users/application/models/AuthenticateWithPasswordQuery.js';
 export { AuthenticationFailedError } from './users/application/models/AuthenticationFailedError.js';

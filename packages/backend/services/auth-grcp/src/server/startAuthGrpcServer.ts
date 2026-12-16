@@ -17,15 +17,15 @@ export interface StartedAuthGrpcServer {
 }
 
 export async function startAuthGrpcServer(
-  logger?: Logger,
+  logger: Logger,
 ): Promise<StartedAuthGrpcServer> {
-  const container: Container = await buildAuthGrpcContainer();
+  const container: Container = await buildAuthGrpcContainer(logger);
   const environment: Environment = container.get(EnvironmentService).get();
   container.get(MailEnvironmentService).get();
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
-      logger: logger ?? false,
+      logger,
     },
   );
   const server: Server = await adapter.build();

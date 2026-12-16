@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package auth.user.v1;
+
+import "auth/user/v1/access_token.proto";
+import "auth/user/v1/user.proto";
+
+// Internal service for operations an anonymous end user starts. Each request
+// names the end user's client address, which the attempt limits count. The
+// calling process resolves that address. Failures follow the model described
+// on UserService.
+service UserSelfService {
+  rpc RequestEmailVerification(RequestEmailVerificationRequest) returns (RequestEmailVerificationResponse);
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+  rpc SignInWithOAuth(SignInWithOAuthRequest) returns (SignInWithOAuthResponse);
+  rpc SignInWithPassword(SignInWithPasswordRequest) returns (SignInWithPasswordResponse);
+  rpc SignUpWithOAuthIdentity(SignUpWithOAuthIdentityRequest) returns (SignUpWithOAuthIdentityResponse);
+  rpc SignUpWithPassword(SignUpWithPasswordRequest) returns (SignUpWithPasswordResponse);
+  rpc VerifyEmail(SelfServiceVerifyEmailRequest) returns (SelfServiceVerifyEmailResponse);
+}
+
+message RequestEmailVerificationRequest {
+  string client_address = 1;
+  string email = 2;
+}
+
+message RequestEmailVerificationResponse {}
+
+message RequestPasswordResetRequest {
+  string client_address = 1;
+  string email = 2;
+}
+
+message RequestPasswordResetResponse {}
+
+message ResetPasswordRequest {
+  string client_address = 1;
+  string token = 2;
+  string password = 3;
+}
+
+message ResetPasswordResponse {}
+
+message SignInWithOAuthRequest {
+  string client_address = 1;
+  string id_token = 2;
+  string nonce = 3;
+}
+
+message SignInWithOAuthResponse {
+  AccessTokenGrant grant = 1;
+}
+
+message SignInWithPasswordRequest {
+  string client_address = 1;
+  string email = 2;
+  string password = 3;
+}
+
+message SignInWithPasswordResponse {
+  AccessTokenGrant grant = 1;
+}
+
+message SignUpWithOAuthIdentityRequest {
+  string client_address = 1;
+  string id_token = 2;
+  string nonce = 3;
+}
+
+message SignUpWithOAuthIdentityResponse {
+  User user = 1;
+}
+
+message SignUpWithPasswordRequest {
+  string client_address = 1;
+  string email = 2;
+  string password = 3;
+}
+
+message SignUpWithPasswordResponse {
+  User user = 1;
+}
+
+message SelfServiceVerifyEmailRequest {
+  string client_address = 1;
+  string token = 2;
+}
+
+message SelfServiceVerifyEmailResponse {}

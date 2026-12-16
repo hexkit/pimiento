@@ -2,9 +2,40 @@
 
 A gRPC service is a driving adapter. It calls an input port from the application package. It does not use the command bus, the query bus, or an event bus. It uses the application package for domain types, application models, and container modules. It also loads the container modules of every application that package sends commands or queries to, as [calling another application](./cqrs.md#calling-another-application) describes. It does not own domain models or persistence.
 
-The protobuf file is the contract. Service zone messages, the service definition, and the client live in `@pimiento/backend-fulfillment-service-zone-grpc` (`packages/backend/apps/fulfillment/service-zone-grpc`). Currency messages, the service definition, and the client live in `@pimiento/backend-price-currency-grpc` (`packages/backend/apps/price/currency-grpc`). Store messages, the service definition, and the client live in `@pimiento/backend-store-store-grpc` (`packages/backend/apps/store/store-grpc`). `build` generates the TypeScript from the proto. Do not commit the generated code. The driving gRPC service imports that package to implement the server. Another service imports the same package to call the gRPC service.
+The protobuf file is the contract. Service zone messages, the service definition, and the client live in `@pimiento/backend-fulfillment-service-zone-grpc` (`packages/backend/apps/fulfillment/service-zone-grpc`). Currency messages, the service definition, and the client live in `@pimiento/backend-price-currency-grpc` (`packages/backend/apps/price/currency-grpc`). Store messages, the service definition, and the client live in `@pimiento/backend-store-store-grpc` (`packages/backend/apps/store/store-grpc`). `build` generates the TypeScript from the proto. Do not commit the generated code. The driving gRPC service imports that package to implement the server. Another service imports the same package to call the gRPC service, with the generated client, as the [HTTP service](./http.md#calling-grpc-services) does.
 
 The listen address comes from the environment.
+
+## Failures
+
+A failed RPC answers with a canonical status code, following [Google's error model (AIP-193)](https://google.aip.dev/193). The status code alone does not name the failure: three different failures can all be `INVALID_ARGUMENT`, and a caller that must answer each one differently cannot tell them apart. So every expected failure also carries a `google.rpc.Status` in the `grpc-status-details-bin` trailer, with these details:
+
+- `google.rpc.ErrorInfo`, always. Its `reason` names the failure in `UPPER_SNAKE_CASE`, and its `domain` is the proto package of the service, such as `store.store.v1`.
+- `google.rpc.RetryInfo`, when the caller should wait before trying again, such as an attempt limit. Its `retry_delay` is the wait.
+
+The reasons are an enum in the service's proto, so they are part of the contract and versioned with it. Its zero value is `<SERVICE>_ERROR_REASON_UNSPECIFIED`, and each other value is a reason, with a comment naming the status code it comes with. The contract package generates the enum with `stringEnums=true`, so each value is the reason string itself, and exports the domain as `<concept>ErrorDomain`, an alias of the generated `protobufPackage`. The store contract exports `StoreErrorReason` and `storeErrorDomain`. The services of one proto package share one enum and one domain: `UserService`, `AccessTokenService`, and `UserSelfService` all answer with `UserErrorReason` in `auth.user.v1`, and the auth service applies one `UserGrpcErrorFilter` to all three.
+
+`@pimiento/backend-grpc` (`packages/backend/libraries/grpc`) holds the wire-compatible `google.rpc` messages and the helpers both sides use:
+
+- `buildGrpcErrorMetadata(code, message, details)` returns the trailer for a `GrpcError`.
+- `isGrpcServiceError(error)` and `readGrpcErrorDetails(metadata)` let a caller recognize a failed call and read its domain, reason, and retry delay. Details that are missing or cannot be decoded read as `undefined`.
+- `callGrpcUnary(method, request, timeoutMilliseconds)` calls a unary RPC of a generated client as a promise, with a deadline.
+
+The service's error filter maps each application error to one status code and one reason:
+
+```ts
+if (error instanceof StoreNotFoundError) {
+  return this.#buildReasonedGrpcError(
+    GrpcStatusCode.NOT_FOUND,
+    'store not found',
+    StoreErrorReason.STORE_NOT_FOUND,
+  );
+}
+```
+
+With many reasons, a filter can keep the mapping in a table of error class, status code, details, and reason instead, as `UserGrpcErrorFilter` does. `#buildReasonedGrpcError` builds a `GrpcError` with the status code, the fixed details text, and the metadata from `buildGrpcErrorMetadata`. Any other error is `INTERNAL` with the details `internal error` and no `ErrorInfo`. The filter logs its cause and never sends it.
+
+A new reason is a contract change: add it to the enum and map it in the filter, and every caller that maps reasons gets a type error until it maps the new one too.
 
 ## Trust boundary
 

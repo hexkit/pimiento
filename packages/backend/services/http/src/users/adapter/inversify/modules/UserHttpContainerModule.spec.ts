@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import 'reflect-metadata';
 
 import {
-  AccessTokenInputPort,
-  UserSelfServiceInputPort,
-} from '@pimiento/backend-auth-application';
+  AccessTokenServiceClient,
+  UserSelfServiceClient,
+} from '@pimiento/backend-auth-user-grpc';
 import { Container } from 'inversify';
 
 import { AuthenticationHttpController } from '../../http/controllers/AuthenticationHttpController.js';
@@ -22,23 +22,14 @@ describe(UserHttpContainerModule, () => {
       let container: Container;
 
       beforeAll(() => {
-        const userSelfServiceInputPortStub: Pick<
-          UserSelfServiceInputPort,
-          'signUpWithPassword'
-        > = {
-          signUpWithPassword: vitest.fn(),
-        };
-
         container = new Container();
 
         container
-          .bind(UserSelfServiceInputPort)
-          .toConstantValue(
-            userSelfServiceInputPortStub as unknown as UserSelfServiceInputPort,
-          );
+          .bind(UserSelfServiceClient)
+          .toConstantValue({} as UserSelfServiceClient);
         container
-          .bind(AccessTokenInputPort)
-          .toConstantValue({} as AccessTokenInputPort);
+          .bind(AccessTokenServiceClient)
+          .toConstantValue({} as AccessTokenServiceClient);
         container.load(new UserHttpContainerModule());
       });
 

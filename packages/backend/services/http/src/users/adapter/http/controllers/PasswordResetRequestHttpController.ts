@@ -14,7 +14,8 @@ import {
   OasTag,
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
-import { UserSelfServiceInputPort } from '@pimiento/backend-auth-application';
+import { UserSelfServiceClient } from '@pimiento/backend-auth-user-grpc';
+import { callGrpcUnary } from '@pimiento/backend-grpc';
 import { type PasswordResetRequest } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
@@ -28,6 +29,7 @@ import {
   tooManyRequestsResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { AUTH_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/authGrpcTimeoutMilliseconds.js';
 import { passwordResetRequestAcceptedResponseObject } from '../../open-api/data/userResponseObjects.js';
 
 const PASSWORD_RESETS_TAG: string = 'password-resets';
@@ -35,8 +37,8 @@ const PASSWORD_RESETS_TAG: string = 'password-resets';
 @Controller('/v1/password-reset-requests')
 export class PasswordResetRequestHttpController {
   constructor(
-    @inject(UserSelfServiceInputPort)
-    private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
+    @inject(UserSelfServiceClient)
+    private readonly userSelfServiceClient: UserSelfServiceClient,
   ) {}
 
   @OasOperationId('requestPasswordReset')
@@ -68,9 +70,15 @@ export class PasswordResetRequestHttpController {
     @ValidatedBody() request: PasswordResetRequest,
     @ClientAddress() clientAddress: string,
   ): Promise<void> {
-    await this.userSelfServiceInputPort.requestPasswordReset({
-      clientAddress,
-      email: request.email,
-    });
+    await callGrpcUnary(
+      this.userSelfServiceClient.requestPasswordReset.bind(
+        this.userSelfServiceClient,
+      ),
+      {
+        clientAddress,
+        email: request.email,
+      },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
   }
 }

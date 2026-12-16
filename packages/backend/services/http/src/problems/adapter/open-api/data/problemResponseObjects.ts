@@ -72,8 +72,15 @@ export const roleForbiddenResponseObject: OpenApi3Dot1ResponseObject = {
 export const serviceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
-    'Code `service-unavailable`: the shared record of nonces, attempt counts, signing key refreshes, or access tokens is unavailable.',
+    'Code `service-unavailable`: the auth service or its shared record of nonces, attempt counts, signing key refreshes, or access tokens is unavailable, or the auth service did not answer in time. Retry later.',
 };
+
+export const storeServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, or the store database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
 
 export const tooManyRequestsResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,

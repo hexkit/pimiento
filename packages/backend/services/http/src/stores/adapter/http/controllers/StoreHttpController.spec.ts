@@ -4,50 +4,85 @@ import {
   describe,
   expect,
   it,
-  type Mocked,
+  type Mock,
   vitest,
 } from 'vitest';
 
+import { Metadata, type ServiceError } from '@grpc/grpc-js';
 import {
-  AccessForbiddenError,
-  type AccessTokenInputPort,
-  AccessTokenInvalidError,
-} from '@pimiento/backend-auth-application';
+  type AccessTokenServiceClient,
+  type AuthenticateAdminRequest,
+  type AuthenticateAdminResponse,
+  type AuthenticateRequest,
+  type AuthenticateResponse,
+} from '@pimiento/backend-auth-user-grpc';
+import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
-  type StoreManagementInputPort,
-  StoreNotFoundError,
-} from '@pimiento/backend-store-application';
+  type CreateStoreRequest,
+  type CreateStoreResponse,
+  type GetStoreRequest,
+  type GetStoreResponse,
+  type StoreServiceClient,
+  type UpdateStoreRequest,
+  type UpdateStoreResponse,
+} from '@pimiento/backend-store-store-grpc';
 
+import {
+  answerGrpcUnaryWith,
+  failGrpcUnaryWith,
+} from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
+import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { AccessTokenFixtures } from '../../../../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../../../../users/adapter/http/fixtures/UserFixtures.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
 import { StoreFixtures } from '../fixtures/StoreFixtures.js';
 import { StoreHttpController } from './StoreHttpController.js';
 
+const NOW_MILLISECONDS: number = 1_765_000_000_000;
+const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
+const AUTH_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
+
+interface StoreServiceClientMock {
+  create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
+  get: Mock<GrpcUnaryMethod<GetStoreRequest, GetStoreResponse>>;
+  update: Mock<GrpcUnaryMethod<UpdateStoreRequest, UpdateStoreResponse>>;
+}
+
+interface AccessTokenServiceClientMock {
+  authenticate: Mock<
+    GrpcUnaryMethod<AuthenticateRequest, AuthenticateResponse>
+  >;
+  authenticateAdmin: Mock<
+    GrpcUnaryMethod<AuthenticateAdminRequest, AuthenticateAdminResponse>
+  >;
+}
+
 describe(StoreHttpController, () => {
-  let accessTokenInputPortMock: Mocked<
-    Pick<AccessTokenInputPort, 'authenticate' | 'authenticateAdmin'>
-  >;
-  let storeManagementInputPortMock: Mocked<
-    Pick<StoreManagementInputPort, 'create' | 'findById' | 'update'>
-  >;
+  let accessTokenServiceClientMock: AccessTokenServiceClientMock;
+  let storeServiceClientMock: StoreServiceClientMock;
   let storeHttpController: StoreHttpController;
 
   beforeAll(() => {
-    accessTokenInputPortMock = {
+    vitest.useFakeTimers({ now: NOW_MILLISECONDS });
+
+    accessTokenServiceClientMock = {
       authenticate: vitest.fn(),
       authenticateAdmin: vitest.fn(),
     };
-    storeManagementInputPortMock = {
+    storeServiceClientMock = {
       create: vitest.fn(),
-      findById: vitest.fn(),
+      get: vitest.fn(),
       update: vitest.fn(),
     };
 
     storeHttpController = new StoreHttpController(
-      accessTokenInputPortMock as unknown as AccessTokenInputPort,
-      storeManagementInputPortMock as unknown as StoreManagementInputPort,
+      accessTokenServiceClientMock as unknown as AccessTokenServiceClient,
+      storeServiceClientMock as unknown as StoreServiceClient,
     );
+  });
+
+  afterAll(() => {
+    vitest.useRealTimers();
   });
 
   describe('.createStore', () => {
@@ -55,11 +90,11 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        accessTokenInputPortMock.authenticateAdmin.mockResolvedValueOnce(
-          UserFixtures.withRolesAdminAndMember,
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        storeManagementInputPortMock.create.mockResolvedValueOnce(
-          StoreFixtures.any,
+        storeServiceClientMock.create.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
         result = await storeHttpController.createStore(
@@ -72,34 +107,50 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.authenticateAdmin()', () => {
+      it('should call accessTokenServiceClient.authenticateAdmin() with the deadline', () => {
         expect(
-          accessTokenInputPortMock.authenticateAdmin,
-        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+          accessTokenServiceClientMock.authenticateAdmin,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
-      it('should call storeManagementInputPort.create()', () => {
-        expect(
-          storeManagementInputPortMock.create,
-        ).toHaveBeenCalledExactlyOnceWith({ name: StoreFixtures.any.name });
+      it('should call storeServiceClient.create() with the deadline', () => {
+        expect(storeServiceClientMock.create).toHaveBeenCalledExactlyOnceWith(
+          { name: StoreFixtures.any.name },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
       it('should return an HttpStore', () => {
-        expect(result).toStrictEqual(buildHttpStore(StoreFixtures.any));
+        expect(result).toStrictEqual(
+          buildHttpStore({ store: StoreFixtures.any }),
+        );
       });
     });
 
-    describe.each<[string, Error]>([
-      ['an AccessTokenInvalidError', new AccessTokenInvalidError()],
-      ['an AccessForbiddenError', new AccessForbiddenError()],
+    describe.each<[string, ServiceError]>([
+      [
+        'an INVALID_ACCESS_TOKEN failure',
+        GrpcServiceErrorFixtures.withInvalidAccessToken,
+      ],
+      [
+        'an ACCESS_FORBIDDEN failure',
+        GrpcServiceErrorFixtures.withAccessForbidden,
+      ],
     ])(
-      'when called, and accessTokenInputPort.authenticateAdmin() rejects with %s',
-      (_: string, errorFixture: Error) => {
+      'when called, and accessTokenServiceClient.authenticateAdmin() fails with %s',
+      (_: string, errorFixture: ServiceError) => {
         let result: unknown;
 
         beforeAll(async () => {
-          accessTokenInputPortMock.authenticateAdmin.mockRejectedValueOnce(
-            errorFixture,
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            failGrpcUnaryWith(errorFixture),
           );
 
           try {
@@ -115,8 +166,8 @@ describe(StoreHttpController, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call storeManagementInputPort.create()', () => {
-          expect(storeManagementInputPortMock.create).not.toHaveBeenCalled();
+        it('should not call storeServiceClient.create()', () => {
+          expect(storeServiceClientMock.create).not.toHaveBeenCalled();
         });
 
         it('should throw the rejection', () => {
@@ -124,6 +175,38 @@ describe(StoreHttpController, () => {
         });
       },
     );
+
+    describe('when called, and storeServiceClient.create() fails', () => {
+      let errorFixture: ServiceError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withStoreNameAlreadyUsed;
+
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeServiceClientMock.create.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await storeHttpController.createStore(AccessTokenFixtures.any, {
+            name: StoreFixtures.any.name,
+          });
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the gRPC error', () => {
+        expect(result).toBe(errorFixture);
+      });
+    });
   });
 
   describe('.findStore', () => {
@@ -131,11 +214,11 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        accessTokenInputPortMock.authenticate.mockResolvedValueOnce(
-          UserFixtures.any,
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagementInputPortMock.findById.mockResolvedValueOnce(
-          StoreFixtures.any,
+        storeServiceClientMock.get.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
         result = await storeHttpController.findStore(
@@ -148,32 +231,42 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.authenticate()', () => {
+      it('should call accessTokenServiceClient.authenticate() with the deadline', () => {
         expect(
-          accessTokenInputPortMock.authenticate,
-        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+          accessTokenServiceClientMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
-      it('should call storeManagementInputPort.findById()', () => {
-        expect(
-          storeManagementInputPortMock.findById,
-        ).toHaveBeenCalledExactlyOnceWith(StoreFixtures.any.id);
+      it('should call storeServiceClient.get() with the deadline', () => {
+        expect(storeServiceClientMock.get).toHaveBeenCalledExactlyOnceWith(
+          { id: StoreFixtures.any.id },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
       it('should return an HttpStore', () => {
-        expect(result).toStrictEqual(buildHttpStore(StoreFixtures.any));
+        expect(result).toStrictEqual(
+          buildHttpStore({ store: StoreFixtures.any }),
+        );
       });
     });
 
-    describe('when called, and accessTokenInputPort.authenticate() rejects', () => {
-      let errorFixture: AccessTokenInvalidError;
+    describe('when called, and accessTokenServiceClient.authenticate() fails', () => {
+      let errorFixture: ServiceError;
       let result: unknown;
 
       beforeAll(async () => {
-        errorFixture = new AccessTokenInvalidError();
+        errorFixture = GrpcServiceErrorFixtures.withInvalidAccessToken;
 
-        accessTokenInputPortMock.authenticate.mockRejectedValueOnce(
-          errorFixture,
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
@@ -190,8 +283,8 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call storeManagementInputPort.findById()', () => {
-        expect(storeManagementInputPortMock.findById).not.toHaveBeenCalled();
+      it('should not call storeServiceClient.get()', () => {
+        expect(storeServiceClientMock.get).not.toHaveBeenCalled();
       });
 
       it('should throw the rejection', () => {
@@ -199,18 +292,18 @@ describe(StoreHttpController, () => {
       });
     });
 
-    describe('when called, and storeManagementInputPort.findById() rejects', () => {
-      let errorFixture: StoreNotFoundError;
+    describe('when called, and storeServiceClient.get() fails', () => {
+      let errorFixture: ServiceError;
       let result: unknown;
 
       beforeAll(async () => {
-        errorFixture = new StoreNotFoundError();
+        errorFixture = GrpcServiceErrorFixtures.withStoreNotFound;
 
-        accessTokenInputPortMock.authenticate.mockResolvedValueOnce(
-          UserFixtures.any,
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagementInputPortMock.findById.mockRejectedValueOnce(
-          errorFixture,
+        storeServiceClientMock.get.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
@@ -227,7 +320,7 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should throw the rejection', () => {
+      it('should throw the gRPC error', () => {
         expect(result).toBe(errorFixture);
       });
     });
@@ -238,11 +331,11 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        accessTokenInputPortMock.authenticateAdmin.mockResolvedValueOnce(
-          UserFixtures.withRolesAdminAndMember,
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        storeManagementInputPortMock.update.mockResolvedValueOnce(
-          StoreFixtures.withNameRenamed,
+        storeServiceClientMock.update.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.withNameRenamed }),
         );
 
         result = await storeHttpController.updateStore(
@@ -256,37 +349,45 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.authenticateAdmin()', () => {
+      it('should call accessTokenServiceClient.authenticateAdmin() with the deadline', () => {
         expect(
-          accessTokenInputPortMock.authenticateAdmin,
-        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+          accessTokenServiceClientMock.authenticateAdmin,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
-      it('should call storeManagementInputPort.update()', () => {
-        expect(
-          storeManagementInputPortMock.update,
-        ).toHaveBeenCalledExactlyOnceWith({
-          id: StoreFixtures.any.id,
-          name: StoreFixtures.withNameRenamed.name,
-        });
+      it('should call storeServiceClient.update() with the deadline', () => {
+        expect(storeServiceClientMock.update).toHaveBeenCalledExactlyOnceWith(
+          {
+            id: StoreFixtures.any.id,
+            name: StoreFixtures.withNameRenamed.name,
+          },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
       it('should return an HttpStore', () => {
         expect(result).toStrictEqual(
-          buildHttpStore(StoreFixtures.withNameRenamed),
+          buildHttpStore({ store: StoreFixtures.withNameRenamed }),
         );
       });
     });
 
-    describe('when called, and accessTokenInputPort.authenticateAdmin() rejects', () => {
-      let errorFixture: AccessForbiddenError;
+    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails', () => {
+      let errorFixture: ServiceError;
       let result: unknown;
 
       beforeAll(async () => {
-        errorFixture = new AccessForbiddenError();
+        errorFixture = GrpcServiceErrorFixtures.withAccessForbidden;
 
-        accessTokenInputPortMock.authenticateAdmin.mockRejectedValueOnce(
-          errorFixture,
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
@@ -304,11 +405,45 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call storeManagementInputPort.update()', () => {
-        expect(storeManagementInputPortMock.update).not.toHaveBeenCalled();
+      it('should not call storeServiceClient.update()', () => {
+        expect(storeServiceClientMock.update).not.toHaveBeenCalled();
       });
 
       it('should throw the rejection', () => {
+        expect(result).toBe(errorFixture);
+      });
+    });
+
+    describe('when called, and storeServiceClient.update() fails', () => {
+      let errorFixture: ServiceError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withInvalidStore;
+
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeServiceClientMock.update.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await storeHttpController.updateStore(
+            AccessTokenFixtures.any,
+            StoreFixtures.any.id,
+            { name: '' },
+          );
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the gRPC error', () => {
         expect(result).toBe(errorFixture);
       });
     });

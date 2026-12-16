@@ -1,5 +1,5 @@
 {
-  "author": "Roberto Pintos López",
+  "author": "Roberto Pintos L\u00f3pez",
   "bugs": {
     "url": "https://github.com/hexkit/pimiento/issues"
   },
@@ -55,7 +55,7 @@
     "build": "pnpm run generate:proto && tsc",
     "build:clean": "rimraf lib",
     "format": "oxfmt --write ./src",
-    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,oneof=unions --proto_path=./proto ./proto/store/store/v1/store.proto",
+    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,oneof=unions,stringEnums=true --proto_path=./proto ./proto/store/store/v1/store.proto",
     "lint": "oxlint ./src",
     "prebuild": "pnpm run build:clean",
     "test": "vitest run",

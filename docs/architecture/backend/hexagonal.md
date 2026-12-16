@@ -95,7 +95,9 @@ options
 
 `@injectPrismaClient` reads `Symbol.for('@inversifyjs/prisma/PrismaClient')`. `PrismaContainerModule` binds that symbol when it is constructed with `options.factory`. The `options.value` constructor binds the `PrismaClient` class instead, so pair `@injectPrismaClient` with the factory options.
 
-That symbol is global, so a container holds one client under it. The HTTP service loads the auth and the store applications, and each has its own database. The store therefore binds its client under its own identifier, `Symbol.for('store.PrismaClient')`, with `toResolvedValue` in `StorePrismaContainerModule`, and `StorePersistencePrismaAdapter` injects it with `@inject`. An application that a process loads next to another Prisma application does the same.
+That symbol is global, so a container holds one client under it. Each process loads one Prisma application: an application's own gRPC service loads it, and the HTTP service, an API gateway, loads none. A process that needs a second application's data calls that application's gRPC service.
+
+The client is a resolved value without a scope, so each resolution builds a new client and a new connection pool. Inject it only into the application's singleton Prisma adapters, which resolve it once.
 
 ## Package exports
 

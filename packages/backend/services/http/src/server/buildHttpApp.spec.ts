@@ -4,31 +4,41 @@ import {
   describe,
   expect,
   it,
+  type Mock,
   type Mocked,
   vitest,
 } from 'vitest';
 
 import 'reflect-metadata';
 
+import { Metadata, type ServiceError } from '@grpc/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
 import {
-  AccessTokenInputPort,
-  AccessTokenInvalidError,
-  AuthenticationFailedError,
-  EmailNotVerifiedError,
-  EmailVerificationTokenInvalidError,
-  OAuthIdentityAlreadyUsedError,
-  OAuthKeySetRefreshStoreUnavailableError,
-  OAuthNonceStoreUnavailableError,
-  OAuthProviderError,
-  PasswordResetTokenInvalidError,
-  SelfServiceAttemptStoreUnavailableError,
-  TooManyAttemptsError,
-  type UserWithEmailVerification,
-  UserEmailAlreadyUsedError,
-  UserInvalidError,
-  UserSelfServiceInputPort,
-} from '@pimiento/backend-auth-application';
+  AccessTokenServiceClient,
+  type AuthenticateRequest,
+  type AuthenticateResponse,
+  type RequestEmailVerificationRequest,
+  type RequestEmailVerificationResponse,
+  type RequestPasswordResetRequest,
+  type RequestPasswordResetResponse,
+  type ResetPasswordRequest,
+  type ResetPasswordResponse,
+  type SelfServiceVerifyEmailRequest,
+  type SelfServiceVerifyEmailResponse,
+  type SignInWithOAuthRequest,
+  type SignInWithOAuthResponse,
+  type SignInWithPasswordRequest,
+  type SignInWithPasswordResponse,
+  type SignOutRequest,
+  type SignOutResponse,
+  type SignUpWithOAuthIdentityRequest,
+  type SignUpWithOAuthIdentityResponse,
+  type SignUpWithPasswordRequest,
+  type SignUpWithPasswordResponse,
+  type User,
+  UserSelfServiceClient,
+} from '@pimiento/backend-auth-user-grpc';
+import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
   type Authentication as HttpAuthentication,
   type Problem,
@@ -40,7 +50,12 @@ import { Container } from 'inversify';
 
 import { HttpEnvironmentFixtures } from '../env/application/fixtures/HttpEnvironmentFixtures.js';
 import { type HttpEnvironment } from '../env/application/models/HttpEnvironment.js';
+import {
+  answerGrpcUnaryWith,
+  failGrpcUnaryWith,
+} from '../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { loggerServiceIdentifier } from '../logger/application/ports/loggerServiceIdentifier.js';
+import { GrpcServiceErrorFixtures } from '../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
 import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
@@ -104,23 +119,48 @@ interface AppResponse {
   status: number;
 }
 
-type AccessTokenInputPortMock = Mocked<
-  Pick<AccessTokenInputPort, 'authenticate' | 'signOut'>
->;
+interface AccessTokenServiceClientMock {
+  authenticate: Mock<
+    GrpcUnaryMethod<AuthenticateRequest, AuthenticateResponse>
+  >;
+  signOut: Mock<GrpcUnaryMethod<SignOutRequest, SignOutResponse>>;
+}
 
-type UserSelfServiceInputPortMock = Mocked<
-  Pick<
-    UserSelfServiceInputPort,
-    | 'signInWithOAuth'
-    | 'signInWithPassword'
-    | 'requestEmailVerification'
-    | 'requestPasswordReset'
-    | 'resetPassword'
-    | 'signUpWithOAuthIdentity'
-    | 'signUpWithPassword'
-    | 'verifyEmail'
-  >
->;
+interface UserSelfServiceClientMock {
+  requestEmailVerification: Mock<
+    GrpcUnaryMethod<
+      RequestEmailVerificationRequest,
+      RequestEmailVerificationResponse
+    >
+  >;
+  requestPasswordReset: Mock<
+    GrpcUnaryMethod<RequestPasswordResetRequest, RequestPasswordResetResponse>
+  >;
+  resetPassword: Mock<
+    GrpcUnaryMethod<ResetPasswordRequest, ResetPasswordResponse>
+  >;
+  signInWithOAuth: Mock<
+    GrpcUnaryMethod<SignInWithOAuthRequest, SignInWithOAuthResponse>
+  >;
+  signInWithPassword: Mock<
+    GrpcUnaryMethod<SignInWithPasswordRequest, SignInWithPasswordResponse>
+  >;
+  signUpWithOAuthIdentity: Mock<
+    GrpcUnaryMethod<
+      SignUpWithOAuthIdentityRequest,
+      SignUpWithOAuthIdentityResponse
+    >
+  >;
+  signUpWithPassword: Mock<
+    GrpcUnaryMethod<SignUpWithPasswordRequest, SignUpWithPasswordResponse>
+  >;
+  verifyEmail: Mock<
+    GrpcUnaryMethod<
+      SelfServiceVerifyEmailRequest,
+      SelfServiceVerifyEmailResponse
+    >
+  >;
+}
 
 function buildJsonRequest(
   path: string,
@@ -184,20 +224,20 @@ async function handle(app: Hono, appRequest: AppRequest): Promise<AppResponse> {
 async function buildApp(
   httpEnvironment: HttpEnvironment,
   logger: Logger,
-  userSelfServiceInputPort: UserSelfServiceInputPortMock,
-  accessTokenInputPort: AccessTokenInputPortMock,
+  userSelfServiceClient: UserSelfServiceClientMock,
+  accessTokenServiceClient: AccessTokenServiceClientMock,
 ): Promise<Hono> {
   const container: Container = new Container();
 
   container.bind(loggerServiceIdentifier).toConstantValue(logger);
   container
-    .bind(AccessTokenInputPort)
-    .toConstantValue(accessTokenInputPort as unknown as AccessTokenInputPort);
-  container
-    .bind(UserSelfServiceInputPort)
+    .bind(AccessTokenServiceClient)
     .toConstantValue(
-      userSelfServiceInputPort as unknown as UserSelfServiceInputPort,
+      accessTokenServiceClient as unknown as AccessTokenServiceClient,
     );
+  container
+    .bind(UserSelfServiceClient)
+    .toConstantValue(userSelfServiceClient as unknown as UserSelfServiceClient);
   container.load(
     new ProblemHttpContainerModule(),
     new UserHttpContainerModule(),
@@ -206,39 +246,34 @@ async function buildApp(
   return buildHttpApp(container, httpEnvironment, logger);
 }
 
-function buildHttpUser(user: UserWithEmailVerification): HttpUser {
+function buildHttpUser(user: User): HttpUser {
   return {
     email: user.email,
     emailVerified: user.emailVerified,
     id: user.id,
-    oauthIdentities: user.oauthIdentities.map(
-      ({
-        issuer,
-        subject,
-      }: UserWithEmailVerification['oauthIdentities'][number]) => ({
+    oauthIdentities: user.identities.map(
+      ({ issuer, subject }: User['identities'][number]) => ({
         issuer,
         subject,
       }),
     ),
     passwordSet: user.passwordSet,
-    roles: [...user.roles],
+    roles: [...user.roles] as HttpUser['roles'],
   };
 }
 
-function buildHttpAuthentication(
-  user: UserWithEmailVerification,
-): HttpAuthentication {
+function buildHttpAuthentication(user: User): HttpAuthentication {
   return {
-    accessToken: AccessTokenFixtures.anyGrant.accessToken,
-    expiresAt: AccessTokenFixtures.anyGrant.expiresAt.toISOString(),
+    accessToken: AccessTokenFixtures.any,
+    expiresAt: '2026-12-22T12:00:00.000Z',
     user: buildHttpUser(user),
   };
 }
 
 describe(buildHttpApp, () => {
-  let accessTokenInputPortMock: AccessTokenInputPortMock;
+  let accessTokenServiceClientMock: AccessTokenServiceClientMock;
   let loggerMock: Mocked<Pick<Logger, 'error' | 'info' | 'warn'>>;
-  let userSelfServiceInputPortMock: UserSelfServiceInputPortMock;
+  let userSelfServiceClientMock: UserSelfServiceClientMock;
 
   beforeAll(() => {
     loggerMock = {
@@ -246,11 +281,11 @@ describe(buildHttpApp, () => {
       info: vitest.fn(),
       warn: vitest.fn(),
     };
-    accessTokenInputPortMock = {
+    accessTokenServiceClientMock = {
       authenticate: vitest.fn(),
       signOut: vitest.fn(),
     };
-    userSelfServiceInputPortMock = {
+    userSelfServiceClientMock = {
       requestEmailVerification: vitest.fn(),
       requestPasswordReset: vitest.fn(),
       resetPassword: vitest.fn(),
@@ -269,8 +304,8 @@ describe(buildHttpApp, () => {
       app = await buildApp(
         HttpEnvironmentFixtures.withAllowedOriginApp,
         loggerMock as unknown as Logger,
-        userSelfServiceInputPortMock,
-        accessTokenInputPortMock,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
       );
     });
 
@@ -278,8 +313,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signUpWithPassword.mockResolvedValueOnce(
-          UserFixtures.any,
+        userSelfServiceClientMock.signUpWithPassword.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
 
         response = await handle(
@@ -294,14 +329,19 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signUpWithPassword() with the connection address', () => {
+      it('should call userSelfServiceClient.signUpWithPassword() with the connection address', () => {
         expect(
-          userSelfServiceInputPortMock.signUpWithPassword,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CONNECTION_ADDRESS,
-          email: PASSWORD_CREDENTIALS['email'],
-          password: PASSWORD_CREDENTIALS['password'],
-        });
+          userSelfServiceClientMock.signUpWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CONNECTION_ADDRESS,
+            email: PASSWORD_CREDENTIALS['email'],
+            password: PASSWORD_CREDENTIALS['password'],
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 201 with the user', () => {
@@ -331,8 +371,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signUpWithOAuthIdentity.mockResolvedValueOnce(
-          UserFixtures.withOAuthIdentity,
+        userSelfServiceClientMock.signUpWithOAuthIdentity.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withOAuthIdentity }),
         );
 
         response = await handle(
@@ -345,14 +385,19 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signUpWithOAuthIdentity()', () => {
+      it('should call userSelfServiceClient.signUpWithOAuthIdentity()', () => {
         expect(
-          userSelfServiceInputPortMock.signUpWithOAuthIdentity,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CONNECTION_ADDRESS,
-          idToken: ID_TOKEN,
-          nonce: NONCE,
-        });
+          userSelfServiceClientMock.signUpWithOAuthIdentity,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CONNECTION_ADDRESS,
+            idToken: ID_TOKEN,
+            nonce: NONCE,
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 201 with the user without identity ids', () => {
@@ -368,10 +413,14 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signInWithPassword.mockResolvedValueOnce({
-          ...AccessTokenFixtures.anyGrant,
-          user: UserFixtures.withRolesAdminAndMember,
-        });
+        userSelfServiceClientMock.signInWithPassword.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            grant: {
+              ...AccessTokenFixtures.anyGrant,
+              user: UserFixtures.withRolesAdminAndMember,
+            },
+          }),
+        );
 
         response = await handle(
           app,
@@ -389,14 +438,19 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signInWithPassword()', () => {
+      it('should call userSelfServiceClient.signInWithPassword()', () => {
         expect(
-          userSelfServiceInputPortMock.signInWithPassword,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CONNECTION_ADDRESS,
-          email: PASSWORD_CREDENTIALS['email'],
-          password: PASSWORD_CREDENTIALS['password'],
-        });
+          userSelfServiceClientMock.signInWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CONNECTION_ADDRESS,
+            email: PASSWORD_CREDENTIALS['email'],
+            password: PASSWORD_CREDENTIALS['password'],
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 200 with an access token and the roles admin then member', () => {
@@ -416,10 +470,14 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signInWithOAuth.mockResolvedValueOnce({
-          ...AccessTokenFixtures.anyGrant,
-          user: UserFixtures.withOAuthIdentity,
-        });
+        userSelfServiceClientMock.signInWithOAuth.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            grant: {
+              ...AccessTokenFixtures.anyGrant,
+              user: UserFixtures.withOAuthIdentity,
+            },
+          }),
+        );
 
         response = await handle(
           app,
@@ -431,14 +489,19 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signInWithOAuth()', () => {
+      it('should call userSelfServiceClient.signInWithOAuth()', () => {
         expect(
-          userSelfServiceInputPortMock.signInWithOAuth,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CONNECTION_ADDRESS,
-          idToken: ID_TOKEN,
-          nonce: NONCE,
-        });
+          userSelfServiceClientMock.signInWithOAuth,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CONNECTION_ADDRESS,
+            idToken: ID_TOKEN,
+            nonce: NONCE,
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 200 with an access token and the user', () => {
@@ -454,8 +517,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        accessTokenInputPortMock.authenticate.mockResolvedValueOnce(
-          UserFixtures.withOAuthIdentity,
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withOAuthIdentity }),
         );
 
         response = await handle(app, {
@@ -469,10 +532,15 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.authenticate() with the token', () => {
+      it('should call accessTokenServiceClient.authenticate() with the token', () => {
         expect(
-          accessTokenInputPortMock.authenticate,
-        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+          accessTokenServiceClientMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 200 with the user', () => {
@@ -488,8 +556,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        accessTokenInputPortMock.authenticate.mockRejectedValueOnce(
-          new AccessTokenInvalidError(),
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withInvalidAccessToken),
         );
 
         response = await handle(app, {
@@ -502,10 +570,15 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.authenticate() with an empty token', () => {
+      it('should call accessTokenServiceClient.authenticate() with an empty token', () => {
         expect(
-          accessTokenInputPortMock.authenticate,
-        ).toHaveBeenCalledExactlyOnceWith('');
+          accessTokenServiceClientMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: '' },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 401 with authentication-required', () => {
@@ -525,7 +598,9 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        accessTokenInputPortMock.signOut.mockResolvedValueOnce(undefined);
+        accessTokenServiceClientMock.signOut.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
 
         response = await handle(app, {
           headers: {
@@ -541,10 +616,15 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.signOut() with the token', () => {
+      it('should call accessTokenServiceClient.signOut() with the token', () => {
         expect(
-          accessTokenInputPortMock.signOut,
-        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+          accessTokenServiceClientMock.signOut,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 204 without a body', () => {
@@ -560,8 +640,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.verifyEmail.mockResolvedValueOnce(
-          undefined,
+        userSelfServiceClientMock.verifyEmail.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
         );
 
         response = await handle(
@@ -576,13 +656,18 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.verifyEmail() with the connection address', () => {
+      it('should call userSelfServiceClient.verifyEmail() with the connection address', () => {
         expect(
-          userSelfServiceInputPortMock.verifyEmail,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CONNECTION_ADDRESS,
-          token: VERIFICATION_TOKEN,
-        });
+          userSelfServiceClientMock.verifyEmail,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CONNECTION_ADDRESS,
+            token: VERIFICATION_TOKEN,
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 204 with no body', () => {
@@ -607,8 +692,8 @@ describe(buildHttpApp, () => {
         let response: AppResponse;
 
         beforeAll(async () => {
-          userSelfServiceInputPortMock.requestEmailVerification.mockResolvedValueOnce(
-            undefined,
+          userSelfServiceClientMock.requestEmailVerification.mockImplementationOnce(
+            answerGrpcUnaryWith({}),
           );
 
           response = await handle(
@@ -623,13 +708,18 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userSelfServiceInputPort.requestEmailVerification() with the connection address', () => {
+        it('should call userSelfServiceClient.requestEmailVerification() with the connection address', () => {
           expect(
-            userSelfServiceInputPortMock.requestEmailVerification,
-          ).toHaveBeenCalledExactlyOnceWith({
-            clientAddress: CONNECTION_ADDRESS,
-            email: emailFixture,
-          });
+            userSelfServiceClientMock.requestEmailVerification,
+          ).toHaveBeenCalledExactlyOnceWith(
+            {
+              clientAddress: CONNECTION_ADDRESS,
+              email: emailFixture,
+            },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
         });
 
         it('should answer 202 with no body', () => {
@@ -646,8 +736,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.resetPassword.mockResolvedValueOnce(
-          undefined,
+        userSelfServiceClientMock.resetPassword.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
         );
 
         response = await handle(
@@ -663,14 +753,19 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.resetPassword() with the connection address', () => {
+      it('should call userSelfServiceClient.resetPassword() with the connection address', () => {
         expect(
-          userSelfServiceInputPortMock.resetPassword,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CONNECTION_ADDRESS,
-          password: NEW_PASSWORD,
-          token: RESET_TOKEN,
-        });
+          userSelfServiceClientMock.resetPassword,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CONNECTION_ADDRESS,
+            password: NEW_PASSWORD,
+            token: RESET_TOKEN,
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
 
       it('should answer 204 with no body', () => {
@@ -691,8 +786,8 @@ describe(buildHttpApp, () => {
         let response: AppResponse;
 
         beforeAll(async () => {
-          userSelfServiceInputPortMock.requestPasswordReset.mockResolvedValueOnce(
-            undefined,
+          userSelfServiceClientMock.requestPasswordReset.mockImplementationOnce(
+            answerGrpcUnaryWith({}),
           );
 
           response = await handle(
@@ -707,13 +802,18 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userSelfServiceInputPort.requestPasswordReset() with the connection address', () => {
+        it('should call userSelfServiceClient.requestPasswordReset() with the connection address', () => {
           expect(
-            userSelfServiceInputPortMock.requestPasswordReset,
-          ).toHaveBeenCalledExactlyOnceWith({
-            clientAddress: CONNECTION_ADDRESS,
-            email: emailFixture,
-          });
+            userSelfServiceClientMock.requestPasswordReset,
+          ).toHaveBeenCalledExactlyOnceWith(
+            {
+              clientAddress: CONNECTION_ADDRESS,
+              email: emailFixture,
+            },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
         });
 
         it('should answer 202 with no body', () => {
@@ -726,11 +826,11 @@ describe(buildHttpApp, () => {
       },
     );
 
-    describe.each<[string, AppRequest, Error, Problem]>([
+    describe.each<[string, AppRequest, ServiceError, Problem]>([
       [
         'a password sign-in of an unverified user',
         buildJsonRequest('/v1/authentications/password', PASSWORD_CREDENTIALS),
-        new EmailNotVerifiedError(),
+        GrpcServiceErrorFixtures.withEmailNotVerified,
         buildProblem('email-not-verified', 403, 'Forbidden'),
       ],
       [
@@ -738,7 +838,7 @@ describe(buildHttpApp, () => {
         buildJsonRequest('/v1/email-verifications', {
           token: VERIFICATION_TOKEN,
         }),
-        new EmailVerificationTokenInvalidError(),
+        GrpcServiceErrorFixtures.withInvalidEmailVerificationToken,
         buildProblem('invalid-verification-token', 422, 'Unprocessable Entity'),
       ],
       [
@@ -746,7 +846,7 @@ describe(buildHttpApp, () => {
         buildJsonRequest('/v1/email-verifications', {
           token: VERIFICATION_TOKEN,
         }),
-        new TooManyAttemptsError(RETRY_AFTER_SECONDS),
+        GrpcServiceErrorFixtures.withTooManyAttempts,
         buildProblem('too-many-attempts', 429, 'Too Many Requests'),
       ],
       [
@@ -754,7 +854,7 @@ describe(buildHttpApp, () => {
         buildJsonRequest('/v1/email-verification-requests', {
           email: PASSWORD_CREDENTIALS['email'],
         }),
-        new SelfServiceAttemptStoreUnavailableError(),
+        GrpcServiceErrorFixtures.withAttemptStoreUnavailable,
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
       [
@@ -763,7 +863,7 @@ describe(buildHttpApp, () => {
           password: NEW_PASSWORD,
           token: RESET_TOKEN,
         }),
-        new PasswordResetTokenInvalidError(),
+        GrpcServiceErrorFixtures.withInvalidPasswordResetToken,
         buildProblem(
           'invalid-password-reset-token',
           422,
@@ -776,7 +876,7 @@ describe(buildHttpApp, () => {
           password: 'short',
           token: RESET_TOKEN,
         }),
-        new UserInvalidError(),
+        GrpcServiceErrorFixtures.withInvalidUser,
         buildProblem('invalid-user', 422, 'Unprocessable Entity'),
       ],
       [
@@ -784,30 +884,35 @@ describe(buildHttpApp, () => {
         buildJsonRequest('/v1/password-reset-requests', {
           email: PASSWORD_CREDENTIALS['email'],
         }),
-        new TooManyAttemptsError(RETRY_AFTER_SECONDS),
+        GrpcServiceErrorFixtures.withTooManyAttempts,
         buildProblem('too-many-attempts', 429, 'Too Many Requests'),
       ],
     ])(
       'having %s',
-      (_: string, appRequest: AppRequest, error: Error, problem: Problem) => {
+      (
+        _: string,
+        appRequest: AppRequest,
+        error: ServiceError,
+        problem: Problem,
+      ) => {
         describe('when called, and the request is handled', () => {
           let response: AppResponse;
 
           beforeAll(async () => {
-            userSelfServiceInputPortMock.signInWithPassword.mockRejectedValueOnce(
-              error,
+            userSelfServiceClientMock.signInWithPassword.mockImplementationOnce(
+              failGrpcUnaryWith(error),
             );
-            userSelfServiceInputPortMock.verifyEmail.mockRejectedValueOnce(
-              error,
+            userSelfServiceClientMock.verifyEmail.mockImplementationOnce(
+              failGrpcUnaryWith(error),
             );
-            userSelfServiceInputPortMock.requestEmailVerification.mockRejectedValueOnce(
-              error,
+            userSelfServiceClientMock.requestEmailVerification.mockImplementationOnce(
+              failGrpcUnaryWith(error),
             );
-            userSelfServiceInputPortMock.resetPassword.mockRejectedValueOnce(
-              error,
+            userSelfServiceClientMock.resetPassword.mockImplementationOnce(
+              failGrpcUnaryWith(error),
             );
-            userSelfServiceInputPortMock.requestPasswordReset.mockRejectedValueOnce(
-              error,
+            userSelfServiceClientMock.requestPasswordReset.mockImplementationOnce(
+              failGrpcUnaryWith(error),
             );
 
             response = await handle(app, appRequest);
@@ -1073,30 +1178,28 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call the self-service input port', () => {
+        it('should not call the self-service client', () => {
           expect(
-            userSelfServiceInputPortMock.signUpWithPassword,
+            userSelfServiceClientMock.signUpWithPassword,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.signUpWithOAuthIdentity,
+            userSelfServiceClientMock.signUpWithOAuthIdentity,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.signInWithPassword,
+            userSelfServiceClientMock.signInWithPassword,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.signInWithOAuth,
+            userSelfServiceClientMock.signInWithOAuth,
+          ).not.toHaveBeenCalled();
+          expect(userSelfServiceClientMock.verifyEmail).not.toHaveBeenCalled();
+          expect(
+            userSelfServiceClientMock.requestEmailVerification,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.verifyEmail,
+            userSelfServiceClientMock.resetPassword,
           ).not.toHaveBeenCalled();
           expect(
-            userSelfServiceInputPortMock.requestEmailVerification,
-          ).not.toHaveBeenCalled();
-          expect(
-            userSelfServiceInputPortMock.resetPassword,
-          ).not.toHaveBeenCalled();
-          expect(
-            userSelfServiceInputPortMock.requestPasswordReset,
+            userSelfServiceClientMock.requestPasswordReset,
           ).not.toHaveBeenCalled();
         });
 
@@ -1138,14 +1241,12 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call userSelfServiceInputPort.verifyEmail()', () => {
-        expect(userSelfServiceInputPortMock.verifyEmail).not.toHaveBeenCalled();
+      it('should not call userSelfServiceClient.verifyEmail()', () => {
+        expect(userSelfServiceClientMock.verifyEmail).not.toHaveBeenCalled();
       });
 
-      it('should not call userSelfServiceInputPort.resetPassword()', () => {
-        expect(
-          userSelfServiceInputPortMock.resetPassword,
-        ).not.toHaveBeenCalled();
+      it('should not call userSelfServiceClient.resetPassword()', () => {
+        expect(userSelfServiceClientMock.resetPassword).not.toHaveBeenCalled();
       });
 
       it('should answer 405', () => {
@@ -1161,56 +1262,56 @@ describe(buildHttpApp, () => {
       });
     });
 
-    describe.each<[string, Error, Problem]>([
+    describe.each<[string, ServiceError, Problem]>([
       [
         'an authentication failure',
-        new AuthenticationFailedError(),
+        GrpcServiceErrorFixtures.withAuthenticationFailed,
         buildProblem('authentication-failed', 401, 'Unauthorized'),
       ],
       [
         'an oauth-provider failure',
-        new OAuthProviderError('ID token is expired'),
+        GrpcServiceErrorFixtures.withInvalidIdToken,
         buildProblem('invalid-id-token', 401, 'Unauthorized'),
       ],
       [
         'an email-already-used failure',
-        new UserEmailAlreadyUsedError(),
+        GrpcServiceErrorFixtures.withUserEmailAlreadyUsed,
         buildProblem('email-already-used', 409, 'Conflict'),
       ],
       [
         'an oauth-identity-already-used failure',
-        new OAuthIdentityAlreadyUsedError(),
+        GrpcServiceErrorFixtures.withOAuthIdentityAlreadyUsed,
         buildProblem('oauth-identity-already-used', 409, 'Conflict'),
       ],
       [
         'an invalid-user failure',
-        new UserInvalidError(),
+        GrpcServiceErrorFixtures.withInvalidUser,
         buildProblem('invalid-user', 422, 'Unprocessable Entity'),
       ],
       [
         'an email-not-verified failure',
-        new EmailNotVerifiedError(),
+        GrpcServiceErrorFixtures.withEmailNotVerified,
         buildProblem('email-not-verified', 403, 'Forbidden'),
       ],
       [
         'a nonce store outage',
-        new OAuthNonceStoreUnavailableError(),
+        GrpcServiceErrorFixtures.withOAuthNonceStoreUnavailable,
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
       [
         'a key set refresh store outage',
-        new OAuthKeySetRefreshStoreUnavailableError(),
+        GrpcServiceErrorFixtures.withOAuthKeySetRefreshStoreUnavailable,
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
     ])(
       'having an ID token sign-in that fails with %s',
-      (_: string, error: Error, problem: Problem) => {
+      (_: string, error: ServiceError, problem: Problem) => {
         describe('when called, and the request is handled', () => {
           let response: AppResponse;
 
           beforeAll(async () => {
-            userSelfServiceInputPortMock.signInWithOAuth.mockRejectedValueOnce(
-              error,
+            userSelfServiceClientMock.signInWithOAuth.mockImplementationOnce(
+              failGrpcUnaryWith(error),
             );
 
             response = await handle(
@@ -1245,8 +1346,10 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signInWithPassword.mockRejectedValueOnce(
-          new SelfServiceAttemptStoreUnavailableError(),
+        userSelfServiceClientMock.signInWithPassword.mockImplementationOnce(
+          failGrpcUnaryWith(
+            GrpcServiceErrorFixtures.withAttemptStoreUnavailable,
+          ),
         );
 
         response = await handle(
@@ -1275,8 +1378,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signUpWithPassword.mockRejectedValueOnce(
-          new TooManyAttemptsError(RETRY_AFTER_SECONDS),
+        userSelfServiceClientMock.signUpWithPassword.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withTooManyAttempts),
         );
 
         response = await handle(
@@ -1308,8 +1411,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signUpWithPassword.mockRejectedValueOnce(
-          new Error('connect ECONNREFUSED 127.0.0.1:5432'),
+        userSelfServiceClientMock.signUpWithPassword.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withInternal),
         );
 
         response = await handle(
@@ -1324,7 +1427,7 @@ describe(buildHttpApp, () => {
 
       it('should log the cause', () => {
         expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
-          expect.stringContaining('connect ECONNREFUSED 127.0.0.1:5432'),
+          expect.stringContaining('internal error'),
         );
       });
 
@@ -1333,6 +1436,42 @@ describe(buildHttpApp, () => {
           body: buildProblem('internal-error', 500, 'Internal Server Error'),
           headers: expect.any(Headers),
           status: 500,
+        });
+      });
+    });
+
+    describe('when called, and a sign-in while the auth service is unreachable is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        userSelfServiceClientMock.signInWithPassword.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withUnavailable),
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest(
+            '/v1/authentications/password',
+            PASSWORD_CREDENTIALS,
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should log the cause', () => {
+        expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('ECONNREFUSED'),
+        );
+      });
+
+      it('should answer 503 without the cause', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('service-unavailable', 503, 'Service Unavailable'),
+          headers: expect.any(Headers),
+          status: 503,
         });
       });
     });
@@ -1498,8 +1637,8 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signUpWithPassword.mockResolvedValueOnce(
-          UserFixtures.any,
+        userSelfServiceClientMock.signUpWithPassword.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
 
         response = await handle(
@@ -1600,15 +1739,15 @@ describe(buildHttpApp, () => {
       app = await buildApp(
         HttpEnvironmentFixtures.withTrustProxyHopsOne,
         loggerMock as unknown as Logger,
-        userSelfServiceInputPortMock,
-        accessTokenInputPortMock,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
       );
     });
 
     describe('when called, and a sign-in through the proxy is handled', () => {
       beforeAll(async () => {
-        userSelfServiceInputPortMock.signInWithPassword.mockResolvedValueOnce(
-          AccessTokenFixtures.anyGrant,
+        userSelfServiceClientMock.signInWithPassword.mockImplementationOnce(
+          answerGrpcUnaryWith({ grant: AccessTokenFixtures.anyGrant }),
         );
 
         await handle(
@@ -1627,14 +1766,19 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signInWithPassword() with the last forwarded address', () => {
+      it('should call userSelfServiceClient.signInWithPassword() with the last forwarded address', () => {
         expect(
-          userSelfServiceInputPortMock.signInWithPassword,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: '198.51.100.1',
-          email: PASSWORD_CREDENTIALS['email'],
-          password: PASSWORD_CREDENTIALS['password'],
-        });
+          userSelfServiceClientMock.signInWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: '198.51.100.1',
+            email: PASSWORD_CREDENTIALS['email'],
+            password: PASSWORD_CREDENTIALS['password'],
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
       });
     });
   });

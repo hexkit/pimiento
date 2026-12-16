@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package google.rpc;
+
+import "google/protobuf/any.proto";
+
+// Wire-compatible subset of https://github.com/googleapis/googleapis/blob/master/google/rpc/status.proto.
+// A failed call carries it, encoded, in the grpc-status-details-bin trailer.
+message Status {
+  int32 code = 1;
+  string message = 2;
+  repeated google.protobuf.Any details = 3;
+}

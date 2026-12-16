@@ -19,7 +19,10 @@ describe(StoreGrpcService, () => {
   let storeFixture: Store;
   let otherStoreFixture: Store;
   let storeManagementInputPortMock: Mocked<
-    Pick<StoreManagementInputPort, 'create' | 'delete' | 'findMany' | 'update'>
+    Pick<
+      StoreManagementInputPort,
+      'create' | 'delete' | 'findById' | 'findMany' | 'update'
+    >
   >;
   let storeGrpcService: StoreGrpcService;
 
@@ -35,6 +38,7 @@ describe(StoreGrpcService, () => {
     storeManagementInputPortMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
+      findById: vitest.fn(),
       findMany: vitest.fn(),
       update: vitest.fn(),
     };
@@ -159,6 +163,65 @@ describe(StoreGrpcService, () => {
         expect(result).toStrictEqual({
           stores: [storeFixture, otherStoreFixture],
         });
+      });
+    });
+  });
+
+  describe('.get', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        storeManagementInputPortMock.findById.mockResolvedValueOnce(
+          storeFixture,
+        );
+
+        result = await storeGrpcService.get({
+          request: { id: storeFixture.id },
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeManagementInputPort.findById()', () => {
+        expect(
+          storeManagementInputPortMock.findById,
+        ).toHaveBeenCalledExactlyOnceWith(storeFixture.id);
+      });
+
+      it('should return the store', () => {
+        expect(result).toStrictEqual({ store: storeFixture });
+      });
+    });
+
+    describe('when called, and storeManagementInputPort.findById() rejects', () => {
+      let errorFixture: Error;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = new Error('findById rejected');
+
+        storeManagementInputPortMock.findById.mockRejectedValueOnce(
+          errorFixture,
+        );
+
+        try {
+          await storeGrpcService.get({
+            request: { id: storeFixture.id },
+          });
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the rejection', () => {
+        expect(result).toBe(errorFixture);
       });
     });
   });

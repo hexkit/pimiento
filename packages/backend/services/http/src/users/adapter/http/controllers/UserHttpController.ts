@@ -17,10 +17,13 @@ import {
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
 import {
-  AccessTokenInputPort,
-  type UserWithEmailVerification,
-  UserSelfServiceInputPort,
-} from '@pimiento/backend-auth-application';
+  AccessTokenServiceClient,
+  type AuthenticateResponse,
+  type SignUpWithOAuthIdentityResponse,
+  type SignUpWithPasswordResponse,
+  UserSelfServiceClient,
+} from '@pimiento/backend-auth-user-grpc';
+import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type IdTokenCredentials,
   type PasswordCredentials,
@@ -47,6 +50,10 @@ import {
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import {
+  AUTH_GRPC_TIMEOUT_MILLISECONDS,
+  OAUTH_GRPC_TIMEOUT_MILLISECONDS,
+} from '../../grpc/data/authGrpcTimeoutMilliseconds.js';
+import {
   createdMemberResponseObject,
   currentUserResponseObject,
 } from '../../open-api/data/userResponseObjects.js';
@@ -57,10 +64,10 @@ const USERS_TAG: string = 'users';
 @Controller('/v1/users')
 export class UserHttpController {
   constructor(
-    @inject(UserSelfServiceInputPort)
-    private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
-    @inject(AccessTokenInputPort)
-    private readonly accessTokenInputPort: AccessTokenInputPort,
+    @inject(UserSelfServiceClient)
+    private readonly userSelfServiceClient: UserSelfServiceClient,
+    @inject(AccessTokenServiceClient)
+    private readonly accessTokenServiceClient: AccessTokenServiceClient,
   ) {}
 
   @OasOperationId('findCurrentUser')
@@ -87,10 +94,15 @@ export class UserHttpController {
   public async findCurrentUser(
     @BearerToken() accessToken: string,
   ): Promise<HttpUser> {
-    const user: UserWithEmailVerification =
-      await this.accessTokenInputPort.authenticate(accessToken);
+    const response: AuthenticateResponse = await callGrpcUnary(
+      this.accessTokenServiceClient.authenticate.bind(
+        this.accessTokenServiceClient,
+      ),
+      { accessToken },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpUser(user);
+    return buildHttpUser(response.user);
   }
 
   @OasOperationId('signUpWithOAuthIdentity')
@@ -125,14 +137,19 @@ export class UserHttpController {
     @ValidatedBody() credentials: IdTokenCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
-    const user: UserWithEmailVerification =
-      await this.userSelfServiceInputPort.signUpWithOAuthIdentity({
+    const response: SignUpWithOAuthIdentityResponse = await callGrpcUnary(
+      this.userSelfServiceClient.signUpWithOAuthIdentity.bind(
+        this.userSelfServiceClient,
+      ),
+      {
         clientAddress,
         idToken: credentials.idToken,
         nonce: credentials.nonce,
-      });
+      },
+      OAUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpUser(user);
+    return buildHttpUser(response.user);
   }
 
   @OasOperationId('signUpWithPassword')
@@ -166,13 +183,18 @@ export class UserHttpController {
     @ValidatedBody() credentials: PasswordCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
-    const user: UserWithEmailVerification =
-      await this.userSelfServiceInputPort.signUpWithPassword({
+    const response: SignUpWithPasswordResponse = await callGrpcUnary(
+      this.userSelfServiceClient.signUpWithPassword.bind(
+        this.userSelfServiceClient,
+      ),
+      {
         clientAddress,
         email: credentials.email,
         password: credentials.password,
-      });
+      },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpUser(user);
+    return buildHttpUser(response.user);
   }
 }

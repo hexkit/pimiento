@@ -1,0 +1,67 @@
+import {
+  userErrorDomain,
+  UserErrorReason,
+} from '@pimiento/backend-auth-user-grpc';
+import { type ProblemCode } from '@pimiento/backend-http';
+import {
+  storeErrorDomain,
+  StoreErrorReason,
+} from '@pimiento/backend-store-store-grpc';
+
+type StoreFailureReason = Exclude<
+  StoreErrorReason,
+  | StoreErrorReason.STORE_ERROR_REASON_UNSPECIFIED
+  | StoreErrorReason.UNRECOGNIZED
+>;
+
+type UserFailureReason = Exclude<
+  UserErrorReason,
+  UserErrorReason.USER_ERROR_REASON_UNSPECIFIED | UserErrorReason.UNRECOGNIZED
+>;
+
+type ProblemCodeByReason = Readonly<Record<string, ProblemCode | undefined>>;
+
+const NO_HTTP_OPERATION_CAUSES_IT: undefined = undefined;
+
+const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
+  Record<StoreFailureReason, ProblemCode>
+> = {
+  [StoreErrorReason.INVALID_STORE]: 'invalid-store',
+  [StoreErrorReason.STORE_DATABASE_UNAVAILABLE]: 'service-unavailable',
+  [StoreErrorReason.STORE_NAME_ALREADY_USED]: 'store-name-already-used',
+  [StoreErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+};
+
+const PROBLEM_CODE_BY_USER_ERROR_REASON: Readonly<
+  Record<UserFailureReason, ProblemCode | undefined>
+> = {
+  [UserErrorReason.ACCESS_FORBIDDEN]: 'forbidden',
+  [UserErrorReason.ACCESS_TOKEN_STORE_UNAVAILABLE]: 'service-unavailable',
+  [UserErrorReason.ATTEMPT_STORE_UNAVAILABLE]: 'service-unavailable',
+  [UserErrorReason.AUTHENTICATION_FAILED]: 'authentication-failed',
+  [UserErrorReason.EMAIL_ALREADY_VERIFIED]: NO_HTTP_OPERATION_CAUSES_IT,
+  [UserErrorReason.EMAIL_NOT_VERIFIED]: 'email-not-verified',
+  [UserErrorReason.INVALID_ACCESS_TOKEN]: 'authentication-required',
+  [UserErrorReason.INVALID_EMAIL_VERIFICATION_TOKEN]:
+    'invalid-verification-token',
+  [UserErrorReason.INVALID_ID_TOKEN]: 'invalid-id-token',
+  [UserErrorReason.INVALID_PASSWORD_RESET_TOKEN]:
+    'invalid-password-reset-token',
+  [UserErrorReason.INVALID_USER]: 'invalid-user',
+  [UserErrorReason.OAUTH_IDENTITY_ALREADY_USED]: 'oauth-identity-already-used',
+  [UserErrorReason.OAUTH_ISSUER_ALREADY_LINKED]: NO_HTTP_OPERATION_CAUSES_IT,
+  [UserErrorReason.OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE]:
+    'service-unavailable',
+  [UserErrorReason.OAUTH_NONCE_STORE_UNAVAILABLE]: 'service-unavailable',
+  [UserErrorReason.TOO_MANY_ATTEMPTS]: 'too-many-attempts',
+  [UserErrorReason.USER_EMAIL_ALREADY_USED]: 'email-already-used',
+  [UserErrorReason.USER_NOT_FOUND]: NO_HTTP_OPERATION_CAUSES_IT,
+};
+
+export const problemCodeByReasonByGrpcErrorDomain: ReadonlyMap<
+  string,
+  ProblemCodeByReason
+> = new Map<string, ProblemCodeByReason>([
+  [storeErrorDomain, PROBLEM_CODE_BY_STORE_ERROR_REASON],
+  [userErrorDomain, PROBLEM_CODE_BY_USER_ERROR_REASON],
+]);

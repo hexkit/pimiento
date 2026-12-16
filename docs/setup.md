@@ -36,6 +36,12 @@ pnpm i
 find packages -name '.env.example' -exec sh -c 'cp "$1" "$(dirname "$1")/.env"' _ {} \;
 ```
 
+**Note**: If you want to remove .env files, consider the following script:
+
+```
+find packages -name '.env' -exec sh -c 'rm -f "$1"' _ {} \;
+```
+
 5. Build project
 
 ```

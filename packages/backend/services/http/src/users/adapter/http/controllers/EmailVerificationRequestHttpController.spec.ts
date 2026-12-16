@@ -4,32 +4,58 @@ import {
   describe,
   expect,
   it,
-  type Mocked,
+  type Mock,
   vitest,
 } from 'vitest';
 
-import { type UserSelfServiceInputPort } from '@pimiento/backend-auth-application';
+import { Metadata, type ServiceError } from '@grpc/grpc-js';
+import {
+  type RequestEmailVerificationRequest,
+  type RequestEmailVerificationResponse,
+  type UserSelfServiceClient,
+} from '@pimiento/backend-auth-user-grpc';
+import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import { type EmailVerificationRequest } from '@pimiento/backend-http';
 
+import {
+  answerGrpcUnaryWith,
+  failGrpcUnaryWith,
+} from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
+import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { EmailVerificationRequestHttpController } from './EmailVerificationRequestHttpController.js';
 
 const CLIENT_ADDRESS: string = '203.0.113.7';
+const NOW_MILLISECONDS: number = 1_765_000_000_000;
+const AUTH_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
+
+interface UserSelfServiceClientMock {
+  requestEmailVerification: Mock<
+    GrpcUnaryMethod<
+      RequestEmailVerificationRequest,
+      RequestEmailVerificationResponse
+    >
+  >;
+}
 
 describe(EmailVerificationRequestHttpController, () => {
-  let userSelfServiceInputPortMock: Mocked<
-    Pick<UserSelfServiceInputPort, 'requestEmailVerification'>
-  >;
+  let userSelfServiceClientMock: UserSelfServiceClientMock;
   let emailVerificationRequestHttpController: EmailVerificationRequestHttpController;
 
   beforeAll(() => {
-    userSelfServiceInputPortMock = {
+    vitest.useFakeTimers({ now: NOW_MILLISECONDS });
+
+    userSelfServiceClientMock = {
       requestEmailVerification: vitest.fn(),
     };
 
     emailVerificationRequestHttpController =
       new EmailVerificationRequestHttpController(
-        userSelfServiceInputPortMock as unknown as UserSelfServiceInputPort,
+        userSelfServiceClientMock as unknown as UserSelfServiceClient,
       );
+  });
+
+  afterAll(() => {
+    vitest.useRealTimers();
   });
 
   describe('.requestEmailVerification', () => {
@@ -45,8 +71,8 @@ describe(EmailVerificationRequestHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        userSelfServiceInputPortMock.requestEmailVerification.mockResolvedValueOnce(
-          undefined,
+        userSelfServiceClientMock.requestEmailVerification.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
         );
 
         result =
@@ -60,13 +86,18 @@ describe(EmailVerificationRequestHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.requestEmailVerification() with the client address', () => {
+      it('should call userSelfServiceClient.requestEmailVerification() with the client address and the deadline', () => {
         expect(
-          userSelfServiceInputPortMock.requestEmailVerification,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CLIENT_ADDRESS,
-          email: bodyFixture.email,
-        });
+          userSelfServiceClientMock.requestEmailVerification,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CLIENT_ADDRESS,
+            email: bodyFixture.email,
+          },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
       it('should return undefined, so the response has no body', () => {
@@ -74,15 +105,15 @@ describe(EmailVerificationRequestHttpController, () => {
       });
     });
 
-    describe('when called, and userSelfServiceInputPort.requestEmailVerification() rejects', () => {
-      let errorFixture: Error;
+    describe('when called, and userSelfServiceClient.requestEmailVerification() fails', () => {
+      let errorFixture: ServiceError;
       let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = new Error('application error');
+        errorFixture = GrpcServiceErrorFixtures.withTooManyAttempts;
 
-        userSelfServiceInputPortMock.requestEmailVerification.mockRejectedValueOnce(
-          errorFixture,
+        userSelfServiceClientMock.requestEmailVerification.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
@@ -99,7 +130,7 @@ describe(EmailVerificationRequestHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should propagate the error', () => {
+      it('should propagate the gRPC failure', () => {
         expect(thrown).toBe(errorFixture);
       });
     });

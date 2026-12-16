@@ -52,5 +52,13 @@ export default {
         "ts-proto",
       ],
     },
+    "packages/backend/libraries/grpc": {
+      ignoreDependencies: [
+        // Runtime of the ts-proto output in the gitignored src/generated, which knip does not read.
+        "@bufbuild/protobuf",
+        // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.
+        "ts-proto",
+      ],
+    },
   },
 } satisfies KnipConfig;

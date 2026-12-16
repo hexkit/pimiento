@@ -1,4 +1,4 @@
-import { type Store } from '@pimiento/backend-store-application';
+import { type Store } from '@pimiento/backend-store-store-grpc';
 
 export class StoreFixtures {
   public static get any(): Store {

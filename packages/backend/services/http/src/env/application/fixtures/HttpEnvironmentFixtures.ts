@@ -4,9 +4,11 @@ export class HttpEnvironmentFixtures {
   public static get any(): HttpEnvironment {
     const fixture: HttpEnvironment = {
       allowedOrigins: [],
+      authGrpcAddress: '127.0.0.1:50053',
       forwardingSecrets: [],
       host: '127.0.0.1',
       port: 20021,
+      storeGrpcAddress: '127.0.0.1:50054',
       trustProxyHops: 0,
     };
 

@@ -14,6 +14,7 @@ import {
 import { Container, type Newable } from 'inversify';
 import { type RedisClientType } from 'redis';
 
+import { AccessTokenGenerator } from '../../../../accessTokens/application/services/AccessTokenGenerator.js';
 import { EnvironmentFixtures } from '../../../../env/application/fixtures/EnvironmentFixtures.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
@@ -106,6 +107,7 @@ describe(UserContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         bindInfrastructure(container, {});
+        container.bind(AccessTokenGenerator).toSelf();
         container.load(new UserContainerModule());
       });
 
@@ -357,9 +359,28 @@ describe(UserContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should not bind an input port', () => {
-        expect(container.isBound(UserManagementInputPort)).toBe(false);
-        expect(container.isBound(UserSelfServiceInputPort)).toBe(false);
+      it('should bind UserManagementInputPort as a singleton', () => {
+        const firstBinding: UserManagementInputPort = container.get(
+          UserManagementInputPort,
+        );
+        const secondBinding: UserManagementInputPort = container.get(
+          UserManagementInputPort,
+        );
+
+        expect(firstBinding).toBeInstanceOf(UserManagementInputPort);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind UserSelfServiceInputPort as a singleton', () => {
+        const firstBinding: UserSelfServiceInputPort = container.get(
+          UserSelfServiceInputPort,
+        );
+        const secondBinding: UserSelfServiceInputPort = container.get(
+          UserSelfServiceInputPort,
+        );
+
+        expect(firstBinding).toBeInstanceOf(UserSelfServiceInputPort);
+        expect(secondBinding).toBe(firstBinding);
       });
 
       it('should not bind UserService', () => {
