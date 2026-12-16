@@ -4,66 +4,93 @@ import {
   describe,
   expect,
   it,
-  type Mocked,
+  type Mock,
   vitest,
 } from 'vitest';
 
+import { Metadata, type ServiceError } from '@grpc/grpc-js';
 import {
-  type AccessTokenInputPort,
-  AccessTokenInvalidError,
-  type UserWithEmailVerification,
-  type UserSelfServiceInputPort,
-} from '@pimiento/backend-auth-application';
+  type AccessTokenServiceClient,
+  type AuthenticateRequest,
+  type AuthenticateResponse,
+  type SignUpWithOAuthIdentityRequest,
+  type SignUpWithOAuthIdentityResponse,
+  type SignUpWithPasswordRequest,
+  type SignUpWithPasswordResponse,
+  type UserSelfServiceClient,
+} from '@pimiento/backend-auth-user-grpc';
+import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
   type IdTokenCredentials,
   type PasswordCredentials,
 } from '@pimiento/backend-http';
 
+import {
+  answerGrpcUnaryWith,
+  failGrpcUnaryWith,
+} from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
+import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
 import { AccessTokenFixtures } from '../fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserHttpController } from './UserHttpController.js';
 
 const CLIENT_ADDRESS: string = '203.0.113.7';
+const NOW_MILLISECONDS: number = 1_765_000_000_000;
+const AUTH_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
+const OAUTH_GRPC_TIMEOUT_MILLISECONDS: number = 20_000;
 
-describe(UserHttpController, () => {
-  let accessTokenInputPortMock: Mocked<
-    Pick<AccessTokenInputPort, 'authenticate'>
+interface AccessTokenServiceClientMock {
+  authenticate: Mock<
+    GrpcUnaryMethod<AuthenticateRequest, AuthenticateResponse>
   >;
-  let userSelfServiceInputPortMock: Mocked<
-    Pick<
-      UserSelfServiceInputPort,
-      'signUpWithOAuthIdentity' | 'signUpWithPassword'
+}
+
+interface UserSelfServiceClientMock {
+  signUpWithOAuthIdentity: Mock<
+    GrpcUnaryMethod<
+      SignUpWithOAuthIdentityRequest,
+      SignUpWithOAuthIdentityResponse
     >
   >;
+  signUpWithPassword: Mock<
+    GrpcUnaryMethod<SignUpWithPasswordRequest, SignUpWithPasswordResponse>
+  >;
+}
+
+describe(UserHttpController, () => {
+  let accessTokenServiceClientMock: AccessTokenServiceClientMock;
+  let userSelfServiceClientMock: UserSelfServiceClientMock;
   let userHttpController: UserHttpController;
 
   beforeAll(() => {
-    userSelfServiceInputPortMock = {
+    vitest.useFakeTimers({ now: NOW_MILLISECONDS });
+
+    accessTokenServiceClientMock = {
+      authenticate: vitest.fn(),
+    };
+    userSelfServiceClientMock = {
       signUpWithOAuthIdentity: vitest.fn(),
       signUpWithPassword: vitest.fn(),
     };
 
-    accessTokenInputPortMock = {
-      authenticate: vitest.fn(),
-    };
-
     userHttpController = new UserHttpController(
-      userSelfServiceInputPortMock as unknown as UserSelfServiceInputPort,
-      accessTokenInputPortMock as unknown as AccessTokenInputPort,
+      userSelfServiceClientMock as unknown as UserSelfServiceClient,
+      accessTokenServiceClientMock as unknown as AccessTokenServiceClient,
     );
+  });
+
+  afterAll(() => {
+    vitest.useRealTimers();
   });
 
   describe('.findCurrentUser', () => {
     describe('when called', () => {
-      let userFixture: UserWithEmailVerification;
       let result: unknown;
 
       beforeAll(async () => {
-        userFixture = UserFixtures.withOAuthIdentity;
-
-        accessTokenInputPortMock.authenticate.mockResolvedValueOnce(
-          userFixture,
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
 
         result = await userHttpController.findCurrentUser(
@@ -75,32 +102,37 @@ describe(UserHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call accessTokenInputPort.authenticate()', () => {
+      it('should call accessTokenServiceClient.authenticate() with the deadline', () => {
         expect(
-          accessTokenInputPortMock.authenticate,
-        ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.any);
+          accessTokenServiceClientMock.authenticate,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
-      it('should return an HttpUser', () => {
-        expect(result).toStrictEqual(buildHttpUser(userFixture));
+      it('should return the HttpUser', () => {
+        expect(result).toStrictEqual(buildHttpUser(UserFixtures.any));
       });
     });
 
-    describe('when called, and accessTokenInputPort.authenticate() rejects', () => {
-      let errorFixture: AccessTokenInvalidError;
-      let result: unknown;
+    describe('when called, and accessTokenServiceClient.authenticate() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = new AccessTokenInvalidError();
+        errorFixture = GrpcServiceErrorFixtures.withInvalidAccessToken;
 
-        accessTokenInputPortMock.authenticate.mockRejectedValueOnce(
-          errorFixture,
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
           await userHttpController.findCurrentUser(AccessTokenFixtures.any);
         } catch (error: unknown) {
-          result = error;
+          thrown = error;
         }
       });
 
@@ -108,8 +140,8 @@ describe(UserHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should throw the rejection', () => {
-        expect(result).toBe(errorFixture);
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
       });
     });
   });
@@ -125,14 +157,11 @@ describe(UserHttpController, () => {
     });
 
     describe('when called', () => {
-      let userFixture: UserWithEmailVerification;
       let result: unknown;
 
       beforeAll(async () => {
-        userFixture = UserFixtures.withOAuthIdentity;
-
-        userSelfServiceInputPortMock.signUpWithOAuthIdentity.mockResolvedValueOnce(
-          userFixture,
+        userSelfServiceClientMock.signUpWithOAuthIdentity.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
 
         result = await userHttpController.signUpWithOAuthIdentity(
@@ -145,30 +174,35 @@ describe(UserHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signUpWithOAuthIdentity()', () => {
+      it('should call userSelfServiceClient.signUpWithOAuthIdentity() with the OAuth deadline', () => {
         expect(
-          userSelfServiceInputPortMock.signUpWithOAuthIdentity,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CLIENT_ADDRESS,
-          idToken: credentialsFixture.idToken,
-          nonce: credentialsFixture.nonce,
-        });
+          userSelfServiceClientMock.signUpWithOAuthIdentity,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CLIENT_ADDRESS,
+            idToken: credentialsFixture.idToken,
+            nonce: credentialsFixture.nonce,
+          },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + OAUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
-      it('should return an HttpUser', () => {
-        expect(result).toStrictEqual(buildHttpUser(userFixture));
+      it('should return the HttpUser', () => {
+        expect(result).toStrictEqual(buildHttpUser(UserFixtures.any));
       });
     });
 
-    describe('when called, and userSelfServiceInputPort.signUpWithOAuthIdentity() rejects', () => {
-      let errorFixture: Error;
-      let result: unknown;
+    describe('when called, and userSelfServiceClient.signUpWithOAuthIdentity() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = new Error('self-service failure');
+        errorFixture = GrpcServiceErrorFixtures.withOAuthIdentityAlreadyUsed;
 
-        userSelfServiceInputPortMock.signUpWithOAuthIdentity.mockRejectedValueOnce(
-          errorFixture,
+        userSelfServiceClientMock.signUpWithOAuthIdentity.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
@@ -177,7 +211,7 @@ describe(UserHttpController, () => {
             CLIENT_ADDRESS,
           );
         } catch (error: unknown) {
-          result = error;
+          thrown = error;
         }
       });
 
@@ -185,11 +219,12 @@ describe(UserHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should throw the rejection', () => {
-        expect(result).toBe(errorFixture);
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
       });
     });
   });
+
   describe('.signUpWithPassword', () => {
     let credentialsFixture: PasswordCredentials;
 
@@ -201,14 +236,11 @@ describe(UserHttpController, () => {
     });
 
     describe('when called', () => {
-      let userFixture: UserWithEmailVerification;
       let result: unknown;
 
       beforeAll(async () => {
-        userFixture = UserFixtures.any;
-
-        userSelfServiceInputPortMock.signUpWithPassword.mockResolvedValueOnce(
-          userFixture,
+        userSelfServiceClientMock.signUpWithPassword.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
 
         result = await userHttpController.signUpWithPassword(
@@ -221,30 +253,35 @@ describe(UserHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call userSelfServiceInputPort.signUpWithPassword()', () => {
+      it('should call userSelfServiceClient.signUpWithPassword() with the deadline', () => {
         expect(
-          userSelfServiceInputPortMock.signUpWithPassword,
-        ).toHaveBeenCalledExactlyOnceWith({
-          clientAddress: CLIENT_ADDRESS,
-          email: credentialsFixture.email,
-          password: credentialsFixture.password,
-        });
+          userSelfServiceClientMock.signUpWithPassword,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            clientAddress: CLIENT_ADDRESS,
+            email: credentialsFixture.email,
+            password: credentialsFixture.password,
+          },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
       });
 
-      it('should return an HttpUser', () => {
-        expect(result).toStrictEqual(buildHttpUser(userFixture));
+      it('should return the HttpUser', () => {
+        expect(result).toStrictEqual(buildHttpUser(UserFixtures.any));
       });
     });
 
-    describe('when called, and userSelfServiceInputPort.signUpWithPassword() rejects', () => {
-      let errorFixture: Error;
-      let result: unknown;
+    describe('when called, and userSelfServiceClient.signUpWithPassword() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = new Error('self-service failure');
+        errorFixture = GrpcServiceErrorFixtures.withUserEmailAlreadyUsed;
 
-        userSelfServiceInputPortMock.signUpWithPassword.mockRejectedValueOnce(
-          errorFixture,
+        userSelfServiceClientMock.signUpWithPassword.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
         );
 
         try {
@@ -253,7 +290,7 @@ describe(UserHttpController, () => {
             CLIENT_ADDRESS,
           );
         } catch (error: unknown) {
-          result = error;
+          thrown = error;
         }
       });
 
@@ -261,8 +298,8 @@ describe(UserHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should throw the rejection', () => {
-        expect(result).toBe(errorFixture);
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
       });
     });
   });

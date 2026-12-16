@@ -5,7 +5,12 @@ import {
   type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
-import { EnvironmentService } from '@pimiento/backend-auth-application';
+import { type Logger } from '@inversifyjs/logger';
+import {
+  AccessTokenInputPort,
+  EnvironmentService,
+  UserSelfServiceInputPort,
+} from '@pimiento/backend-auth-application';
 import {
   commandBusIdentifier,
   eventBusIdentifier,
@@ -14,7 +19,11 @@ import {
 import { SendMailCommand } from '@pimiento/backend-mail-application';
 import { type Container } from 'inversify';
 
+import { AccessTokenGrpcService } from '../../accessTokens/adapter/grpc/services/AccessTokenGrpcService.js';
+import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { UserGrpcErrorFilter } from '../../users/adapter/grpc/filters/UserGrpcErrorFilter.js';
 import { UserGrpcService } from '../../users/adapter/grpc/services/UserGrpcService.js';
+import { UserSelfServiceGrpcService } from '../../users/adapter/grpc/services/UserSelfServiceGrpcService.js';
 import { buildAuthGrpcContainer } from './buildAuthGrpcContainer.js';
 
 const mailSmtpTransporterIdentifier: symbol = Symbol.for(
@@ -23,6 +32,7 @@ const mailSmtpTransporterIdentifier: symbol = Symbol.for(
 
 describe(buildAuthGrpcContainer, () => {
   describe('when called', () => {
+    let loggerFixture: Logger;
     let container: Container;
 
     let sendMailMock: ReturnType<typeof vitest.fn>;
@@ -38,7 +48,9 @@ describe(buildAuthGrpcContainer, () => {
         rejected: [],
       }));
 
-      container = await buildAuthGrpcContainer();
+      loggerFixture = Symbol() as unknown as Logger;
+
+      container = await buildAuthGrpcContainer(loggerFixture);
 
       container.unbind(mailSmtpTransporterIdentifier);
       container.bind(mailSmtpTransporterIdentifier).toConstantValue({
@@ -51,6 +63,48 @@ describe(buildAuthGrpcContainer, () => {
       vitest.unstubAllEnvs();
 
       await container.unbindAllAsync();
+    });
+
+    it('should bind the logger', () => {
+      expect(container.get(loggerServiceIdentifier)).toBe(loggerFixture);
+    });
+
+    it('should bind UserGrpcErrorFilter as a singleton', () => {
+      const firstBinding: UserGrpcErrorFilter =
+        container.get(UserGrpcErrorFilter);
+
+      expect(firstBinding).toBeInstanceOf(UserGrpcErrorFilter);
+      expect(container.get(UserGrpcErrorFilter)).toBe(firstBinding);
+    });
+
+    it('should bind UserSelfServiceGrpcService as a singleton', () => {
+      const firstBinding: UserSelfServiceGrpcService = container.get(
+        UserSelfServiceGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(UserSelfServiceGrpcService);
+      expect(container.get(UserSelfServiceGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind AccessTokenGrpcService as a singleton', () => {
+      const firstBinding: AccessTokenGrpcService = container.get(
+        AccessTokenGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(AccessTokenGrpcService);
+      expect(container.get(AccessTokenGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind UserSelfServiceInputPort', () => {
+      expect(container.get(UserSelfServiceInputPort)).toBeInstanceOf(
+        UserSelfServiceInputPort,
+      );
+    });
+
+    it('should bind AccessTokenInputPort', () => {
+      expect(container.get(AccessTokenInputPort)).toBeInstanceOf(
+        AccessTokenInputPort,
+      );
     });
 
     it('should bind UserGrpcService as a singleton', () => {

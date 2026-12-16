@@ -8,34 +8,13 @@ import {
   vitest,
 } from 'vitest';
 
+import { type ServiceError } from '@grpc/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
 import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validation';
-import {
-  AccessForbiddenError,
-  AccessTokenInvalidError,
-  AccessTokenStoreUnavailableError,
-  AuthenticationFailedError,
-  EmailNotVerifiedError,
-  EmailVerificationTokenInvalidError,
-  PasswordResetTokenInvalidError,
-  OAuthIdentityAlreadyUsedError,
-  OAuthKeySetRefreshStoreUnavailableError,
-  OAuthNonceStoreUnavailableError,
-  OAuthProviderError,
-  SelfServiceAttemptStoreUnavailableError,
-  TooManyAttemptsError,
-  UserEmailAlreadyUsedError,
-  UserInvalidError,
-} from '@pimiento/backend-auth-application';
 import { type Problem } from '@pimiento/backend-http';
-import {
-  StoreInvalidError,
-  StoreNameAlreadyUsedError,
-  StoreNotFoundError,
-  StorePersistenceUnavailableError,
-} from '@pimiento/backend-store-application';
 import { type Context, Hono, type HonoRequest } from 'hono';
 
+import { GrpcServiceErrorFixtures } from '../../grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { ProblemHttpErrorFilter } from './ProblemHttpErrorFilter.js';
 
 type InversifyValidationErrorKind = ConstructorParameters<
@@ -110,40 +89,6 @@ describe(ProblemHttpErrorFilter, () => {
   describe('.catch', () => {
     describe.each<[string, Error, Problem]>([
       [
-        'an AccessForbiddenError',
-        new AccessForbiddenError(),
-        buildProblem('forbidden', 403, 'Forbidden'),
-      ],
-      [
-        'an AccessTokenStoreUnavailableError',
-        new AccessTokenStoreUnavailableError(),
-        buildProblem('service-unavailable', 503, 'Service Unavailable'),
-      ],
-      [
-        'an AuthenticationFailedError',
-        new AuthenticationFailedError(),
-        buildProblem('authentication-failed', 401, 'Unauthorized'),
-      ],
-      [
-        'an EmailNotVerifiedError',
-        new EmailNotVerifiedError(),
-        buildProblem('email-not-verified', 403, 'Forbidden'),
-      ],
-      [
-        'an EmailVerificationTokenInvalidError',
-        new EmailVerificationTokenInvalidError(),
-        buildProblem('invalid-verification-token', 422, 'Unprocessable Entity'),
-      ],
-      [
-        'a PasswordResetTokenInvalidError',
-        new PasswordResetTokenInvalidError(),
-        buildProblem(
-          'invalid-password-reset-token',
-          422,
-          'Unprocessable Entity',
-        ),
-      ],
-      [
         'an InversifyOpenApiValidationError',
         new InversifyOpenApiValidationError(
           VALIDATION_FAILED_KIND,
@@ -152,54 +97,93 @@ describe(ProblemHttpErrorFilter, () => {
         buildProblem('invalid-request', 400, 'Bad Request'),
       ],
       [
-        'an OAuthIdentityAlreadyUsedError',
-        new OAuthIdentityAlreadyUsedError(),
-        buildProblem('oauth-identity-already-used', 409, 'Conflict'),
+        'a gRPC ACCESS_FORBIDDEN failure',
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
       ],
       [
-        'an OAuthKeySetRefreshStoreUnavailableError',
-        new OAuthKeySetRefreshStoreUnavailableError(),
+        'a gRPC ACCESS_TOKEN_STORE_UNAVAILABLE failure',
+        GrpcServiceErrorFixtures.withAccessTokenStoreUnavailable,
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
       [
-        'an OAuthNonceStoreUnavailableError',
-        new OAuthNonceStoreUnavailableError(),
+        'a gRPC ATTEMPT_STORE_UNAVAILABLE failure',
+        GrpcServiceErrorFixtures.withAttemptStoreUnavailable,
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
       [
-        'an OAuthProviderError',
-        new OAuthProviderError('ID token is expired'),
+        'a gRPC AUTHENTICATION_FAILED failure',
+        GrpcServiceErrorFixtures.withAuthenticationFailed,
+        buildProblem('authentication-failed', 401, 'Unauthorized'),
+      ],
+      [
+        'a gRPC EMAIL_NOT_VERIFIED failure',
+        GrpcServiceErrorFixtures.withEmailNotVerified,
+        buildProblem('email-not-verified', 403, 'Forbidden'),
+      ],
+      [
+        'a gRPC INVALID_EMAIL_VERIFICATION_TOKEN failure',
+        GrpcServiceErrorFixtures.withInvalidEmailVerificationToken,
+        buildProblem('invalid-verification-token', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'a gRPC INVALID_ID_TOKEN failure',
+        GrpcServiceErrorFixtures.withInvalidIdToken,
         buildProblem('invalid-id-token', 401, 'Unauthorized'),
       ],
       [
-        'a SelfServiceAttemptStoreUnavailableError',
-        new SelfServiceAttemptStoreUnavailableError(),
-        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+        'a gRPC INVALID_PASSWORD_RESET_TOKEN failure',
+        GrpcServiceErrorFixtures.withInvalidPasswordResetToken,
+        buildProblem(
+          'invalid-password-reset-token',
+          422,
+          'Unprocessable Entity',
+        ),
       ],
       [
-        'a StoreInvalidError',
-        new StoreInvalidError(),
+        'a gRPC INVALID_STORE failure',
+        GrpcServiceErrorFixtures.withInvalidStore,
         buildProblem('invalid-store', 422, 'Unprocessable Entity'),
       ],
       [
-        'a StoreNameAlreadyUsedError',
-        new StoreNameAlreadyUsedError(),
+        'a gRPC INVALID_USER failure',
+        GrpcServiceErrorFixtures.withInvalidUser,
+        buildProblem('invalid-user', 422, 'Unprocessable Entity'),
+      ],
+      [
+        'a gRPC OAUTH_IDENTITY_ALREADY_USED failure',
+        GrpcServiceErrorFixtures.withOAuthIdentityAlreadyUsed,
+        buildProblem('oauth-identity-already-used', 409, 'Conflict'),
+      ],
+      [
+        'a gRPC OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE failure',
+        GrpcServiceErrorFixtures.withOAuthKeySetRefreshStoreUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a gRPC OAUTH_NONCE_STORE_UNAVAILABLE failure',
+        GrpcServiceErrorFixtures.withOAuthNonceStoreUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a gRPC STORE_DATABASE_UNAVAILABLE failure',
+        GrpcServiceErrorFixtures.withStoreDatabaseUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a gRPC STORE_NAME_ALREADY_USED failure',
+        GrpcServiceErrorFixtures.withStoreNameAlreadyUsed,
         buildProblem('store-name-already-used', 409, 'Conflict'),
       ],
       [
-        'a StoreNotFoundError',
-        new StoreNotFoundError(),
+        'a gRPC STORE_NOT_FOUND failure',
+        GrpcServiceErrorFixtures.withStoreNotFound,
         buildProblem('store-not-found', 404, 'Not Found'),
       ],
       [
-        'a UserEmailAlreadyUsedError',
-        new UserEmailAlreadyUsedError(),
+        'a gRPC USER_EMAIL_ALREADY_USED failure',
+        GrpcServiceErrorFixtures.withUserEmailAlreadyUsed,
         buildProblem('email-already-used', 409, 'Conflict'),
-      ],
-      [
-        'a UserInvalidError',
-        new UserInvalidError(),
-        buildProblem('invalid-user', 422, 'Unprocessable Entity'),
       ],
     ])('having %s', (_: string, errorFixture: Error, problem: Problem) => {
       describe('when called', () => {
@@ -231,7 +215,7 @@ describe(ProblemHttpErrorFilter, () => {
       });
     });
 
-    describe('having an AccessTokenInvalidError', () => {
+    describe('having a gRPC failure with a retry delay', () => {
       describe('when called', () => {
         let response: Response;
         let result: ProblemResponse;
@@ -239,7 +223,135 @@ describe(ProblemHttpErrorFilter, () => {
         beforeAll(async () => {
           response = await catchError(
             problemHttpErrorFilter,
-            new AccessTokenInvalidError(),
+            GrpcServiceErrorFixtures.withStoreDatabaseUnavailableAndRetryDelay,
+          );
+          result = await readProblemResponse(response);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call logger.error()', () => {
+          expect(loggerMock.error).not.toHaveBeenCalled();
+        });
+
+        it('should return a service-unavailable problem response', () => {
+          const expected: ProblemResponse = {
+            body: buildProblem(
+              'service-unavailable',
+              503,
+              'Service Unavailable',
+            ),
+            contentType: 'application/problem+json',
+            status: 503,
+          };
+
+          expect(result).toStrictEqual(expected);
+        });
+
+        it('should return a Retry-After header', () => {
+          expect(response.headers.get('Retry-After')).toBe('30');
+        });
+      });
+    });
+
+    describe('having a gRPC failure without a retry delay', () => {
+      describe('when called', () => {
+        let response: Response;
+
+        beforeAll(async () => {
+          response = await catchError(
+            problemHttpErrorFilter,
+            GrpcServiceErrorFixtures.withStoreDatabaseUnavailable,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not return a Retry-After header', () => {
+          expect(response.headers.has('Retry-After')).toBe(false);
+        });
+      });
+    });
+
+    describe.each<[string, ServiceError, Problem]>([
+      [
+        'a gRPC UNAVAILABLE failure without a reason',
+        GrpcServiceErrorFixtures.withUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a gRPC DEADLINE_EXCEEDED failure',
+        GrpcServiceErrorFixtures.withDeadlineExceeded,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a gRPC INTERNAL failure without a reason',
+        GrpcServiceErrorFixtures.withInternal,
+        buildProblem('internal-error', 500, 'Internal Server Error'),
+      ],
+      [
+        'a gRPC failure with an unknown store reason',
+        GrpcServiceErrorFixtures.withUnknownStoreReason,
+        buildProblem('internal-error', 500, 'Internal Server Error'),
+      ],
+      [
+        'a gRPC failure with an unknown domain',
+        GrpcServiceErrorFixtures.withUnknownDomain,
+        buildProblem('internal-error', 500, 'Internal Server Error'),
+      ],
+      [
+        'a gRPC failure with a reason no HTTP operation causes',
+        GrpcServiceErrorFixtures.withUserNotFound,
+        buildProblem('internal-error', 500, 'Internal Server Error'),
+      ],
+    ])(
+      'having %s',
+      (_: string, errorFixture: ServiceError, problem: Problem) => {
+        describe('when called', () => {
+          let result: ProblemResponse;
+
+          beforeAll(async () => {
+            result = await readProblemResponse(
+              await catchError(problemHttpErrorFilter, errorFixture),
+            );
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call logger.error()', () => {
+            expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
+              `Unexpected failure: ${errorFixture.stack as string}`,
+            );
+          });
+
+          it('should return the problem response without the gRPC details', () => {
+            const expected: ProblemResponse = {
+              body: problem,
+              contentType: 'application/problem+json',
+              status: problem.status,
+            };
+
+            expect(result).toStrictEqual(expected);
+          });
+        });
+      },
+    );
+
+    describe('having a gRPC INVALID_ACCESS_TOKEN failure', () => {
+      describe('when called', () => {
+        let response: Response;
+        let result: ProblemResponse;
+
+        beforeAll(async () => {
+          response = await catchError(
+            problemHttpErrorFilter,
+            GrpcServiceErrorFixtures.withInvalidAccessToken,
           );
           result = await readProblemResponse(response);
         });
@@ -268,11 +380,11 @@ describe(ProblemHttpErrorFilter, () => {
       });
     });
 
-    describe('having a TooManyAttemptsError', () => {
-      let errorFixture: TooManyAttemptsError;
+    describe('having a gRPC TOO_MANY_ATTEMPTS failure with a retry delay', () => {
+      let errorFixture: ServiceError;
 
       beforeAll(() => {
-        errorFixture = new TooManyAttemptsError(RETRY_AFTER_SECONDS);
+        errorFixture = GrpcServiceErrorFixtures.withTooManyAttempts;
       });
 
       describe('when called', () => {
@@ -338,47 +450,6 @@ describe(ProblemHttpErrorFilter, () => {
         });
 
         it('should return an internal-error problem response without the message', () => {
-          const expected: ProblemResponse = {
-            body: buildProblem('internal-error', 500, 'Internal Server Error'),
-            contentType: 'application/problem+json',
-            status: 500,
-          };
-
-          expect(result).toStrictEqual(expected);
-        });
-      });
-    });
-
-    describe('having a StorePersistenceUnavailableError', () => {
-      let errorFixture: StorePersistenceUnavailableError;
-
-      beforeAll(() => {
-        errorFixture = new StorePersistenceUnavailableError(
-          new Error('connect ECONNREFUSED 127.0.0.1:5432'),
-        );
-        errorFixture.stack = ERROR_STACK;
-      });
-
-      describe('when called', () => {
-        let result: ProblemResponse;
-
-        beforeAll(async () => {
-          result = await readProblemResponse(
-            await catchError(problemHttpErrorFilter, errorFixture),
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call logger.error()', () => {
-          expect(loggerMock.error).toHaveBeenCalledExactlyOnceWith(
-            `Unexpected failure: ${ERROR_STACK}`,
-          );
-        });
-
-        it('should return an internal-error problem response', () => {
           const expected: ProblemResponse = {
             body: buildProblem('internal-error', 500, 'Internal Server Error'),
             contentType: 'application/problem+json',

@@ -13,8 +13,6 @@ import {
 } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
 
-import { type PrismaClient } from '../../../../generated/prisma/client.js';
-import { prismaClientServiceIdentifier } from '../../../../prisma/adapter/inversify/models/prismaClientServiceIdentifier.js';
 import { StoreFixtures } from '../../../application/fixtures/StoreFixtures.js';
 import { CreateStoreCommandHandler } from '../../../application/handlers/CreateStoreCommandHandler.js';
 import { DeleteStoreCommandHandler } from '../../../application/handlers/DeleteStoreCommandHandler.js';
@@ -29,6 +27,10 @@ import {
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { StorePersistencePrismaAdapter } from '../../prisma/adapters/StorePersistencePrismaAdapter.js';
 import { StoreContainerModule } from './StoreContainerModule.js';
+
+const prismaClientServiceIdentifier: symbol = Symbol.for(
+  '@inversifyjs/prisma/PrismaClient',
+);
 
 describe(StoreContainerModule, () => {
   describe('constructor', () => {
@@ -48,9 +50,7 @@ describe(StoreContainerModule, () => {
 
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
-        container
-          .bind(prismaClientServiceIdentifier)
-          .toConstantValue({} as PrismaClient);
+        container.bind(prismaClientServiceIdentifier).toConstantValue({});
         container.load(new StoreContainerModule());
       });
 
@@ -101,7 +101,7 @@ describe(StoreContainerModule, () => {
           store: {
             create: createMock,
           },
-        } as unknown as PrismaClient);
+        });
         container.load(new StoreContainerModule());
 
         const provider: CqrsProvider = new CqrsProvider([], {

@@ -20,7 +20,9 @@ import { oauthIdTokenOutputPortIdentifier } from '../../../application/ports/OAu
 import { oauthNonceOutputPortIdentifier } from '../../../application/ports/OAuthNonceOutputPort.js';
 import { passwordHasherOutputPortIdentifier } from '../../../application/ports/PasswordHasherOutputPort.js';
 import { selfServiceAttemptOutputPortIdentifier } from '../../../application/ports/SelfServiceAttemptOutputPort.js';
+import { UserManagementInputPort } from '../../../application/ports/UserManagementInputPort.js';
 import { userPersistenceOutputPortIdentifier } from '../../../application/ports/UserPersistenceOutputPort.js';
+import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
 import { EmailLinkTokenGenerator } from '../../../application/services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
@@ -86,6 +88,10 @@ export class UserContainerModule extends ContainerModule {
         .bind(ConsumeSelfServiceAttemptCommandHandler)
         .toSelf()
         .inSingletonScope();
+
+      options.bind(UserManagementInputPort).toSelf().inSingletonScope();
+
+      options.bind(UserSelfServiceInputPort).toSelf().inSingletonScope();
 
       options.bind(UuidV4Generator).toSelf().inSingletonScope();
 

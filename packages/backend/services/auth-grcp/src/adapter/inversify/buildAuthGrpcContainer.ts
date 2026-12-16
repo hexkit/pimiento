@@ -10,12 +10,13 @@ import {
   type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import { type Logger } from '@inversifyjs/logger';
 import {
+  AccessTokenContainerModule,
   EnvContainerModule,
   AuthPrismaContainerModule,
   AuthRedisContainerModule,
   UserContainerModule,
-  UserManagementContainerModule,
 } from '@pimiento/backend-auth-application';
 import {
   commandBusIdentifier,
@@ -29,6 +30,8 @@ import {
 } from '@pimiento/backend-mail-application';
 import { Container } from 'inversify';
 
+import { AccessTokenGrpcContainerModule } from '../../accessTokens/adapter/inversify/modules/AccessTokenGrpcContainerModule.js';
+import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { UserGrpcContainerModule } from '../../users/adapter/inversify/modules/UserGrpcContainerModule.js';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
@@ -44,8 +47,12 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_MAIL_SMTP_URL',
 ];
 
-export async function buildAuthGrpcContainer(): Promise<Container> {
+export async function buildAuthGrpcContainer(
+  logger: Logger,
+): Promise<Container> {
   const container: Container = new Container();
+
+  container.bind(loggerServiceIdentifier).toConstantValue(logger);
 
   await container.loadAsync(
     ConfigContainerModule.fromOptions({
@@ -71,7 +78,7 @@ export async function buildAuthGrpcContainer(): Promise<Container> {
     new AuthPrismaContainerModule(),
     new AuthRedisContainerModule(),
     new UserContainerModule(),
-    new UserManagementContainerModule(),
+    new AccessTokenContainerModule(),
     new MailEnvContainerModule(),
     new MailSmtpContainerModule(),
     new MailContainerModule(),
@@ -91,7 +98,10 @@ export async function buildAuthGrpcContainer(): Promise<Container> {
   container.bind(eventBusIdentifier).toConstantValue(eventBus);
   container.bind(queryBusIdentifier).toConstantValue(queryBus);
 
-  await container.loadAsync(new UserGrpcContainerModule());
+  await container.loadAsync(
+    new UserGrpcContainerModule(),
+    new AccessTokenGrpcContainerModule(),
+  );
 
   return container;
 }

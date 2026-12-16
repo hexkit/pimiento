@@ -6,6 +6,7 @@
   "description": "Pimiento store backend application package",
   "dependencies": {
     "@inversifyjs/framework-cqrs": "0.0.2",
+    "@inversifyjs/prisma": "1.0.0",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",

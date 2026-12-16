@@ -1,0 +1,236 @@
+import { type Buffer } from 'node:buffer';
+
+import { Metadata, type ServiceError, status } from '@grpc/grpc-js';
+import {
+  buildGrpcErrorMetadata,
+  type GrpcErrorDetails,
+} from '@pimiento/backend-grpc';
+
+function buildServiceError(
+  code: status,
+  details: string,
+  errorDetails?: GrpcErrorDetails,
+): ServiceError {
+  const metadata: Metadata = new Metadata();
+
+  if (errorDetails !== undefined) {
+    const values: Record<string, Buffer> = buildGrpcErrorMetadata(
+      code,
+      details,
+      errorDetails,
+    );
+
+    for (const [key, value] of Object.entries(values)) {
+      metadata.set(key, value);
+    }
+  }
+
+  return Object.assign(
+    new Error(`${code.toString()} ${status[code]}: ${details}`),
+    { code, details, metadata },
+  );
+}
+
+export class GrpcServiceErrorFixtures {
+  public static get withAccessForbidden(): ServiceError {
+    return buildServiceError(status.PERMISSION_DENIED, 'access forbidden', {
+      domain: 'auth.user.v1',
+      reason: 'ACCESS_FORBIDDEN',
+    });
+  }
+
+  public static get withAccessTokenStoreUnavailable(): ServiceError {
+    return buildServiceError(
+      status.UNAVAILABLE,
+      'access token store unavailable',
+      {
+        domain: 'auth.user.v1',
+        reason: 'ACCESS_TOKEN_STORE_UNAVAILABLE',
+      },
+    );
+  }
+
+  public static get withAttemptStoreUnavailable(): ServiceError {
+    return buildServiceError(status.UNAVAILABLE, 'attempt store unavailable', {
+      domain: 'auth.user.v1',
+      reason: 'ATTEMPT_STORE_UNAVAILABLE',
+    });
+  }
+
+  public static get withAuthenticationFailed(): ServiceError {
+    return buildServiceError(status.UNAUTHENTICATED, 'authentication failed', {
+      domain: 'auth.user.v1',
+      reason: 'AUTHENTICATION_FAILED',
+    });
+  }
+
+  public static get withDeadlineExceeded(): ServiceError {
+    return buildServiceError(status.DEADLINE_EXCEEDED, 'Deadline exceeded');
+  }
+
+  public static get withEmailNotVerified(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'email not verified', {
+      domain: 'auth.user.v1',
+      reason: 'EMAIL_NOT_VERIFIED',
+    });
+  }
+
+  public static get withInternal(): ServiceError {
+    return buildServiceError(status.INTERNAL, 'internal error');
+  }
+
+  public static get withInvalidAccessToken(): ServiceError {
+    return buildServiceError(status.UNAUTHENTICATED, 'invalid access token', {
+      domain: 'auth.user.v1',
+      reason: 'INVALID_ACCESS_TOKEN',
+    });
+  }
+
+  public static get withInvalidEmailVerificationToken(): ServiceError {
+    return buildServiceError(
+      status.INVALID_ARGUMENT,
+      'invalid email verification token',
+      {
+        domain: 'auth.user.v1',
+        reason: 'INVALID_EMAIL_VERIFICATION_TOKEN',
+      },
+    );
+  }
+
+  public static get withInvalidIdToken(): ServiceError {
+    return buildServiceError(status.UNAUTHENTICATED, 'invalid id token', {
+      domain: 'auth.user.v1',
+      reason: 'INVALID_ID_TOKEN',
+    });
+  }
+
+  public static get withInvalidPasswordResetToken(): ServiceError {
+    return buildServiceError(
+      status.INVALID_ARGUMENT,
+      'invalid password reset token',
+      {
+        domain: 'auth.user.v1',
+        reason: 'INVALID_PASSWORD_RESET_TOKEN',
+      },
+    );
+  }
+
+  public static get withInvalidStore(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid store', {
+      domain: 'store.store.v1',
+      reason: 'INVALID_STORE',
+    });
+  }
+
+  public static get withInvalidUser(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid user', {
+      domain: 'auth.user.v1',
+      reason: 'INVALID_USER',
+    });
+  }
+
+  public static get withOAuthIdentityAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'oauth identity already used',
+      {
+        domain: 'auth.user.v1',
+        reason: 'OAUTH_IDENTITY_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withOAuthKeySetRefreshStoreUnavailable(): ServiceError {
+    return buildServiceError(
+      status.UNAVAILABLE,
+      'oauth key set refresh store unavailable',
+      {
+        domain: 'auth.user.v1',
+        reason: 'OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE',
+      },
+    );
+  }
+
+  public static get withOAuthNonceStoreUnavailable(): ServiceError {
+    return buildServiceError(
+      status.UNAVAILABLE,
+      'oauth nonce store unavailable',
+      {
+        domain: 'auth.user.v1',
+        reason: 'OAUTH_NONCE_STORE_UNAVAILABLE',
+      },
+    );
+  }
+
+  public static get withStoreDatabaseUnavailable(): ServiceError {
+    return buildServiceError(status.UNAVAILABLE, 'store database unavailable', {
+      domain: 'store.store.v1',
+      reason: 'STORE_DATABASE_UNAVAILABLE',
+    });
+  }
+
+  public static get withStoreDatabaseUnavailableAndRetryDelay(): ServiceError {
+    return buildServiceError(status.UNAVAILABLE, 'store database unavailable', {
+      domain: 'store.store.v1',
+      reason: 'STORE_DATABASE_UNAVAILABLE',
+      retryAfterSeconds: 30,
+    });
+  }
+
+  public static get withStoreNameAlreadyUsed(): ServiceError {
+    return buildServiceError(status.ALREADY_EXISTS, 'store name already used', {
+      domain: 'store.store.v1',
+      reason: 'STORE_NAME_ALREADY_USED',
+    });
+  }
+
+  public static get withStoreNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'store not found', {
+      domain: 'store.store.v1',
+      reason: 'STORE_NOT_FOUND',
+    });
+  }
+
+  public static get withTooManyAttempts(): ServiceError {
+    return buildServiceError(status.RESOURCE_EXHAUSTED, 'too many attempts', {
+      domain: 'auth.user.v1',
+      reason: 'TOO_MANY_ATTEMPTS',
+      retryAfterSeconds: 91,
+    });
+  }
+
+  public static get withUnavailable(): ServiceError {
+    return buildServiceError(
+      status.UNAVAILABLE,
+      'No connection established. Last error: connect ECONNREFUSED 127.0.0.1:50054',
+    );
+  }
+
+  public static get withUnknownDomain(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'currency not found', {
+      domain: 'price.currency.v1',
+      reason: 'CURRENCY_NOT_FOUND',
+    });
+  }
+
+  public static get withUnknownStoreReason(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'store archived', {
+      domain: 'store.store.v1',
+      reason: 'STORE_ARCHIVED',
+    });
+  }
+
+  public static get withUserEmailAlreadyUsed(): ServiceError {
+    return buildServiceError(status.ALREADY_EXISTS, 'email already used', {
+      domain: 'auth.user.v1',
+      reason: 'USER_EMAIL_ALREADY_USED',
+    });
+  }
+
+  public static get withUserNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'user not found', {
+      domain: 'auth.user.v1',
+      reason: 'USER_NOT_FOUND',
+    });
+  }
+}

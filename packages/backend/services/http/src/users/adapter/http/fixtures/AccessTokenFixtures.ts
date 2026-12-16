@@ -1,4 +1,4 @@
-import { type AccessTokenGrant } from '@pimiento/backend-auth-application';
+import { type AccessTokenGrant } from '@pimiento/backend-auth-user-grpc';
 
 import { UserFixtures } from './UserFixtures.js';
 
@@ -12,6 +12,15 @@ export class AccessTokenFixtures {
       accessToken: AccessTokenFixtures.any,
       expiresAt: new Date('2026-12-22T12:00:00.000Z'),
       user: UserFixtures.any,
+    };
+
+    return fixture;
+  }
+
+  public static get anyGrantWithoutExpiry(): AccessTokenGrant {
+    const fixture: AccessTokenGrant = {
+      ...AccessTokenFixtures.anyGrant,
+      expiresAt: undefined,
     };
 
     return fixture;

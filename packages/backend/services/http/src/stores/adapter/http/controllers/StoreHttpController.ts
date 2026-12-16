@@ -19,16 +19,19 @@ import {
   OasTag,
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
-import { AccessTokenInputPort } from '@pimiento/backend-auth-application';
+import { AccessTokenServiceClient } from '@pimiento/backend-auth-user-grpc';
+import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type Store as HttpStore,
   type StoreCreation,
   type StoreUpdate,
 } from '@pimiento/backend-http';
 import {
-  type Store,
-  StoreManagementInputPort,
-} from '@pimiento/backend-store-application';
+  type CreateStoreResponse,
+  type GetStoreResponse,
+  StoreServiceClient,
+  type UpdateStoreResponse,
+} from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
 import { BearerToken } from '../../../../http/adapter/http/decorators/BearerToken.js';
@@ -42,12 +45,13 @@ import {
   contentTooLargeResponseObject,
   internalServerErrorResponseObject,
   roleForbiddenResponseObject,
-  serviceUnavailableResponseObject,
   storeConflictResponseObject,
   storeNotFoundResponseObject,
+  storeServiceUnavailableResponseObject,
   unprocessableStoreResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { AUTH_GRPC_TIMEOUT_MILLISECONDS } from '../../../../users/adapter/grpc/data/authGrpcTimeoutMilliseconds.js';
 import { storeIdParameterObject } from '../../open-api/data/storeParameterObjects.js';
 import {
   createdStoreResponseObject,
@@ -58,14 +62,15 @@ import { buildHttpStore } from '../calculations/buildHttpStore.js';
 
 const STORE_ID_PARAMETER: string = 'storeId';
 const STORES_TAG: string = 'stores';
+const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 @Controller('/v1/stores')
 export class StoreHttpController {
   constructor(
-    @inject(AccessTokenInputPort)
-    private readonly accessTokenInputPort: AccessTokenInputPort,
-    @inject(StoreManagementInputPort)
-    private readonly storeManagementInputPort: StoreManagementInputPort,
+    @inject(AccessTokenServiceClient)
+    private readonly accessTokenServiceClient: AccessTokenServiceClient,
+    @inject(StoreServiceClient)
+    private readonly storeServiceClient: StoreServiceClient,
   ) {}
 
   @OasOperationId('createStore')
@@ -98,7 +103,7 @@ export class StoreHttpController {
   )
   @OasResponse(
     HttpStatusCode.SERVICE_UNAVAILABLE,
-    serviceUnavailableResponseObject,
+    storeServiceUnavailableResponseObject,
   )
   @Post()
   @StatusCode(HttpStatusCode.CREATED)
@@ -106,13 +111,21 @@ export class StoreHttpController {
     @BearerToken() accessToken: string,
     @ValidatedBody() storeCreation: StoreCreation,
   ): Promise<HttpStore> {
-    await this.accessTokenInputPort.authenticateAdmin(accessToken);
+    await callGrpcUnary(
+      this.accessTokenServiceClient.authenticateAdmin.bind(
+        this.accessTokenServiceClient,
+      ),
+      { accessToken },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    const store: Store = await this.storeManagementInputPort.create({
-      name: storeCreation.name,
-    });
+    const response: CreateStoreResponse = await callGrpcUnary(
+      this.storeServiceClient.create.bind(this.storeServiceClient),
+      { name: storeCreation.name },
+      STORE_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpStore(store);
+    return buildHttpStore(response);
   }
 
   @OasOperationId('findStore')
@@ -135,18 +148,28 @@ export class StoreHttpController {
   )
   @OasResponse(
     HttpStatusCode.SERVICE_UNAVAILABLE,
-    serviceUnavailableResponseObject,
+    storeServiceUnavailableResponseObject,
   )
   @Get('/:storeId')
   public async findStore(
     @BearerToken() accessToken: string,
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
   ): Promise<HttpStore> {
-    await this.accessTokenInputPort.authenticate(accessToken);
+    await callGrpcUnary(
+      this.accessTokenServiceClient.authenticate.bind(
+        this.accessTokenServiceClient,
+      ),
+      { accessToken },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    const store: Store = await this.storeManagementInputPort.findById(storeId);
+    const response: GetStoreResponse = await callGrpcUnary(
+      this.storeServiceClient.get.bind(this.storeServiceClient),
+      { id: storeId },
+      STORE_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpStore(store);
+    return buildHttpStore(response);
   }
 
   @OasOperationId('updateStore')
@@ -181,7 +204,7 @@ export class StoreHttpController {
   )
   @OasResponse(
     HttpStatusCode.SERVICE_UNAVAILABLE,
-    serviceUnavailableResponseObject,
+    storeServiceUnavailableResponseObject,
   )
   @Patch('/:storeId')
   public async updateStore(
@@ -189,13 +212,20 @@ export class StoreHttpController {
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
     @ValidatedBody() storeUpdate: StoreUpdate,
   ): Promise<HttpStore> {
-    await this.accessTokenInputPort.authenticateAdmin(accessToken);
+    await callGrpcUnary(
+      this.accessTokenServiceClient.authenticateAdmin.bind(
+        this.accessTokenServiceClient,
+      ),
+      { accessToken },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    const store: Store = await this.storeManagementInputPort.update({
-      id: storeId,
-      name: storeUpdate.name,
-    });
+    const response: UpdateStoreResponse = await callGrpcUnary(
+      this.storeServiceClient.update.bind(this.storeServiceClient),
+      { id: storeId, name: storeUpdate.name },
+      STORE_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpStore(store);
+    return buildHttpStore(response);
   }
 }

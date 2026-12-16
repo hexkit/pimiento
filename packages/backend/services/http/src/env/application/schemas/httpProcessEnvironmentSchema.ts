@@ -57,6 +57,7 @@ const forwardingSecretSchema: z.ZodType<string, string> = z
 
 const httpProcessEnvironmentVariablesSchema = z.object({
   PIMIENTO_HTTP_ALLOWED_ORIGINS: buildListSchema(allowedOriginSchema),
+  PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_FORWARDING_SECRETS: buildListSchema(
     forwardingSecretSchema,
   ).refine(
@@ -68,6 +69,7 @@ const httpProcessEnvironmentVariablesSchema = z.object({
   ),
   PIMIENTO_HTTP_HOST: nonEmptyStringSchema,
   PIMIENTO_HTTP_PORT: buildIntegerSchema(MIN_PORT, MAX_PORT),
+  PIMIENTO_HTTP_STORE_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: z.preprocess(
     blankToUndefined,
     buildIntegerSchema(MIN_TRUST_PROXY_HOPS, MAX_TRUST_PROXY_HOPS).default(
@@ -84,9 +86,11 @@ export const httpProcessEnvironmentSchema: z.ZodType<HttpEnvironment> =
       >,
     ): HttpEnvironment => ({
       allowedOrigins: processEnvironment.PIMIENTO_HTTP_ALLOWED_ORIGINS,
+      authGrpcAddress: processEnvironment.PIMIENTO_HTTP_AUTH_GRPC_ADDRESS,
       forwardingSecrets: processEnvironment.PIMIENTO_HTTP_FORWARDING_SECRETS,
       host: processEnvironment.PIMIENTO_HTTP_HOST,
       port: processEnvironment.PIMIENTO_HTTP_PORT,
+      storeGrpcAddress: processEnvironment.PIMIENTO_HTTP_STORE_GRPC_ADDRESS,
       trustProxyHops: processEnvironment.PIMIENTO_HTTP_TRUST_PROXY_HOPS,
     }),
   );

@@ -17,10 +17,12 @@ import {
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
 import {
-  type AccessTokenGrant,
-  AccessTokenInputPort,
-  UserSelfServiceInputPort,
-} from '@pimiento/backend-auth-application';
+  AccessTokenServiceClient,
+  type SignInWithOAuthResponse,
+  type SignInWithPasswordResponse,
+  UserSelfServiceClient,
+} from '@pimiento/backend-auth-user-grpc';
+import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type Authentication as HttpAuthentication,
   type IdTokenCredentials,
@@ -46,6 +48,10 @@ import {
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import {
+  AUTH_GRPC_TIMEOUT_MILLISECONDS,
+  OAUTH_GRPC_TIMEOUT_MILLISECONDS,
+} from '../../grpc/data/authGrpcTimeoutMilliseconds.js';
+import {
   authenticationResponseObject,
   signedOutResponseObject,
 } from '../../open-api/data/userResponseObjects.js';
@@ -56,10 +62,10 @@ const AUTHENTICATIONS_TAG: string = 'authentications';
 @Controller('/v1/authentications')
 export class AuthenticationHttpController {
   constructor(
-    @inject(UserSelfServiceInputPort)
-    private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
-    @inject(AccessTokenInputPort)
-    private readonly accessTokenInputPort: AccessTokenInputPort,
+    @inject(UserSelfServiceClient)
+    private readonly userSelfServiceClient: UserSelfServiceClient,
+    @inject(AccessTokenServiceClient)
+    private readonly accessTokenServiceClient: AccessTokenServiceClient,
   ) {}
 
   @OasOperationId('signOut')
@@ -85,7 +91,11 @@ export class AuthenticationHttpController {
   @Delete('/current')
   @StatusCode(HttpStatusCode.NO_CONTENT)
   public async signOut(@BearerToken() accessToken: string): Promise<void> {
-    await this.accessTokenInputPort.signOut(accessToken);
+    await callGrpcUnary(
+      this.accessTokenServiceClient.signOut.bind(this.accessTokenServiceClient),
+      { accessToken },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
   }
 
   @OasOperationId('signInWithOAuth')
@@ -116,14 +126,19 @@ export class AuthenticationHttpController {
     @ValidatedBody() credentials: IdTokenCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpAuthentication> {
-    const grant: AccessTokenGrant =
-      await this.userSelfServiceInputPort.signInWithOAuth({
+    const response: SignInWithOAuthResponse = await callGrpcUnary(
+      this.userSelfServiceClient.signInWithOAuth.bind(
+        this.userSelfServiceClient,
+      ),
+      {
         clientAddress,
         idToken: credentials.idToken,
         nonce: credentials.nonce,
-      });
+      },
+      OAUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpAuthentication(grant);
+    return buildHttpAuthentication(response.grant);
   }
 
   @OasOperationId('signInWithPassword')
@@ -154,13 +169,18 @@ export class AuthenticationHttpController {
     @ValidatedBody() credentials: PasswordCredentials,
     @ClientAddress() clientAddress: string,
   ): Promise<HttpAuthentication> {
-    const grant: AccessTokenGrant =
-      await this.userSelfServiceInputPort.signInWithPassword({
+    const response: SignInWithPasswordResponse = await callGrpcUnary(
+      this.userSelfServiceClient.signInWithPassword.bind(
+        this.userSelfServiceClient,
+      ),
+      {
         clientAddress,
         email: credentials.email,
         password: credentials.password,
-      });
+      },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
 
-    return buildHttpAuthentication(grant);
+    return buildHttpAuthentication(response.grant);
   }
 }

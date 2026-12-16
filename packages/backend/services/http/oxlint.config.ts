@@ -3,30 +3,23 @@ import { defineConfig } from 'oxlint';
 
 export default defineConfig({
   extends: [baseConfig],
-  overrides: [
-    {
-      files: ['**/*.spec.ts', '**/fixtures/**'],
-      rules: {
-        'no-restricted-imports': 'off',
-      },
-    },
-  ],
   rules: {
     'no-restricted-imports': [
       'error',
       {
         paths: [
           {
-            importNames: [
-              'CreateUserWithOAuthIdentityCommand',
-              'CreateUserWithPasswordCommand',
-              'UserManagementContainerModule',
-              'UserManagementInputPort',
-              'UserRole',
-            ],
+            importNames: ['UserServiceClient', 'UserServiceService'],
             message:
-              'The HTTP API never creates an admin: use UserSelfServiceInputPort.',
-            name: '@pimiento/backend-auth-application',
+              'The HTTP API never creates an admin: call UserSelfServiceClient, never the user management service.',
+            name: '@pimiento/backend-auth-user-grpc',
+          },
+        ],
+        patterns: [
+          {
+            group: ['@pimiento/backend-*-application'],
+            message:
+              'The HTTP service is an API gateway: call the gRPC service of the application through the client its contract package exports.',
           },
         ],
       },

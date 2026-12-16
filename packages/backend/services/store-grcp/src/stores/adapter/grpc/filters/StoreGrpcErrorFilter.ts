@@ -1,22 +1,24 @@
 import 'reflect-metadata';
 
 import {
-  AlreadyExistsGrpcError,
   CatchError,
   type ErrorFilter,
-  type GrpcError,
+  GrpcError,
+  GrpcStatusCode,
   InternalGrpcError,
-  InvalidArgumentGrpcError,
-  NotFoundGrpcError,
-  UnavailableGrpcError,
 } from '@inversifyjs/grpc-core';
 import { type Logger } from '@inversifyjs/logger';
+import { buildGrpcErrorMetadata } from '@pimiento/backend-grpc';
 import {
   StoreInvalidError,
   StoreNameAlreadyUsedError,
   StoreNotFoundError,
   StorePersistenceUnavailableError,
 } from '@pimiento/backend-store-application';
+import {
+  storeErrorDomain,
+  StoreErrorReason,
+} from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
 import { loggerServiceIdentifier } from '../../../../logger/application/ports/loggerServiceIdentifier.js';
@@ -32,6 +34,22 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
     throw this.#toGrpcError(error);
   }
 
+  #buildReasonedGrpcError(
+    code: Exclude<GrpcStatusCode, GrpcStatusCode.OK>,
+    details: string,
+    reason: StoreErrorReason,
+  ): GrpcError {
+    return new GrpcError(
+      code,
+      details,
+      undefined,
+      buildGrpcErrorMetadata(code, details, {
+        domain: storeErrorDomain,
+        reason,
+      }),
+    );
+  }
+
   #describe(error: unknown): string {
     return error instanceof Error
       ? (error.stack ?? error.message)
@@ -40,19 +58,35 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
 
   #toGrpcError(error: unknown): GrpcError {
     if (error instanceof StoreInvalidError) {
-      return new InvalidArgumentGrpcError('invalid store');
+      return this.#buildReasonedGrpcError(
+        GrpcStatusCode.INVALID_ARGUMENT,
+        'invalid store',
+        StoreErrorReason.INVALID_STORE,
+      );
     }
 
     if (error instanceof StoreNotFoundError) {
-      return new NotFoundGrpcError('store not found');
+      return this.#buildReasonedGrpcError(
+        GrpcStatusCode.NOT_FOUND,
+        'store not found',
+        StoreErrorReason.STORE_NOT_FOUND,
+      );
     }
 
     if (error instanceof StoreNameAlreadyUsedError) {
-      return new AlreadyExistsGrpcError('store name already used');
+      return this.#buildReasonedGrpcError(
+        GrpcStatusCode.ALREADY_EXISTS,
+        'store name already used',
+        StoreErrorReason.STORE_NAME_ALREADY_USED,
+      );
     }
 
     if (error instanceof StorePersistenceUnavailableError) {
-      return new UnavailableGrpcError('store database unavailable');
+      return this.#buildReasonedGrpcError(
+        GrpcStatusCode.UNAVAILABLE,
+        'store database unavailable',
+        StoreErrorReason.STORE_DATABASE_UNAVAILABLE,
+      );
     }
 
     this.logger.error(`Unexpected failure: ${this.#describe(error)}`);

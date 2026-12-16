@@ -13,19 +13,7 @@ import { type AddressInfo } from 'node:net';
 
 import { type ServerType } from '@hono/node-server';
 import { type Logger } from '@inversifyjs/logger';
-import {
-  type Environment,
-  EnvironmentService,
-} from '@pimiento/backend-auth-application';
 import { EnvironmentInvalidError } from '@pimiento/backend-env';
-import {
-  type Environment as MailEnvironment,
-  EnvironmentService as MailEnvironmentService,
-} from '@pimiento/backend-mail-application';
-import {
-  type Environment as StoreEnvironment,
-  EnvironmentService as StoreEnvironmentService,
-} from '@pimiento/backend-store-application';
 import { type Hono } from 'hono';
 import { type Container } from 'inversify';
 
@@ -60,28 +48,6 @@ vitest.mock(import('@hono/node-server'), async (importOriginal) => {
   };
 });
 
-const ENVIRONMENT: Environment = {
-  databaseUrl: 'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_auth',
-  emailVerificationUrl: 'http://localhost:5173/verify-email',
-  grpcHost: '127.0.0.1',
-  grpcPort: '50053',
-  oauthIssuers: [],
-  passwordResetUrl: 'http://localhost:5173/reset-password',
-  redisUrl: 'redis://127.0.0.1:6379',
-};
-
-const MAIL_ENVIRONMENT: MailEnvironment = {
-  fromAddress: 'no-reply@pimiento.test',
-  fromName: 'Pimiento',
-  smtpUrl: 'smtp://127.0.0.1:1025',
-};
-
-const STORE_ENVIRONMENT: StoreEnvironment = {
-  databaseUrl: 'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_store',
-  grpcHost: '127.0.0.1',
-  grpcPort: '50054',
-};
-
 class ServerStub extends EventEmitter {
   constructor(private readonly port: number) {
     super();
@@ -96,37 +62,12 @@ class ServerStub extends EventEmitter {
   }
 }
 
-function createContainer(
-  getEnvironment: () => Environment,
-  getHttpEnvironment: () => HttpEnvironment,
-  getMailEnvironment: () => MailEnvironment = (): MailEnvironment =>
-    MAIL_ENVIRONMENT,
-  getStoreEnvironment: () => StoreEnvironment = (): StoreEnvironment =>
-    STORE_ENVIRONMENT,
-): Container {
+function createContainer(getHttpEnvironment: () => HttpEnvironment): Container {
   return {
     get: (serviceIdentifier: unknown): unknown => {
-      if (serviceIdentifier === EnvironmentService) {
-        return {
-          get: getEnvironment,
-        };
-      }
-
       if (serviceIdentifier === HttpEnvironmentService) {
         return {
           get: getHttpEnvironment,
-        };
-      }
-
-      if (serviceIdentifier === MailEnvironmentService) {
-        return {
-          get: getMailEnvironment,
-        };
-      }
-
-      if (serviceIdentifier === StoreEnvironmentService) {
-        return {
-          get: getStoreEnvironment,
         };
       }
 
@@ -174,7 +115,6 @@ describe(startHttpServer, () => {
 
       beforeAll(async () => {
         container = createContainer(
-          (): Environment => ENVIRONMENT,
           (): HttpEnvironment => httpEnvironmentFixture,
         );
         serverStub = new ServerStub(boundPort);
@@ -237,10 +177,7 @@ describe(startHttpServer, () => {
         listenError = new Error('listen EADDRINUSE: address already in use');
 
         buildHttpContainerMock.mockResolvedValueOnce(
-          createContainer(
-            (): Environment => ENVIRONMENT,
-            (): HttpEnvironment => httpEnvironmentFixture,
-          ),
+          createContainer((): HttpEnvironment => httpEnvironmentFixture),
         );
         buildHttpAppMock.mockResolvedValueOnce(appFixture);
         serveMock.mockImplementationOnce((): ServerStub => {
@@ -274,141 +211,6 @@ describe(startHttpServer, () => {
     });
   });
 
-  describe('having an invalid application environment', () => {
-    describe('when called', () => {
-      let environmentError: EnvironmentInvalidError;
-      let thrown: unknown;
-
-      beforeAll(async () => {
-        environmentError = new EnvironmentInvalidError(
-          'PIMIENTO_AUTH_OAUTH_ISSUERS entry 1 is invalid: the issuer is not an https URL',
-        );
-
-        buildHttpContainerMock.mockResolvedValueOnce(
-          createContainer(
-            (): Environment => {
-              throw environmentError;
-            },
-            (): HttpEnvironment => HttpEnvironmentFixtures.any,
-          ),
-        );
-
-        try {
-          await startHttpServer(loggerMock as unknown as Logger);
-        } catch (error: unknown) {
-          thrown = error;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should not call buildHttpApp()', () => {
-        expect(buildHttpAppMock).not.toHaveBeenCalled();
-      });
-
-      it('should not call serve()', () => {
-        expect(serveMock).not.toHaveBeenCalled();
-      });
-
-      it('should reject with the environment error', () => {
-        expect(thrown).toBe(environmentError);
-      });
-    });
-  });
-
-  describe('having an invalid mail environment', () => {
-    describe('when called', () => {
-      let mailEnvironmentError: EnvironmentInvalidError;
-      let thrown: unknown;
-
-      beforeAll(async () => {
-        mailEnvironmentError = new EnvironmentInvalidError(
-          'PIMIENTO_MAIL_SMTP_URL is invalid',
-        );
-
-        buildHttpContainerMock.mockResolvedValueOnce(
-          createContainer(
-            (): Environment => ENVIRONMENT,
-            (): HttpEnvironment => HttpEnvironmentFixtures.any,
-            (): MailEnvironment => {
-              throw mailEnvironmentError;
-            },
-          ),
-        );
-
-        try {
-          await startHttpServer(loggerMock as unknown as Logger);
-        } catch (error: unknown) {
-          thrown = error;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should not call buildHttpApp()', () => {
-        expect(buildHttpAppMock).not.toHaveBeenCalled();
-      });
-
-      it('should not call serve()', () => {
-        expect(serveMock).not.toHaveBeenCalled();
-      });
-
-      it('should reject with the mail environment error', () => {
-        expect(thrown).toBe(mailEnvironmentError);
-      });
-    });
-  });
-
-  describe('having an invalid store environment', () => {
-    describe('when called', () => {
-      let storeEnvironmentError: EnvironmentInvalidError;
-      let thrown: unknown;
-
-      beforeAll(async () => {
-        storeEnvironmentError = new EnvironmentInvalidError(
-          'PIMIENTO_STORE_DATABASE_URL is invalid: expected a postgres or postgresql URL',
-        );
-
-        buildHttpContainerMock.mockResolvedValueOnce(
-          createContainer(
-            (): Environment => ENVIRONMENT,
-            (): HttpEnvironment => HttpEnvironmentFixtures.any,
-            (): MailEnvironment => MAIL_ENVIRONMENT,
-            (): StoreEnvironment => {
-              throw storeEnvironmentError;
-            },
-          ),
-        );
-
-        try {
-          await startHttpServer(loggerMock as unknown as Logger);
-        } catch (error: unknown) {
-          thrown = error;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should not call buildHttpApp()', () => {
-        expect(buildHttpAppMock).not.toHaveBeenCalled();
-      });
-
-      it('should not call serve()', () => {
-        expect(serveMock).not.toHaveBeenCalled();
-      });
-
-      it('should reject with the store environment error', () => {
-        expect(thrown).toBe(storeEnvironmentError);
-      });
-    });
-  });
-
   describe('having an invalid HTTP environment', () => {
     describe('when called', () => {
       let httpEnvironmentError: EnvironmentInvalidError;
@@ -420,12 +222,9 @@ describe(startHttpServer, () => {
         );
 
         buildHttpContainerMock.mockResolvedValueOnce(
-          createContainer(
-            (): Environment => ENVIRONMENT,
-            (): HttpEnvironment => {
-              throw httpEnvironmentError;
-            },
-          ),
+          createContainer((): HttpEnvironment => {
+            throw httpEnvironmentError;
+          }),
         );
 
         try {

@@ -9,20 +9,19 @@ import {
 } from 'vitest';
 
 import {
-  AlreadyExistsGrpcError,
-  type GrpcError,
+  GrpcError,
+  GrpcStatusCode,
   InternalGrpcError,
-  InvalidArgumentGrpcError,
-  NotFoundGrpcError,
-  UnavailableGrpcError,
 } from '@inversifyjs/grpc-core';
 import { type Logger } from '@inversifyjs/logger';
+import { buildGrpcErrorMetadata } from '@pimiento/backend-grpc';
 import {
   StoreInvalidError,
   StoreNameAlreadyUsedError,
   StoreNotFoundError,
   StorePersistenceUnavailableError,
 } from '@pimiento/backend-store-application';
+import { StoreErrorReason } from '@pimiento/backend-store-store-grpc';
 
 import { StoreGrpcErrorFilter } from './StoreGrpcErrorFilter.js';
 
@@ -41,30 +40,52 @@ describe(StoreGrpcErrorFilter, () => {
   });
 
   describe('.catch', () => {
-    describe.each<[string, Error, GrpcError]>([
+    describe.each<
+      [
+        string,
+        Error,
+        Exclude<GrpcStatusCode, GrpcStatusCode.OK>,
+        string,
+        StoreErrorReason,
+      ]
+    >([
       [
         'a StoreInvalidError',
         new StoreInvalidError(),
-        new InvalidArgumentGrpcError('invalid store'),
+        GrpcStatusCode.INVALID_ARGUMENT,
+        'invalid store',
+        StoreErrorReason.INVALID_STORE,
       ],
       [
         'a StoreNotFoundError',
         new StoreNotFoundError(),
-        new NotFoundGrpcError('store not found'),
+        GrpcStatusCode.NOT_FOUND,
+        'store not found',
+        StoreErrorReason.STORE_NOT_FOUND,
       ],
       [
         'a StoreNameAlreadyUsedError',
         new StoreNameAlreadyUsedError(),
-        new AlreadyExistsGrpcError('store name already used'),
+        GrpcStatusCode.ALREADY_EXISTS,
+        'store name already used',
+        StoreErrorReason.STORE_NAME_ALREADY_USED,
       ],
       [
         'a StorePersistenceUnavailableError',
         new StorePersistenceUnavailableError(new Error('connection refused')),
-        new UnavailableGrpcError('store database unavailable'),
+        GrpcStatusCode.UNAVAILABLE,
+        'store database unavailable',
+        StoreErrorReason.STORE_DATABASE_UNAVAILABLE,
       ],
     ])(
       'having %s',
-      (_: string, errorFixture: Error, expectedGrpcError: GrpcError) => {
+      (
+        _: string,
+        errorFixture: Error,
+        expectedCode: Exclude<GrpcStatusCode, GrpcStatusCode.OK>,
+        expectedDetails: string,
+        expectedReason: StoreErrorReason,
+      ) => {
         describe('when called', () => {
           let result: unknown;
 
@@ -84,11 +105,15 @@ describe(StoreGrpcErrorFilter, () => {
             expect(loggerMock.error).not.toHaveBeenCalled();
           });
 
-          it('should throw the matching gRPC error', () => {
-            expect(result).toBeInstanceOf(expectedGrpcError.constructor);
+          it('should throw a gRPC error with the store error reason', () => {
+            expect(result).toBeInstanceOf(GrpcError);
             expect(result).toMatchObject({
-              code: expectedGrpcError.code,
-              details: expectedGrpcError.details,
+              code: expectedCode,
+              details: expectedDetails,
+              metadata: buildGrpcErrorMetadata(expectedCode, expectedDetails, {
+                domain: 'store.store.v1',
+                reason: expectedReason,
+              }),
             });
           });
         });
@@ -130,6 +155,7 @@ describe(StoreGrpcErrorFilter, () => {
             expect(result).toBeInstanceOf(InternalGrpcError);
             expect(result).toMatchObject({
               details: 'internal error',
+              metadata: undefined,
             });
           });
         });

@@ -8,7 +8,6 @@ import { Container } from 'inversify';
 import { type Environment } from '../../../../env/application/models/Environment.js';
 import { EnvironmentService } from '../../../../env/application/services/EnvironmentService.js';
 import { type PrismaClient } from '../../../../generated/prisma/client.js';
-import { prismaClientServiceIdentifier } from '../models/prismaClientServiceIdentifier.js';
 import { StorePrismaContainerModule } from './StorePrismaContainerModule.js';
 
 const { prismaClientConstructorMock, prismaPgConstructorMock } = vitest.hoisted(
@@ -26,17 +25,19 @@ vitest.mock(import('@prisma/adapter-pg'), () => ({
   PrismaPg: prismaPgConstructorMock as unknown as typeof PrismaPg,
 }));
 
+const prismaClientServiceIdentifier: symbol = Symbol.for(
+  '@inversifyjs/prisma/PrismaClient',
+);
 const DATABASE_URL: string =
   'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_store';
 
 describe(StorePrismaContainerModule, () => {
   describe('constructor', () => {
-    describe('when called, and the client is resolved twice', () => {
+    describe('when called, and the client is resolved', () => {
       let container: Container;
-      let firstBinding: PrismaClient;
-      let secondBinding: PrismaClient;
+      let result: unknown;
 
-      beforeAll(() => {
+      beforeAll(async () => {
         const environment: Environment = {
           databaseUrl: DATABASE_URL,
           grpcHost: '127.0.0.1',
@@ -50,8 +51,7 @@ describe(StorePrismaContainerModule, () => {
         } as EnvironmentService);
         container.load(new StorePrismaContainerModule());
 
-        firstBinding = container.get(prismaClientServiceIdentifier);
-        secondBinding = container.get(prismaClientServiceIdentifier);
+        result = await container.getAsync(prismaClientServiceIdentifier);
       });
 
       afterAll(() => {
@@ -71,17 +71,8 @@ describe(StorePrismaContainerModule, () => {
         });
       });
 
-      it('should bind the client as a singleton', () => {
-        expect(firstBinding).toBe(
-          prismaClientConstructorMock.mock.instances[0],
-        );
-        expect(secondBinding).toBe(firstBinding);
-      });
-
-      it('should not bind the @inversifyjs/prisma client identifier', () => {
-        expect(
-          container.isBound(Symbol.for('@inversifyjs/prisma/PrismaClient')),
-        ).toBe(false);
+      it('should return the Prisma client', () => {
+        expect(result).toBe(prismaClientConstructorMock.mock.instances[0]);
       });
     });
   });

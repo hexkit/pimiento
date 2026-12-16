@@ -1,13 +1,13 @@
 import 'reflect-metadata';
 
-import { inject, injectable } from 'inversify';
+import { injectPrismaClient } from '@inversifyjs/prisma';
+import { injectable } from 'inversify';
 
 import {
   Prisma,
   type PrismaClient,
   type Store as PrismaStore,
 } from '../../../../generated/prisma/client.js';
-import { prismaClientServiceIdentifier } from '../../../../prisma/adapter/inversify/models/prismaClientServiceIdentifier.js';
 import { StoreNameAlreadyUsedError } from '../../../application/models/StoreNameAlreadyUsedError.js';
 import { StoreNotFoundError } from '../../../application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../application/models/StorePersistenceUnavailableError.js';
@@ -32,7 +32,7 @@ interface PersistenceErrorMapping {
 @injectable()
 export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort {
   constructor(
-    @inject(prismaClientServiceIdentifier)
+    @injectPrismaClient
     private readonly prismaClient: PrismaClient,
   ) {}
 

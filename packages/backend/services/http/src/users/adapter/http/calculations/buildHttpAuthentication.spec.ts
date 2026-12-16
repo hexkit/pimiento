@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { type AccessTokenGrant } from '@pimiento/backend-auth-application';
+import { type AccessTokenGrant } from '@pimiento/backend-auth-user-grpc';
 import { type Authentication as HttpAuthentication } from '@pimiento/backend-http';
 
 import { AccessTokenFixtures } from '../fixtures/AccessTokenFixtures.js';
@@ -30,6 +30,29 @@ describe(buildHttpAuthentication, () => {
         };
 
         expect(result).toStrictEqual(expected);
+      });
+    });
+  });
+
+  describe.each<[string, AccessTokenGrant | undefined]>([
+    ['no grant', undefined],
+    ['a grant without expiry', AccessTokenFixtures.anyGrantWithoutExpiry],
+  ])('having %s', (_: string, grantFixture: AccessTokenGrant | undefined) => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        try {
+          buildHttpAuthentication(grantFixture);
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      it('should throw an Error', () => {
+        expect(result).toStrictEqual(
+          new Error('The auth service answered without an access token grant'),
+        );
       });
     });
   });

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { type Server } from '@grpc/grpc-js';
+import { type Logger } from '@inversifyjs/logger';
 import {
   type Environment,
   EnvironmentService,
@@ -139,6 +140,12 @@ function createServer(options: {
 }
 
 describe(startAuthGrpcServer, () => {
+  let loggerFixture: Logger;
+
+  beforeAll(() => {
+    loggerFixture = Symbol() as unknown as Logger;
+  });
+
   describe('having port 0', () => {
     const credentials: { insecure: true } = {
       insecure: true,
@@ -177,7 +184,7 @@ describe(startAuthGrpcServer, () => {
         );
         adapterBuildMock.mockResolvedValue(builtServer);
 
-        result = await startAuthGrpcServer();
+        result = await startAuthGrpcServer(loggerFixture);
       });
 
       afterAll(() => {
@@ -198,6 +205,19 @@ describe(startAuthGrpcServer, () => {
 
       it('should return the configured host', () => {
         expect(result.host).toBe(environment.grpcHost);
+      });
+
+      it('should build the container with the logger', () => {
+        expect(buildAuthGrpcContainerMock).toHaveBeenCalledExactlyOnceWith(
+          loggerFixture,
+        );
+      });
+
+      it('should build the adapter with the logger', () => {
+        expect(adapterConstructorMock).toHaveBeenCalledExactlyOnceWith(
+          expect.anything(),
+          { logger: loggerFixture },
+        );
       });
 
       it('should return the server from the adapter', () => {
@@ -229,7 +249,7 @@ describe(startAuthGrpcServer, () => {
         );
 
         try {
-          await startAuthGrpcServer();
+          await startAuthGrpcServer(loggerFixture);
         } catch (error: unknown) {
           thrown = error;
         }
@@ -264,7 +284,7 @@ describe(startAuthGrpcServer, () => {
         );
 
         try {
-          await startAuthGrpcServer();
+          await startAuthGrpcServer(loggerFixture);
         } catch (error: unknown) {
           thrown = error;
         }
@@ -313,7 +333,7 @@ describe(startAuthGrpcServer, () => {
         );
 
         try {
-          await startAuthGrpcServer();
+          await startAuthGrpcServer(loggerFixture);
         } catch (error: unknown) {
           thrown = error;
         }

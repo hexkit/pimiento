@@ -2,9 +2,39 @@
 
 Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `packages/backend/services/http`. One public API is simpler to consume than one per application. Many gRPC services and many application packages are fine, but a new HTTP API is a new feature folder in that service, never a new HTTP service.
 
-The HTTP service is a public driving adapter. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. It calls input ports from the application packages, like a gRPC service. It does not use the command bus, the query bus, or an event bus, and it does not reimplement use cases. It loads the container modules of each application it exposes and of every application those send commands or queries to, as [calling another application](./cqrs.md#calling-another-application) describes.
+The HTTP service is the public API gateway in front of the gRPC services. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. Once those checks pass, it calls the application's gRPC service and turns the answer into the HTTP contract. It does not reimplement use cases, and it does not load the container modules, the databases, or the buses of an application it reaches over gRPC.
 
-The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject input ports only.
+Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService` and `UserSelfService` in `@pimiento/backend-auth-user-grpc`), and stores through the store gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
+
+The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject the gRPC clients they call.
+
+## Calling gRPC services
+
+A container module binds the generated client of the contract package, such as `StoreServiceClient` from `@pimiento/backend-store-store-grpc`, as a singleton built from an address in the HTTP environment (`PIMIENTO_HTTP_STORE_GRPC_ADDRESS`). A client that several features call, such as `AccessTokenServiceClient`, gets a container module of its own (`AuthGrpcClientContainerModule`), so it is bound once. The channel uses insecure credentials, because gRPC services are reachable only on the private network. A client is a connection, not shared state, so each instance keeps its own, as [running many instances](../instances.md#what-process-memory-may-hold) allows.
+
+A controller authenticates first, then calls the RPC with `callGrpcUnary` from `@pimiento/backend-grpc` and a deadline, and builds the response body from the reply message:
+
+```ts
+await callGrpcUnary(
+  this.accessTokenServiceClient.authenticateAdmin.bind(
+    this.accessTokenServiceClient,
+  ),
+  { accessToken },
+  AUTH_GRPC_TIMEOUT_MILLISECONDS,
+);
+
+const response: CreateStoreResponse = await callGrpcUnary(
+  this.storeServiceClient.create.bind(this.storeServiceClient),
+  { name: storeCreation.name },
+  STORE_GRPC_TIMEOUT_MILLISECONDS,
+);
+
+return buildHttpStore(response);
+```
+
+The deadline is 5 seconds, except for the RPCs that verify an ID token (`SignInWithOAuth` and `SignUpWithOAuthIdentity`). Those can make up to three requests to the OpenID provider, of up to 5 seconds each, so their deadline is 20 seconds: a slow provider must reach the caller as `invalid-id-token`, not as a gateway timeout.
+
+A controller does not catch a gRPC failure. The failure reaches the problem filter, as the next section describes. A reply without a message the contract marks as always present, such as a sign-in without its grant, is a bug in the gRPC service: the builder throws, and the filter answers 500.
 
 ## Contract
 
@@ -20,29 +50,55 @@ Middleware that answers by itself, such as CORS preflight, the body limit, and t
 
 ## Failures
 
-Every failure is `application/problem+json` with `type` `about:blank`, `title`, `status`, and a stable `code`. A global `@CatchError()` filter maps application errors to codes. An unknown error is a 500 `internal-error` whose cause is logged, never sent. The validator's messages are never sent either.
+Every failure is `application/problem+json` with `type` `about:blank`, `title`, `status`, and a stable `code`. A global `@CatchError()` filter maps failures to codes. An unknown error is a 500 `internal-error` whose cause is logged, never sent. The validator's messages are never sent either.
 
-Attempt limits, the ID token nonce record, and access tokens live in Redis, because the service runs as [many instances](../instances.md). When Redis cannot be read or written, every operation that depends on it answers 503 `service-unavailable`.
+A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](./grpc.md#failures) describes, never by its status code alone or its details text. `problemCodeByReasonByGrpcErrorDomain` holds one table per domain. Each table is typed as a record over the contract's reason enum, so a reason added to the contract fails the build until the table maps it:
+
+| Domain | Reason | Code | Status |
+| --- | --- | --- | --- |
+| `store.store.v1` | `INVALID_STORE` | `invalid-store` | 422 |
+| `store.store.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
+| `store.store.v1` | `STORE_NAME_ALREADY_USED` | `store-name-already-used` | 409 |
+| `store.store.v1` | `STORE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
+| `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
+| `auth.user.v1` | `OAUTH_IDENTITY_ALREADY_USED` | `oauth-identity-already-used` | 409 |
+| `auth.user.v1` | `AUTHENTICATION_FAILED` | `authentication-failed` | 401 |
+| `auth.user.v1` | `INVALID_ID_TOKEN` | `invalid-id-token` | 401 |
+| `auth.user.v1` | `EMAIL_NOT_VERIFIED` | `email-not-verified` | 403 |
+| `auth.user.v1` | `INVALID_EMAIL_VERIFICATION_TOKEN` | `invalid-verification-token` | 422 |
+| `auth.user.v1` | `INVALID_PASSWORD_RESET_TOKEN` | `invalid-password-reset-token` | 422 |
+| `auth.user.v1` | `TOO_MANY_ATTEMPTS` | `too-many-attempts` | 429 |
+| `auth.user.v1` | `INVALID_ACCESS_TOKEN` | `authentication-required` | 401 |
+| `auth.user.v1` | `ACCESS_FORBIDDEN` | `forbidden` | 403 |
+| `auth.user.v1` | `ACCESS_TOKEN_STORE_UNAVAILABLE`, `ATTEMPT_STORE_UNAVAILABLE`, `OAUTH_NONCE_STORE_UNAVAILABLE`, `OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `auth.user.v1` | `USER_NOT_FOUND`, `OAUTH_ISSUER_ALREADY_LINKED`, `EMAIL_ALREADY_VERIFIED` | none | |
+
+A reason that no HTTP operation causes maps to `undefined` explicitly, so the table stays exhaustive and the failure is handled as unexpected. `authentication-required` also sends `WWW-Authenticate: Bearer`.
+
+A `RetryInfo` delay becomes a `Retry-After` header in whole seconds. A failure without a reason the table knows (an unknown domain or reason, `INTERNAL`, or a failure of the channel itself) is logged. It answers 503 `service-unavailable` when its status is `UNAVAILABLE` or `DEADLINE_EXCEEDED`, because the service is down or slow and the request can be retried, and 500 `internal-error` otherwise. Every operation that calls a gRPC service therefore declares 503 in its OpenAPI responses.
+
+Attempt limits, the ID token nonce record, and access tokens live in the auth service's Redis, because every service runs as [many instances](../instances.md). When Redis cannot be read or written, the auth service answers `UNAVAILABLE` with the reason of that store, and every operation that depends on it answers 503 `service-unavailable`. The attempt limits count the client address the HTTP service resolves and sends in each `UserSelfService` request.
 
 ## Authentication
 
 Sign-in answers with an opaque access token, its expiry, and the user. The token is 32 random bytes, base64url encoded, and lives 7 days. Nothing extends it. A caller sends it back as `Authorization: Bearer <token>`, and an operation that needs a caller declares `@OasSecurity({ bearerAuth: [] })`. The service issues no cookie, because a cookie across the API and storefront origins would need CSRF protection and credentialed CORS.
 
-The auth application stores the SHA-256 of each token in Redis (`auth:access-token:<hash>`) with the user id and the user's credential version, expiring at the token's expiry. The database increments the credential version on every password write, so a password change or reset ends every token issued before it. `DELETE /v1/authentications/current` revokes the token of the request and no other.
+The auth service stores the SHA-256 of each token in Redis (`auth:access-token:<hash>`) with the user id and the user's credential version, expiring at the token's expiry. The database increments the credential version on every password write, so a password change or reset ends every token issued before it. `DELETE /v1/authentications/current` revokes the token of the request and no other.
 
-Controllers read the token with `@BearerToken()` and pass it to `AccessTokenInputPort`, which checks it on every request:
+Controllers read the token with `@BearerToken()` and send it to the `Authenticate` or `AuthenticateAdmin` RPC of `AccessTokenService`, which checks it on every request:
 
 - A missing, malformed, unknown, expired, or revoked token, or one older than the user's last password change, answers 401 `authentication-required` with `WWW-Authenticate: Bearer`. A wrong password at sign-in stays 401 `authentication-failed`.
-- A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth application (`AccessTokenInputPort.authenticateAdmin`), so the HTTP service never reads or compares roles itself.
+- A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth service (`AuthenticateAdmin`), so the HTTP service never reads or compares roles itself.
 - An unreachable token store answers 503 `service-unavailable`. Tokens are never checked from process memory.
 
 The CORS preflight allows `Authorization` and `Content-Type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body.
 
 ## Roles
 
-The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service does not load `UserManagementContainerModule`, and lint forbids importing the management input port, its commands, and `UserRole` in production code.
+The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service never calls the management `UserService` of the auth contract, and lint forbids importing its `UserServiceClient`.
 
-The listen address, the trusted proxy hops, the allowed origins, and the forwarding secrets come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `X-Forwarded-For`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS` and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `X-Forwarded-For`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 
@@ -54,4 +110,4 @@ To rotate the secret without failed sign-ins:
 2. Give the storefront the new secret in `PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET`. Deploy it.
 3. Remove the old secret from the HTTP service. Deploy it.
 
-`start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools`.
+`start` runs the service. `start:dev` also starts its dev dependencies from `packages/backend/tools`. Turbo cannot make one persistent task depend on another, so the gRPC services the gateway calls are not started for it: run `pnpm run start:dev` from the repository root, which starts every service.

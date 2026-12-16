@@ -20,6 +20,6 @@ flowchart LR
   browser -- public API calls --> http
   web -- sign-in --> http
   web -- sessions --> redis
-  http --> apps
+  http -- gRPC clients --> grpc
   grpc --> apps
 ```
