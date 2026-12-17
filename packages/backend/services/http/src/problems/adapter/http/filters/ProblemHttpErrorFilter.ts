@@ -41,7 +41,7 @@ export class ProblemHttpErrorFilter implements HonoErrorFilter {
       return this.#catchGrpcServiceError(error, context);
     }
 
-    if (error instanceof InversifyOpenApiValidationError) {
+    if (InversifyOpenApiValidationError.is(error)) {
       return buildProblemResponse(context, 'invalid-request');
     }
 

@@ -57,6 +57,54 @@ Mail is the example. Auth's input ports send auth's own `SendMailCommand`. `Send
 
 Every service runs as many instances behind an autoscaling group. [Running many instances](../instances.md) describes which state goes to a shared store and what process memory may hold.
 
+## Type checks
+
+`instanceof` compares a value with one copy of a class. A package manager may install two copies of a package: two versions, or one version resolved twice for different peer dependencies, as pnpm does with `@prisma/client` in this workspace. A value made by one copy fails `instanceof` against the other. Values cross package boundaries all the time: a service catches the errors of the application it drives, an application catches the errors of a library, and the HTTP service reads the failures of the gRPC clients.
+
+Avoid `instanceof`. Recognize a value, in order of preference:
+
+1. With the static `is` of its class. Our errors have one, as [errors](#errors) describes, and so do some libraries' errors, such as `InversifyOpenApiValidationError.is`.
+2. With the check its library or the language offers, such as `Array.isArray` or `Buffer.isBuffer`.
+3. With a structural check of what the code reads from it. `isGrpcServiceError` accepts metadata with a `get` method, the only method `readGrpcErrorDetails` calls, instead of checking `instanceof Metadata`.
+
+`instanceof` is fine when it is safe or there is no other choice:
+
+- The class is a JavaScript built-in, such as `Error` or `SyntaxError`, which every package shares.
+- The value is made and checked through the same dependency of the same package. A Prisma adapter checks `Prisma.PrismaClientKnownRequestError` from the client it calls, and `OAuthIdTokenJoseAdapter` checks `errors.JWKSNoMatchingKey` from the `jose` it calls.
+- The class offers no `is`, and no structural check tells its values apart.
+
+Specs may use `toBeInstanceOf`, since a test loads one copy of each class.
+
+### Errors
+
+Each error class marks its instances with a registered symbol, `Symbol.for('<package name>/is<ErrorName>')`, set to `true` in the constructor, and recognizes them with a static `is` type guard. Every copy of the package registers the same symbol, so `is` recognizes the errors of any copy:
+
+```ts
+const isStoreNotFoundErrorSymbol: unique symbol = Symbol.for(
+  '@pimiento/backend-store-application/isStoreNotFoundError',
+);
+
+export class StoreNotFoundError extends Error {
+  public readonly [isStoreNotFoundErrorSymbol]: true;
+
+  constructor(cause?: unknown) {
+    super('Store was not found', { cause });
+    this[isStoreNotFoundErrorSymbol] = true;
+    this.name = 'StoreNotFoundError';
+  }
+
+  public static is(value: unknown): value is StoreNotFoundError {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      isStoreNotFoundErrorSymbol in value &&
+      value[isStoreNotFoundErrorSymbol] === true
+    );
+  }
+}
+```
+
+A subclass inherits `is` from its parent, so an error that extends another error declares its own symbol and its own `is`.
 ## Environment
 
 Each application, each library with infrastructure, and the HTTP service read their own environment variables. An `env` feature declares a zod schema that validates every variable and transforms them into the package's `Environment`. Its builder passes the raw process environment to `parseEnvironment` from `@pimiento/backend-env`, which throws one `EnvironmentInvalidError` naming every invalid variable, and every invalid entry of a comma-separated list by its position. Messages name the variable and never its value. That library also holds the schemas several packages share: integers in a range, comma-separated lists, non-empty strings, and PostgreSQL URLs.

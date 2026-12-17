@@ -44,7 +44,7 @@ interface ReasonedGrpcFailure {
 }
 
 interface ReasonedGrpcFailureByError extends ReasonedGrpcFailure {
-  errorType: abstract new (...args: never) => Error;
+  errorType: { is(value: unknown): boolean };
 }
 
 const TOO_MANY_ATTEMPTS_FAILURE: ReasonedGrpcFailure = {
@@ -192,7 +192,7 @@ export class UserGrpcErrorFilter implements ErrorFilter {
   }
 
   #toGrpcError(error: unknown): GrpcError {
-    if (error instanceof TooManyAttemptsError) {
+    if (TooManyAttemptsError.is(error)) {
       return this.#buildReasonedGrpcError(
         TOO_MANY_ATTEMPTS_FAILURE,
         error.retryAfterSeconds,
@@ -202,7 +202,7 @@ export class UserGrpcErrorFilter implements ErrorFilter {
     const failure: ReasonedGrpcFailureByError | undefined =
       REASONED_GRPC_FAILURES.find(
         (candidate: ReasonedGrpcFailureByError): boolean =>
-          error instanceof candidate.errorType,
+          candidate.errorType.is(error),
       );
 
     if (failure !== undefined) {

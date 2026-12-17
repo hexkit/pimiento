@@ -62,8 +62,8 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
       return await this.#verify(idToken);
     } catch (error: unknown) {
       if (
-        error instanceof OAuthProviderError ||
-        error instanceof OAuthKeySetRefreshStoreUnavailableError
+        OAuthProviderError.is(error) ||
+        OAuthKeySetRefreshStoreUnavailableError.is(error)
       ) {
         throw error;
       }
