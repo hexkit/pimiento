@@ -26,16 +26,20 @@ import { StoreGrpcErrorFilter } from '../filters/StoreGrpcErrorFilter.js';
 @Service(StoreServiceService)
 @UseErrorFilter(StoreGrpcErrorFilter)
 export class StoreGrpcService {
+  readonly #storeManagementInputPort: StoreManagementInputPort;
+
   constructor(
     @inject(StoreManagementInputPort)
-    private readonly storeManagementInputPort: StoreManagementInputPort,
-  ) {}
+    storeManagementInputPort: StoreManagementInputPort,
+  ) {
+    this.#storeManagementInputPort = storeManagementInputPort;
+  }
 
   @RPC('create')
   public async create(call: {
     request: CreateStoreRequest;
   }): Promise<CreateStoreResponse> {
-    const store: Store = await this.storeManagementInputPort.create({
+    const store: Store = await this.#storeManagementInputPort.create({
       name: call.request.name,
     });
 
@@ -48,7 +52,7 @@ export class StoreGrpcService {
   public async delete(call: {
     request: DeleteStoreRequest;
   }): Promise<DeleteStoreResponse> {
-    await this.storeManagementInputPort.delete(call.request.id);
+    await this.#storeManagementInputPort.delete(call.request.id);
 
     return {};
   }
@@ -57,7 +61,7 @@ export class StoreGrpcService {
   public async find(call: {
     request: FindStoreRequest;
   }): Promise<FindStoreResponse> {
-    const stores: Store[] = await this.storeManagementInputPort.findMany(
+    const stores: Store[] = await this.#storeManagementInputPort.findMany(
       call.request.ids,
     );
 
@@ -72,7 +76,7 @@ export class StoreGrpcService {
   public async get(call: {
     request: GetStoreRequest;
   }): Promise<GetStoreResponse> {
-    const store: Store = await this.storeManagementInputPort.findById(
+    const store: Store = await this.#storeManagementInputPort.findById(
       call.request.id,
     );
 
@@ -85,7 +89,7 @@ export class StoreGrpcService {
   public async update(call: {
     request: UpdateStoreRequest;
   }): Promise<UpdateStoreResponse> {
-    const store: Store = await this.storeManagementInputPort.update({
+    const store: Store = await this.#storeManagementInputPort.update({
       id: call.request.id,
       name: call.request.name,
     });

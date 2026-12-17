@@ -16,12 +16,16 @@ import {
 })
 @injectable()
 export class DeleteManyServiceZoneCommandHandler {
+  readonly #serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort;
+
   constructor(
     @inject(serviceZonePersistenceOutputPortIdentifier)
-    private readonly serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
-  ) {}
+    serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
+  ) {
+    this.#serviceZonePersistenceOutputPort = serviceZonePersistenceOutputPort;
+  }
 
   public async handle(command: DeleteManyServiceZoneCommand): Promise<void> {
-    await this.serviceZonePersistenceOutputPort.deleteMany(command);
+    await this.#serviceZonePersistenceOutputPort.deleteMany(command);
   }
 }

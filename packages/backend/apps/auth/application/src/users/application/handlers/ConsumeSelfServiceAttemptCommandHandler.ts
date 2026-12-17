@@ -6,7 +6,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type SelfServiceAttemptLimit } from '../../domain/models/SelfServiceAttemptLimit.js';
+import { EnvironmentService } from '../../../env/application/services/EnvironmentService.js';
 import { SelfServiceAttemptService } from '../../domain/services/SelfServiceAttemptService.js';
 import { ConsumeSelfServiceAttemptCommand } from '../models/ConsumeSelfServiceAttemptCommand.js';
 import { type SelfServiceAttemptCount } from '../models/SelfServiceAttemptCount.js';
@@ -27,17 +27,29 @@ const MS_PER_SECOND: number = 1000;
 export class ConsumeSelfServiceAttemptCommandHandler {
   readonly #selfServiceAttemptService: SelfServiceAttemptService =
     new SelfServiceAttemptService();
+  readonly #environmentService: EnvironmentService;
+  readonly #selfServiceAttemptOutputPort: SelfServiceAttemptOutputPort;
 
   constructor(
+    @inject(EnvironmentService)
+    environmentService: EnvironmentService,
     @inject(selfServiceAttemptOutputPortIdentifier)
-    private readonly selfServiceAttemptOutputPort: SelfServiceAttemptOutputPort,
-  ) {}
+    selfServiceAttemptOutputPort: SelfServiceAttemptOutputPort,
+  ) {
+    this.#environmentService = environmentService;
+    this.#selfServiceAttemptOutputPort = selfServiceAttemptOutputPort;
+  }
 
   public async handle(
     command: ConsumeSelfServiceAttemptCommand,
   ): Promise<void> {
-    const { limit, windowMs }: SelfServiceAttemptLimit =
-      this.#selfServiceAttemptService.limitOf(command.action);
+    const limit: number | undefined =
+      this.#environmentService.get().selfServiceAttemptLimits[command.action];
+
+    if (limit === undefined) {
+      return;
+    }
+
     const countedValueHash: string = createHash('sha256')
       .update(
         this.#selfServiceAttemptService.countedValue(
@@ -48,9 +60,9 @@ export class ConsumeSelfServiceAttemptCommandHandler {
       .digest('hex');
 
     const { count, resetAt }: SelfServiceAttemptCount =
-      await this.selfServiceAttemptOutputPort.consume(
+      await this.#selfServiceAttemptOutputPort.consume(
         `${KEY_PREFIX}${command.action}:${countedValueHash}`,
-        windowMs,
+        this.#selfServiceAttemptService.windowMsOf(command.action),
       );
 
     if (count > limit) {

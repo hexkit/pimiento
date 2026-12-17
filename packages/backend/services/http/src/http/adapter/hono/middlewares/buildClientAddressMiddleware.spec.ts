@@ -67,7 +67,7 @@ async function handle(
     OPERATION_PATH,
     {
       headers: {
-        'X-Forwarded-For': FORWARDED_FOR,
+        'x-forwarded-for': FORWARDED_FOR,
         ...headers,
       },
       method: 'POST',
@@ -183,8 +183,8 @@ describe(buildClientAddressMiddleware, () => {
             buildApp(1, FORWARDING_SECRETS, onErrorMock),
             { remoteAddress: CONNECTION_ADDRESS },
             {
-              'Pimiento-Client-Address': clientAddressFixture,
-              'Pimiento-Forwarding-Secret': forwardingSecretFixture,
+              'pimiento-client-address': clientAddressFixture,
+              'pimiento-forwarding-secret': forwardingSecretFixture,
             },
           );
         });
@@ -207,19 +207,19 @@ describe(buildClientAddressMiddleware, () => {
     );
 
     describe.each<[string, Record<string, string>]>([
-      ['without the secret', { 'Pimiento-Client-Address': SHOPPER_ADDRESS }],
+      ['without the secret', { 'pimiento-client-address': SHOPPER_ADDRESS }],
       [
         'with another secret',
         {
-          'Pimiento-Client-Address': SHOPPER_ADDRESS,
-          'Pimiento-Forwarding-Secret': `${CURRENT_FORWARDING_SECRET}-other`,
+          'pimiento-client-address': SHOPPER_ADDRESS,
+          'pimiento-forwarding-secret': `${CURRENT_FORWARDING_SECRET}-other`,
         },
       ],
       [
         'with the secret and a value that is not an IP address',
         {
-          'Pimiento-Client-Address': 'shopper.example.com',
-          'Pimiento-Forwarding-Secret': CURRENT_FORWARDING_SECRET,
+          'pimiento-client-address': 'shopper.example.com',
+          'pimiento-forwarding-secret': CURRENT_FORWARDING_SECRET,
         },
       ],
     ])(
@@ -263,8 +263,8 @@ describe(buildClientAddressMiddleware, () => {
           buildApp(0, [], onErrorMock),
           { remoteAddress: CONNECTION_ADDRESS },
           {
-            'Pimiento-Client-Address': SHOPPER_ADDRESS,
-            'Pimiento-Forwarding-Secret': CURRENT_FORWARDING_SECRET,
+            'pimiento-client-address': SHOPPER_ADDRESS,
+            'pimiento-forwarding-secret': CURRENT_FORWARDING_SECRET,
           },
         );
       });

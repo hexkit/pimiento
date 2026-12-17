@@ -32,7 +32,7 @@ async function readProblemResponse(
 ): Promise<ProblemResponse> {
   return {
     body: await response.json(),
-    contentType: response.headers.get('Content-Type'),
+    contentType: response.headers.get('content-type'),
     status: response.status,
   };
 }
@@ -97,8 +97,8 @@ describe(buildProblemResponse, () => {
 
     beforeAll(() => {
       headersFixture = {
-        'Content-Type': 'text/plain',
-        'Retry-After': '91',
+        'content-type': 'text/plain',
+        'retry-after': '91',
       };
     });
 
@@ -114,11 +114,11 @@ describe(buildProblemResponse, () => {
       });
 
       it('should return a response with the extra headers', () => {
-        expect(response.headers.get('Retry-After')).toBe('91');
+        expect(response.headers.get('retry-after')).toBe('91');
       });
 
       it('should return a response with the problem content type', () => {
-        expect(response.headers.get('Content-Type')).toBe(PROBLEM_CONTENT_TYPE);
+        expect(response.headers.get('content-type')).toBe(PROBLEM_CONTENT_TYPE);
       });
 
       it('should return a response with status 429', () => {

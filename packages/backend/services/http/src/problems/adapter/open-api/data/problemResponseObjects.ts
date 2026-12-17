@@ -12,9 +12,9 @@ export const authenticationRequiredResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `authentication-required`: the `Authorization: Bearer` access token is missing, malformed, unknown, expired, revoked, or ended by a password change.',
+      'Code `authentication-required`: the `authorization: Bearer` access token is missing, malformed, unknown, expired, revoked, or ended by a password change.',
     headers: {
-      'WWW-Authenticate': {
+      'www-authenticate': {
         description: 'Always `Bearer`.',
         schema: {
           type: 'string',
@@ -86,7 +86,7 @@ export const tooManyRequestsResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description: 'Code `too-many-attempts`: an attempt limit was reached.',
   headers: {
-    'Retry-After': {
+    'retry-after': {
       description: 'Whole seconds until the attempt window ends.',
       schema: {
         type: 'integer',

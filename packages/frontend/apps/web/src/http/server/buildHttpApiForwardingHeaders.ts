@@ -23,7 +23,7 @@ export async function buildHttpApiForwardingHeaders(
   }
 
   return {
-    'Pimiento-Client-Address': shopperAddress,
-    'Pimiento-Forwarding-Secret': httpApiForwarding.secret,
+    'pimiento-client-address': shopperAddress,
+    'pimiento-forwarding-secret': httpApiForwarding.secret,
   };
 }

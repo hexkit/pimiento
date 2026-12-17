@@ -7,12 +7,12 @@ A public HTTP REST API that lets anonymous callers, such as browsers, sign up as
 ## Requirements
 
 ### Requirement: Operations
-The HTTP API SHALL offer exactly eight operations, each a `POST` with a JSON body: sign-up at `/v1/users/password` and `/v1/users/oauth`, answering 201 with the created user; sign-in at `/v1/authentications/password` and `/v1/authentications/oauth`, answering 200 with the user; `/v1/email-verifications` and `/v1/email-verification-requests`; and `/v1/password-resets` and `/v1/password-reset-requests`. It SHALL NOT offer find or link operations, and SHALL set a password only from a reset token.
+The HTTP API SHALL offer exactly these ten user operations: `POST` on `/v1/users/password`, `/v1/users/oauth`, `/v1/authentications/password`, `/v1/authentications/oauth`, `/v1/email-verifications`, `/v1/email-verification-requests`, `/v1/password-resets`, and `/v1/password-reset-requests`; `DELETE /v1/authentications/current`; and `GET /v1/users/me`. It SHALL NOT offer a find of another user or a link operation, and SHALL set a password only from a reset token.
 
 #### Scenario: Sign-up and sign-in are the only user operations
 - **WHEN** a caller sends `POST /v1/users/password` with a valid body
 - **THEN** the response status is 201
-- **AND** the API has no route that finds a user, links an identity, or sets a password without a reset token
+- **AND** the API has no route that finds another user, links an identity, or sets a password without a reset token
 
 #### Scenario: No operation verifies through a GET
 - **WHEN** a caller sends `GET /v1/email-verifications?token=` followed by a live token
@@ -25,16 +25,22 @@ The HTTP API SHALL offer exactly eight operations, each a `POST` with a JSON bod
 - **AND** the stored password is unchanged
 
 ### Requirement: OpenAPI document
-The HTTP API SHALL serve its OpenAPI 3.1 document at `GET /docs/spec` and an interactive reference for it at `GET /docs`. The document SHALL describe each operation, its request schema, and each response, and SHALL state that the API never creates an admin.
+The HTTP API SHALL serve its OpenAPI 3.1 document at `GET /docs/spec` and an interactive reference for it at `GET /docs`. The document SHALL describe each operation, its request schema, each response, and a bearer security scheme that each operation needing an access token names. It SHALL state that the API never creates an admin.
 
 #### Scenario: The OpenAPI document describes the operations
 - **WHEN** a caller sends `GET /docs/spec`
-- **THEN** the response is an OpenAPI 3.1 document with the eight operations
+- **THEN** the response is an OpenAPI 3.1 document with the ten user operations
 - **AND** no request schema in it has a `roles` property
 - **AND** each request schema forbids properties it does not name
 
+#### Scenario: The document names the bearer scheme
+- **WHEN** a caller sends `GET /docs/spec`
+- **THEN** `components.securitySchemes` has an HTTP `bearer` scheme
+- **AND** `DELETE /v1/authentications/current` and `GET /v1/users/me` require it
+- **AND** sign-up, sign-in, email verification, and password reset do not
+
 ### Requirement: Unknown paths and methods
-Any other path SHALL be a not-found failure. Any method other than `POST` or `OPTIONS` on an operation path SHALL be a method-not-allowed failure that names `POST` in an `Allow` header.
+Any path that is not an operation path SHALL be a not-found failure. A method that the operation path does not offer, other than `OPTIONS`, SHALL be a method-not-allowed failure whose `allow` header names the methods that path offers.
 
 #### Scenario: An unknown path is not found
 - **WHEN** a caller sends `POST /v1/users`
@@ -43,7 +49,12 @@ Any other path SHALL be a not-found failure. Any method other than `POST` or `OP
 #### Scenario: Another method is not allowed
 - **WHEN** a caller sends `GET /v1/users/password`
 - **THEN** the response status is 405 with the code `method-not-allowed`
-- **AND** the `Allow` header is `POST`
+- **AND** the `allow` header is `POST`
+
+#### Scenario: A sign-out path names its method
+- **WHEN** a caller sends `POST /v1/authentications/current`
+- **THEN** the response status is 405 with the code `method-not-allowed`
+- **AND** the `allow` header is `DELETE`
 
 ### Requirement: The HTTP API never creates an admin
 Every user the HTTP API creates SHALL have exactly the role member. The HTTP API SHALL take no role from a request body, a query string, a header, or an ID token claim, and SHALL offer no operation that adds a role to a user. A user with the admin role SHALL be created only through the internal gRPC service.
@@ -95,10 +106,10 @@ Every user the HTTP API creates SHALL have exactly the role member. The HTTP API
 - **THEN** the stored roles are still member
 
 ### Requirement: Request shape
-A request to an operation path SHALL carry `Content-Type: application/json`, optionally with a `charset=utf-8` parameter, a body of at most 16384 bytes, and no query string. The body SHALL be a JSON object with exactly the fields the operation names, each a string. A nonce SHALL be 22 through 255 characters from the base64url alphabet (`A`-`Z`, `a`-`z`, `0`-`9`, `-`, `_`). The HTTP API SHALL reject any other request before it counts an attempt, uses a nonce, or stores anything.
+A request to an operation with a JSON body SHALL carry `content-type: application/json`, optionally with a `charset=utf-8` parameter, a body of at most 16384 bytes, and no query string. That body SHALL be a JSON object with exactly the fields the operation names, each a string. A nonce SHALL be 22 through 255 base64url characters. The HTTP API SHALL reject any other request before it counts an attempt, uses a nonce, or stores anything.
 
 #### Scenario: Another content type is rejected
-- **WHEN** a caller sends `POST /v1/users/password` with `Content-Type: application/x-www-form-urlencoded`
+- **WHEN** a caller sends `POST /v1/users/password` with `content-type: application/x-www-form-urlencoded`
 - **THEN** the response status is 415 with the code `unsupported-media-type`
 - **AND** the system stores no user
 
@@ -202,17 +213,18 @@ A success response that carries a user SHALL be `application/json` with the user
 - **THEN** the response status is 409 with the code `oauth-identity-already-used`
 
 ### Requirement: Sign in with a password
-`POST /v1/authentications/password` SHALL return the user under the password authentication rule. An unknown email, a wrong password, and a user with no password SHALL each be the same 401 response with the code `authentication-failed`. A matching password for an unverified email SHALL be 403 with the code `email-not-verified`. The HTTP API SHALL NOT issue a session, a cookie, or a token.
+`POST /v1/authentications/password` SHALL return an authentication under the password authentication rule and the access token issue rule. An unknown email, a wrong password, and a user with no password SHALL each be the same 401 response with the code `authentication-failed`. A matching password for an unverified email SHALL be 403 with the code `email-not-verified`. The HTTP API SHALL NOT set a cookie.
 
 #### Scenario: A matching password returns the user
 - **WHEN** a stored user has the verified email `jsmith@example.com` and password `correct-horse` and a caller sends `POST /v1/authentications/password` with those values
-- **THEN** the response status is 200 and the body is that user
-- **AND** the response has no `Set-Cookie` header
+- **THEN** the response status is 200 and the body is an authentication whose `user` is that user
+- **AND** the response has no `set-cookie` header
 
 #### Scenario: Refused sign-ins are indistinguishable
 - **WHEN** a caller signs in with an email that is not stored, a caller signs in with a stored email and another password, and a caller signs in with the email of a user who has no password
 - **THEN** each response status is 401 with the code `authentication-failed`
 - **AND** the three response bodies are identical
+- **AND** none of them carries an access token
 
 #### Scenario: An unverified email is refused after the password matches
 - **WHEN** a stored user has the unverified email `jsmith@example.com` and password `correct-horse` and a caller sends `POST /v1/authentications/password` with those values
@@ -223,11 +235,11 @@ A success response that carries a user SHALL be `application/json` with the user
 - **THEN** the response status is 401 with the code `authentication-failed`
 
 ### Requirement: Sign in with an ID token
-`POST /v1/authentications/oauth` SHALL return the user under the linked-identity and first-sign-in rules of the user capability, after the nonce rule passes. A refused sign-in SHALL be 401 with the code `authentication-failed`. A linked user whose email is not verified SHALL be 403 with the code `email-not-verified`. The HTTP API SHALL NOT create a user from a sign-in.
+`POST /v1/authentications/oauth` SHALL return an authentication under the linked-identity and first-sign-in rules of the user capability and the access token issue rule, after the nonce rule passes. A refused sign-in SHALL be 401 with the code `authentication-failed`. A linked user whose email is not verified SHALL be 403 with the code `email-not-verified`. The HTTP API SHALL NOT create a user from a sign-in.
 
 #### Scenario: A linked identity returns the user
 - **WHEN** a user with a verified email is linked to the token issuer and subject and a caller sends `POST /v1/authentications/oauth` with that token and its nonce
-- **THEN** the response status is 200 and the body is that user
+- **THEN** the response status is 200 and the body is an authentication whose `user` is that user
 
 #### Scenario: A new identity with no user is refused
 - **WHEN** no user has the token email and no identity has the token issuer and subject
@@ -289,73 +301,77 @@ When the nonce record cannot be read or written, an ID token operation SHALL be 
 - **AND** the system stores no identity
 
 ### Requirement: Attempt limits
-The HTTP API SHALL count each request that passes the request shape rule before it runs the operation, in fixed windows, and SHALL refuse a request over a limit with 429, the code `too-many-attempts`, and a `Retry-After` header of the seconds left in the window, rounded up. A refused request SHALL store nothing and SHALL not use a nonce.
+The HTTP API SHALL count each request that passes the request shape rule under every configured attempt limit of its operation, before it runs the operation, in fixed windows. It SHALL refuse a request over a limit with 429, the code `too-many-attempts`, and a `retry-after` header of the seconds left in the window, rounded up. A refused request SHALL store nothing and SHALL not use a nonce.
 
 #### Scenario: A refused request has a retry time
 - **WHEN** a request is over a limit whose window ends in 90.2 seconds
 - **THEN** the response status is 429 with the code `too-many-attempts`
-- **AND** the `Retry-After` header is `91`
+- **AND** the `retry-after` header is `91`
 
 #### Scenario: An invalid request is not counted
-- **WHEN** a client address has sent 10 sign-up requests with a malformed JSON body within the current hour and sends a valid sign-up
+- **WHEN** the sign-up count is 10, a client address has sent 10 sign-up requests with a malformed JSON body within the current hour, and it sends a valid sign-up
 - **THEN** the response status is 201
 
 ### Requirement: Sign-up attempt limit
-Both sign-up operations together SHALL allow 10 requests per client address per hour.
+Both sign-up operations together SHALL allow the configured sign-up count of requests per client address per hour.
 
 #### Scenario: The eleventh sign-up in an hour is refused
-- **WHEN** a client address has sent 10 sign-up requests within the current hour and sends another
+- **WHEN** the sign-up count is 10, a client address has sent 10 sign-up requests within the current hour, and it sends another
 - **THEN** the response status is 429 with the code `too-many-attempts`
-- **AND** the `Retry-After` header is the whole seconds left in that hour
+- **AND** the `retry-after` header is the whole seconds left in that hour
 - **AND** the system stores no user
 
 #### Scenario: Sign-ups for both methods share a count
-- **WHEN** a client address has sent 6 password sign-ups and 4 ID token sign-ups within the current hour and sends another password sign-up
+- **WHEN** the sign-up count is 10, a client address has sent 6 password sign-ups and 4 ID token sign-ups within the current hour, and it sends another password sign-up
 - **THEN** the response status is 429
 
 ### Requirement: Sign-in attempt limits
-Both sign-in operations together SHALL allow 50 requests per client address per 15 minutes. Password sign-in SHALL also allow 10 requests per email, under the email rule's normalization, per 15 minutes, from any address.
+Both sign-in operations together SHALL allow the configured sign-in count of requests per client address per 15 minutes. Password sign-in SHALL also allow the configured password sign-in count of requests per email, under the email rule's normalization, per 15 minutes, from any address.
 
 #### Scenario: The fifty-first sign-in from an address is refused
-- **WHEN** a client address has sent 30 password sign-ins and 20 ID token sign-ins within 15 minutes and sends another sign-in
+- **WHEN** the sign-in count is 50, a client address has sent 30 password sign-ins and 20 ID token sign-ins within 15 minutes, and it sends another sign-in
 - **THEN** the response status is 429
 
 #### Scenario: Password sign-ins are limited per email across addresses
-- **WHEN** 10 password sign-in requests for `jsmith@example.com` arrived from 10 client addresses within 15 minutes and a caller sends another for `JSmith@Example.com` from a new address
+- **WHEN** the password sign-in count is 10, 10 password sign-in requests for `jsmith@example.com` arrived from 10 client addresses within 15 minutes, and a caller sends another for `JSmith@Example.com` from a new address
 - **THEN** the response status is 429 with the code `too-many-attempts`
 
 ### Requirement: Counted address
 An IPv6 client address SHALL be counted by its first 64 bits. An IPv4-mapped IPv6 address SHALL be counted as its IPv4 address.
 
 #### Scenario: Addresses in one IPv6 /64 share a count
-- **WHEN** `2001:db8::1` has sent 50 sign-in requests within 15 minutes and `2001:db8::2` sends a sign-in request
+- **WHEN** the sign-in count is 50, `2001:db8::1` has sent 50 sign-in requests within 15 minutes, and `2001:db8::2` sends a sign-in request
 - **THEN** the response status is 429
 
 #### Scenario: A mapped address counts as IPv4
-- **WHEN** `203.0.113.7` has sent 50 sign-in requests within 15 minutes and `::ffff:203.0.113.7` sends a sign-in request
+- **WHEN** the sign-in count is 50, `203.0.113.7` has sent 50 sign-in requests within 15 minutes, and `::ffff:203.0.113.7` sends a sign-in request
 - **THEN** the response status is 429
 
 ### Requirement: Attempt store outage
-The attempt counts SHALL be shared by every running instance. When the shared store for counts cannot be read or written, every operation SHALL be 503 with the code `service-unavailable`, SHALL store nothing, and SHALL not use a nonce. No instance SHALL count on its own.
+The attempt counts SHALL be shared by every running instance. When the shared store for counts cannot be read or written, every request that a configured limit counts SHALL be 503 with the code `service-unavailable`, SHALL store nothing, and SHALL not use a nonce. No instance SHALL count on its own.
 
 #### Scenario: An unavailable store fails closed
-- **WHEN** the shared store for counts is unavailable and a caller sends `POST /v1/users/password` with a valid body
+- **WHEN** the sign-up count is configured, the shared store for counts is unavailable, and a caller sends `POST /v1/users/password` with a valid body
 - **THEN** the response status is 503 with the code `service-unavailable`
 - **AND** the system stores no user
 
+#### Scenario: An operation without a configured limit ignores the store
+- **WHEN** no sign-up count is configured, the shared store for counts is unavailable, and a caller sends `POST /v1/users/password` with a valid body
+- **THEN** the response status is 201
+
 #### Scenario: Counts are shared across instances
-- **WHEN** one client address has sent 10 sign-up requests within an hour, spread over two instances, and sends another to either instance
+- **WHEN** the sign-up count is 10 and one client address has sent 10 sign-up requests within an hour, spread over two instances, and sends another to either instance
 - **THEN** the response status is 429
 
 ### Requirement: Client address
-The client address SHALL be the address of the connection. When the configuration names a number of trusted proxy hops greater than 0, the client address SHALL be found by appending the connection address to the `X-Forwarded-For` list, skipping that many entries from the right, and taking the next one. The configuration default SHALL be 0.
+The client address SHALL be the address of the connection. When the configuration names a number of trusted proxy hops greater than 0, the client address SHALL be found by appending the connection address to the `x-forwarded-for` list, skipping that many entries from the right, and taking the next one. The configuration default SHALL be 0.
 
 #### Scenario: Without trusted proxies the header is ignored
-- **WHEN** trusted proxy hops is 0, the connection address is `203.0.113.7`, and the request carries `X-Forwarded-For: 198.51.100.1`
+- **WHEN** trusted proxy hops is 0, the connection address is `203.0.113.7`, and the request carries `x-forwarded-for: 198.51.100.1`
 - **THEN** the client address is `203.0.113.7`
 
 #### Scenario: One trusted proxy reads the last forwarded entry
-- **WHEN** trusted proxy hops is 1, the connection address is `10.0.0.2`, and the request carries `X-Forwarded-For: 198.51.100.9, 198.51.100.1`
+- **WHEN** trusted proxy hops is 1, the connection address is `10.0.0.2`, and the request carries `x-forwarded-for: 198.51.100.9, 198.51.100.1`
 - **THEN** the client address is `198.51.100.1`
 
 ### Requirement: Failure responses
@@ -394,7 +410,7 @@ Each failure SHALL carry the code and status of this table:
 - **THEN** the response status is 429
 
 ### Requirement: User failures map to codes
-Each user failure SHALL carry this code: invalid-user `invalid-user`, email-already-used `email-already-used`, oauth-identity-already-used `oauth-identity-already-used`, oauth-provider `invalid-id-token`, authentication `authentication-failed`, email-not-verified `email-not-verified`, invalid-verification-token `invalid-verification-token`, and invalid-password-reset-token `invalid-password-reset-token`. Any other failure SHALL be `internal-error`.
+The oauth-provider failure SHALL be `invalid-id-token` and the authentication failure `authentication-failed`. The invalid-user, email-already-used, oauth-identity-already-used, email-not-verified, invalid-verification-token, and invalid-password-reset-token failures SHALL each carry the code of the same name. A failure that no requirement of an HTTP API capability maps to a code SHALL be `internal-error`.
 
 #### Scenario: An oauth-provider failure is an invalid ID token
 - **WHEN** a caller sends `POST /v1/authentications/oauth` with an expired ID token and its nonce
@@ -408,32 +424,47 @@ Each user failure SHALL carry this code: invalid-user `invalid-user`, email-alre
 - **WHEN** a caller sends `POST /v1/password-resets` with a reset token issued more than 1 hour ago and the password `new-secret`
 - **THEN** the response status is 422 with the code `invalid-password-reset-token`
 
+#### Scenario: A failure mapped by another requirement keeps its code
+- **WHEN** a caller sends `GET /v1/users/me` with a revoked access token
+- **THEN** the response status is 401 with the code `authentication-required`
+- **AND** the code is not `internal-error`
+
+#### Scenario: An unmapped failure is an internal error
+- **WHEN** the database is unavailable and a caller sends `GET /v1/users/me` with a live access token
+- **THEN** the response status is 500 with the code `internal-error`
+
 ### Requirement: Response headers
-Every response SHALL carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+Every response SHALL carry `cache-control: no-store` and `x-content-type-options: nosniff`.
 
 #### Scenario: A sign-in response is not cached
 - **WHEN** a caller sends `POST /v1/authentications/password` with a matching password
-- **THEN** the response carries `Cache-Control: no-store`
+- **THEN** the response carries `cache-control: no-store`
 
 ### Requirement: Cross-origin allow list
-The HTTP API SHALL answer a cross-origin request only from an origin in its configured allow list, compared exactly. An allowed response SHALL carry `Access-Control-Allow-Origin` set to that origin and `Vary: Origin`. A request from another origin SHALL carry no `Access-Control-Allow-*` header. No response SHALL carry `Access-Control-Allow-Credentials`. An empty allow list SHALL allow no cross-origin request.
+The HTTP API SHALL answer a cross-origin request only from an origin in its configured allow list, compared exactly. An allowed response SHALL carry `access-control-allow-origin` set to that origin and `vary: Origin`. A request from another origin SHALL carry no `Access-Control-Allow-*` header. No response SHALL carry `access-control-allow-credentials`. An empty allow list SHALL allow no cross-origin request.
 
 #### Scenario: An allowed origin gets its own origin back
 - **WHEN** the allow list is `https://app.example.com` and a browser sends `POST /v1/users/password` from `https://app.example.com`
-- **THEN** `Access-Control-Allow-Origin` is `https://app.example.com`
-- **AND** the response has no `Access-Control-Allow-Credentials` header
+- **THEN** `access-control-allow-origin` is `https://app.example.com`
+- **AND** the response has no `access-control-allow-credentials` header
 
 ### Requirement: Cross-origin preflight
-For an allowed origin, a preflight SHALL be 204 with `Access-Control-Allow-Origin` set to that origin, `Access-Control-Allow-Methods` `POST`, `Access-Control-Allow-Headers` `Content-Type`, `Access-Control-Max-Age` `600`, and `Vary: Origin`.
+For an allowed origin, a preflight SHALL be 204 with `access-control-allow-origin` set to that origin, `access-control-allow-methods` the methods the operation path offers, `access-control-allow-headers` `authorization, content-type`, `access-control-max-age` `600`, and `vary: Origin`.
 
 #### Scenario: An allowed origin passes the preflight
 - **WHEN** the allow list is `https://app.example.com` and a browser sends a preflight from `https://app.example.com` for `POST /v1/users/password`
 - **THEN** the response status is 204
-- **AND** `Access-Control-Allow-Origin` is `https://app.example.com`
+- **AND** `access-control-allow-origin` is `https://app.example.com`
+- **AND** `access-control-allow-methods` is `POST`
+
+#### Scenario: The preflight names the methods of its path
+- **WHEN** the allow list is `https://app.example.com` and a browser sends a preflight from `https://app.example.com` for `DELETE /v1/authentications/current`
+- **THEN** `access-control-allow-methods` is `DELETE`
+- **AND** `access-control-allow-headers` is `authorization, content-type`
 
 #### Scenario: Another origin gets no allow header
 - **WHEN** the allow list is `https://app.example.com` and a browser sends a preflight from `https://evil.example`
-- **THEN** the response has no `Access-Control-Allow-Origin` header
+- **THEN** the response has no `access-control-allow-origin` header
 
 ### Requirement: HTTP configuration
 The HTTP API SHALL read its listen host, listen port, trusted proxy hops, and allowed origins from the environment. It SHALL refuse to start when the port is not an integer from 1 through 65535, when trusted proxy hops is not an integer from 0 through 10, or when an allowed origin is not an `https` origin, or an `http` origin whose host is `localhost` or `127.0.0.1`, with no path, query, fragment, user, or password. The startup error SHALL name the variable.
@@ -515,20 +546,20 @@ The email-not-verified failure SHALL be 403 with the code `email-not-verified`. 
 - **THEN** the response status is 202
 
 ### Requirement: Verification attempt limits
-`POST /v1/email-verifications` SHALL allow 30 requests per client address per hour. `POST /v1/email-verification-requests` SHALL allow 10 requests per client address per hour, and 3 requests per email, under the email rule's normalization, per hour from any address. These limits follow the attempt limit rules and share none of their counts with sign-up or sign-in.
+`POST /v1/email-verifications` SHALL allow the configured email verification count of requests per client address per hour. `POST /v1/email-verification-requests` SHALL allow the configured verification request count per client address per hour, and the configured verification request count per email, under the email rule's normalization, per hour from any address. These limits follow the attempt limit rules and share none of their counts with sign-up or sign-in.
 
 #### Scenario: The fourth request for one email in an hour is refused
-- **WHEN** 3 verification mail requests for `jsmith@example.com` arrived within the current hour from different client addresses and a caller sends another for `JSmith@Example.com`
+- **WHEN** the verification request count per email is 3, 3 verification mail requests for `jsmith@example.com` arrived within the current hour from different client addresses, and a caller sends another for `JSmith@Example.com`
 - **THEN** the response status is 429 with the code `too-many-attempts`
 - **AND** the system sends no mail
 
 #### Scenario: The thirty-first verification from an address is refused
-- **WHEN** a client address has sent 30 verification requests within the current hour and sends another
+- **WHEN** the email verification count is 30, a client address has sent 30 verification requests within the current hour, and it sends another
 - **THEN** the response status is 429 with the code `too-many-attempts`
 - **AND** the system verifies no email
 
 #### Scenario: Verification requests do not use the sign-up count
-- **WHEN** a client address has sent 10 sign-up requests within the current hour and sends `POST /v1/email-verification-requests`
+- **WHEN** the sign-up count is 10, a client address has sent 10 sign-up requests within the current hour, and it sends `POST /v1/email-verification-requests`
 - **THEN** the response status is 202
 
 ### Requirement: Password reset token shape
@@ -590,46 +621,50 @@ The invalid-password-reset-token failure SHALL be 422 with the code `invalid-pas
 - **THEN** the response status is 202
 
 ### Requirement: Password reset attempt limits
-`POST /v1/password-resets` SHALL allow 30 requests per client address per hour. `POST /v1/password-reset-requests` SHALL allow 10 requests per client address per hour, and 3 requests per email, under the email rule's normalization, per hour from any address. These limits follow the attempt limit rules and share none of their counts with sign-up, sign-in, or email verification.
+`POST /v1/password-resets` SHALL allow the configured password reset count of requests per client address per hour. `POST /v1/password-reset-requests` SHALL allow the configured reset request count per client address per hour, and the configured reset request count per email, under the email rule's normalization, per hour from any address. These limits follow the attempt limit rules and share none of their counts with sign-up, sign-in, or email verification.
 
 #### Scenario: The fourth reset request for one email in an hour is refused
-- **WHEN** 3 reset requests for `jsmith@example.com` arrived within the current hour from different client addresses and a caller sends another for `JSmith@Example.com`
+- **WHEN** the reset request count per email is 3, 3 reset requests for `jsmith@example.com` arrived within the current hour from different client addresses, and a caller sends another for `JSmith@Example.com`
 - **THEN** the response status is 429 with the code `too-many-attempts`
 - **AND** the system sends no mail
 
 #### Scenario: The thirty-first reset from an address is refused
-- **WHEN** a client address has sent 30 reset requests within the current hour and sends another
+- **WHEN** the password reset count is 30, a client address has sent 30 reset requests within the current hour, and it sends another
 - **THEN** the response status is 429 with the code `too-many-attempts`
 - **AND** the stored password is unchanged
 
 #### Scenario: Reset requests do not use the verification count
-- **WHEN** 3 verification mail requests for `jsmith@example.com` arrived within the current hour and a caller sends `POST /v1/password-reset-requests` for it
+- **WHEN** the verification request count per email is 3, 3 verification mail requests for `jsmith@example.com` arrived within the current hour, and a caller sends `POST /v1/password-reset-requests` for it
 - **THEN** the response status is 202
 - **AND** the system sends one reset mail to `jsmith@example.com`
 
 ### Requirement: Forwarded client address
-A request that carries `Pimiento-Client-Address` SHALL be counted under that address only when it also carries one of the configured forwarding secrets in `Pimiento-Forwarding-Secret` and the value is an IP address. Any other request with that header SHALL be refused with 400 `invalid-request` before the operation runs.
+A request that carries `pimiento-client-address` SHALL be counted under that address only when it also carries one of the configured forwarding secrets in `pimiento-forwarding-secret` and the value is an IP address. Any other request with that header SHALL be refused with 400 `invalid-request` before the operation runs.
 
 #### Scenario: A caller with a forwarding secret names the client address
-- **WHEN** forwarding secrets are configured, the connection address is `10.0.0.2`, and the request carries `Pimiento-Client-Address: 203.0.113.7` and one of them in `Pimiento-Forwarding-Secret`
+- **WHEN** forwarding secrets are configured, the connection address is `10.0.0.2`, and the request carries `pimiento-client-address: 203.0.113.7` and one of them in `pimiento-forwarding-secret`
 - **THEN** the client address is `203.0.113.7`
 
 #### Scenario: A forwarded address without the secret is refused
-- **WHEN** forwarding secrets are configured and the request carries `Pimiento-Client-Address: 203.0.113.7` with another value in `Pimiento-Forwarding-Secret`
+- **WHEN** forwarding secrets are configured and the request carries `pimiento-client-address: 203.0.113.7` with another value in `pimiento-forwarding-secret`
 - **THEN** the response status is 400 with code `invalid-request`
 - **AND** no attempt is counted
 
 #### Scenario: A forwarded address is refused when no secret is configured
-- **WHEN** no forwarding secrets are configured and the request carries `Pimiento-Client-Address`
+- **WHEN** no forwarding secrets are configured and the request carries `pimiento-client-address`
 - **THEN** the response status is 400 with code `invalid-request`
 
 #### Scenario: A forwarded value that is not an IP address is refused
-- **WHEN** the request carries a configured forwarding secret and `Pimiento-Client-Address: shopper.example.com`
+- **WHEN** the request carries a configured forwarding secret and `pimiento-client-address: shopper.example.com`
+- **THEN** the response status is 400 with code `invalid-request`
+
+#### Scenario: An operation without a body checks the forwarded address too
+- **WHEN** forwarding secrets are configured and a caller sends `GET /v1/users/me` with a live access token and `pimiento-client-address: 203.0.113.7` with another value in `pimiento-forwarding-secret`
 - **THEN** the response status is 400 with code `invalid-request`
 
 #### Scenario: Browsers cannot send the forwarding headers
 - **WHEN** a browser on an allowed origin sends a preflight asking for `pimiento-client-address`
-- **THEN** `Access-Control-Allow-Headers` names only `Content-Type`
+- **THEN** `access-control-allow-headers` names only `authorization` and `content-type`
 
 ### Requirement: Forwarding secrets configuration
 The HTTP API SHALL read an optional, comma-separated list of at most two forwarding secrets from the environment. It SHALL refuse to start when the list has more than two entries, or an entry is not at least 32 visible ASCII characters other than a comma, and the startup error SHALL name the variable.
@@ -651,3 +686,152 @@ The HTTP API SHALL read an optional, comma-separated list of at most two forward
 - **WHEN** the forwarding secrets are `short-secret`
 - **THEN** the HTTP API does not start
 - **AND** the startup error names the forwarding secrets variable
+
+### Requirement: Request shape without a body
+A request to an operation without a body SHALL carry no query string, and its body and content type SHALL not be read. The HTTP API SHALL reject a query string with 400 `invalid-request` before it reads an access token or changes anything.
+
+#### Scenario: A query string on an operation without a body is rejected
+- **WHEN** a caller sends `GET /v1/users/me?access_token=abc` with a live access token in the `authorization` header
+- **THEN** the response status is 400 with the code `invalid-request`
+
+#### Scenario: An operation without a body ignores its content type
+- **WHEN** a caller sends `DELETE /v1/authentications/current` with a live access token and `content-type: text/plain`
+- **THEN** the response status is 204
+
+### Requirement: Authentication representation
+A sign-in success response SHALL be `application/json` with `accessToken`, `expiresAt` as an RFC 3339 UTC date-time, and `user` under the user representation rule. The access token SHALL appear in no other response.
+
+#### Scenario: A sign-in answers with the token and the user
+- **WHEN** a caller signs in with a matching password for a verified email
+- **THEN** the response body has exactly `accessToken`, `expiresAt`, and `user`
+- **AND** `accessToken` has 43 base64url characters
+- **AND** `expiresAt` is 7 days after the sign-in
+
+#### Scenario: The current user carries no token
+- **WHEN** a caller sends `GET /v1/users/me` with a live access token
+- **THEN** the response body does not contain that access token
+
+### Requirement: Bearer authentication
+An operation that needs an access token SHALL read it from an `authorization` header with the scheme `Bearer`, compared without regard to case, followed by one space and the token. A request with no such header, or with a token that the access token rule refuses, SHALL be 401 with the code `authentication-required` and a `www-authenticate: Bearer` header, and SHALL change nothing. The HTTP API SHALL NOT read an access token from a cookie, a query string, or a body.
+
+#### Scenario: A live token authenticates
+- **WHEN** a caller sends `GET /v1/users/me` with `authorization: Bearer` followed by a live access token
+- **THEN** the response status is 200
+
+#### Scenario: The scheme ignores case
+- **WHEN** a caller sends `GET /v1/users/me` with `authorization: bearer` followed by a live access token
+- **THEN** the response status is 200
+
+#### Scenario: A missing header is refused
+- **WHEN** a caller sends `GET /v1/users/me` with no `authorization` header
+- **THEN** the response status is 401 with the code `authentication-required`
+- **AND** the `www-authenticate` header is `Bearer`
+
+#### Scenario: Another scheme is refused
+- **WHEN** a caller sends `GET /v1/users/me` with `authorization: Basic anNtaXRoOmNvcnJlY3QtaG9yc2U=`
+- **THEN** the response status is 401 with the code `authentication-required`
+
+#### Scenario: An expired token is refused
+- **WHEN** a caller sends `GET /v1/users/me` with a token issued 7 days and 1 second ago
+- **THEN** the response status is 401 with the code `authentication-required`
+
+#### Scenario: Refused tokens are indistinguishable
+- **WHEN** a caller sends `GET /v1/users/me` once with a malformed token, once with an unknown token, once with an expired token, and once with a revoked token
+- **THEN** each response status is 401 with the code `authentication-required`
+- **AND** the four response bodies are identical
+
+### Requirement: Role check
+An operation that needs a role SHALL be 403 with the code `forbidden` for a caller whose access token is live and whose user lacks that role, and SHALL change nothing. The role SHALL come only from the stored user behind the token.
+
+#### Scenario: A member is forbidden from an admin operation
+- **WHEN** a member with a live access token calls an operation that needs the admin role
+- **THEN** the response status is 403 with the code `forbidden`
+
+#### Scenario: A role header grants nothing
+- **WHEN** a member with a live access token calls an operation that needs the admin role and sends `x-roles: admin`
+- **THEN** the response status is 403 with the code `forbidden`
+
+### Requirement: Sign out over HTTP
+`DELETE /v1/authentications/current` SHALL sign out under the sign-out rule of the access-token capability and answer 204 with no body. It counts no attempt.
+
+#### Scenario: Sign-out ends the presented token
+- **WHEN** a caller sends `DELETE /v1/authentications/current` with a live access token
+- **THEN** the response status is 204 with no body
+- **AND** `GET /v1/users/me` with that token then answers 401 with the code `authentication-required`
+
+#### Scenario: Sign-out with a revoked token is refused
+- **WHEN** a caller sends `DELETE /v1/authentications/current` twice with the same token
+- **THEN** the second response status is 401 with the code `authentication-required`
+
+### Requirement: Current user over HTTP
+`GET /v1/users/me` SHALL answer 200 with the user behind the presented access token, as stored now, under the user representation rule. It counts no attempt.
+
+#### Scenario: The current user is read again on each request
+- **WHEN** a user signed in, an internal caller then linked an OpenID identity to that user, and the user sends `GET /v1/users/me` with the same token
+- **THEN** the response status is 200
+- **AND** the returned `oauthIdentities` include that identity
+
+### Requirement: Access failure codes
+The invalid-access-token failure SHALL be 401 with the code `authentication-required`. The forbidden failure SHALL be 403 with the code `forbidden`. The token-store-unavailable failure SHALL be 503 with the code `service-unavailable`. All three follow the failure response rule.
+
+#### Scenario: A forbidden caller carries its code
+- **WHEN** a caller receives a failure with the code `forbidden`
+- **THEN** the response status is 403
+
+#### Scenario: An unavailable token store fails closed
+- **WHEN** the token store is unavailable and a caller sends `GET /v1/users/me` with a token issued before the outage
+- **THEN** the response status is 503 with the code `service-unavailable`
+
+### Requirement: Operations go through the auth service
+Every operation of the HTTP API SHALL check a bearer token, sign a user up or in, verify an email, or reset a password only by calling the internal auth service, and SHALL send it the client address the client address requirement resolves. The HTTP API SHALL NOT call the auth service's user management operations.
+
+#### Scenario: The auth service counts the forwarded address
+- **WHEN** a trusted server sends `POST /v1/authentications/password` naming the client address `198.51.100.1` with an accepted forwarding secret
+- **THEN** the auth service receives the client address `198.51.100.1`
+
+### Requirement: Named auth failures keep their codes
+Each auth failure the auth service names SHALL carry the code the user failure and access failure requirements give it, with `retry-after` for `too-many-attempts` and `www-authenticate: Bearer` for `authentication-required`.
+
+#### Scenario: A named attempt limit keeps its wait
+- **WHEN** a caller sends `POST /v1/users/password` and the auth service answers an attempt limit with a 91 second delay
+- **THEN** the response status is 429 with the code `too-many-attempts`
+- **AND** the response has `retry-after: 91`
+
+#### Scenario: A revoked token keeps its challenge
+- **WHEN** a caller sends `GET /v1/users/me` and the auth service answers that the token is invalid
+- **THEN** the response status is 401 with the code `authentication-required`
+- **AND** the response has `www-authenticate: Bearer`
+
+### Requirement: Auth service outage
+When the auth service cannot be reached or does not answer in time, every operation that calls it, the store operations included, SHALL be 503 with the code `service-unavailable`. An auth service failure that names no failure SHALL be 500 with the code `internal-error`. Neither response SHALL include the auth service's message.
+
+#### Scenario: An unreachable auth service is unavailable
+- **WHEN** the auth service is not running and a caller sends `POST /v1/authentications/password` with a valid body
+- **THEN** the response status is 503 with the code `service-unavailable`
+
+#### Scenario: A store operation needs the auth service
+- **WHEN** the auth service is not running and an admin sends `POST /v1/stores` with the name Acme
+- **THEN** the response status is 503 with the code `service-unavailable`
+- **AND** the system stores no store
+
+#### Scenario: An auth database outage is internal
+- **WHEN** the auth database cannot be reached and a caller sends `POST /v1/users/password` with a valid body
+- **THEN** the response status is 500 with the code `internal-error`
+
+### Requirement: Auth service time limits
+The HTTP API SHALL wait 20 seconds for sign-up and sign-in with an ID token, so that a provider request that times out still answers `invalid-id-token`, and 5 seconds for every other auth call.
+
+#### Scenario: A slow provider is still an invalid ID token
+- **WHEN** a caller sends `POST /v1/authentications/oauth` and the provider's OpenID configuration does not answer within 5 seconds
+- **THEN** the response status is 401 with the code `invalid-id-token`
+
+#### Scenario: A slow auth service is unavailable
+- **WHEN** the auth service does not answer a password sign-in within 5 seconds
+- **THEN** the response status is 503 with the code `service-unavailable`
+
+### Requirement: Attempt limits without a count
+An attempt limit whose count the user capability's attempt limit configuration leaves unset SHALL count nothing and refuse nothing.
+
+#### Scenario: A limit without a count refuses nothing
+- **WHEN** the sign-up count is not configured and a client address has sent 100 sign-up requests within the current hour and sends a valid sign-up
+- **THEN** the response status is 201

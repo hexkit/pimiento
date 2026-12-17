@@ -3,10 +3,10 @@ import { type CurrencyToCreate } from '../models/CurrencyToCreate.js';
 import { type CurrencyToUpdate } from '../models/CurrencyToUpdate.js';
 
 export class CurrencyFixtures {
-  private static readonly aboveMaximumDecimalDigits: number = 9;
-  private static readonly fractionalDecimalDigits: number = 1.5;
-  private static readonly maximumDecimalDigits: number = 8;
-  private static readonly rejectedCodeLength: number = 2693;
+  static readonly #aboveMaximumDecimalDigits: number = 9;
+  static readonly #fractionalDecimalDigits: number = 1.5;
+  static readonly #maximumDecimalDigits: number = 8;
+  static readonly #rejectedCodeLength: number = 2693;
 
   public static get any(): Currency {
     const fixture: Currency = {
@@ -35,20 +35,22 @@ export class CurrencyFixtures {
   }
 
   public static get euroToCreate(): CurrencyToCreate {
-    return CurrencyFixtures.toCreate(CurrencyFixtures.euro);
+    return CurrencyFixtures.#toCreate(CurrencyFixtures.euro);
   }
 
   public static get withCodeOfRejectedLength(): Currency {
     const fixture: Currency = {
       ...CurrencyFixtures.any,
-      code: 'a'.repeat(CurrencyFixtures.rejectedCodeLength),
+      code: 'a'.repeat(CurrencyFixtures.#rejectedCodeLength),
     };
 
     return fixture;
   }
 
   public static get withCodeOfRejectedLengthToCreate(): CurrencyToCreate {
-    return CurrencyFixtures.toCreate(CurrencyFixtures.withCodeOfRejectedLength);
+    return CurrencyFixtures.#toCreate(
+      CurrencyFixtures.withCodeOfRejectedLength,
+    );
   }
 
   public static get withCodeUppercase(): Currency {
@@ -63,7 +65,7 @@ export class CurrencyFixtures {
   public static get withDecimalDigitsAboveMaximum(): Currency {
     const fixture: Currency = {
       ...CurrencyFixtures.any,
-      decimal_digits: CurrencyFixtures.aboveMaximumDecimalDigits,
+      decimal_digits: CurrencyFixtures.#aboveMaximumDecimalDigits,
     };
 
     return fixture;
@@ -72,7 +74,7 @@ export class CurrencyFixtures {
   public static get withDecimalDigitsAboveMaximumToCreate(): CurrencyToCreate {
     const fixture: CurrencyToCreate = {
       ...CurrencyFixtures.withSubmittedValuesToCreate,
-      decimal_digits: CurrencyFixtures.aboveMaximumDecimalDigits,
+      decimal_digits: CurrencyFixtures.#aboveMaximumDecimalDigits,
     };
 
     return fixture;
@@ -81,7 +83,7 @@ export class CurrencyFixtures {
   public static get withDecimalDigitsAboveMaximumToUpdate(): CurrencyToUpdate {
     const fixture: CurrencyToUpdate = {
       ...CurrencyFixtures.withSubmittedValuesToUpdate,
-      decimal_digits: CurrencyFixtures.aboveMaximumDecimalDigits,
+      decimal_digits: CurrencyFixtures.#aboveMaximumDecimalDigits,
     };
 
     return fixture;
@@ -90,7 +92,7 @@ export class CurrencyFixtures {
   public static get withDecimalDigitsFractionalToCreate(): CurrencyToCreate {
     const fixture: CurrencyToCreate = {
       ...CurrencyFixtures.withSubmittedValuesToCreate,
-      decimal_digits: CurrencyFixtures.fractionalDecimalDigits,
+      decimal_digits: CurrencyFixtures.#fractionalDecimalDigits,
     };
 
     return fixture;
@@ -99,7 +101,7 @@ export class CurrencyFixtures {
   public static get withDecimalDigitsFractionalToUpdate(): CurrencyToUpdate {
     const fixture: CurrencyToUpdate = {
       ...CurrencyFixtures.withSubmittedValuesToUpdate,
-      decimal_digits: CurrencyFixtures.fractionalDecimalDigits,
+      decimal_digits: CurrencyFixtures.#fractionalDecimalDigits,
     };
 
     return fixture;
@@ -108,18 +110,22 @@ export class CurrencyFixtures {
   public static get withDecimalDigitsMaximum(): Currency {
     const fixture: Currency = {
       ...CurrencyFixtures.any,
-      decimal_digits: CurrencyFixtures.maximumDecimalDigits,
+      decimal_digits: CurrencyFixtures.#maximumDecimalDigits,
     };
 
     return fixture;
   }
 
   public static get withDecimalDigitsMaximumToCreate(): CurrencyToCreate {
-    return CurrencyFixtures.toCreate(CurrencyFixtures.withDecimalDigitsMaximum);
+    return CurrencyFixtures.#toCreate(
+      CurrencyFixtures.withDecimalDigitsMaximum,
+    );
   }
 
   public static get withDecimalDigitsMaximumToUpdate(): CurrencyToUpdate {
-    return CurrencyFixtures.toUpdate(CurrencyFixtures.withDecimalDigitsMaximum);
+    return CurrencyFixtures.#toUpdate(
+      CurrencyFixtures.withDecimalDigitsMaximum,
+    );
   }
 
   public static get withDecimalDigitsNegativeToCreate(): CurrencyToCreate {
@@ -150,11 +156,11 @@ export class CurrencyFixtures {
   }
 
   public static get withDecimalDigitsZeroToCreate(): CurrencyToCreate {
-    return CurrencyFixtures.toCreate(CurrencyFixtures.withDecimalDigitsZero);
+    return CurrencyFixtures.#toCreate(CurrencyFixtures.withDecimalDigitsZero);
   }
 
   public static get withDecimalDigitsZeroToUpdate(): CurrencyToUpdate {
-    return CurrencyFixtures.toUpdate(CurrencyFixtures.withDecimalDigitsZero);
+    return CurrencyFixtures.#toUpdate(CurrencyFixtures.withDecimalDigitsZero);
   }
 
   public static get withEmptyCode(): Currency {
@@ -238,14 +244,14 @@ export class CurrencyFixtures {
   }
 
   public static get withSubmittedValuesToCreate(): CurrencyToCreate {
-    return CurrencyFixtures.toCreate(CurrencyFixtures.any);
+    return CurrencyFixtures.#toCreate(CurrencyFixtures.any);
   }
 
   public static get withSubmittedValuesToUpdate(): CurrencyToUpdate {
-    return CurrencyFixtures.toUpdate(CurrencyFixtures.any);
+    return CurrencyFixtures.#toUpdate(CurrencyFixtures.any);
   }
 
-  private static toCreate(currency: Currency): CurrencyToCreate {
+  static #toCreate(currency: Currency): CurrencyToCreate {
     const fixture: CurrencyToCreate = {
       code: currency.code,
       decimal_digits: currency.decimal_digits,
@@ -257,7 +263,7 @@ export class CurrencyFixtures {
     return fixture;
   }
 
-  private static toUpdate(currency: Currency): CurrencyToUpdate {
+  static #toUpdate(currency: Currency): CurrencyToUpdate {
     const fixture: CurrencyToUpdate = {
       code: currency.code,
       decimal_digits: currency.decimal_digits,

@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvironmentInvalidError } from '@pimiento/backend-env';
 
+import { EnvironmentFixtures } from '../fixtures/EnvironmentFixtures.js';
+import { ProcessEnvironmentFixtures } from '../fixtures/ProcessEnvironmentFixtures.js';
 import { type Environment } from '../models/Environment.js';
 import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 import { EnvironmentFromProcessEnvironmentBuilder } from './EnvironmentFromProcessEnvironmentBuilder.js';
@@ -10,13 +12,8 @@ function buildProcessEnvironmentFixture(
   oauthIssuers: string,
 ): ProcessEnvironment {
   return {
-    PIMIENTO_AUTH_DATABASE_URL: 'postgres://localhost:5432/auth',
-    PIMIENTO_AUTH_EMAIL_VERIFICATION_URL: 'http://localhost:5173/verify-email',
-    PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
-    PIMIENTO_AUTH_GRPC_PORT: '50053',
+    ...ProcessEnvironmentFixtures.any,
     PIMIENTO_AUTH_OAUTH_ISSUERS: oauthIssuers,
-    PIMIENTO_AUTH_PASSWORD_RESET_URL: 'http://localhost:5173/reset-password',
-    PIMIENTO_AUTH_REDIS_URL: 'redis://localhost:6379',
   };
 }
 
@@ -24,13 +21,8 @@ function buildEnvironment(
   oauthIssuers: Environment['oauthIssuers'],
 ): Environment {
   return {
-    databaseUrl: 'postgres://localhost:5432/auth',
-    emailVerificationUrl: 'http://localhost:5173/verify-email',
-    grpcHost: '127.0.0.1',
-    grpcPort: '50053',
+    ...EnvironmentFixtures.any,
     oauthIssuers,
-    passwordResetUrl: 'http://localhost:5173/reset-password',
-    redisUrl: 'redis://localhost:6379',
   };
 }
 

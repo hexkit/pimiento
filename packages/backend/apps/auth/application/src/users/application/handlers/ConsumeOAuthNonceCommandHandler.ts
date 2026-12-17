@@ -22,23 +22,28 @@ import {
 })
 @injectable()
 export class ConsumeOAuthNonceCommandHandler {
+  readonly #oauthIdTokenOutputPort: OAuthIdTokenOutputPort;
+  readonly #oauthNonceOutputPort: OAuthNonceOutputPort;
+
   constructor(
     @inject(oauthIdTokenOutputPortIdentifier)
-    private readonly oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
+    oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
     @inject(oauthNonceOutputPortIdentifier)
-    private readonly oauthNonceOutputPort: OAuthNonceOutputPort,
-  ) {}
+    oauthNonceOutputPort: OAuthNonceOutputPort,
+  ) {
+    this.#oauthIdTokenOutputPort = oauthIdTokenOutputPort;
+    this.#oauthNonceOutputPort = oauthNonceOutputPort;
+  }
 
   public async handle(command: ConsumeOAuthNonceCommand): Promise<void> {
-    const claims: OAuthIdTokenClaims = await this.oauthIdTokenOutputPort.verify(
-      command.idToken,
-    );
+    const claims: OAuthIdTokenClaims =
+      await this.#oauthIdTokenOutputPort.verify(command.idToken);
 
     if (claims.nonce !== command.nonce) {
       throw new OAuthProviderError('ID token nonce does not match');
     }
 
-    const isFirstUse: boolean = await this.oauthNonceOutputPort.consume(
+    const isFirstUse: boolean = await this.#oauthNonceOutputPort.consume(
       claims.issuer,
       command.nonce,
       claims.expiresAt,

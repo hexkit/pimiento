@@ -20,10 +20,14 @@ import { type ServiceZone } from '../../../domain/models/ServiceZone.js';
 
 @injectable()
 export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersistenceOutputPort {
+  readonly #prismaClient: PrismaClient;
+
   constructor(
     @injectPrismaClient
-    private readonly prismaClient: PrismaClient,
-  ) {}
+    prismaClient: PrismaClient,
+  ) {
+    this.#prismaClient = prismaClient;
+  }
 
   public async createMany(
     command: CreateManyServiceZoneCommand,
@@ -33,7 +37,7 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     const geoZones: Prisma.GeoZoneCreateManyInput[] =
       this.#toGeoZoneCreateManyInputs(command.serviceZones);
 
-    await this.prismaClient.$transaction(
+    await this.#prismaClient.$transaction(
       async (transactionClient): Promise<void> => {
         if (serviceZones.length > 0) {
           await transactionClient.serviceZone.createMany({
@@ -55,7 +59,7 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
   ): Promise<void> {
     const ids: string[] = [...command.ids];
 
-    await this.prismaClient.$transaction(
+    await this.#prismaClient.$transaction(
       async (transactionClient): Promise<void> => {
         if (ids.length > 0) {
           await transactionClient.geoZone.deleteMany({
@@ -82,7 +86,7 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     const where: Prisma.ServiceZoneWhereInput =
       this.#toServiceZoneWhereInput(query);
     const serviceZones: PrismaServiceZone[] =
-      await this.prismaClient.serviceZone.findMany({
+      await this.#prismaClient.serviceZone.findMany({
         where,
       });
 

@@ -11,10 +11,14 @@ import { type SelfServiceAttemptOutputPort } from '../../../application/ports/Se
 
 @injectable()
 export class SelfServiceAttemptRedisAdapter implements SelfServiceAttemptOutputPort {
+  readonly #redisClient: RedisClientType;
+
   constructor(
     @inject(authRedisClientIdentifier)
-    private readonly redisClient: RedisClientType,
-  ) {}
+    redisClient: RedisClientType,
+  ) {
+    this.#redisClient = redisClient;
+  }
 
   public async consume(
     key: string,
@@ -24,7 +28,7 @@ export class SelfServiceAttemptRedisAdapter implements SelfServiceAttemptOutputP
 
     try {
       replies = await withRedisCallTimeout(
-        this.redisClient
+        this.#redisClient
           .multi()
           .incr(key)
           .pExpire(key, windowMs, 'NX')

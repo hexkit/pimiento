@@ -16,12 +16,16 @@ import {
 })
 @injectable()
 export class DeleteCurrencyCommandHandler {
+  readonly #currencyPersistenceOutputPort: CurrencyPersistenceOutputPort;
+
   constructor(
     @inject(currencyPersistenceOutputPortIdentifier)
-    private readonly currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
-  ) {}
+    currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
+  ) {
+    this.#currencyPersistenceOutputPort = currencyPersistenceOutputPort;
+  }
 
   public async handle(command: DeleteCurrencyCommand): Promise<void> {
-    await this.currencyPersistenceOutputPort.delete(command);
+    await this.#currencyPersistenceOutputPort.delete(command);
   }
 }

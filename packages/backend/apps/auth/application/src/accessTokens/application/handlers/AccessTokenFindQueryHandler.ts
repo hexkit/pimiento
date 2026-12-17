@@ -21,11 +21,14 @@ export class AccessTokenFindQueryHandler implements CqrsQueryHandler<
   AccessTokenRecord | null
 > {
   readonly #accessTokenService: AccessTokenService = new AccessTokenService();
+  readonly #accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort;
 
   constructor(
     @inject(accessTokenPersistenceOutputPortIdentifier)
-    private readonly accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort,
-  ) {}
+    accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort,
+  ) {
+    this.#accessTokenPersistenceOutputPort = accessTokenPersistenceOutputPort;
+  }
 
   public async handle(
     query: AccessTokenFindQuery,
@@ -34,7 +37,7 @@ export class AccessTokenFindQueryHandler implements CqrsQueryHandler<
       return null;
     }
 
-    return this.accessTokenPersistenceOutputPort.find(
+    return this.#accessTokenPersistenceOutputPort.find(
       this.#accessTokenService.hashToken(query.token),
     );
   }

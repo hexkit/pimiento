@@ -63,12 +63,18 @@ const USERS_TAG: string = 'users';
 
 @Controller('/v1/users')
 export class UserHttpController {
+  readonly #userSelfServiceClient: UserSelfServiceClient;
+  readonly #accessTokenServiceClient: AccessTokenServiceClient;
+
   constructor(
     @inject(UserSelfServiceClient)
-    private readonly userSelfServiceClient: UserSelfServiceClient,
+    userSelfServiceClient: UserSelfServiceClient,
     @inject(AccessTokenServiceClient)
-    private readonly accessTokenServiceClient: AccessTokenServiceClient,
-  ) {}
+    accessTokenServiceClient: AccessTokenServiceClient,
+  ) {
+    this.#userSelfServiceClient = userSelfServiceClient;
+    this.#accessTokenServiceClient = accessTokenServiceClient;
+  }
 
   @OasOperationId('findCurrentUser')
   @OasSummary('Read the user the access token belongs to')
@@ -95,8 +101,8 @@ export class UserHttpController {
     @BearerToken() accessToken: string,
   ): Promise<HttpUser> {
     const response: AuthenticateResponse = await callGrpcUnary(
-      this.accessTokenServiceClient.authenticate.bind(
-        this.accessTokenServiceClient,
+      this.#accessTokenServiceClient.authenticate.bind(
+        this.#accessTokenServiceClient,
       ),
       { accessToken },
       AUTH_GRPC_TIMEOUT_MILLISECONDS,
@@ -138,8 +144,8 @@ export class UserHttpController {
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
     const response: SignUpWithOAuthIdentityResponse = await callGrpcUnary(
-      this.userSelfServiceClient.signUpWithOAuthIdentity.bind(
-        this.userSelfServiceClient,
+      this.#userSelfServiceClient.signUpWithOAuthIdentity.bind(
+        this.#userSelfServiceClient,
       ),
       {
         clientAddress,
@@ -184,8 +190,8 @@ export class UserHttpController {
     @ClientAddress() clientAddress: string,
   ): Promise<HttpUser> {
     const response: SignUpWithPasswordResponse = await callGrpcUnary(
-      this.userSelfServiceClient.signUpWithPassword.bind(
-        this.userSelfServiceClient,
+      this.#userSelfServiceClient.signUpWithPassword.bind(
+        this.#userSelfServiceClient,
       ),
       {
         clientAddress,

@@ -67,6 +67,47 @@ describe('the process environment schema', () => {
       },
     );
 
+    describe('having a process environment with every attempt limit', () => {
+      describe('when called', () => {
+        let result: z.ZodSafeParseResult<Environment>;
+
+        beforeAll(() => {
+          result = processEnvironmentSchema.safeParse(
+            ProcessEnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
+        });
+
+        it('should return an Environment with the attempt limits', () => {
+          expect(result).toStrictEqual({
+            data: EnvironmentFixtures.withSelfServiceAttemptLimits,
+            success: true,
+          });
+        });
+      });
+    });
+
+    describe('having a process environment with blank attempt limits', () => {
+      describe('when called', () => {
+        let result: z.ZodSafeParseResult<Environment>;
+
+        beforeAll(() => {
+          result = processEnvironmentSchema.safeParse({
+            ...ProcessEnvironmentFixtures.any,
+            PIMIENTO_AUTH_PASSWORD_SIGN_IN_ATTEMPTS_PER_EMAIL_PER_15_MINUTES:
+              ' ',
+            PIMIENTO_AUTH_SIGN_UP_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR: '',
+          });
+        });
+
+        it('should return an Environment without attempt limits', () => {
+          expect(result).toStrictEqual({
+            data: EnvironmentFixtures.any,
+            success: true,
+          });
+        });
+      });
+    });
+
     describe('having an empty process environment', () => {
       describe('when called', () => {
         let result: z.ZodSafeParseResult<Environment>;
@@ -75,7 +116,7 @@ describe('the process environment schema', () => {
           result = processEnvironmentSchema.safeParse({});
         });
 
-        it('should fail on every variable but the optional OAuth issuers', () => {
+        it('should fail on every variable but the OAuth issuers and the attempt limits', () => {
           expect(
             result.error?.issues.map(
               (issue: z.core.$ZodIssue): PropertyKey[] => issue.path,
@@ -110,6 +151,21 @@ describe('the process environment schema', () => {
         { PIMIENTO_AUTH_DATABASE_URL: 'mysql://localhost:3306/auth' },
         'PIMIENTO_AUTH_DATABASE_URL',
         'expected a postgres or postgresql URL',
+      ],
+      [
+        'a sign-up attempt limit of 0',
+        { PIMIENTO_AUTH_SIGN_UP_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR: '0' },
+        'PIMIENTO_AUTH_SIGN_UP_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR',
+        'expected an integer from 1 through 1000000',
+      ],
+      [
+        'a non-numeric password sign-in attempt limit',
+        {
+          PIMIENTO_AUTH_PASSWORD_SIGN_IN_ATTEMPTS_PER_EMAIL_PER_15_MINUTES:
+            'ten',
+        },
+        'PIMIENTO_AUTH_PASSWORD_SIGN_IN_ATTEMPTS_PER_EMAIL_PER_15_MINUTES',
+        'expected an integer from 1 through 1000000',
       ],
       [
         'an http Redis URL',

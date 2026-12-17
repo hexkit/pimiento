@@ -19,12 +19,16 @@ export class CurrencyCodeFindQueryHandler implements CqrsQueryHandler<
   CurrencyFindQuery,
   Currency[]
 > {
+  readonly #currencyPersistenceOutputPort: CurrencyPersistenceOutputPort;
+
   constructor(
     @inject(currencyPersistenceOutputPortIdentifier)
-    private readonly currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
-  ) {}
+    currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
+  ) {
+    this.#currencyPersistenceOutputPort = currencyPersistenceOutputPort;
+  }
 
   public async handle(query: CurrencyFindQuery): Promise<Currency[]> {
-    return this.currencyPersistenceOutputPort.findByCodes(query);
+    return this.#currencyPersistenceOutputPort.findByCodes(query);
   }
 }

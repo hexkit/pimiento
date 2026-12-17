@@ -63,16 +63,20 @@ const USER_ROLES: Readonly<Record<PrismaUserRole, UserRole>> = {
 
 @injectable()
 export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
+  readonly #prismaClient: PrismaClient;
+
   constructor(
     @injectPrismaClient
-    private readonly prismaClient: PrismaClient,
-  ) {}
+    prismaClient: PrismaClient,
+  ) {
+    this.#prismaClient = prismaClient;
+  }
 
   public async createWithOAuthIdentity(
     user: UserWithOAuthIdentityToPersist,
   ): Promise<void> {
     try {
-      await this.prismaClient.user.create({
+      await this.#prismaClient.user.create({
         data: {
           email: user.email,
           emailVerified: true,
@@ -96,7 +100,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     user: UserWithPasswordToPersist,
   ): Promise<void> {
     try {
-      await this.prismaClient.user.create({
+      await this.#prismaClient.user.create({
         data: {
           email: user.email,
           id: user.id,
@@ -116,7 +120,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   public async findByEmail(
     email: string,
   ): Promise<UserWithCredentialVersion | null> {
-    const row: UserRow | null = await this.prismaClient.user.findUnique({
+    const row: UserRow | null = await this.#prismaClient.user.findUnique({
       include: USER_INCLUDE,
       where: {
         email,
@@ -127,7 +131,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   }
 
   public async findById(id: string): Promise<UserWithCredentialVersion | null> {
-    const row: UserRow | null = await this.prismaClient.user.findUnique({
+    const row: UserRow | null = await this.#prismaClient.user.findUnique({
       include: USER_INCLUDE,
       where: {
         id,
@@ -141,7 +145,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     issuer: string,
     subject: string,
   ): Promise<UserWithCredentialVersion | null> {
-    const row: UserRow | null = await this.prismaClient.user.findFirst({
+    const row: UserRow | null = await this.#prismaClient.user.findFirst({
       include: USER_INCLUDE,
       where: {
         oauthIdentities: {
@@ -159,7 +163,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   public async findPasswordCredentialByEmail(
     email: string,
   ): Promise<PasswordCredential | null> {
-    const row: UserRow | null = await this.prismaClient.$transaction(
+    const row: UserRow | null = await this.#prismaClient.$transaction(
       async (transaction: Prisma.TransactionClient): Promise<UserRow | null> =>
         transaction.user.findUnique({
           include: USER_INCLUDE,
@@ -187,7 +191,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     identity: OAuthIdentity,
   ): Promise<void> {
     try {
-      await this.prismaClient.$transaction(
+      await this.#prismaClient.$transaction(
         async (transaction: Prisma.TransactionClient): Promise<void> => {
           const user: { id: string } | null = await transaction.user.findUnique(
             {
@@ -222,7 +226,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     expiresAt: Date,
   ): Promise<void> {
     try {
-      await this.prismaClient.emailVerificationToken.upsert({
+      await this.#prismaClient.emailVerificationToken.upsert({
         create: {
           expiresAt,
           tokenHash,
@@ -247,7 +251,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     expiresAt: Date,
   ): Promise<void> {
     try {
-      await this.prismaClient.passwordResetToken.upsert({
+      await this.#prismaClient.passwordResetToken.upsert({
         create: {
           expiresAt,
           tokenHash,
@@ -271,7 +275,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     passwordHash: string,
     now: Date,
   ): Promise<boolean> {
-    return this.prismaClient.$transaction(
+    return this.#prismaClient.$transaction(
       async (transaction: Prisma.TransactionClient): Promise<boolean> => {
         const token: PrismaPasswordResetToken | null =
           await transaction.passwordResetToken.findUnique({
@@ -331,7 +335,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     passwordHash: string,
   ): Promise<void> {
     try {
-      await this.prismaClient.user.update({
+      await this.#prismaClient.user.update({
         data: {
           passwordCredential: {
             upsert: {
@@ -358,7 +362,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     identity: OAuthIdentity,
   ): Promise<boolean> {
     try {
-      return await this.prismaClient.$transaction(
+      return await this.#prismaClient.$transaction(
         async (transaction: Prisma.TransactionClient): Promise<boolean> => {
           const { count }: Prisma.BatchPayload =
             await transaction.user.updateMany({
@@ -400,7 +404,7 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   }
 
   public async verifyEmail(tokenHash: string, now: Date): Promise<boolean> {
-    return this.prismaClient.$transaction(
+    return this.#prismaClient.$transaction(
       async (transaction: Prisma.TransactionClient): Promise<boolean> => {
         const token: PrismaEmailVerificationToken | null =
           await transaction.emailVerificationToken.findUnique({

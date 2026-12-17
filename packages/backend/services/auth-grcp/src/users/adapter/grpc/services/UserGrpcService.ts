@@ -32,17 +32,21 @@ import { UserGrpcErrorFilter } from '../filters/UserGrpcErrorFilter.js';
 @Service(UserServiceService)
 @UseErrorFilter(UserGrpcErrorFilter)
 export class UserGrpcService {
+  readonly #userManagementInputPort: UserManagementInputPort;
+
   constructor(
     @inject(UserManagementInputPort)
-    private readonly userManagementInputPort: UserManagementInputPort,
-  ) {}
+    userManagementInputPort: UserManagementInputPort,
+  ) {
+    this.#userManagementInputPort = userManagementInputPort;
+  }
 
   @RPC('authenticateWithOAuth')
   public async authenticateWithOAuth(call: {
     request: AuthenticateWithOAuthRequest;
   }): Promise<AuthenticateWithOAuthResponse> {
     const user: UserWithEmailVerification =
-      await this.userManagementInputPort.authenticateWithOAuth(
+      await this.#userManagementInputPort.authenticateWithOAuth(
         call.request.idToken,
       );
 
@@ -56,7 +60,7 @@ export class UserGrpcService {
     request: AuthenticateWithPasswordRequest;
   }): Promise<AuthenticateWithPasswordResponse> {
     const user: UserWithEmailVerification =
-      await this.userManagementInputPort.authenticateWithPassword(
+      await this.#userManagementInputPort.authenticateWithPassword(
         call.request.email,
         call.request.password,
       );
@@ -71,7 +75,7 @@ export class UserGrpcService {
     request: CreateWithOAuthIdentityRequest;
   }): Promise<CreateWithOAuthIdentityResponse> {
     const user: UserWithEmailVerification =
-      await this.userManagementInputPort.createWithOAuthIdentity({
+      await this.#userManagementInputPort.createWithOAuthIdentity({
         idToken: call.request.idToken,
         roles: call.request.roles,
       });
@@ -86,7 +90,7 @@ export class UserGrpcService {
     request: CreateWithPasswordRequest;
   }): Promise<CreateWithPasswordResponse> {
     const user: UserWithEmailVerification =
-      await this.userManagementInputPort.createWithPassword({
+      await this.#userManagementInputPort.createWithPassword({
         email: call.request.email,
         password: call.request.password,
         roles: call.request.roles,
@@ -102,7 +106,7 @@ export class UserGrpcService {
     request: FindUserRequest;
   }): Promise<FindUserResponse> {
     const user: UserWithEmailVerification | null =
-      await this.userManagementInputPort.find({
+      await this.#userManagementInputPort.find({
         email: call.request.email,
         id: call.request.id,
       });
@@ -121,7 +125,7 @@ export class UserGrpcService {
     request: LinkOAuthIdentityRequest;
   }): Promise<LinkOAuthIdentityResponse> {
     const user: UserWithEmailVerification =
-      await this.userManagementInputPort.linkOAuthIdentity(
+      await this.#userManagementInputPort.linkOAuthIdentity(
         call.request.userId,
         call.request.idToken,
       );
@@ -136,7 +140,7 @@ export class UserGrpcService {
     request: SetPasswordRequest;
   }): Promise<SetPasswordResponse> {
     const user: UserWithEmailVerification =
-      await this.userManagementInputPort.setPassword(
+      await this.#userManagementInputPort.setPassword(
         call.request.userId,
         call.request.password,
       );
@@ -150,7 +154,7 @@ export class UserGrpcService {
   public async verifyEmail(call: {
     request: VerifyEmailRequest;
   }): Promise<VerifyEmailResponse> {
-    await this.userManagementInputPort.verifyEmail(call.request.token);
+    await this.#userManagementInputPort.verifyEmail(call.request.token);
 
     return {};
   }

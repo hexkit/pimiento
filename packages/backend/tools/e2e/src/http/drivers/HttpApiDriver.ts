@@ -44,17 +44,26 @@ export class HttpApiDriver {
 
   #buildHeaders(request: HttpRequest): Headers {
     const headers: Headers = new Headers({
-      Accept: ACCEPTED_MEDIA_TYPES,
-      'Pimiento-Client-Address': this.#options.clientAddress,
-      'Pimiento-Forwarding-Secret': this.#options.forwardingSecret,
+      accept: ACCEPTED_MEDIA_TYPES,
     });
 
+    if (this.#options.forwarding !== undefined) {
+      headers.set(
+        'pimiento-client-address',
+        this.#options.forwarding.clientAddress,
+      );
+      headers.set(
+        'pimiento-forwarding-secret',
+        this.#options.forwarding.secret,
+      );
+    }
+
     if (request.accessToken !== undefined) {
-      headers.set('Authorization', `Bearer ${request.accessToken}`);
+      headers.set('authorization', `Bearer ${request.accessToken}`);
     }
 
     if (request.body !== undefined) {
-      headers.set('Content-Type', JSON_MEDIA_TYPE);
+      headers.set('content-type', JSON_MEDIA_TYPE);
     }
 
     return headers;

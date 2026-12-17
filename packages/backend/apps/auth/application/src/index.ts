@@ -8,8 +8,10 @@ export { RevokeAccessTokenCommand } from './accessTokens/application/models/Revo
 export { AccessTokenInputPort } from './accessTokens/application/ports/AccessTokenInputPort.js';
 export type { AccessTokenGrant } from './accessTokens/domain/models/AccessTokenGrant.js';
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
+export { selfServiceAttemptLimitVariableNames } from './env/application/data/selfServiceAttemptLimitVariableNames.js';
 export type { Environment } from './env/application/models/Environment.js';
 export type { OAuthIssuerConfiguration } from './env/application/models/OAuthIssuerConfiguration.js';
+export type { SelfServiceAttemptLimits } from './env/application/models/SelfServiceAttemptLimits.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';
 export { MailContainerModule } from './mails/adapter/inversify/modules/MailContainerModule.js';
 export { SendMailCommand } from './mails/application/models/SendMailCommand.js';

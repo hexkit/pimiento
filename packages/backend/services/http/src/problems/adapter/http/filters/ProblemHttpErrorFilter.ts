@@ -17,8 +17,8 @@ import { findGrpcProblemCode } from '../../grpc/calculations/findGrpcProblemCode
 import { buildProblemResponse } from '../../hono/calculations/buildProblemResponse.js';
 
 const BEARER_AUTHENTICATION_SCHEME: string = 'Bearer';
-const RETRY_AFTER_HEADER: string = 'Retry-After';
-const WWW_AUTHENTICATE_HEADER: string = 'WWW-Authenticate';
+const RETRY_AFTER_HEADER: string = 'retry-after';
+const WWW_AUTHENTICATE_HEADER: string = 'www-authenticate';
 
 const TRANSIENT_GRPC_STATUSES: ReadonlySet<status> = new Set<status>([
   status.DEADLINE_EXCEEDED,
@@ -27,10 +27,14 @@ const TRANSIENT_GRPC_STATUSES: ReadonlySet<status> = new Set<status>([
 
 @CatchError()
 export class ProblemHttpErrorFilter implements HonoErrorFilter {
+  readonly #logger: Logger;
+
   constructor(
     @inject(loggerServiceIdentifier)
-    private readonly logger: Logger,
-  ) {}
+    logger: Logger,
+  ) {
+    this.#logger = logger;
+  }
 
   public catch(
     error: unknown,
@@ -45,7 +49,7 @@ export class ProblemHttpErrorFilter implements HonoErrorFilter {
       return buildProblemResponse(context, 'invalid-request');
     }
 
-    this.logger.error(`Unexpected failure: ${this.#describe(error)}`);
+    this.#logger.error(`Unexpected failure: ${this.#describe(error)}`);
 
     return buildProblemResponse(context, 'internal-error');
   }
@@ -79,7 +83,7 @@ export class ProblemHttpErrorFilter implements HonoErrorFilter {
       );
     }
 
-    this.logger.error(`Unexpected failure: ${this.#describe(error)}`);
+    this.#logger.error(`Unexpected failure: ${this.#describe(error)}`);
 
     return buildProblemResponse(
       context,

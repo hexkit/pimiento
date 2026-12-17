@@ -4,6 +4,6 @@ export function buildHttpApiBearerHeaders(
   accessToken: string,
 ): Readonly<Record<string, string>> {
   return {
-    Authorization: `Bearer ${accessToken}`,
+    authorization: `Bearer ${accessToken}`,
   };
 }

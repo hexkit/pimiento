@@ -18,18 +18,21 @@ import {
 @injectable()
 export class RevokeAccessTokenCommandHandler {
   readonly #accessTokenService: AccessTokenService = new AccessTokenService();
+  readonly #accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort;
 
   constructor(
     @inject(accessTokenPersistenceOutputPortIdentifier)
-    private readonly accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort,
-  ) {}
+    accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort,
+  ) {
+    this.#accessTokenPersistenceOutputPort = accessTokenPersistenceOutputPort;
+  }
 
   public async handle(command: RevokeAccessTokenCommand): Promise<void> {
     if (!this.#accessTokenService.isWellFormedToken(command.token)) {
       return;
     }
 
-    await this.accessTokenPersistenceOutputPort.revoke(
+    await this.#accessTokenPersistenceOutputPort.revoke(
       this.#accessTokenService.hashToken(command.token),
     );
   }

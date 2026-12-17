@@ -17,13 +17,17 @@ import {
 })
 @injectable()
 export class SendMailCommandHandler {
+  readonly #mailDeliveryOutputPort: MailDeliveryOutputPort;
+
   constructor(
     @inject(mailDeliveryOutputPortIdentifier)
-    private readonly mailDeliveryOutputPort: MailDeliveryOutputPort,
-  ) {}
+    mailDeliveryOutputPort: MailDeliveryOutputPort,
+  ) {
+    this.#mailDeliveryOutputPort = mailDeliveryOutputPort;
+  }
 
   public async handle(command: SendMailCommand): Promise<void> {
-    await this.mailDeliveryOutputPort.send(this.#buildMail(command));
+    await this.#mailDeliveryOutputPort.send(this.#buildMail(command));
   }
 
   #buildMail(command: SendMailCommand): Mail {

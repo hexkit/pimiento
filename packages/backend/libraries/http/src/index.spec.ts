@@ -625,7 +625,7 @@ describe('HTTP OpenAPI document', () => {
   describe('info', () => {
     it('should describe bearer access tokens', () => {
       expect(httpOpenApiObject.info.description).toContain(
-        'Authorization: Bearer <token>',
+        'authorization: Bearer <token>',
       );
     });
 

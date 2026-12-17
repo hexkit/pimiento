@@ -29,18 +29,22 @@ import {
 @injectable()
 export class AuthenticateWithOAuthCommandHandler {
   readonly #userService: UserService = new UserService();
+  readonly #oauthIdTokenOutputPort: OAuthIdTokenOutputPort;
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(oauthIdTokenOutputPortIdentifier)
-    private readonly oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
+    oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#oauthIdTokenOutputPort = oauthIdTokenOutputPort;
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: AuthenticateWithOAuthCommand): Promise<void> {
-    const claims: OAuthIdTokenClaims = await this.oauthIdTokenOutputPort.verify(
-      command.idToken,
-    );
+    const claims: OAuthIdTokenClaims =
+      await this.#oauthIdTokenOutputPort.verify(command.idToken);
     const identity: OAuthIdentity = {
       id: command.identityId,
       issuer: claims.issuer,
@@ -101,7 +105,7 @@ export class AuthenticateWithOAuthCommandHandler {
     }
 
     const user: UserWithEmailVerification | null =
-      await this.userPersistenceOutputPort.findByEmail(email);
+      await this.#userPersistenceOutputPort.findByEmail(email);
 
     if (user === null) {
       throw new AuthenticationFailedError();
@@ -113,7 +117,7 @@ export class AuthenticateWithOAuthCommandHandler {
   async #findLinkedUser(
     claims: OAuthIdTokenClaims,
   ): Promise<UserWithEmailVerification | null> {
-    return this.userPersistenceOutputPort.findByOAuthIdentity(
+    return this.#userPersistenceOutputPort.findByOAuthIdentity(
       claims.issuer,
       claims.subject,
     );
@@ -132,7 +136,10 @@ export class AuthenticateWithOAuthCommandHandler {
     claims: OAuthIdTokenClaims,
   ): Promise<void> {
     try {
-      await this.userPersistenceOutputPort.linkOAuthIdentity(user.id, identity);
+      await this.#userPersistenceOutputPort.linkOAuthIdentity(
+        user.id,
+        identity,
+      );
     } catch (error: unknown) {
       await this.#throwUnlessLinkedConcurrently(error, claims);
     }
@@ -146,10 +153,11 @@ export class AuthenticateWithOAuthCommandHandler {
     let tookOver: boolean;
 
     try {
-      tookOver = await this.userPersistenceOutputPort.takeOverWithOAuthIdentity(
-        user.id,
-        identity,
-      );
+      tookOver =
+        await this.#userPersistenceOutputPort.takeOverWithOAuthIdentity(
+          user.id,
+          identity,
+        );
     } catch (error: unknown) {
       await this.#throwUnlessLinkedConcurrently(error, claims);
 

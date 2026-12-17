@@ -19,11 +19,14 @@ import {
 @injectable()
 export class UpdateCurrencyCommandHandler {
   readonly #currencyService: CurrencyService = new CurrencyService();
+  readonly #currencyPersistenceOutputPort: CurrencyPersistenceOutputPort;
 
   constructor(
     @inject(currencyPersistenceOutputPortIdentifier)
-    private readonly currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
-  ) {}
+    currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
+  ) {
+    this.#currencyPersistenceOutputPort = currencyPersistenceOutputPort;
+  }
 
   public async handle(command: UpdateCurrencyCommand): Promise<void> {
     if (
@@ -33,6 +36,6 @@ export class UpdateCurrencyCommandHandler {
       throw new CurrencyInvalidError();
     }
 
-    await this.currencyPersistenceOutputPort.update(command);
+    await this.#currencyPersistenceOutputPort.update(command);
   }
 }

@@ -24,7 +24,7 @@ const HTTP_API_FORWARDING: HttpApiForwarding = WebEnvironmentFixtures
 
 function mockForwardedFor(forwardedFor: string): void {
   (headers as Mock<typeof headers>).mockResolvedValueOnce(
-    new Headers({ 'X-Forwarded-For': forwardedFor }),
+    new Headers({ 'x-forwarded-for': forwardedFor }),
   );
 }
 
@@ -67,8 +67,8 @@ describe(buildHttpApiForwardingHeaders, () => {
 
       it('should return the shopper address and the forwarding secret', () => {
         expect(result).toStrictEqual({
-          'Pimiento-Client-Address': '203.0.113.7',
-          'Pimiento-Forwarding-Secret': HTTP_API_FORWARDING.secret,
+          'pimiento-client-address': '203.0.113.7',
+          'pimiento-forwarding-secret': HTTP_API_FORWARDING.secret,
         });
       });
     });

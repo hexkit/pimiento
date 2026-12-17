@@ -15,10 +15,14 @@ const SET_ACCEPTED_REPLY: string = 'OK';
 
 @injectable()
 export class OAuthNonceRedisAdapter implements OAuthNonceOutputPort {
+  readonly #redisClient: RedisClientType;
+
   constructor(
     @inject(authRedisClientIdentifier)
-    private readonly redisClient: RedisClientType,
-  ) {}
+    redisClient: RedisClientType,
+  ) {
+    this.#redisClient = redisClient;
+  }
 
   public async consume(
     issuer: string,
@@ -27,7 +31,7 @@ export class OAuthNonceRedisAdapter implements OAuthNonceOutputPort {
   ): Promise<boolean> {
     try {
       const reply: string | null = await withRedisCallTimeout(
-        this.redisClient.set(`${KEY_PREFIX}${issuer}:${nonce}`, '1', {
+        this.#redisClient.set(`${KEY_PREFIX}${issuer}:${nonce}`, '1', {
           condition: 'NX',
           expiration: {
             type: 'PXAT',

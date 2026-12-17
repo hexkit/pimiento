@@ -14,8 +14,8 @@ interface SecurityHeaders {
 
 function readSecurityHeaders(response: Response): SecurityHeaders {
   return {
-    cacheControl: response.headers.get('Cache-Control'),
-    contentTypeOptions: response.headers.get('X-Content-Type-Options'),
+    cacheControl: response.headers.get('cache-control'),
+    contentTypeOptions: response.headers.get('x-content-type-options'),
     status: response.status,
   };
 }
@@ -29,7 +29,7 @@ describe(securityHeadersMiddleware, () => {
     app.use(securityHeadersMiddleware);
     app.get(ROUTE_PATH, (context: Context): Response =>
       context.text('ok', 200, {
-        'Cache-Control': 'public, max-age=60',
+        'cache-control': 'public, max-age=60',
       }),
     );
   });

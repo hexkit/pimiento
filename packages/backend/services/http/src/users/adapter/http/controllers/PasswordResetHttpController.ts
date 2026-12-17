@@ -37,10 +37,14 @@ const PASSWORD_RESETS_TAG: string = 'password-resets';
 
 @Controller('/v1/password-resets')
 export class PasswordResetHttpController {
+  readonly #userSelfServiceClient: UserSelfServiceClient;
+
   constructor(
     @inject(UserSelfServiceClient)
-    private readonly userSelfServiceClient: UserSelfServiceClient,
-  ) {}
+    userSelfServiceClient: UserSelfServiceClient,
+  ) {
+    this.#userSelfServiceClient = userSelfServiceClient;
+  }
 
   @OasOperationId('resetPassword')
   @OasSummary('Set a new password with the token from a reset mail')
@@ -73,7 +77,9 @@ export class PasswordResetHttpController {
     @ClientAddress() clientAddress: string,
   ): Promise<void> {
     await callGrpcUnary(
-      this.userSelfServiceClient.resetPassword.bind(this.userSelfServiceClient),
+      this.#userSelfServiceClient.resetPassword.bind(
+        this.#userSelfServiceClient,
+      ),
       {
         clientAddress,
         password: reset.password,

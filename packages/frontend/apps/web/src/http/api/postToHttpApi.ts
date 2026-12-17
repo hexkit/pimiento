@@ -13,7 +13,7 @@ export async function postToHttpApi<TValue = undefined>(
     fetch(`${httpApiUrl}${path}`, {
       body: JSON.stringify(body),
       cache: 'no-store',
-      headers: { ...headers, 'Content-Type': JSON_CONTENT_TYPE },
+      headers: { ...headers, 'content-type': JSON_CONTENT_TYPE },
       method: 'POST',
     }),
   );

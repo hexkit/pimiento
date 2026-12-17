@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   StatusCode,
+  UseGuard,
 } from '@inversifyjs/http-core';
 import {
   OasOperationId,
@@ -19,7 +20,6 @@ import {
   OasTag,
 } from '@inversifyjs/http-open-api';
 import { ValidatedBody } from '@inversifyjs/open-api-validation';
-import { AccessTokenServiceClient } from '@pimiento/backend-auth-user-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type Store as HttpStore,
@@ -34,7 +34,6 @@ import {
 } from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
-import { BearerToken } from '../../../../http/adapter/http/decorators/BearerToken.js';
 import {
   storeCreationRequestBodyObject,
   storeUpdateRequestBodyObject,
@@ -51,7 +50,8 @@ import {
   unprocessableStoreResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
-import { AUTH_GRPC_TIMEOUT_MILLISECONDS } from '../../../../users/adapter/grpc/data/authGrpcTimeoutMilliseconds.js';
+import { AdminUserGuard } from '../../../../users/adapter/http/guards/AdminUserGuard.js';
+import { AuthenticatedUserGuard } from '../../../../users/adapter/http/guards/AuthenticatedUserGuard.js';
 import { storeIdParameterObject } from '../../open-api/data/storeParameterObjects.js';
 import {
   createdStoreResponseObject,
@@ -66,12 +66,14 @@ const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 @Controller('/v1/stores')
 export class StoreHttpController {
+  readonly #storeServiceClient: StoreServiceClient;
+
   constructor(
-    @inject(AccessTokenServiceClient)
-    private readonly accessTokenServiceClient: AccessTokenServiceClient,
     @inject(StoreServiceClient)
-    private readonly storeServiceClient: StoreServiceClient,
-  ) {}
+    storeServiceClient: StoreServiceClient,
+  ) {
+    this.#storeServiceClient = storeServiceClient;
+  }
 
   @OasOperationId('createStore')
   @OasSummary('Create a store, as an admin')
@@ -106,21 +108,13 @@ export class StoreHttpController {
     storeServiceUnavailableResponseObject,
   )
   @Post()
+  @UseGuard(AdminUserGuard)
   @StatusCode(HttpStatusCode.CREATED)
   public async createStore(
-    @BearerToken() accessToken: string,
     @ValidatedBody() storeCreation: StoreCreation,
   ): Promise<HttpStore> {
-    await callGrpcUnary(
-      this.accessTokenServiceClient.authenticateAdmin.bind(
-        this.accessTokenServiceClient,
-      ),
-      { accessToken },
-      AUTH_GRPC_TIMEOUT_MILLISECONDS,
-    );
-
     const response: CreateStoreResponse = await callGrpcUnary(
-      this.storeServiceClient.create.bind(this.storeServiceClient),
+      this.#storeServiceClient.create.bind(this.#storeServiceClient),
       { name: storeCreation.name },
       STORE_GRPC_TIMEOUT_MILLISECONDS,
     );
@@ -151,20 +145,12 @@ export class StoreHttpController {
     storeServiceUnavailableResponseObject,
   )
   @Get('/:storeId')
+  @UseGuard(AuthenticatedUserGuard)
   public async findStore(
-    @BearerToken() accessToken: string,
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
   ): Promise<HttpStore> {
-    await callGrpcUnary(
-      this.accessTokenServiceClient.authenticate.bind(
-        this.accessTokenServiceClient,
-      ),
-      { accessToken },
-      AUTH_GRPC_TIMEOUT_MILLISECONDS,
-    );
-
     const response: GetStoreResponse = await callGrpcUnary(
-      this.storeServiceClient.get.bind(this.storeServiceClient),
+      this.#storeServiceClient.get.bind(this.#storeServiceClient),
       { id: storeId },
       STORE_GRPC_TIMEOUT_MILLISECONDS,
     );
@@ -207,21 +193,13 @@ export class StoreHttpController {
     storeServiceUnavailableResponseObject,
   )
   @Patch('/:storeId')
+  @UseGuard(AdminUserGuard)
   public async updateStore(
-    @BearerToken() accessToken: string,
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
     @ValidatedBody() storeUpdate: StoreUpdate,
   ): Promise<HttpStore> {
-    await callGrpcUnary(
-      this.accessTokenServiceClient.authenticateAdmin.bind(
-        this.accessTokenServiceClient,
-      ),
-      { accessToken },
-      AUTH_GRPC_TIMEOUT_MILLISECONDS,
-    );
-
     const response: UpdateStoreResponse = await callGrpcUnary(
-      this.storeServiceClient.update.bind(this.storeServiceClient),
+      this.#storeServiceClient.update.bind(this.#storeServiceClient),
       { id: storeId, name: storeUpdate.name },
       STORE_GRPC_TIMEOUT_MILLISECONDS,
     );

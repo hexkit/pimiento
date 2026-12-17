@@ -16,12 +16,16 @@ import {
 })
 @injectable()
 export class CreateManyServiceZoneCommandHandler {
+  readonly #serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort;
+
   constructor(
     @inject(serviceZonePersistenceOutputPortIdentifier)
-    private readonly serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
-  ) {}
+    serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
+  ) {
+    this.#serviceZonePersistenceOutputPort = serviceZonePersistenceOutputPort;
+  }
 
   public async handle(command: CreateManyServiceZoneCommand): Promise<void> {
-    await this.serviceZonePersistenceOutputPort.createMany(command);
+    await this.#serviceZonePersistenceOutputPort.createMany(command);
   }
 }

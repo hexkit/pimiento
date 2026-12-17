@@ -1,5 +1,6 @@
+import { type HttpApiForwarding } from './HttpApiForwarding.js';
+
 export interface HttpApiDriverOptions {
-  clientAddress: string;
-  forwardingSecret: string;
+  forwarding: HttpApiForwarding | undefined;
   httpApiUrl: string;
 }

@@ -14,7 +14,7 @@ import { getFromHttpApi } from './getFromHttpApi.ts';
 const HTTP_API_URL_FIXTURE: string = 'https://api.pimiento.test';
 const PATH_FIXTURE: string = '/v1/users/me';
 const HEADERS_FIXTURE: Readonly<Record<string, string>> = {
-  Authorization: 'Bearer token',
+  authorization: 'Bearer token',
 };
 
 describe(getFromHttpApi, () => {
@@ -114,7 +114,7 @@ describe(getFromHttpApi, () => {
             type: 'about:blank',
           }),
           {
-            headers: { 'Content-Type': 'application/problem+json' },
+            headers: { 'content-type': 'application/problem+json' },
             status: 401,
           },
         ),
@@ -146,7 +146,7 @@ describe(getFromHttpApi, () => {
 
       fetchSpy.mockResolvedValueOnce(
         new Response(JSON.stringify(valueFixture), {
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'content-type': 'application/json' },
           status: 200,
         }),
       );

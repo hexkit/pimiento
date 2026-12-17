@@ -12,7 +12,6 @@ import { readEnvironment } from '../../env/calculations/readEnvironment.js';
 import { type Environment } from '../../env/models/Environment.js';
 import { HttpApiDriver } from '../../http/drivers/HttpApiDriver.js';
 import { MaildevMailboxDriver } from '../../mail/drivers/MaildevMailboxDriver.js';
-import { buildScenarioClientAddress } from '../calculations/buildScenarioClientAddress.js';
 import { E2eWorld } from '../world/E2eWorld.js';
 
 const STEP_TIMEOUT_MS: number = 15_000;
@@ -27,8 +26,7 @@ BeforeAll(async function (): Promise<void> {
   const environment: Environment = readEnvironment();
 
   const httpApiDriver: HttpApiDriver = new HttpApiDriver({
-    clientAddress: buildScenarioClientAddress(),
-    forwardingSecret: environment.forwardingSecret,
+    forwarding: undefined,
     httpApiUrl: environment.httpApiUrl,
   });
   const maildevMailboxDriver: MaildevMailboxDriver = new MaildevMailboxDriver({

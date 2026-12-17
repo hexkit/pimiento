@@ -21,11 +21,14 @@ export class StoreFindQueryHandler implements CqrsQueryHandler<
   Store[]
 > {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
     @inject(storePersistenceOutputPortIdentifier)
-    private readonly storePersistenceOutputPort: StorePersistenceOutputPort,
-  ) {}
+    storePersistenceOutputPort: StorePersistenceOutputPort,
+  ) {
+    this.#storePersistenceOutputPort = storePersistenceOutputPort;
+  }
 
   public async handle(query: StoreFindQuery): Promise<Store[]> {
     const ids: string[] = this.#normalizeIds(query.ids);
@@ -34,7 +37,7 @@ export class StoreFindQueryHandler implements CqrsQueryHandler<
       return [];
     }
 
-    return this.storePersistenceOutputPort.findByIds(ids);
+    return this.#storePersistenceOutputPort.findByIds(ids);
   }
 
   #normalizeIds(ids: readonly string[]): string[] {

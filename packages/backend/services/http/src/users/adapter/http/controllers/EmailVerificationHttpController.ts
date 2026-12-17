@@ -37,10 +37,14 @@ const EMAIL_VERIFICATIONS_TAG: string = 'email-verifications';
 
 @Controller('/v1/email-verifications')
 export class EmailVerificationHttpController {
+  readonly #userSelfServiceClient: UserSelfServiceClient;
+
   constructor(
     @inject(UserSelfServiceClient)
-    private readonly userSelfServiceClient: UserSelfServiceClient,
-  ) {}
+    userSelfServiceClient: UserSelfServiceClient,
+  ) {
+    this.#userSelfServiceClient = userSelfServiceClient;
+  }
 
   @OasOperationId('verifyEmail')
   @OasSummary('Verify an email with the token from its verification mail')
@@ -73,7 +77,7 @@ export class EmailVerificationHttpController {
     @ClientAddress() clientAddress: string,
   ): Promise<void> {
     await callGrpcUnary(
-      this.userSelfServiceClient.verifyEmail.bind(this.userSelfServiceClient),
+      this.#userSelfServiceClient.verifyEmail.bind(this.#userSelfServiceClient),
       {
         clientAddress,
         token: verification.token,

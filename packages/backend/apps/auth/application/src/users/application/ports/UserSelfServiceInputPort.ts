@@ -54,25 +54,42 @@ const SELF_SERVICE_ROLES: readonly UserRole[] = [UserRole.member];
 @injectable()
 export class UserSelfServiceInputPort {
   readonly #accessTokenService: AccessTokenService = new AccessTokenService();
+  readonly #commandBus: CommandBus;
+  readonly #queryBus: QueryBus;
+  readonly #uuidV4Generator: UuidV4Generator;
+  readonly #idTokenClaimsReader: IdTokenClaimsReader;
+  readonly #emailLinkTokenGenerator: EmailLinkTokenGenerator;
+  readonly #emailVerificationMailBuilder: EmailVerificationMailBuilder;
+  readonly #passwordResetMailBuilder: PasswordResetMailBuilder;
+  readonly #accessTokenGenerator: AccessTokenGenerator;
 
   constructor(
     @inject(commandBusIdentifier)
-    private readonly commandBus: CommandBus,
+    commandBus: CommandBus,
     @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
+    queryBus: QueryBus,
     @inject(UuidV4Generator)
-    private readonly uuidV4Generator: UuidV4Generator,
+    uuidV4Generator: UuidV4Generator,
     @inject(IdTokenClaimsReader)
-    private readonly idTokenClaimsReader: IdTokenClaimsReader,
+    idTokenClaimsReader: IdTokenClaimsReader,
     @inject(EmailLinkTokenGenerator)
-    private readonly emailLinkTokenGenerator: EmailLinkTokenGenerator,
+    emailLinkTokenGenerator: EmailLinkTokenGenerator,
     @inject(EmailVerificationMailBuilder)
-    private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
+    emailVerificationMailBuilder: EmailVerificationMailBuilder,
     @inject(PasswordResetMailBuilder)
-    private readonly passwordResetMailBuilder: PasswordResetMailBuilder,
+    passwordResetMailBuilder: PasswordResetMailBuilder,
     @inject(AccessTokenGenerator)
-    private readonly accessTokenGenerator: AccessTokenGenerator,
-  ) {}
+    accessTokenGenerator: AccessTokenGenerator,
+  ) {
+    this.#commandBus = commandBus;
+    this.#queryBus = queryBus;
+    this.#uuidV4Generator = uuidV4Generator;
+    this.#idTokenClaimsReader = idTokenClaimsReader;
+    this.#emailLinkTokenGenerator = emailLinkTokenGenerator;
+    this.#emailVerificationMailBuilder = emailVerificationMailBuilder;
+    this.#passwordResetMailBuilder = passwordResetMailBuilder;
+    this.#accessTokenGenerator = accessTokenGenerator;
+  }
 
   public async signInWithOAuth(
     credentials: SelfServiceIdTokenCredentials,
@@ -81,21 +98,21 @@ export class UserSelfServiceInputPort {
       SelfServiceAttemptAction.signInByClientAddress,
       credentials.clientAddress,
     );
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new ConsumeOAuthNonceCommand(credentials.idToken, credentials.nonce),
     );
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new AuthenticateWithOAuthCommand(
-        this.uuidV4Generator.generate(),
+        this.#uuidV4Generator.generate(),
         credentials.idToken,
       ),
     );
 
     const { issuer, subject }: OAuthIssuerSubject =
-      this.idTokenClaimsReader.readIssuerAndSubject(credentials.idToken);
+      this.#idTokenClaimsReader.readIssuerAndSubject(credentials.idToken);
 
     const user: UserWithCredentialVersion | null =
-      await this.queryBus.send<UserWithCredentialVersion | null>(
+      await this.#queryBus.send<UserWithCredentialVersion | null>(
         new UserFindByOAuthIdentityQuery(issuer, subject),
       );
 
@@ -119,7 +136,7 @@ export class UserSelfServiceInputPort {
     );
 
     const user: UserWithCredentialVersion =
-      await this.queryBus.send<UserWithCredentialVersion>(
+      await this.#queryBus.send<UserWithCredentialVersion>(
         new AuthenticateWithPasswordQuery(
           credentials.email,
           credentials.password,
@@ -136,16 +153,16 @@ export class UserSelfServiceInputPort {
       SelfServiceAttemptAction.signUpByClientAddress,
       credentials.clientAddress,
     );
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new ConsumeOAuthNonceCommand(credentials.idToken, credentials.nonce),
     );
 
-    const id: string = this.uuidV4Generator.generate();
+    const id: string = this.#uuidV4Generator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new CreateUserWithOAuthIdentityCommand(
         id,
-        this.uuidV4Generator.generate(),
+        this.#uuidV4Generator.generate(),
         credentials.idToken,
         SELF_SERVICE_ROLES,
       ),
@@ -162,9 +179,9 @@ export class UserSelfServiceInputPort {
       credentials.clientAddress,
     );
 
-    const id: string = this.uuidV4Generator.generate();
+    const id: string = this.#uuidV4Generator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new CreateUserWithPasswordCommand(
         id,
         credentials.email,
@@ -193,7 +210,7 @@ export class UserSelfServiceInputPort {
     );
 
     const user: UserWithEmailVerification | null =
-      await this.queryBus.send<UserWithEmailVerification | null>(
+      await this.#queryBus.send<UserWithEmailVerification | null>(
         new UserFindQuery({
           email: request.email,
         }),
@@ -225,7 +242,7 @@ export class UserSelfServiceInputPort {
     );
 
     const user: UserWithEmailVerification | null =
-      await this.queryBus.send<UserWithEmailVerification | null>(
+      await this.#queryBus.send<UserWithEmailVerification | null>(
         new UserFindQuery({
           email: request.email,
         }),
@@ -243,7 +260,7 @@ export class UserSelfServiceInputPort {
       SelfServiceAttemptAction.passwordResetByClientAddress,
       reset.clientAddress,
     );
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new ResetPasswordCommand(reset.token, reset.password),
     );
   }
@@ -255,14 +272,14 @@ export class UserSelfServiceInputPort {
       SelfServiceAttemptAction.emailVerificationByClientAddress,
       verification.clientAddress,
     );
-    await this.commandBus.send(new VerifyEmailCommand(verification.token));
+    await this.#commandBus.send(new VerifyEmailCommand(verification.token));
   }
 
   async #consumeAttempt(
     action: SelfServiceAttemptAction,
     value: string,
   ): Promise<void> {
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new ConsumeSelfServiceAttemptCommand(action, value),
     );
   }
@@ -271,9 +288,9 @@ export class UserSelfServiceInputPort {
     user: UserWithCredentialVersion,
   ): Promise<AccessTokenGrant> {
     const expiresAt: Date = this.#accessTokenService.expiresAtFrom(new Date());
-    const accessToken: string = this.accessTokenGenerator.generate();
+    const accessToken: string = this.#accessTokenGenerator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new IssueAccessTokenCommand(
         user.id,
         user.credentialVersion,
@@ -291,7 +308,7 @@ export class UserSelfServiceInputPort {
 
   async #findCreatedUser(id: string): Promise<UserWithEmailVerification> {
     const user: UserWithEmailVerification | null =
-      await this.queryBus.send<UserWithEmailVerification | null>(
+      await this.#queryBus.send<UserWithEmailVerification | null>(
         new UserFindQuery({
           id,
         }),
@@ -307,24 +324,24 @@ export class UserSelfServiceInputPort {
   async #startEmailVerification(
     user: UserWithEmailVerification,
   ): Promise<void> {
-    const token: string = this.emailLinkTokenGenerator.generate();
+    const token: string = this.#emailLinkTokenGenerator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new IssueEmailVerificationCommand(user.id, token),
     );
     await this.#sendAccountMail(
       user,
-      this.emailVerificationMailBuilder.build(token),
+      this.#emailVerificationMailBuilder.build(token),
     );
   }
 
   async #startPasswordReset(user: UserWithEmailVerification): Promise<void> {
-    const token: string = this.emailLinkTokenGenerator.generate();
+    const token: string = this.#emailLinkTokenGenerator.generate();
 
-    await this.commandBus.send(new IssuePasswordResetCommand(user.id, token));
+    await this.#commandBus.send(new IssuePasswordResetCommand(user.id, token));
     await this.#sendAccountMail(
       user,
-      this.passwordResetMailBuilder.build(token),
+      this.#passwordResetMailBuilder.build(token),
     );
   }
 
@@ -333,10 +350,10 @@ export class UserSelfServiceInputPort {
     content: AccountMailContent,
   ): Promise<void> {
     try {
-      await this.commandBus.send(
+      await this.#commandBus.send(
         new SendMailCommand({
           ...content,
-          id: this.uuidV4Generator.generate(),
+          id: this.#uuidV4Generator.generate(),
           to: user.email,
         }),
       );

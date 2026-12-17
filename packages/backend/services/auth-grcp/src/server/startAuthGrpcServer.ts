@@ -4,6 +4,8 @@ import { type Logger } from '@inversifyjs/logger';
 import {
   type Environment,
   EnvironmentService,
+  SelfServiceAttemptAction,
+  selfServiceAttemptLimitVariableNames,
 } from '@pimiento/backend-auth-application';
 import { buildServerCallDurationInterceptor } from '@pimiento/backend-grpc';
 import { EnvironmentService as MailEnvironmentService } from '@pimiento/backend-mail';
@@ -34,6 +36,9 @@ export async function startAuthGrpcServer(
     .get(MetricsEnvironmentService)
     .get();
   container.get(MailEnvironmentService).get();
+
+  warnAboutUnlimitedSelfServiceAttempts(logger, environment);
+
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
@@ -63,6 +68,19 @@ export async function startAuthGrpcServer(
     port,
     server,
   };
+}
+
+function warnAboutUnlimitedSelfServiceAttempts(
+  logger: Logger,
+  environment: Environment,
+): void {
+  for (const action of Object.values(SelfServiceAttemptAction)) {
+    if (environment.selfServiceAttemptLimits[action] === undefined) {
+      logger.warn(
+        `${selfServiceAttemptLimitVariableNames[action]} is not set: ${action} attempts are not limited`,
+      );
+    }
+  }
 }
 
 async function bindGrpcServer(

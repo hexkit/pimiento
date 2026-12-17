@@ -27,13 +27,18 @@ import {
 @injectable()
 export class LinkOAuthIdentityCommandHandler {
   readonly #userService: UserService = new UserService();
+  readonly #oauthIdTokenOutputPort: OAuthIdTokenOutputPort;
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(oauthIdTokenOutputPortIdentifier)
-    private readonly oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
+    oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#oauthIdTokenOutputPort = oauthIdTokenOutputPort;
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: LinkOAuthIdentityCommand): Promise<void> {
     if (!this.#userService.isValidId(command.userId)) {
@@ -41,12 +46,11 @@ export class LinkOAuthIdentityCommandHandler {
     }
 
     const userId: string = this.#userService.normalizeId(command.userId);
-    const claims: OAuthIdTokenClaims = await this.oauthIdTokenOutputPort.verify(
-      command.idToken,
-    );
+    const claims: OAuthIdTokenClaims =
+      await this.#oauthIdTokenOutputPort.verify(command.idToken);
 
     try {
-      await this.userPersistenceOutputPort.linkOAuthIdentity(userId, {
+      await this.#userPersistenceOutputPort.linkOAuthIdentity(userId, {
         id: command.identityId,
         issuer: claims.issuer,
         subject: claims.subject,
@@ -70,7 +74,7 @@ export class LinkOAuthIdentityCommandHandler {
     claims: OAuthIdTokenClaims,
   ): Promise<boolean> {
     const user: UserWithEmailVerification | null =
-      await this.userPersistenceOutputPort.findByOAuthIdentity(
+      await this.#userPersistenceOutputPort.findByOAuthIdentity(
         claims.issuer,
         claims.subject,
       );

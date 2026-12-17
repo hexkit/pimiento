@@ -20,18 +20,21 @@ import {
 @injectable()
 export class CreateManyCurrencyCommandHandler {
   readonly #currencyService: CurrencyService = new CurrencyService();
+  readonly #currencyPersistenceOutputPort: CurrencyPersistenceOutputPort;
 
   constructor(
     @inject(currencyPersistenceOutputPortIdentifier)
-    private readonly currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
-  ) {}
+    currencyPersistenceOutputPort: CurrencyPersistenceOutputPort,
+  ) {
+    this.#currencyPersistenceOutputPort = currencyPersistenceOutputPort;
+  }
 
   public async handle(command: CreateManyCurrencyCommand): Promise<void> {
     for (const currency of command.currencies) {
       this.#assertCurrency(currency);
     }
 
-    await this.currencyPersistenceOutputPort.createMany(command);
+    await this.#currencyPersistenceOutputPort.createMany(command);
   }
 
   #assertCurrency(currency: CreateCurrencyCommand): void {

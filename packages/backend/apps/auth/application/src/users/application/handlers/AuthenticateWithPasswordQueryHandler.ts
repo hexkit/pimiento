@@ -28,13 +28,18 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
   UserWithCredentialVersion
 > {
   readonly #userService: UserService = new UserService();
+  readonly #passwordHasherOutputPort: PasswordHasherOutputPort;
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(passwordHasherOutputPortIdentifier)
-    private readonly passwordHasherOutputPort: PasswordHasherOutputPort,
+    passwordHasherOutputPort: PasswordHasherOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#passwordHasherOutputPort = passwordHasherOutputPort;
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(
     query: AuthenticateWithPasswordQuery,
@@ -49,7 +54,9 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
     }
 
     const credential: PasswordCredential | null =
-      await this.userPersistenceOutputPort.findPasswordCredentialByEmail(email);
+      await this.#userPersistenceOutputPort.findPasswordCredentialByEmail(
+        email,
+      );
 
     if (credential === null) {
       await this.#takeAsLongAsAWrongPassword(password);
@@ -57,7 +64,7 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
       throw new AuthenticationFailedError();
     }
 
-    const matches: boolean = await this.passwordHasherOutputPort.verify(
+    const matches: boolean = await this.#passwordHasherOutputPort.verify(
       password,
       credential.passwordHash,
     );
@@ -74,9 +81,9 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
   }
 
   async #takeAsLongAsAWrongPassword(password: string): Promise<void> {
-    await this.passwordHasherOutputPort.verify(
+    await this.#passwordHasherOutputPort.verify(
       password,
-      this.passwordHasherOutputPort.dummyHash(),
+      this.#passwordHasherOutputPort.dummyHash(),
     );
   }
 }

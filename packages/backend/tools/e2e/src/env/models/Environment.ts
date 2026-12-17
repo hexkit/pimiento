@@ -1,5 +1,5 @@
 export interface Environment {
-  forwardingSecret: string;
+  forwardingSecret: string | undefined;
   httpApiUrl: string;
   maildevUrl: string;
 }

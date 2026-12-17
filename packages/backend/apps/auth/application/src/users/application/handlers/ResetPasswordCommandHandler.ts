@@ -27,13 +27,18 @@ export class ResetPasswordCommandHandler {
   readonly #emailLinkTokenService: EmailLinkTokenService =
     new EmailLinkTokenService();
   readonly #userService: UserService = new UserService();
+  readonly #passwordHasherOutputPort: PasswordHasherOutputPort;
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(passwordHasherOutputPortIdentifier)
-    private readonly passwordHasherOutputPort: PasswordHasherOutputPort,
+    passwordHasherOutputPort: PasswordHasherOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#passwordHasherOutputPort = passwordHasherOutputPort;
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: ResetPasswordCommand): Promise<void> {
     if (!this.#emailLinkTokenService.isWellFormedToken(command.token)) {
@@ -49,9 +54,9 @@ export class ResetPasswordCommandHandler {
     }
 
     const passwordHash: string =
-      await this.passwordHasherOutputPort.hash(password);
+      await this.#passwordHasherOutputPort.hash(password);
 
-    const reset: boolean = await this.userPersistenceOutputPort.resetPassword(
+    const reset: boolean = await this.#userPersistenceOutputPort.resetPassword(
       this.#emailLinkTokenService.hashToken(command.token),
       passwordHash,
       new Date(),

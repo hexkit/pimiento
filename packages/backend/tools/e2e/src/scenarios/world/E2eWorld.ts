@@ -3,6 +3,7 @@ import { type IWorldOptions, World } from '@cucumber/cucumber';
 import { readEnvironment } from '../../env/calculations/readEnvironment.js';
 import { type Environment } from '../../env/models/Environment.js';
 import { HttpApiDriver } from '../../http/drivers/HttpApiDriver.js';
+import { type HttpApiForwarding } from '../../http/models/HttpApiForwarding.js';
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
 import { type HttpRequest } from '../../http/models/HttpRequest.js';
 import { type RecordedHttpResponse } from '../../http/models/RecordedHttpResponse.js';
@@ -10,7 +11,7 @@ import { MaildevMailboxDriver } from '../../mail/drivers/MaildevMailboxDriver.js
 import { type Mail } from '../../mail/models/Mail.js';
 import { type MailQuery } from '../../mail/models/MailQuery.js';
 import { type ScenarioShopper } from '../../users/models/ScenarioShopper.js';
-import { buildScenarioClientAddress } from '../calculations/buildScenarioClientAddress.js';
+import { buildScenarioHttpApiForwarding } from '../calculations/buildScenarioHttpApiForwarding.js';
 import { type ScenarioResourceMap } from '../models/ScenarioResourceMap.js';
 import { RecordedResponses } from '../services/RecordedResponses.js';
 import { ScenarioResources } from '../services/ScenarioResources.js';
@@ -19,9 +20,9 @@ const MAIL_POLL_INTERVAL_MS: number = 100;
 const MAIL_WAIT_TIMEOUT_MS: number = 5_000;
 
 export class E2eWorld extends World {
-  public readonly clientAddress: string;
   public readonly resources: ScenarioResources<ScenarioResourceMap>;
   public readonly responses: RecordedResponses;
+  readonly #forwarding: HttpApiForwarding | undefined;
   readonly #httpApiDriver: HttpApiDriver;
   readonly #maildevMailboxDriver: MaildevMailboxDriver;
 
@@ -30,12 +31,13 @@ export class E2eWorld extends World {
 
     const environment: Environment = readEnvironment();
 
-    this.clientAddress = buildScenarioClientAddress();
     this.resources = new ScenarioResources();
     this.responses = new RecordedResponses();
+    this.#forwarding = buildScenarioHttpApiForwarding(
+      environment.forwardingSecret,
+    );
     this.#httpApiDriver = new HttpApiDriver({
-      clientAddress: this.clientAddress,
-      forwardingSecret: environment.forwardingSecret,
+      forwarding: this.#forwarding,
       httpApiUrl: environment.httpApiUrl,
     });
     this.#maildevMailboxDriver = new MaildevMailboxDriver({
@@ -72,7 +74,7 @@ export class E2eWorld extends World {
 
   public toJSON(): Record<string, unknown> {
     return {
-      clientAddress: this.clientAddress,
+      clientAddress: this.#forwarding?.clientAddress,
       resources: this.resources.toJSON(),
       responses: this.responses.toJSON(),
     };

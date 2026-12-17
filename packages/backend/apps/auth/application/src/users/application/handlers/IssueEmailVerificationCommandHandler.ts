@@ -24,11 +24,14 @@ export class IssueEmailVerificationCommandHandler {
   readonly #emailLinkTokenService: EmailLinkTokenService =
     new EmailLinkTokenService();
   readonly #userService: UserService = new UserService();
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: IssueEmailVerificationCommand): Promise<void> {
     if (!this.#userService.isValidId(command.userId)) {
@@ -36,7 +39,7 @@ export class IssueEmailVerificationCommandHandler {
     }
 
     const user: UserWithEmailVerification | null =
-      await this.userPersistenceOutputPort.findById(command.userId);
+      await this.#userPersistenceOutputPort.findById(command.userId);
 
     if (user === null) {
       throw new UserNotFoundError();
@@ -46,7 +49,7 @@ export class IssueEmailVerificationCommandHandler {
       throw new EmailAlreadyVerifiedError();
     }
 
-    await this.userPersistenceOutputPort.replaceEmailVerificationToken(
+    await this.#userPersistenceOutputPort.replaceEmailVerificationToken(
       user.id,
       this.#emailLinkTokenService.hashToken(command.token),
       this.#emailLinkTokenService.verificationExpiresAtFrom(new Date()),

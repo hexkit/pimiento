@@ -38,6 +38,47 @@ describe('the process environment schema', () => {
       });
     });
 
+    describe.each<[string, Record<string, string>]>([
+      [
+        'without a forwarding secret',
+        {
+          PIMIENTO_E2E_HTTP_API_URL: 'http://127.0.0.1:20021',
+          PIMIENTO_E2E_MAILDEV_URL: 'http://127.0.0.1:1080',
+        },
+      ],
+      [
+        'with a blank forwarding secret',
+        {
+          PIMIENTO_E2E_HTTP_API_URL: 'http://127.0.0.1:20021',
+          PIMIENTO_E2E_HTTP_FORWARDING_SECRET: ' ',
+          PIMIENTO_E2E_MAILDEV_URL: 'http://127.0.0.1:1080',
+        },
+      ],
+    ])(
+      'having a process environment %s',
+      (_: string, processEnvironmentFixture: Record<string, string>) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = processEnvironmentSchema.safeParse(
+              processEnvironmentFixture,
+            );
+          });
+
+          it('should return the environment without a forwarding secret', () => {
+            const expected: Environment = {
+              forwardingSecret: undefined,
+              httpApiUrl: 'http://127.0.0.1:20021',
+              maildevUrl: 'http://127.0.0.1:1080',
+            };
+
+            expect(result).toStrictEqual({ data: expected, success: true });
+          });
+        });
+      },
+    );
+
     describe('having a process environment with a non http API URL', () => {
       let processEnvironmentFixture: Record<string, string>;
 

@@ -19,7 +19,7 @@ describe(buildHttpApiBearerHeaders, () => {
 
       it('should return an Authorization Bearer header', () => {
         expect(result).toStrictEqual({
-          Authorization: `Bearer ${accessTokenFixture}`,
+          authorization: `Bearer ${accessTokenFixture}`,
         });
       });
     });

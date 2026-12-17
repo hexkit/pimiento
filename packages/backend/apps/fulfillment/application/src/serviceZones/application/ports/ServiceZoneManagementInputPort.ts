@@ -28,14 +28,22 @@ import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
 @injectable()
 export class ServiceZoneManagementInputPort {
+  readonly #commandBus: CommandBus;
+  readonly #queryBus: QueryBus;
+  readonly #uuidV4Generator: UuidV4Generator;
+
   constructor(
     @inject(commandBusIdentifier)
-    private readonly commandBus: CommandBus,
+    commandBus: CommandBus,
     @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
+    queryBus: QueryBus,
     @inject(UuidV4Generator)
-    private readonly uuidV4Generator: UuidV4Generator,
-  ) {}
+    uuidV4Generator: UuidV4Generator,
+  ) {
+    this.#commandBus = commandBus;
+    this.#queryBus = queryBus;
+    this.#uuidV4Generator = uuidV4Generator;
+  }
 
   public async createMany(
     serviceZones: readonly ServiceZoneToCreate[],
@@ -43,9 +51,9 @@ export class ServiceZoneManagementInputPort {
     const command: CreateManyServiceZoneCommand =
       this.#toCreateManyServiceZoneCommand(serviceZones);
 
-    await this.commandBus.send(command);
+    await this.#commandBus.send(command);
 
-    return this.queryBus.send<ServiceZone[]>(
+    return this.#queryBus.send<ServiceZone[]>(
       new ServiceZoneFindQuery({
         ids: command.serviceZones.map(
           (serviceZone: CreateServiceZoneCommand): string => serviceZone.id,
@@ -55,13 +63,13 @@ export class ServiceZoneManagementInputPort {
   }
 
   public async deleteMany(ids: readonly string[]): Promise<void> {
-    await this.commandBus.send(new DeleteManyServiceZoneCommand(ids));
+    await this.#commandBus.send(new DeleteManyServiceZoneCommand(ids));
   }
 
   public async find(
     properties: Partial<ServiceZoneFindQuery>,
   ): Promise<ServiceZone[]> {
-    return this.queryBus.send<ServiceZone[]>(
+    return this.#queryBus.send<ServiceZone[]>(
       new ServiceZoneFindQuery(properties),
     );
   }
@@ -98,7 +106,7 @@ export class ServiceZoneManagementInputPort {
     serviceZone: ServiceZone,
     geoZone: GeoZoneToCreate,
   ): CreateGeoZoneCommand {
-    const id: string = this.uuidV4Generator.generate();
+    const id: string = this.#uuidV4Generator.generate();
 
     switch (geoZone.type) {
       case GeoZoneType.country:
@@ -127,7 +135,7 @@ export class ServiceZoneManagementInputPort {
     serviceZone: ServiceZoneToCreate,
   ): CreateServiceZoneCommand {
     const serviceZoneModel: ServiceZone = {
-      id: this.uuidV4Generator.generate(),
+      id: this.#uuidV4Generator.generate(),
       name: serviceZone.name,
     };
 

@@ -25,10 +25,14 @@ import { loggerServiceIdentifier } from '../../../../logger/application/ports/lo
 
 @CatchError()
 export class StoreGrpcErrorFilter implements ErrorFilter {
+  readonly #logger: Logger;
+
   constructor(
     @inject(loggerServiceIdentifier)
-    private readonly logger: Logger,
-  ) {}
+    logger: Logger,
+  ) {
+    this.#logger = logger;
+  }
 
   public catch(error: unknown): never {
     throw this.#toGrpcError(error);
@@ -89,7 +93,7 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
       );
     }
 
-    this.logger.error(`Unexpected failure: ${this.#describe(error)}`);
+    this.#logger.error(`Unexpected failure: ${this.#describe(error)}`);
 
     return new InternalGrpcError('internal error');
   }

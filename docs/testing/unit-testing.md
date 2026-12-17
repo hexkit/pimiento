@@ -14,7 +14,11 @@ The class `Foo`
 
 ```ts
 export class Foo {
-  constructor(private readonly bar: Bar) {}
+  readonly #bar: Bar;
+
+  constructor(bar: Bar) {
+    this.#bar = bar;
+  }
 
   ...
 }
@@ -48,7 +52,11 @@ The class `Foo`
 
 ```ts
 export class Foo {
-  constructor(private readonly bar: Bar) {}
+  readonly #bar: Bar;
+
+  constructor(bar: Bar) {
+    this.#bar = bar;
+  }
 
   public sayHello(): void {
     ...
@@ -105,7 +113,11 @@ The class `Foo`
 
 ```ts
 export class Foo {
-  constructor(private readonly bar: Bar) {}
+  readonly #bar: Bar;
+
+  constructor(bar: Bar) {
+    this.#bar = bar;
+  }
 
   public composeHelloMessage(name: string): string {
     if (name === 'Zoe') {
@@ -170,10 +182,14 @@ The class Foo
 
 ```ts
 export class Foo {
-  constructor(private readonly bar: Bar) {}
+  readonly #bar: Bar;
+
+  constructor(bar: Bar) {
+    this.#bar = bar;
+  }
 
   public composeHelloMessage(name: string): string {
-    if (name === this.bar.getUnderisableName()) {
+    if (name === this.#bar.getUnderisableName()) {
       return 'Talk to my hand';
     } else {
       return `Hi ${name}, I'm glad to see you`;

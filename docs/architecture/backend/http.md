@@ -74,35 +74,53 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `auth.user.v1` | `ACCESS_TOKEN_STORE_UNAVAILABLE`, `ATTEMPT_STORE_UNAVAILABLE`, `OAUTH_NONCE_STORE_UNAVAILABLE`, `OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `USER_NOT_FOUND`, `OAUTH_ISSUER_ALREADY_LINKED`, `EMAIL_ALREADY_VERIFIED` | none | |
 
-A reason that no HTTP operation causes maps to `undefined` explicitly, so the table stays exhaustive and the failure is handled as unexpected. `authentication-required` also sends `WWW-Authenticate: Bearer`.
+A reason that no HTTP operation causes maps to `undefined` explicitly, so the table stays exhaustive and the failure is handled as unexpected. `authentication-required` also sends `www-authenticate: Bearer`.
 
-A `RetryInfo` delay becomes a `Retry-After` header in whole seconds. A failure without a reason the table knows (an unknown domain or reason, `INTERNAL`, or a failure of the channel itself) is logged. It answers 503 `service-unavailable` when its status is `UNAVAILABLE` or `DEADLINE_EXCEEDED`, because the service is down or slow and the request can be retried, and 500 `internal-error` otherwise. Every operation that calls a gRPC service therefore declares 503 in its OpenAPI responses.
+A `RetryInfo` delay becomes a `retry-after` header in whole seconds. A failure without a reason the table knows (an unknown domain or reason, `INTERNAL`, or a failure of the channel itself) is logged. It answers 503 `service-unavailable` when its status is `UNAVAILABLE` or `DEADLINE_EXCEEDED`, because the service is down or slow and the request can be retried, and 500 `internal-error` otherwise. Every operation that calls a gRPC service therefore declares 503 in its OpenAPI responses.
 
 Attempt limits, the ID token nonce record, and access tokens live in the auth service's Redis, because every service runs as [many instances](../instances.md). When Redis cannot be read or written, the auth service answers `UNAVAILABLE` with the reason of that store, and every operation that depends on it answers 503 `service-unavailable`. The attempt limits count the client address the HTTP service resolves and sends in each `UserSelfService` request.
 
+## Attempt limits
+
+The auth service counts self-service attempts in Redis, per client address or per email, over a fixed window. The window is part of what a limit means, so it lives in code and in the variable's name. The count comes from an optional variable of the auth gRPC service:
+
+| Variable | Counts |
+| --- | --- |
+| `PIMIENTO_AUTH_EMAIL_VERIFICATION_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR` | Email verifications from one client address in an hour. |
+| `PIMIENTO_AUTH_EMAIL_VERIFICATION_REQUEST_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR` | Verification mail requests from one client address in an hour. |
+| `PIMIENTO_AUTH_EMAIL_VERIFICATION_REQUEST_ATTEMPTS_PER_EMAIL_PER_HOUR` | Verification mail requests for one email in an hour. |
+| `PIMIENTO_AUTH_PASSWORD_RESET_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR` | Password resets from one client address in an hour. |
+| `PIMIENTO_AUTH_PASSWORD_RESET_REQUEST_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR` | Password reset mail requests from one client address in an hour. |
+| `PIMIENTO_AUTH_PASSWORD_RESET_REQUEST_ATTEMPTS_PER_EMAIL_PER_HOUR` | Password reset mail requests for one email in an hour. |
+| `PIMIENTO_AUTH_PASSWORD_SIGN_IN_ATTEMPTS_PER_EMAIL_PER_15_MINUTES` | Password sign-ins for one email in 15 minutes. |
+| `PIMIENTO_AUTH_SIGN_IN_ATTEMPTS_PER_CLIENT_ADDRESS_PER_15_MINUTES` | Sign-ins from one client address in 15 minutes. |
+| `PIMIENTO_AUTH_SIGN_UP_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR` | Sign-ups from one client address in an hour. |
+
+A set variable is an integer from 1 through 1000000, and the attempt after that many answers 429 `too-many-attempts` with `retry-after`. An unset or blank variable turns that limit off: the auth service neither counts those attempts nor touches Redis for them, and it logs a warning naming the variable when it starts. The `.env.example` files leave every limit unset, so local development and the end-to-end suite run without limits. A deployment sets every one.
+
 ## Authentication
 
-Sign-in answers with an opaque access token, its expiry, and the user. The token is 32 random bytes, base64url encoded, and lives 7 days. Nothing extends it. A caller sends it back as `Authorization: Bearer <token>`, and an operation that needs a caller declares `@OasSecurity({ bearerAuth: [] })`. The service issues no cookie, because a cookie across the API and storefront origins would need CSRF protection and credentialed CORS.
+Sign-in answers with an opaque access token, its expiry, and the user. The token is 32 random bytes, base64url encoded, and lives 7 days. Nothing extends it. A caller sends it back as `authorization: Bearer <token>`, and an operation that needs a caller declares `@OasSecurity({ bearerAuth: [] })`. The service issues no cookie, because a cookie across the API and storefront origins would need CSRF protection and credentialed CORS.
 
 The auth service stores the SHA-256 of each token in Redis (`auth:access-token:<hash>`) with the user id and the user's credential version, expiring at the token's expiry. The database increments the credential version on every password write, so a password change or reset ends every token issued before it. `DELETE /v1/authentications/current` revokes the token of the request and no other.
 
-Controllers read the token with `@BearerToken()` and send it to the `Authenticate` or `AuthenticateAdmin` RPC of `AccessTokenService`, which checks it on every request:
+An operation that needs a signed-in caller declares `@UseGuard(AuthenticatedUserGuard)`, and one that needs an admin declares `@UseGuard(AdminUserGuard)`. Both guards live in the users feature, read the token from `authorization`, and send it to the `Authenticate` or `AuthenticateAdmin` RPC of `AccessTokenService`. A guard runs before the body is validated, so an anonymous caller gets 401 and a member 403 whatever body they send, and the controller method only does its own work. A guard that fails throws the gRPC error, which the problem filter maps like any other. Only an operation that needs the token or its user itself, such as `DELETE /v1/authentications/current` or `GET /v1/users/me`, reads it with `@BearerToken()` and calls the RPC in the method. The auth service checks the token on every request:
 
-- A missing, malformed, unknown, expired, or revoked token, or one older than the user's last password change, answers 401 `authentication-required` with `WWW-Authenticate: Bearer`. A wrong password at sign-in stays 401 `authentication-failed`.
+- A missing, malformed, unknown, expired, or revoked token, or one older than the user's last password change, answers 401 `authentication-required` with `www-authenticate: Bearer`. A wrong password at sign-in stays 401 `authentication-failed`.
 - A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth service (`AuthenticateAdmin`), so the HTTP service never reads or compares roles itself.
 - An unreachable token store answers 503 `service-unavailable`. Tokens are never checked from process memory.
 
-The CORS preflight allows `Authorization` and `Content-Type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body.
+The CORS preflight allows `authorization` and `content-type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body.
 
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service never calls the management `UserService` of the auth contract, and lint forbids importing its `UserServiceClient`.
 
-The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS` and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `X-Forwarded-For`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS` and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 
-A trusted server that calls the API for a browser, such as the storefront signing a shopper in, names the browser's address in `Pimiento-Client-Address` and proves it is trusted with `Pimiento-Forwarding-Secret`. `PIMIENTO_HTTP_FORWARDING_SECRETS` lists the accepted secrets, separated by commas: none, one, or two during a rotation. Each is at least 32 visible ASCII characters other than a comma, and each is compared in constant time. A request that carries `Pimiento-Client-Address` without an accepted secret, or with a value that is not an IP address, is refused with 400 `invalid-request`, so a misconfigured caller fails loudly instead of being counted under its own address. Browsers cannot send either header, because the CORS preflight allows only `Authorization` and `Content-Type`. Never give a secret to a browser.
+A trusted server that calls the API for a browser, such as the storefront signing a shopper in, names the browser's address in `pimiento-client-address` and proves it is trusted with `pimiento-forwarding-secret`. `PIMIENTO_HTTP_FORWARDING_SECRETS` lists the accepted secrets, separated by commas: none, one, or two during a rotation. Each is at least 32 visible ASCII characters other than a comma, and each is compared in constant time. A request that carries `pimiento-client-address` without an accepted secret, or with a value that is not an IP address, is refused with 400 `invalid-request`, so a misconfigured caller fails loudly instead of being counted under its own address. Browsers cannot send either header, because the CORS preflight allows only `authorization` and `content-type`. Never give a secret to a browser.
 
 To rotate the secret without failed sign-ins:
 

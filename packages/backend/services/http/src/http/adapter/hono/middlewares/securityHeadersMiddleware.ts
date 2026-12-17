@@ -6,6 +6,6 @@ export const securityHeadersMiddleware: MiddlewareHandler = async (
 ): Promise<void> => {
   await next();
 
-  context.header('Cache-Control', 'no-store');
-  context.header('X-Content-Type-Options', 'nosniff');
+  context.header('cache-control', 'no-store');
+  context.header('x-content-type-options', 'nosniff');
 };

@@ -21,8 +21,10 @@ describe(HttpApiDriver, () => {
 
   beforeAll(() => {
     optionsFixture = {
-      clientAddress: '198.18.0.1',
-      forwardingSecret: 'e2e-forwarding-secret-with-32-characters',
+      forwarding: {
+        clientAddress: '198.18.0.1',
+        secret: 'e2e-forwarding-secret-with-32-characters',
+      },
       httpApiUrl: 'http://127.0.0.1:20021',
     };
     fetchMock = vitest.fn();
@@ -118,7 +120,7 @@ describe(HttpApiDriver, () => {
         beforeAll(async () => {
           fetchMock.mockResolvedValueOnce(
             new Response('{"id":"user-id"}', {
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'content-type': 'application/json' },
               status: 201,
             }),
           );
@@ -137,11 +139,12 @@ describe(HttpApiDriver, () => {
             {
               body: '{"email":"alice@e2e.pimiento.test"}',
               headers: new Headers({
-                Accept: 'application/json, application/problem+json',
-                Authorization: 'Bearer access-token',
-                'Content-Type': 'application/json',
-                'Pimiento-Client-Address': optionsFixture.clientAddress,
-                'Pimiento-Forwarding-Secret': optionsFixture.forwardingSecret,
+                accept: 'application/json, application/problem+json',
+                authorization: 'Bearer access-token',
+                'content-type': 'application/json',
+                'pimiento-client-address': '198.18.0.1',
+                'pimiento-forwarding-secret':
+                  'e2e-forwarding-secret-with-32-characters',
               }),
               method: 'POST',
               signal: expect.any(AbortSignal),
@@ -190,9 +193,10 @@ describe(HttpApiDriver, () => {
             new URL('http://127.0.0.1:20021/v1/users/me'),
             {
               headers: new Headers({
-                Accept: 'application/json, application/problem+json',
-                'Pimiento-Client-Address': optionsFixture.clientAddress,
-                'Pimiento-Forwarding-Secret': optionsFixture.forwardingSecret,
+                accept: 'application/json, application/problem+json',
+                'pimiento-client-address': '198.18.0.1',
+                'pimiento-forwarding-secret':
+                  'e2e-forwarding-secret-with-32-characters',
               }),
               method: 'GET',
               signal: expect.any(AbortSignal),
@@ -238,6 +242,46 @@ describe(HttpApiDriver, () => {
 
           expect(result).toBeInstanceOf(Error);
           expect(result).toStrictEqual(expect.objectContaining(expected));
+        });
+      });
+    });
+
+    describe('having a driver without forwarding', () => {
+      let requestFixture: HttpRequest;
+      let httpApiDriverWithoutForwarding: HttpApiDriver;
+
+      beforeAll(() => {
+        requestFixture = {
+          operation: HttpOperationFixtures.any,
+        };
+        httpApiDriverWithoutForwarding = new HttpApiDriver({
+          forwarding: undefined,
+          httpApiUrl: 'http://127.0.0.1:20021',
+        });
+      });
+
+      describe('when called, and fetch() resolves an empty response', () => {
+        beforeAll(async () => {
+          fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+          await httpApiDriverWithoutForwarding.send(requestFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fetch() without forwarding headers', () => {
+          expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+            new URL('http://127.0.0.1:20021/v1/users/me'),
+            {
+              headers: new Headers({
+                accept: 'application/json, application/problem+json',
+              }),
+              method: 'GET',
+              signal: expect.any(AbortSignal),
+            },
+          );
         });
       });
     });

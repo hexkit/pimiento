@@ -19,12 +19,16 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
   ServiceZoneFindQuery,
   ServiceZone[]
 > {
+  readonly #serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort;
+
   constructor(
     @inject(serviceZonePersistenceOutputPortIdentifier)
-    private readonly serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
-  ) {}
+    serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
+  ) {
+    this.#serviceZonePersistenceOutputPort = serviceZonePersistenceOutputPort;
+  }
 
   public async handle(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
-    return this.serviceZonePersistenceOutputPort.findMany(query);
+    return this.#serviceZonePersistenceOutputPort.findMany(query);
   }
 }

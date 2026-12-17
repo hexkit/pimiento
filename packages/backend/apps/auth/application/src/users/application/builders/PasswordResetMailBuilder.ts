@@ -13,10 +13,14 @@ export class PasswordResetMailBuilder implements Builder<
   AccountMailContent,
   [string]
 > {
+  readonly #environmentService: EnvironmentService;
+
   constructor(
     @inject(EnvironmentService)
-    private readonly environmentService: EnvironmentService,
-  ) {}
+    environmentService: EnvironmentService,
+  ) {
+    this.#environmentService = environmentService;
+  }
 
   public build(token: string): AccountMailContent {
     const link: string = this.#buildLink(token);
@@ -38,7 +42,7 @@ The link expires in 1 hour. If you did not ask to reset your password, ignore th
   }
 
   #buildLink(token: string): string {
-    const url: URL = new URL(this.environmentService.get().passwordResetUrl);
+    const url: URL = new URL(this.#environmentService.get().passwordResetUrl);
 
     url.searchParams.set(TOKEN_QUERY_PARAMETER, token);
 

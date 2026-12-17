@@ -34,7 +34,7 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 The suite needs the system running with the docker dev dependencies, so mail reaches MailDev instead of a real inbox.
 
 1. Copy `.env.example` to `.env` in this package.
-2. Set `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` to a secret listed in `PIMIENTO_HTTP_FORWARDING_SECRETS` of the HTTP service. [Isolation](./architecture.md#isolation) explains why the suite needs it. Generate one with `openssl rand -base64 36`, which gives 48 characters.
+2. Leave `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` empty to run against a system whose [attempt limits](../../../../../docs/architecture/backend/http.md#attempt-limits) are off, as the auth service's `.env.example` leaves them. Where limits are on, set it to a secret listed in `PIMIENTO_HTTP_FORWARDING_SECRETS` of the HTTP service, so each scenario counts under its own client address, as [isolation](./architecture.md#isolation) explains. Generate one with `openssl rand -base64 36`, which gives 48 characters.
 3. Start the system from the repository root with `pnpm start:dev`.
 4. Run the suite from the repository root:
 
@@ -53,7 +53,7 @@ The environment is validated with a zod schema in `src/env` and parsed with `par
 | Variable | Meaning |
 | --- | --- |
 | `PIMIENTO_E2E_HTTP_API_URL` | Origin of the HTTP service, such as `http://127.0.0.1:20021`. |
-| `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` | A forwarding secret the HTTP service accepts: at least 32 visible ASCII characters other than a comma. |
+| `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` | Optional. A forwarding secret the HTTP service accepts: at least 32 visible ASCII characters other than a comma. When set, every request names the scenario's client address with it. When unset or blank, requests carry neither forwarding header. |
 | `PIMIENTO_E2E_MAILDEV_URL` | Origin of the MailDev web API, such as `http://127.0.0.1:1080`. |
 
 ## Unit tests

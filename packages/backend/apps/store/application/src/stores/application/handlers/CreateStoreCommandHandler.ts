@@ -19,18 +19,21 @@ import {
 @injectable()
 export class CreateStoreCommandHandler {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
     @inject(storePersistenceOutputPortIdentifier)
-    private readonly storePersistenceOutputPort: StorePersistenceOutputPort,
-  ) {}
+    storePersistenceOutputPort: StorePersistenceOutputPort,
+  ) {
+    this.#storePersistenceOutputPort = storePersistenceOutputPort;
+  }
 
   public async handle(command: CreateStoreCommand): Promise<void> {
     if (!this.#storeService.isValidName(command.name)) {
       throw new StoreInvalidError();
     }
 
-    await this.storePersistenceOutputPort.create({
+    await this.#storePersistenceOutputPort.create({
       id: command.id,
       name: command.name,
     });

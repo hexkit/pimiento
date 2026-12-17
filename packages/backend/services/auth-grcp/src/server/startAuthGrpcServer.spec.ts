@@ -1,10 +1,20 @@
-import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
 
 import { type Server } from '@grpc/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
 import {
   type Environment,
   EnvironmentService,
+  SelfServiceAttemptAction,
+  type SelfServiceAttemptLimits,
 } from '@pimiento/backend-auth-application';
 import { EnvironmentInvalidError } from '@pimiento/backend-env';
 import {
@@ -112,6 +122,30 @@ const MAIL_ENVIRONMENT: MailEnvironment = {
   smtpUrl: 'smtp://127.0.0.1:1025',
 };
 
+const NO_SELF_SERVICE_ATTEMPT_LIMITS: SelfServiceAttemptLimits = {
+  [SelfServiceAttemptAction.emailVerificationByClientAddress]: undefined,
+  [SelfServiceAttemptAction.emailVerificationRequestByClientAddress]: undefined,
+  [SelfServiceAttemptAction.emailVerificationRequestByEmail]: undefined,
+  [SelfServiceAttemptAction.passwordResetByClientAddress]: undefined,
+  [SelfServiceAttemptAction.passwordResetRequestByClientAddress]: undefined,
+  [SelfServiceAttemptAction.passwordResetRequestByEmail]: undefined,
+  [SelfServiceAttemptAction.passwordSignInByEmail]: undefined,
+  [SelfServiceAttemptAction.signInByClientAddress]: undefined,
+  [SelfServiceAttemptAction.signUpByClientAddress]: undefined,
+};
+
+const EVERY_SELF_SERVICE_ATTEMPT_LIMIT: SelfServiceAttemptLimits = {
+  [SelfServiceAttemptAction.emailVerificationByClientAddress]: 30,
+  [SelfServiceAttemptAction.emailVerificationRequestByClientAddress]: 10,
+  [SelfServiceAttemptAction.emailVerificationRequestByEmail]: 3,
+  [SelfServiceAttemptAction.passwordResetByClientAddress]: 30,
+  [SelfServiceAttemptAction.passwordResetRequestByClientAddress]: 10,
+  [SelfServiceAttemptAction.passwordResetRequestByEmail]: 3,
+  [SelfServiceAttemptAction.passwordSignInByEmail]: 10,
+  [SelfServiceAttemptAction.signInByClientAddress]: 50,
+  [SelfServiceAttemptAction.signUpByClientAddress]: 10,
+};
+
 function createContainer(
   environment: Environment,
   readMailEnvironment: () => MailEnvironment = (): MailEnvironment =>
@@ -183,10 +217,14 @@ function createServer(options: {
 }
 
 describe(startAuthGrpcServer, () => {
+  let loggerMock: Mocked<Pick<Logger, 'warn'>>;
   let loggerFixture: Logger;
 
   beforeAll(() => {
-    loggerFixture = Symbol() as unknown as Logger;
+    loggerMock = {
+      warn: vitest.fn(),
+    };
+    loggerFixture = loggerMock as unknown as Logger;
   });
 
   describe('having port 0', () => {
@@ -202,6 +240,7 @@ describe(startAuthGrpcServer, () => {
       oauthIssuers: [],
       passwordResetUrl: 'http://localhost:5173/reset-password',
       redisUrl: 'redis://127.0.0.1:6379',
+      selfServiceAttemptLimits: EVERY_SELF_SERVICE_ATTEMPT_LIMIT,
     };
 
     describe('when called, and bindAsync succeeds', () => {
@@ -294,6 +333,74 @@ describe(startAuthGrpcServer, () => {
 
       it('should return the server from the adapter', () => {
         expect(result.server).toBe(builtServer);
+      });
+
+      it('should not warn', () => {
+        expect(loggerMock.warn).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when called, and no self-service attempt limit is set', () => {
+      beforeAll(async () => {
+        createInsecureMock.mockReturnValue(credentials);
+        buildServerCallDurationInterceptorMock.mockReturnValue(
+          SERVER_CALL_DURATION_INTERCEPTOR_FIXTURE,
+        );
+        startServerMock.mockResolvedValue(undefined);
+        buildAuthGrpcContainerMock.mockResolvedValue(
+          createContainer({
+            ...environment,
+            selfServiceAttemptLimits: NO_SELF_SERVICE_ATTEMPT_LIMITS,
+          }),
+        );
+        adapterBuildMock.mockResolvedValue(
+          createServer({
+            boundPort: 0,
+            captured: {
+              address: undefined,
+              credentials: undefined,
+            },
+            error: null,
+          }),
+        );
+
+        await startAuthGrpcServer(loggerFixture);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should warn about each unlimited action and its variable', () => {
+        expect(loggerMock.warn.mock.calls).toStrictEqual([
+          [
+            'PIMIENTO_AUTH_EMAIL_VERIFICATION_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR is not set: emailVerificationByClientAddress attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_EMAIL_VERIFICATION_REQUEST_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR is not set: emailVerificationRequestByClientAddress attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_EMAIL_VERIFICATION_REQUEST_ATTEMPTS_PER_EMAIL_PER_HOUR is not set: emailVerificationRequestByEmail attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_PASSWORD_RESET_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR is not set: passwordResetByClientAddress attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_PASSWORD_RESET_REQUEST_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR is not set: passwordResetRequestByClientAddress attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_PASSWORD_RESET_REQUEST_ATTEMPTS_PER_EMAIL_PER_HOUR is not set: passwordResetRequestByEmail attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_PASSWORD_SIGN_IN_ATTEMPTS_PER_EMAIL_PER_15_MINUTES is not set: passwordSignInByEmail attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_SIGN_IN_ATTEMPTS_PER_CLIENT_ADDRESS_PER_15_MINUTES is not set: signInByClientAddress attempts are not limited',
+          ],
+          [
+            'PIMIENTO_AUTH_SIGN_UP_ATTEMPTS_PER_CLIENT_ADDRESS_PER_HOUR is not set: signUpByClientAddress attempts are not limited',
+          ],
+        ]);
       });
     });
 
@@ -447,6 +554,7 @@ describe(startAuthGrpcServer, () => {
               oauthIssuers: [],
               passwordResetUrl: 'http://localhost:5173/reset-password',
               redisUrl: 'redis://127.0.0.1:6379',
+              selfServiceAttemptLimits: EVERY_SELF_SERVICE_ATTEMPT_LIMIT,
             },
             (): MailEnvironment => {
               throw mailEnvironmentError;

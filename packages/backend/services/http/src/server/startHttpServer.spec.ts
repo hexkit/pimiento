@@ -59,15 +59,19 @@ const METRICS_ENVIRONMENT: MetricsEnvironment = {
 };
 
 class ServerStub extends EventEmitter {
-  constructor(private readonly port: number) {
+  readonly #port: number;
+
+  constructor(port: number) {
     super();
+
+    this.#port = port;
   }
 
   public address(): AddressInfo {
     return {
       address: '127.0.0.1',
       family: 'IPv4',
-      port: this.port,
+      port: this.#port,
     };
   }
 }
