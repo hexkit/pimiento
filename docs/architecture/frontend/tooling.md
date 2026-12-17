@@ -10,7 +10,7 @@ The storefront uses the same tools as the backend packages, configured from the 
 | `lint` | `oxlint ./src` |
 | `format` | `oxfmt --write ./src` |
 | `start` | `next start`, with `.env` loaded by dotenvx. |
-| `start:dev` | `next dev`, with `.env` loaded by dotenvx. Turbo first starts `@pimiento/backend-tools#start:dev` for Redis. Start the HTTP service too, with `pnpm start:dev` from the root. |
+| `start:dev` | `next dev`, with `.env` loaded by dotenvx. Turbo first starts `@pimiento/backend-docker#start:dev` for Redis. Start the HTTP service too, with `pnpm start:dev` from the root. |
 | `test`, `test:unit`, `test:integration`, `test:uncommitted`, `test:coverage` | vitest, as in the backend packages. |
 
 ## TypeScript

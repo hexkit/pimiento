@@ -9,10 +9,10 @@
     "pnpm": "^12.0.0"
   },
   "license": "MIT",
-  "name": "@pimiento/backend-tools",
+  "name": "@pimiento/backend-docker",
   "private": true,
   "repository": {
-    "directory": "packages/backend/tools",
+    "directory": "packages/backend/tools/docker",
     "type": "git",
     "url": "git+https://github.com/hexkit/pimiento.git"
   },

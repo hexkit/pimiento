@@ -1,0 +1,93 @@
+import { type HttpApiDriverOptions } from '../models/HttpApiDriverOptions.js';
+import { type HttpRequest } from '../models/HttpRequest.js';
+import { type RecordedHttpResponse } from '../models/RecordedHttpResponse.js';
+
+const ACCEPTED_MEDIA_TYPES: string =
+  'application/json, application/problem+json';
+const JSON_MEDIA_TYPE: string = 'application/json';
+const OPEN_API_DOCUMENT_PATH: string = '/docs/spec';
+const REQUEST_TIMEOUT_MS: number = 10_000;
+
+export class HttpApiDriver {
+  readonly #options: HttpApiDriverOptions;
+
+  constructor(options: HttpApiDriverOptions) {
+    this.#options = options;
+  }
+
+  public async isReachable(): Promise<boolean> {
+    try {
+      const response: Response = await fetch(
+        new URL(OPEN_API_DOCUMENT_PATH, this.#options.httpApiUrl),
+        { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+      );
+
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  public async send(request: HttpRequest): Promise<RecordedHttpResponse> {
+    const response: Response = await fetch(
+      new URL(request.operation.path, this.#options.httpApiUrl),
+      this.#buildRequestInit(request),
+    );
+
+    return {
+      body: await this.#readBody(request, response),
+      headers: Object.fromEntries(response.headers),
+      operation: request.operation,
+      status: response.status,
+    };
+  }
+
+  #buildHeaders(request: HttpRequest): Headers {
+    const headers: Headers = new Headers({
+      Accept: ACCEPTED_MEDIA_TYPES,
+      'Pimiento-Client-Address': this.#options.clientAddress,
+      'Pimiento-Forwarding-Secret': this.#options.forwardingSecret,
+    });
+
+    if (request.accessToken !== undefined) {
+      headers.set('Authorization', `Bearer ${request.accessToken}`);
+    }
+
+    if (request.body !== undefined) {
+      headers.set('Content-Type', JSON_MEDIA_TYPE);
+    }
+
+    return headers;
+  }
+
+  #buildRequestInit(request: HttpRequest): RequestInit {
+    const requestInit: RequestInit = {
+      headers: this.#buildHeaders(request),
+      method: request.operation.method,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    };
+
+    if (request.body !== undefined) {
+      requestInit.body = JSON.stringify(request.body);
+    }
+
+    return requestInit;
+  }
+
+  async #readBody(request: HttpRequest, response: Response): Promise<unknown> {
+    const text: string = await response.text();
+
+    if (text === '') {
+      return undefined;
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch (error: unknown) {
+      throw new Error(
+        `Expected JSON from ${request.operation.method} ${request.operation.path} (${response.status.toString()}): ${text}`,
+        { cause: error },
+      );
+    }
+  }
+}

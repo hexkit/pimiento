@@ -60,5 +60,12 @@ export default {
         "ts-proto",
       ],
     },
+    "packages/backend/tools/e2e": {
+      entry: [
+        ...defaultWorkspaceProjectConfig.entry,
+        // Cucumber loads the compiled steps and hooks by the globs in cucumber.js.
+        "src/**/{hooks,steps}/*.ts",
+      ],
+    },
   },
 } satisfies KnipConfig;

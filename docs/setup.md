@@ -58,4 +58,6 @@ pnpm start:dev
 
 Open the storefront at http://localhost:5173. The dev mail server catches every mail the services send, such as the email confirmation and password reset links: read them at http://localhost:1080.
 
+To run the backend end-to-end suite against the running services, follow [end-to-end tests](../packages/backend/tools/e2e/docs/index.md#running-the-suite) and run `pnpm test:e2e`.
+
 Now you're all set. Enjoy coding!

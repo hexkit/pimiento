@@ -10,7 +10,7 @@
       ]
     },
     "start:dev": {
-      "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-tools#start:dev"],
+      "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
       "env": [
         "PIMIENTO_FULFULLMENT_DATABASE_URL",
         "PIMIENTO_FULFULLMENT_GRPC_HOST",
