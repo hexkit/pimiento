@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { type Problem } from '@pimiento/backend-http';
 
+import { readMediaType } from '../calculations/readMediaType.js';
 import { requireContractBody } from '../calculations/requireContractBody.js';
 import { type RecordedHttpResponse } from '../models/RecordedHttpResponse.js';
 import { assertStatus } from './assertStatus.js';
@@ -17,8 +18,9 @@ export function assertProblem(
 
   const problem: Problem = requireContractBody(response, 'Problem');
 
-  assert.ok(
-    response.headers['content-type']?.startsWith(PROBLEM_MEDIA_TYPE) === true,
+  assert.equal(
+    readMediaType(response.headers['content-type']),
+    PROBLEM_MEDIA_TYPE,
     `Expected ${PROBLEM_MEDIA_TYPE}, got ${String(response.headers['content-type'])}`,
   );
   assert.equal(problem.status, expectedStatus);

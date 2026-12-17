@@ -6,6 +6,7 @@ const ACCEPTED_MEDIA_TYPES: string =
   'application/json, application/problem+json';
 const JSON_MEDIA_TYPE: string = 'application/json';
 const OPEN_API_DOCUMENT_PATH: string = '/docs/spec';
+const REQUEST_TIMEOUT_MS: number = 10_000;
 
 export class HttpApiDriver {
   readonly #options: HttpApiDriverOptions;
@@ -18,6 +19,7 @@ export class HttpApiDriver {
     try {
       const response: Response = await fetch(
         new URL(OPEN_API_DOCUMENT_PATH, this.#options.httpApiUrl),
+        { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
       );
 
       return response.ok;
@@ -62,6 +64,7 @@ export class HttpApiDriver {
     const requestInit: RequestInit = {
       headers: this.#buildHeaders(request),
       method: request.operation.method,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     };
 
     if (request.body !== undefined) {

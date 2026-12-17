@@ -8,6 +8,7 @@ A feature file describes one capability, in the shopper's words. Its description
 - Write passwords and other values the shopper types in the scenario, so a reader sees them.
 - Never write paths, methods, headers, or JSON. A problem is named by its status and its stable code: `Then the sign-in of "Alice" is refused with 403 "email-not-verified"`.
 - Use a `Background` for a precondition every scenario of the feature shares.
+- `Given "Bob" has no account` needs a name the scenario has not used yet. It fails on a name an earlier step recorded, because that actor may already have an account.
 
 ## Step kinds
 

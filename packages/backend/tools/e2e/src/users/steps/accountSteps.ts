@@ -3,7 +3,7 @@ import { defineParameterType, Given, Then } from '@cucumber/cucumber';
 import { assertProblem } from '../../http/assertions/assertProblem.js';
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
-import { findOrRecordShopper } from '../actions/findOrRecordShopper.js';
+import { recordShopperWithoutAccount } from '../actions/recordShopperWithoutAccount.js';
 import { signUpVerifiedShopper } from '../actions/signUpVerifiedShopper.js';
 import { userHttpOperationByName } from '../data/userHttpOperationByName.js';
 
@@ -28,7 +28,7 @@ defineParameterType({
 });
 
 Given('{string} has no account', function (this: E2eWorld, name: string): void {
-  findOrRecordShopper(this, name);
+  recordShopperWithoutAccount(this, name);
 });
 
 Given(

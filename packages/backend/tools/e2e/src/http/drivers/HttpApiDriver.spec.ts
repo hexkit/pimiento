@@ -54,6 +54,7 @@ describe(HttpApiDriver, () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(fetchMock).toHaveBeenCalledWith(
           new URL('http://127.0.0.1:20021/docs/spec'),
+          { signal: expect.any(AbortSignal) },
         );
       });
 
@@ -143,6 +144,7 @@ describe(HttpApiDriver, () => {
                 'Pimiento-Forwarding-Secret': optionsFixture.forwardingSecret,
               }),
               method: 'POST',
+              signal: expect.any(AbortSignal),
             },
           );
         });
@@ -193,6 +195,7 @@ describe(HttpApiDriver, () => {
                 'Pimiento-Forwarding-Secret': optionsFixture.forwardingSecret,
               }),
               method: 'GET',
+              signal: expect.any(AbortSignal),
             },
           );
         });
