@@ -421,6 +421,55 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('UserPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('UserPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of users',
+        {
+          items: [
+            {
+              email: 'jsmith@example.com',
+              emailVerified: true,
+              id: '20000000-0000-4000-8000-000000000001',
+              oauthIdentities: [],
+              passwordSet: true,
+              roles: ['member'],
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('Authentication schema', () => {
     let validate: ValidateFunction;
 

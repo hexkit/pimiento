@@ -29,6 +29,12 @@ export const badRequestResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `invalid-request`: the body is not JSON, does not match the schema, or the URL has a query string.',
 };
 
+export const userSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: a query parameter is unknown or repeated, `emailLike` has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+};
+
 export const conflictResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:

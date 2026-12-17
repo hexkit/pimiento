@@ -209,14 +209,15 @@ export class UserSelfServiceInputPort {
       request.email,
     );
 
-    const user: UserWithEmailVerification | null =
-      await this.#queryBus.send<UserWithEmailVerification | null>(
-        new UserFindQuery({
-          email: request.email,
-        }),
-      );
+    const [user]: UserWithEmailVerification[] = await this.#queryBus.send<
+      UserWithEmailVerification[]
+    >(
+      new UserFindQuery({
+        email: request.email,
+      }),
+    );
 
-    if (user === null || user.emailVerified) {
+    if (user === undefined || user.emailVerified) {
       return;
     }
 
@@ -241,14 +242,15 @@ export class UserSelfServiceInputPort {
       request.email,
     );
 
-    const user: UserWithEmailVerification | null =
-      await this.#queryBus.send<UserWithEmailVerification | null>(
-        new UserFindQuery({
-          email: request.email,
-        }),
-      );
+    const [user]: UserWithEmailVerification[] = await this.#queryBus.send<
+      UserWithEmailVerification[]
+    >(
+      new UserFindQuery({
+        email: request.email,
+      }),
+    );
 
-    if (user === null) {
+    if (user === undefined) {
       return;
     }
 
@@ -307,14 +309,15 @@ export class UserSelfServiceInputPort {
   }
 
   async #findCreatedUser(id: string): Promise<UserWithEmailVerification> {
-    const user: UserWithEmailVerification | null =
-      await this.#queryBus.send<UserWithEmailVerification | null>(
-        new UserFindQuery({
-          id,
-        }),
-      );
+    const [user]: UserWithEmailVerification[] = await this.#queryBus.send<
+      UserWithEmailVerification[]
+    >(
+      new UserFindQuery({
+        id,
+      }),
+    );
 
-    if (user === null) {
+    if (user === undefined) {
       throw new UserNotFoundError();
     }
 

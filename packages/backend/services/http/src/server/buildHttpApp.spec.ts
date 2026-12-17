@@ -38,7 +38,10 @@ import {
   type SignUpWithOAuthIdentityResponse,
   type SignUpWithPasswordRequest,
   type SignUpWithPasswordResponse,
+  type SearchUsersRequest,
+  type SearchUsersResponse,
   type User,
+  UserServiceClient,
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
@@ -47,6 +50,7 @@ import {
   type Problem,
   type ProblemCode,
   type User as HttpUser,
+  type UserPage,
 } from '@pimiento/backend-http';
 import { meterProviderIdentifier } from '@pimiento/backend-metrics';
 import {
@@ -99,6 +103,7 @@ const OPERATIONS: readonly Operation[] = [
   { method: 'POST', path: '/v1/email-verifications' },
   { method: 'POST', path: '/v1/password-reset-requests' },
   { method: 'POST', path: '/v1/password-resets' },
+  { method: 'GET', path: '/v1/users' },
   { method: 'GET', path: '/v1/users/me' },
   { method: 'POST', path: '/v1/users/oauth' },
   { method: 'POST', path: '/v1/users/password' },
@@ -143,6 +148,16 @@ interface AccessTokenServiceClientMock {
 
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
+}
+
+interface PaginatedSearchUsersRequest {
+  emailLike: string | undefined;
+  page: number;
+  pageSize: number;
+}
+
+interface UserServiceClientMock {
+  search: Mock<GrpcUnaryMethod<SearchUsersRequest, SearchUsersResponse>>;
 }
 
 interface UserSelfServiceClientMock {
@@ -246,6 +261,9 @@ async function buildApp(
   userSelfServiceClient: UserSelfServiceClientMock,
   accessTokenServiceClient: AccessTokenServiceClientMock,
   storeServiceClient?: StoreServiceClientMock,
+  userServiceClient: UserServiceClientMock = {
+    search: vitest.fn(),
+  },
 ): Promise<Hono> {
   const container: Container = new Container();
 
@@ -261,6 +279,9 @@ async function buildApp(
   container
     .bind(UserSelfServiceClient)
     .toConstantValue(userSelfServiceClient as unknown as UserSelfServiceClient);
+  container
+    .bind(UserServiceClient)
+    .toConstantValue(userServiceClient as unknown as UserServiceClient);
 
   if (storeServiceClient !== undefined) {
     container
@@ -1199,7 +1220,7 @@ describe(buildHttpApp, () => {
       ],
       [
         'an unknown path',
-        buildJsonRequest('/v1/users', PASSWORD_CREDENTIALS),
+        buildJsonRequest('/v1/unknown', PASSWORD_CREDENTIALS),
         buildProblem('not-found', 404, 'Not Found'),
       ],
     ])('having %s', (_: string, appRequest: AppRequest, problem: Problem) => {
@@ -1522,7 +1543,7 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer an OpenAPI 3.1 document with the ten operations', () => {
+      it('should answer an OpenAPI 3.1 document with the eleven operations', () => {
         expect(response).toStrictEqual({
           body: expect.objectContaining({
             openapi: '3.1.1',
@@ -1565,6 +1586,16 @@ describe(buildHttpApp, () => {
               '/v1/password-resets': {
                 post: expect.objectContaining({
                   operationId: 'resetPassword',
+                }),
+              },
+              '/v1/users': {
+                get: expect.objectContaining({
+                  operationId: 'searchUsers',
+                  security: [
+                    {
+                      bearerAuth: [],
+                    },
+                  ],
                 }),
               },
               '/v1/users/me': {
@@ -1940,5 +1971,190 @@ describe(buildHttpApp, () => {
         });
       },
     );
+  });
+  describe('having an allowed origin and the user search', () => {
+    let app: Hono;
+    let userServiceClientMock: UserServiceClientMock;
+
+    beforeAll(async () => {
+      userServiceClientMock = {
+        search: vitest.fn(),
+      };
+
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
+        undefined,
+        userServiceClientMock,
+      );
+    });
+
+    describe.each<[string, string, PaginatedSearchUsersRequest]>([
+      ['no query string', '', { emailLike: undefined, page: 1, pageSize: 10 }],
+      [
+        'every search parameter',
+        '?emailLike=smith&page=2&pageSize=50',
+        { emailLike: 'smith', page: 2, pageSize: 50 },
+      ],
+    ])(
+      'when called, and a user search by an admin with %s is handled',
+      (
+        _: string,
+        search: string,
+        expectedRequest: PaginatedSearchUsersRequest,
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          userServiceClientMock.search.mockImplementationOnce(
+            answerGrpcUnaryWith({ users: [UserFixtures.any] }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path: `/v1/users${search}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userServiceClient.search() with the page', () => {
+          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+            expectedRequest,
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should answer 200 with the user page', () => {
+          const expected: UserPage = {
+            items: [buildHttpUser(UserFixtures.any)],
+            page: expectedRequest.page,
+            pageSize: expectedRequest.pageSize,
+          };
+
+          expect(response).toStrictEqual({
+            body: expected,
+            headers: expect.any(Headers),
+            status: 200,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['page 0', '?page=0'],
+      ['a fractional page', '?page=1.5'],
+      ['a page that is not a number', '?page=first'],
+      ['page size 0', '?pageSize=0'],
+      ['page size 51', '?pageSize=51'],
+      ['an emailLike of 2 characters', '?emailLike=sm'],
+      ['an unknown parameter', '?roles=admin'],
+    ])(
+      'when called, and a user search by an admin with %s is handled',
+      (_: string, search: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementation(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path: `/v1/users${search}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should not call userServiceClient.search()', () => {
+          expect(userServiceClientMock.search).not.toHaveBeenCalled();
+        });
+
+        it('should answer 400 with invalid-request', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            headers: expect.any(Headers),
+            status: 400,
+          });
+        });
+      },
+    );
+
+    describe('when called, and the auth service refuses the user search query', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        userServiceClientMock.search.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withInvalidUserQuery),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: '/v1/users?emailLike=%20%20sm',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer 400 with invalid-request', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          headers: expect.any(Headers),
+          status: 400,
+        });
+      });
+    });
+
+    describe('when called, and a user search by a member is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: '/v1/users',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call userServiceClient.search()', () => {
+        expect(userServiceClientMock.search).not.toHaveBeenCalled();
+      });
+
+      it('should answer 403 with forbidden', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('forbidden', 403, 'Forbidden'),
+          headers: expect.any(Headers),
+          status: 403,
+        });
+      });
+    });
   });
 });

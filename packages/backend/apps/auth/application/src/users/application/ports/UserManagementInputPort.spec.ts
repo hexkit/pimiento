@@ -121,7 +121,7 @@ describe(UserManagementInputPort, () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
           arrangeVerificationMail();
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result =
             await userManagementInputPort.createWithPassword(
@@ -199,7 +199,7 @@ describe(UserManagementInputPort, () => {
               }),
             )
             .mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           const resultPromise: Promise<UserWithEmailVerification> =
             userManagementInputPort.createWithPassword(userToCreateFixture);
@@ -252,9 +252,9 @@ describe(UserManagementInputPort, () => {
               .mockResolvedValueOnce(undefined)
               .mockResolvedValueOnce(undefined)
               .mockRejectedValueOnce(mailErrorFixture);
-            queryBusMock.send.mockResolvedValueOnce(
+            queryBusMock.send.mockResolvedValueOnce([
               UserFixtures.withEmailVerifiedFalse,
-            );
+            ]);
 
             result =
               await userManagementInputPort.createWithPassword(
@@ -291,9 +291,9 @@ describe(UserManagementInputPort, () => {
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(mailErrorFixture);
-          queryBusMock.send.mockResolvedValueOnce(
+          queryBusMock.send.mockResolvedValueOnce([
             UserFixtures.withEmailVerifiedFalse,
-          );
+          ]);
 
           try {
             await userManagementInputPort.createWithPassword(
@@ -319,7 +319,7 @@ describe(UserManagementInputPort, () => {
         beforeAll(async () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.any.id);
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           try {
             await userManagementInputPort.createWithPassword(
@@ -396,7 +396,7 @@ describe(UserManagementInputPort, () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
           arrangeVerificationMail();
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           await userManagementInputPort.createWithPassword(userToCreateFixture);
         });
@@ -499,7 +499,7 @@ describe(UserManagementInputPort, () => {
             .mockReturnValueOnce(userFixture.id)
             .mockReturnValueOnce(UserFixtures.anyIdentityId);
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result =
             await userManagementInputPort.createWithOAuthIdentity(
@@ -547,7 +547,7 @@ describe(UserManagementInputPort, () => {
             .mockReturnValueOnce(UserFixtures.any.id)
             .mockReturnValueOnce(UserFixtures.anyIdentityId);
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           try {
             await userManagementInputPort.createWithOAuthIdentity(
@@ -613,7 +613,7 @@ describe(UserManagementInputPort, () => {
           userFixture = UserFixtures.any;
 
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result = await userManagementInputPort.setPassword(
             userFixture.id,
@@ -656,7 +656,7 @@ describe(UserManagementInputPort, () => {
 
         beforeAll(async () => {
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           try {
             await userManagementInputPort.setPassword(
@@ -724,7 +724,7 @@ describe(UserManagementInputPort, () => {
             UserFixtures.anyIdentityId,
           );
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result = await userManagementInputPort.linkOAuthIdentity(
             userFixture.id,
@@ -774,7 +774,7 @@ describe(UserManagementInputPort, () => {
             UserFixtures.anyIdentityId,
           );
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result = await userManagementInputPort.linkOAuthIdentity(
             userFixture.id,
@@ -807,7 +807,7 @@ describe(UserManagementInputPort, () => {
             UserFixtures.anyIdentityId,
           );
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           try {
             await userManagementInputPort.linkOAuthIdentity(
@@ -1098,9 +1098,9 @@ describe(UserManagementInputPort, () => {
   });
 
   describe('.find', () => {
-    describe('having find properties', () => {
+    describe('having an email and an id', () => {
       describe('when called', () => {
-        let propertiesFixture: Partial<UserFindQuery>;
+        let propertiesFixture: Pick<Partial<UserFindQuery>, 'email' | 'id'>;
         let userFixture: UserWithEmailVerification;
         let result: unknown;
 
@@ -1111,9 +1111,102 @@ describe(UserManagementInputPort, () => {
             id: userFixture.id,
           };
 
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result = await userManagementInputPort.find(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a UserFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new UserFindQuery({
+              email: propertiesFixture.email,
+              id: propertiesFixture.id,
+            }),
+          );
+        });
+
+        it('should return the first user', () => {
+          expect(result).toBe(userFixture);
+        });
+      });
+    });
+
+    describe('having an id', () => {
+      describe('when called, and queryBus.send() resolves no users', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          result = await userManagementInputPort.find({
+            id: UserFixtures.any.id,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a UserFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new UserFindQuery({
+              email: undefined,
+              id: UserFixtures.any.id,
+            }),
+          );
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
+      });
+    });
+
+    describe('having no email and no id', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await userManagementInputPort.find({});
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call queryBus.send()', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
+      });
+    });
+  });
+
+  describe('.findMany', () => {
+    describe('having find properties', () => {
+      describe('when called', () => {
+        let propertiesFixture: Partial<UserFindQuery>;
+        let usersFixture: UserWithEmailVerification[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          propertiesFixture = {
+            emailLike: 'smith',
+            page: 2,
+            pageSize: 20,
+          };
+          usersFixture = [UserFixtures.any];
+
+          queryBusMock.send.mockResolvedValueOnce(usersFixture);
+
+          result = await userManagementInputPort.findMany(propertiesFixture);
         });
 
         afterAll(() => {
@@ -1127,27 +1220,7 @@ describe(UserManagementInputPort, () => {
         });
 
         it('should return the query result', () => {
-          expect(result).toBe(userFixture);
-        });
-      });
-
-      describe('when called, and queryBus.send() resolves null', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          queryBusMock.send.mockResolvedValueOnce(null);
-
-          result = await userManagementInputPort.find({
-            id: UserFixtures.any.id,
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
+          expect(result).toBe(usersFixture);
         });
       });
     });

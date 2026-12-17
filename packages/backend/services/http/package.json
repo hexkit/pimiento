@@ -1,5 +1,5 @@
 {
-  "author": "Roberto Pintos L\u00f3pez",
+  "author": "Roberto Pintos López",
   "bugs": {
     "url": "https://github.com/hexkit/pimiento/issues"
   },
@@ -18,6 +18,7 @@
     "@inversifyjs/open-api-validation": "3.6.14",
     "@opentelemetry/api": "1.10.0",
     "@pimiento/backend-auth-user-grpc": "workspace:*",
+    "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-http": "workspace:*",

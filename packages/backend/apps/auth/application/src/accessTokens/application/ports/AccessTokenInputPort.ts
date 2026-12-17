@@ -44,14 +44,18 @@ export class AccessTokenInputPort {
       throw new AccessTokenInvalidError();
     }
 
-    const user: UserWithCredentialVersion | null =
-      await this.#queryBus.send<UserWithCredentialVersion | null>(
-        new UserFindQuery({
-          id: record.userId,
-        }),
-      );
+    const [user]: UserWithCredentialVersion[] = await this.#queryBus.send<
+      UserWithCredentialVersion[]
+    >(
+      new UserFindQuery({
+        id: record.userId,
+      }),
+    );
 
-    if (user === null || user.credentialVersion !== record.credentialVersion) {
+    if (
+      user === undefined ||
+      user.credentialVersion !== record.credentialVersion
+    ) {
       throw new AccessTokenInvalidError();
     }
 

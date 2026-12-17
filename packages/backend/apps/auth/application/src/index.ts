@@ -50,6 +50,7 @@ export { TooManyAttemptsError } from './users/application/models/TooManyAttempts
 export { UserEmailAlreadyUsedError } from './users/application/models/UserEmailAlreadyUsedError.js';
 export { UserFindByOAuthIdentityQuery } from './users/application/models/UserFindByOAuthIdentityQuery.js';
 export { UserFindQuery } from './users/application/models/UserFindQuery.js';
+export { UserFindQueryInvalidError } from './users/application/models/UserFindQueryInvalidError.js';
 export { UserInvalidError } from './users/application/models/UserInvalidError.js';
 export { UserNotFoundError } from './users/application/models/UserNotFoundError.js';
 export type { UserToCreateWithOAuthIdentity } from './users/application/models/UserToCreateWithOAuthIdentity.js';

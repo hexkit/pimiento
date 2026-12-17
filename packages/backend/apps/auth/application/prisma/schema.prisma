@@ -28,6 +28,9 @@ model User {
   passwordResetToken     PasswordResetToken?
   created_at             DateTime                @default(now())
   updated_at             DateTime                @updatedAt
+
+  /// Serves substring searches (LIKE '%...%') on email. Needs the pg_trgm extension.
+  @@index([email(ops: raw("gin_trgm_ops"))], map: "User_email_trgm_idx", type: Gin)
 }
 
 model EmailVerificationToken {

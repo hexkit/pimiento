@@ -37,6 +37,7 @@ describe(IssueEmailVerificationCommandHandler, () => {
     userPersistenceOutputPortMock = {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
+      find: vitest.fn(),
       findByEmail: vitest.fn(),
       findById: vitest.fn(),
       findByOAuthIdentity: vitest.fn(),

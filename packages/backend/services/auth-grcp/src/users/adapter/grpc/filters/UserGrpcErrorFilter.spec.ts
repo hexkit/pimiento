@@ -31,6 +31,7 @@ import {
   SelfServiceAttemptStoreUnavailableError,
   TooManyAttemptsError,
   UserEmailAlreadyUsedError,
+  UserFindQueryInvalidError,
   UserInvalidError,
   UserNotFoundError,
 } from '@pimiento/backend-auth-application';
@@ -71,6 +72,13 @@ describe(UserGrpcErrorFilter, () => {
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid user',
         UserErrorReason.INVALID_USER,
+      ],
+      [
+        'a UserFindQueryInvalidError',
+        new UserFindQueryInvalidError(),
+        GrpcStatusCode.INVALID_ARGUMENT,
+        'invalid user query',
+        UserErrorReason.INVALID_USER_QUERY,
       ],
       [
         'a UserNotFoundError',

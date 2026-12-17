@@ -15,6 +15,7 @@ import { OAuthIdentityAlreadyUsedError } from '../../../application/models/OAuth
 import { OAuthIssuerAlreadyLinkedError } from '../../../application/models/OAuthIssuerAlreadyLinkedError.js';
 import { type PasswordCredential } from '../../../application/models/PasswordCredential.js';
 import { UserEmailAlreadyUsedError } from '../../../application/models/UserEmailAlreadyUsedError.js';
+import { type UserFindCriteria } from '../../../application/models/UserFindCriteria.js';
 import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
 import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
@@ -22,6 +23,7 @@ import { type UserPersistenceOutputPort } from '../../../application/ports/UserP
 import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
 import { UserRole } from '../../../domain/models/UserRole.js';
 import { type UserWithCredentialVersion } from '../../../domain/models/UserWithCredentialVersion.js';
+import { escapeLikePattern } from '../calculations/escapeLikePattern.js';
 
 type UniqueConstraint = 'email' | 'issuerSubject' | 'userIssuer';
 
@@ -115,6 +117,26 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);
     }
+  }
+
+  public async find(
+    criteria: UserFindCriteria,
+  ): Promise<UserWithCredentialVersion[]> {
+    const rows: UserRow[] = await this.#prismaClient.user.findMany({
+      include: USER_INCLUDE,
+      orderBy: {
+        email: 'asc',
+      },
+      skip: criteria.offset,
+      take: criteria.limit,
+      where: {
+        AND: this.#buildUserFilters(criteria),
+      },
+    });
+
+    return rows.map((row: UserRow): UserWithCredentialVersion =>
+      this.#toUser(row),
+    );
   }
 
   public async findByEmail(
@@ -440,6 +462,16 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
         return true;
       },
     );
+  }
+
+  #buildUserFilters(criteria: UserFindCriteria): Prisma.UserWhereInput[] {
+    return [
+      ...(criteria.id === undefined ? [] : [{ id: criteria.id }]),
+      ...(criteria.email === undefined ? [] : [{ email: criteria.email }]),
+      ...(criteria.emailLike === undefined
+        ? []
+        : [{ email: { contains: escapeLikePattern(criteria.emailLike) } }]),
+    ];
   }
 
   #isStringArray(value: unknown): value is readonly string[] {

@@ -13,16 +13,20 @@ import {
   type AccessTokenServiceClient,
   type AuthenticateRequest,
   type AuthenticateResponse,
+  type SearchUsersRequest,
+  type SearchUsersResponse,
   type SignUpWithOAuthIdentityRequest,
   type SignUpWithOAuthIdentityResponse,
   type SignUpWithPasswordRequest,
   type SignUpWithPasswordResponse,
+  type UserServiceClient,
   type UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
   type IdTokenCredentials,
   type PasswordCredentials,
+  type UserPage,
 } from '@pimiento/backend-http';
 
 import {
@@ -33,6 +37,7 @@ import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixt
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
 import { AccessTokenFixtures } from '../fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
+import { type UserSearchParameters } from '../models/UserSearchParameters.js';
 import { UserHttpController } from './UserHttpController.js';
 
 const CLIENT_ADDRESS: string = '203.0.113.7';
@@ -44,6 +49,16 @@ interface AccessTokenServiceClientMock {
   authenticate: Mock<
     GrpcUnaryMethod<AuthenticateRequest, AuthenticateResponse>
   >;
+}
+
+interface PaginatedSearchUsersRequest {
+  emailLike: string | undefined;
+  page: number;
+  pageSize: number;
+}
+
+interface UserServiceClientMock {
+  search: Mock<GrpcUnaryMethod<SearchUsersRequest, SearchUsersResponse>>;
 }
 
 interface UserSelfServiceClientMock {
@@ -60,6 +75,7 @@ interface UserSelfServiceClientMock {
 
 describe(UserHttpController, () => {
   let accessTokenServiceClientMock: AccessTokenServiceClientMock;
+  let userServiceClientMock: UserServiceClientMock;
   let userSelfServiceClientMock: UserSelfServiceClientMock;
   let userHttpController: UserHttpController;
 
@@ -69,6 +85,9 @@ describe(UserHttpController, () => {
     accessTokenServiceClientMock = {
       authenticate: vitest.fn(),
     };
+    userServiceClientMock = {
+      search: vitest.fn(),
+    };
     userSelfServiceClientMock = {
       signUpWithOAuthIdentity: vitest.fn(),
       signUpWithPassword: vitest.fn(),
@@ -77,6 +96,7 @@ describe(UserHttpController, () => {
     userHttpController = new UserHttpController(
       userSelfServiceClientMock as unknown as UserSelfServiceClient,
       accessTokenServiceClientMock as unknown as AccessTokenServiceClient,
+      userServiceClientMock as unknown as UserServiceClient,
     );
   });
 
@@ -131,6 +151,93 @@ describe(UserHttpController, () => {
 
         try {
           await userHttpController.findCurrentUser(AccessTokenFixtures.any);
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
+      });
+    });
+  });
+
+  describe('.searchUsers', () => {
+    describe.each<[string, UserSearchParameters, PaginatedSearchUsersRequest]>([
+      ['no parameters', {}, { emailLike: undefined, page: 1, pageSize: 10 }],
+      [
+        'an emailLike, a page and a page size',
+        { emailLike: 'smith', page: 3, pageSize: 50 },
+        { emailLike: 'smith', page: 3, pageSize: 50 },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        parametersFixture: UserSearchParameters,
+        expectedRequest: PaginatedSearchUsersRequest,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            userServiceClientMock.search.mockImplementationOnce(
+              answerGrpcUnaryWith({
+                users: [UserFixtures.any, UserFixtures.withOAuthIdentity],
+              }),
+            );
+
+            result = await userHttpController.searchUsers(parametersFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call userServiceClient.search() with the page and the deadline', () => {
+            expect(
+              userServiceClientMock.search,
+            ).toHaveBeenCalledExactlyOnceWith(
+              expectedRequest,
+              new Metadata(),
+              { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+              expect.any(Function),
+            );
+          });
+
+          it('should return the UserPage', () => {
+            const expected: UserPage = {
+              items: [
+                buildHttpUser(UserFixtures.any),
+                buildHttpUser(UserFixtures.withOAuthIdentity),
+              ],
+              page: expectedRequest.page,
+              pageSize: expectedRequest.pageSize,
+            };
+
+            expect(result).toStrictEqual(expected);
+          });
+        });
+      },
+    );
+
+    describe('when called, and userServiceClient.search() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withInvalidAccessToken;
+
+        userServiceClientMock.search.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await userHttpController.searchUsers({ emailLike: 'sm' });
         } catch (error: unknown) {
           thrown = error;
         }

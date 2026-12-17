@@ -25,6 +25,7 @@ import { userPersistenceOutputPortIdentifier } from '../../../application/ports/
 import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
 import { EmailLinkTokenGenerator } from '../../../application/services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
+import { UserFindQueryValidator } from '../../../application/services/UserFindQueryValidator.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
@@ -98,6 +99,8 @@ export class UserContainerModule extends ContainerModule {
       options.bind(IdTokenClaimsReader).toSelf().inSingletonScope();
 
       options.bind(EmailLinkTokenGenerator).toSelf().inSingletonScope();
+
+      options.bind(UserFindQueryValidator).toSelf().inSingletonScope();
 
       options.bind(EmailVerificationMailBuilder).toSelf().inSingletonScope();
 

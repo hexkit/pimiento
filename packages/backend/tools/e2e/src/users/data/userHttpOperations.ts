@@ -20,6 +20,11 @@ export const passwordResetRequestOperation: HttpOperation = {
   path: '/v1/password-reset-requests',
 };
 
+export const searchUsersOperation: HttpOperation = {
+  method: 'GET',
+  path: '/v1/users',
+};
+
 export const signInWithPasswordOperation: HttpOperation = {
   method: 'POST',
   path: '/v1/authentications/password',

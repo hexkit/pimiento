@@ -138,9 +138,24 @@ export class UserManagementInputPort {
   }
 
   public async find(
-    properties: Partial<UserFindQuery>,
+    properties: Pick<Partial<UserFindQuery>, 'email' | 'id'>,
   ): Promise<UserWithEmailVerification | null> {
-    return this.#queryBus.send<UserWithEmailVerification | null>(
+    if (properties.email === undefined && properties.id === undefined) {
+      return null;
+    }
+
+    const [user]: UserWithEmailVerification[] = await this.findMany({
+      email: properties.email,
+      id: properties.id,
+    });
+
+    return user ?? null;
+  }
+
+  public async findMany(
+    properties: Partial<UserFindQuery>,
+  ): Promise<UserWithEmailVerification[]> {
+    return this.#queryBus.send<UserWithEmailVerification[]>(
       new UserFindQuery(properties),
     );
   }
@@ -174,12 +189,9 @@ export class UserManagementInputPort {
   }
 
   async #findWrittenUser(userId: string): Promise<UserWithEmailVerification> {
-    const user: UserWithEmailVerification | null =
-      await this.#queryBus.send<UserWithEmailVerification | null>(
-        new UserFindQuery({
-          id: userId,
-        }),
-      );
+    const user: UserWithEmailVerification | null = await this.find({
+      id: userId,
+    });
 
     if (user === null) {
       throw new UserNotFoundError();

@@ -1,6 +1,7 @@
 import { credentials } from '@grpc/grpc-js';
 import {
   AccessTokenServiceClient,
+  UserServiceClient,
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
@@ -17,6 +18,18 @@ export class AuthGrpcClientContainerModule extends ContainerModule {
             httpEnvironmentService: HttpEnvironmentService,
           ): AccessTokenServiceClient =>
             new AccessTokenServiceClient(
+              httpEnvironmentService.get().authGrpcAddress,
+              credentials.createInsecure(),
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
+      options
+        .bind(UserServiceClient)
+        .toResolvedValue(
+          (httpEnvironmentService: HttpEnvironmentService): UserServiceClient =>
+            new UserServiceClient(
               httpEnvironmentService.get().authGrpcAddress,
               credentials.createInsecure(),
             ),

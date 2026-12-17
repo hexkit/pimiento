@@ -4,7 +4,7 @@ Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `pack
 
 The HTTP service is the public API gateway in front of the gRPC services. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. Once those checks pass, it calls the application's gRPC service and turns the answer into the HTTP contract. It does not reimplement use cases, and it does not load the container modules, the databases, or the buses of an application it reaches over gRPC.
 
-Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService` and `UserSelfService` in `@pimiento/backend-auth-user-grpc`), and stores through the store gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
+Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), and stores through the store gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
 
 The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject the gRPC clients they call.
 
@@ -61,6 +61,7 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `store.store.v1` | `STORE_NAME_ALREADY_USED` | `store-name-already-used` | 409 |
 | `store.store.v1` | `STORE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
+| `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
 | `auth.user.v1` | `OAUTH_IDENTITY_ALREADY_USED` | `oauth-identity-already-used` | 409 |
 | `auth.user.v1` | `AUTHENTICATION_FAILED` | `authentication-failed` | 401 |
@@ -110,11 +111,17 @@ An operation that needs a signed-in caller declares `@UseGuard(AuthenticatedUser
 - A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth service (`AuthenticateAdmin`), so the HTTP service never reads or compares roles itself.
 - An unreachable token store answers 503 `service-unavailable`. Tokens are never checked from process memory.
 
-The CORS preflight allows `authorization` and `content-type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body.
+The CORS preflight allows `authorization` and `content-type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body. An operation that reads query parameters lists their names in `httpOperations`, and the service refuses any other name, or a name sent twice, with 400 `invalid-request` before the guard runs; `@ValidatedQuery()` then validates each value against its OpenAPI parameter.
+
+## Pagination
+
+An operation that lists a resource always answers one page. `@pimiento/backend-common` holds the page constants every layer uses: the default page is `DEFAULT_PAGE` (1), the default page size is `DEFAULT_PAGE_SIZE` (10), and the largest page size is `MAX_PAGE_SIZE` (50). `page` and `pageSize` are optional query parameters, and each must be a natural number when sent, with `pageSize` at most 50; anything else answers 400 `invalid-request`. The controller fills in the defaults, sends both to the gRPC service, and answers the page it read with: `{ items, page, pageSize }`. The application validates the same rules again, because a gRPC caller can skip the HTTP service.
+
+`GET /v1/users` is the first such operation. Only an admin calls it (`AdminUserGuard`), and it reaches `UserService.Search`. Its `emailLike` parameter matches users whose email contains the text, ignoring case. The auth application refuses a substring of fewer than 3 characters once trimmed (`INVALID_USER_QUERY`), because a `pg_trgm` index (`User_email_trgm_idx`) serves `LIKE '%…%'` only from 3 characters, the length of a trigram. The Prisma adapter escapes `%`, `_`, and `\` before matching, since Prisma's `contains` does not.
 
 ## Roles
 
-The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service never calls the management `UserService` of the auth contract, and lint forbids importing its `UserServiceClient`.
+The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `Search`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
 The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS` and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 

@@ -18,6 +18,8 @@ import {
   type FindUserResponse,
   type LinkOAuthIdentityRequest,
   type LinkOAuthIdentityResponse,
+  type SearchUsersRequest,
+  type SearchUsersResponse,
   type SetPasswordRequest,
   type SetPasswordResponse,
   UserServiceService,
@@ -132,6 +134,22 @@ export class UserGrpcService {
 
     return {
       user: buildUserMessage(user),
+    };
+  }
+
+  @RPC('search')
+  public async search(call: {
+    request: SearchUsersRequest;
+  }): Promise<SearchUsersResponse> {
+    const users: UserWithEmailVerification[] =
+      await this.#userManagementInputPort.findMany({
+        emailLike: call.request.emailLike,
+        page: call.request.page,
+        pageSize: call.request.pageSize,
+      });
+
+    return {
+      users: users.map(buildUserMessage),
     };
   }
 

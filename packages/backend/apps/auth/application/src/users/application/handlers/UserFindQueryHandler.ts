@@ -2,6 +2,7 @@ import {
   type CqrsQueryHandler,
   QueryHandler,
 } from '@inversifyjs/framework-cqrs';
+import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import { inject, injectable } from 'inversify';
 
 import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
@@ -11,6 +12,7 @@ import {
   type UserPersistenceOutputPort,
   userPersistenceOutputPortIdentifier,
 } from '../ports/UserPersistenceOutputPort.js';
+import { UserFindQueryValidator } from '../services/UserFindQueryValidator.js';
 
 @QueryHandler({
   query: UserFindQuery,
@@ -18,45 +20,46 @@ import {
 @injectable()
 export class UserFindQueryHandler implements CqrsQueryHandler<
   UserFindQuery,
-  UserWithCredentialVersion | null
+  UserWithCredentialVersion[]
 > {
   readonly #userService: UserService = new UserService();
   readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
+  readonly #userFindQueryValidator: UserFindQueryValidator;
 
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
     userPersistenceOutputPort: UserPersistenceOutputPort,
+    @inject(UserFindQueryValidator)
+    userFindQueryValidator: UserFindQueryValidator,
   ) {
     this.#userPersistenceOutputPort = userPersistenceOutputPort;
+    this.#userFindQueryValidator = userFindQueryValidator;
   }
 
   public async handle(
     query: UserFindQuery,
-  ): Promise<UserWithCredentialVersion | null> {
-    const email: string | undefined =
-      query.email === undefined
-        ? undefined
-        : this.#userService.normalizeEmail(query.email);
+  ): Promise<UserWithCredentialVersion[]> {
+    this.#userFindQueryValidator.validate(query);
 
-    if (query.id === undefined) {
-      if (email === undefined) {
-        return null;
-      }
-
-      return this.#userPersistenceOutputPort.findByEmail(email);
+    if (query.id !== undefined && !this.#userService.isValidId(query.id)) {
+      return [];
     }
 
-    if (!this.#userService.isValidId(query.id)) {
-      return null;
-    }
+    const page: number = query.page ?? DEFAULT_PAGE;
+    const pageSize: number = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const user: UserWithCredentialVersion | null =
-      await this.#userPersistenceOutputPort.findById(query.id);
+    return this.#userPersistenceOutputPort.find({
+      email: this.#normalizeEmail(query.email),
+      emailLike: this.#normalizeEmail(query.emailLike),
+      id: query.id,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    });
+  }
 
-    if (user === null || (email !== undefined && user.email !== email)) {
-      return null;
-    }
-
-    return user;
+  #normalizeEmail(email: string | undefined): string | undefined {
+    return email === undefined
+      ? undefined
+      : this.#userService.normalizeEmail(email);
   }
 }

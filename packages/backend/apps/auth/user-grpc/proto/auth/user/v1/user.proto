@@ -18,6 +18,11 @@ service UserService {
   rpc CreateWithPassword(CreateWithPasswordRequest) returns (CreateWithPasswordResponse);
   rpc Find(FindUserRequest) returns (FindUserResponse);
   rpc LinkOAuthIdentity(LinkOAuthIdentityRequest) returns (LinkOAuthIdentityResponse);
+  // Users ordered by email, one page at a time. INVALID_USER_QUERY when
+  // email_like has fewer than 3 code points once trimmed, or page or page_size
+  // is not a natural number, or page_size is above 50. An unset page is 1 and
+  // an unset page_size is 10.
+  rpc Search(SearchUsersRequest) returns (SearchUsersResponse);
   rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
   rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse);
 }
@@ -74,6 +79,17 @@ message LinkOAuthIdentityRequest {
 
 message LinkOAuthIdentityResponse {
   User user = 1;
+}
+
+message SearchUsersRequest {
+  // Matches users whose email contains this text, ignoring case.
+  optional string email_like = 1;
+  optional uint32 page = 2;
+  optional uint32 page_size = 3;
+}
+
+message SearchUsersResponse {
+  repeated User users = 1;
 }
 
 message SetPasswordRequest {
@@ -143,4 +159,6 @@ enum UserErrorReason {
   OAUTH_NONCE_STORE_UNAVAILABLE = 17;
   // UNAVAILABLE
   OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE = 18;
+  // INVALID_ARGUMENT
+  INVALID_USER_QUERY = 19;
 }

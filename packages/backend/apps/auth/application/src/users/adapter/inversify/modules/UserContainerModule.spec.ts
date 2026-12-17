@@ -62,6 +62,7 @@ import {
 import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
 import { EmailLinkTokenGenerator } from '../../../application/services/EmailLinkTokenGenerator.js';
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
+import { UserFindQueryValidator } from '../../../application/services/UserFindQueryValidator.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
 import { UserService } from '../../../domain/services/UserService.js';
@@ -254,6 +255,7 @@ describe(UserContainerModule, () => {
         ['IssuePasswordResetCommandHandler', IssuePasswordResetCommandHandler],
         ['ResetPasswordCommandHandler', ResetPasswordCommandHandler],
         ['PasswordResetMailBuilder', PasswordResetMailBuilder],
+        ['UserFindQueryValidator', UserFindQueryValidator],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {

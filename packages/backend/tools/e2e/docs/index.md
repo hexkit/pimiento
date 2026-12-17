@@ -28,6 +28,7 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Sign up with email and password, and verify the email | `features/users/sign-up.feature` |
 | Sign in with email and password, read the account, and sign out | `features/users/sign-in.feature` |
 | Reset the password | `features/users/reset-password.feature` |
+| Refuse user search to members and anonymous shoppers | `features/users/search-users.feature` |
 
 ## Running the suite
 

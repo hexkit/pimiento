@@ -19,11 +19,13 @@ import {
   type CreateWithOAuthIdentityRequest,
   type CreateWithPasswordRequest,
   type LinkOAuthIdentityRequest,
+  type SearchUsersRequest,
   type SetPasswordRequest,
   type User as UserMessage,
   type VerifyEmailRequest,
 } from '@pimiento/backend-auth-user-grpc';
 
+import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { UserGrpcService } from './UserGrpcService.js';
 
 describe(UserGrpcService, () => {
@@ -37,6 +39,7 @@ describe(UserGrpcService, () => {
       | 'createWithOAuthIdentity'
       | 'createWithPassword'
       | 'find'
+      | 'findMany'
       | 'linkOAuthIdentity'
       | 'setPassword'
       | 'verifyEmail'
@@ -78,6 +81,7 @@ describe(UserGrpcService, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       find: vitest.fn(),
+      findMany: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       setPassword: vitest.fn(),
       verifyEmail: vitest.fn(),
@@ -239,6 +243,104 @@ describe(UserGrpcService, () => {
       });
     });
   });
+  describe('.search', () => {
+    describe.each<[string, SearchUsersRequest]>([
+      ['an empty request', {}],
+      [
+        'an emailLike, a page and a page size',
+        { emailLike: 'smith', page: 2, pageSize: 20 },
+      ],
+    ])('having %s', (_: string, requestFixture: SearchUsersRequest) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          userManagementInputPortMock.findMany.mockResolvedValueOnce([
+            UserFixtures.any,
+            UserFixtures.withOAuthIdentity,
+          ]);
+
+          result = await userGrpcService.search({
+            request: requestFixture,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userManagementInputPort.findMany()', () => {
+          expect(
+            userManagementInputPortMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith({
+            emailLike: requestFixture.emailLike,
+            page: requestFixture.page,
+            pageSize: requestFixture.pageSize,
+          });
+        });
+
+        it('should return the user messages', () => {
+          expect(result).toStrictEqual({
+            users: [
+              {
+                email: UserFixtures.any.email,
+                emailVerified: false,
+                id: UserFixtures.any.id,
+                identities: [],
+                passwordSet: true,
+                roles: ['member'],
+              },
+              {
+                email: UserFixtures.withOAuthIdentity.email,
+                emailVerified: true,
+                id: UserFixtures.withOAuthIdentity.id,
+                identities: [
+                  {
+                    issuer: 'https://accounts.google.com',
+                    subject: '110169484474386276334',
+                  },
+                ],
+                passwordSet: false,
+                roles: ['member'],
+              },
+            ],
+          });
+        });
+      });
+    });
+
+    describe('having a request, and userManagementInputPort.findMany() rejects', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('error fixture');
+
+          userManagementInputPortMock.findMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await userGrpcService.search({
+              request: { emailLike: 'sm' },
+            });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the input port error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
   describe('.setPassword', () => {
     describe('having a user id and a password', () => {
       describe('when called', () => {

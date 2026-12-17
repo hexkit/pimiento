@@ -25,6 +25,7 @@ import {
   SelfServiceAttemptStoreUnavailableError,
   TooManyAttemptsError,
   UserEmailAlreadyUsedError,
+  UserFindQueryInvalidError,
   UserInvalidError,
   UserNotFoundError,
 } from '@pimiento/backend-auth-application';
@@ -59,6 +60,12 @@ const REASONED_GRPC_FAILURES: readonly ReasonedGrpcFailureByError[] = [
     details: 'invalid user',
     errorType: UserInvalidError,
     reason: UserErrorReason.INVALID_USER,
+  },
+  {
+    code: GrpcStatusCode.INVALID_ARGUMENT,
+    details: 'invalid user query',
+    errorType: UserFindQueryInvalidError,
+    reason: UserErrorReason.INVALID_USER_QUERY,
   },
   {
     code: GrpcStatusCode.NOT_FOUND,

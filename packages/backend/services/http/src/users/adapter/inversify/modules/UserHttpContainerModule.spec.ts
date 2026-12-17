@@ -4,6 +4,7 @@ import 'reflect-metadata';
 
 import {
   AccessTokenServiceClient,
+  UserServiceClient,
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import { Container } from 'inversify';
@@ -32,6 +33,9 @@ describe(UserHttpContainerModule, () => {
         container
           .bind(AccessTokenServiceClient)
           .toConstantValue({} as AccessTokenServiceClient);
+        container
+          .bind(UserServiceClient)
+          .toConstantValue({} as UserServiceClient);
         container.load(new UserHttpContainerModule());
       });
 

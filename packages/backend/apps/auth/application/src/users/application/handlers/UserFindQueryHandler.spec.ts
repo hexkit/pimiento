@@ -10,21 +10,27 @@ import {
 
 import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
+import { type UserFindCriteria } from '../models/UserFindCriteria.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
+import { UserFindQueryInvalidError } from '../models/UserFindQueryInvalidError.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
+import { type UserFindQueryValidator } from '../services/UserFindQueryValidator.js';
 import { UserFindQueryHandler } from './UserFindQueryHandler.js';
 
-const ANOTHER_EMAIL_FIXTURE: string = 'other@example.com';
 const EMAIL_IN_ANOTHER_CASE_FIXTURE: string = ' JSmith@Example.com ';
+const EMAIL_LIKE_IN_ANOTHER_CASE_FIXTURE: string = ' SMITH ';
+const NORMALIZED_EMAIL_LIKE_FIXTURE: string = 'smith';
 
 describe(UserFindQueryHandler, () => {
   let userFindQueryHandler: UserFindQueryHandler;
   let userPersistenceOutputPortMock: Mocked<UserPersistenceOutputPort>;
+  let userFindQueryValidatorMock: Mocked<UserFindQueryValidator>;
 
   beforeAll(() => {
     userPersistenceOutputPortMock = {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
+      find: vitest.fn(),
       findByEmail: vitest.fn(),
       findById: vitest.fn(),
       findByOAuthIdentity: vitest.fn(),
@@ -37,259 +43,126 @@ describe(UserFindQueryHandler, () => {
       takeOverWithOAuthIdentity: vitest.fn(),
       verifyEmail: vitest.fn(),
     };
+    userFindQueryValidatorMock = {
+      validate: vitest.fn(),
+    } as Partial<
+      Mocked<UserFindQueryValidator>
+    > as Mocked<UserFindQueryValidator>;
 
     userFindQueryHandler = new UserFindQueryHandler(
       userPersistenceOutputPortMock,
+      userFindQueryValidatorMock,
     );
   });
 
   describe('.handle', () => {
-    describe('having an id', () => {
-      let queryFixture: UserFindQuery;
-
-      beforeAll(() => {
-        queryFixture = new UserFindQuery({
+    describe.each<[string, Partial<UserFindQuery>, UserFindCriteria]>([
+      [
+        'an id',
+        { id: UserFixtures.any.id },
+        {
+          email: undefined,
+          emailLike: undefined,
           id: UserFixtures.any.id,
-        });
-      });
+          limit: 10,
+          offset: 0,
+        },
+      ],
+      [
+        'an email in another case',
+        { email: EMAIL_IN_ANOTHER_CASE_FIXTURE },
+        {
+          email: UserFixtures.any.email,
+          emailLike: undefined,
+          id: undefined,
+          limit: 10,
+          offset: 0,
+        },
+      ],
+      [
+        'an emailLike in another case',
+        { emailLike: EMAIL_LIKE_IN_ANOTHER_CASE_FIXTURE },
+        {
+          email: undefined,
+          emailLike: NORMALIZED_EMAIL_LIKE_FIXTURE,
+          id: undefined,
+          limit: 10,
+          offset: 0,
+        },
+      ],
+      [
+        'page 3 and page size 20',
+        { page: 3, pageSize: 20 },
+        {
+          email: undefined,
+          emailLike: undefined,
+          id: undefined,
+          limit: 20,
+          offset: 40,
+        },
+      ],
+      [
+        'no criteria',
+        {},
+        {
+          email: undefined,
+          emailLike: undefined,
+          id: undefined,
+          limit: 10,
+          offset: 0,
+        },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        propertiesFixture: Partial<UserFindQuery>,
+        expectedCriteria: UserFindCriteria,
+      ) => {
+        let queryFixture: UserFindQuery;
 
-      describe('when called, and userPersistenceOutputPort.findById() resolves a user', () => {
-        let userFixture: UserWithCredentialVersion;
-        let result: unknown;
-
-        beforeAll(async () => {
-          userFixture = UserFixtures.any;
-
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(
-            userFixture,
-          );
-
-          result = await userFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userPersistenceOutputPort.findById()', () => {
-          expect(
-            userPersistenceOutputPortMock.findById,
-          ).toHaveBeenCalledExactlyOnceWith(userFixture.id);
-        });
-
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
-        });
-
-        it('should return the user', () => {
-          expect(result).toBe(userFixture);
-        });
-      });
-
-      describe('when called, and userPersistenceOutputPort.findById() resolves null', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(null);
-
-          result = await userFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-
-    describe('having an email in another case', () => {
-      let queryFixture: UserFindQuery;
-
-      beforeAll(() => {
-        queryFixture = new UserFindQuery({
-          email: EMAIL_IN_ANOTHER_CASE_FIXTURE,
-        });
-      });
-
-      describe('when called, and userPersistenceOutputPort.findByEmail() resolves a user', () => {
-        let userFixture: UserWithCredentialVersion;
-        let result: unknown;
-
-        beforeAll(async () => {
-          userFixture = UserFixtures.any;
-
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            userFixture,
-          );
-
-          result = await userFindQueryHandler.handle(queryFixture);
+        beforeAll(() => {
+          queryFixture = new UserFindQuery(propertiesFixture);
         });
 
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
+        describe('when called, and userPersistenceOutputPort.find() resolves users', () => {
+          let usersFixture: UserWithCredentialVersion[];
+          let result: unknown;
 
-        it('should call userPersistenceOutputPort.findByEmail() with the normalized email', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).toHaveBeenCalledExactlyOnceWith(userFixture.email);
-        });
+          beforeAll(async () => {
+            usersFixture = [UserFixtures.any];
 
-        it('should not call userPersistenceOutputPort.findById()', () => {
-          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
-        });
+            userPersistenceOutputPortMock.find.mockResolvedValueOnce(
+              usersFixture,
+            );
 
-        it('should return the user', () => {
-          expect(result).toBe(userFixture);
-        });
-      });
-
-      describe('when called, and userPersistenceOutputPort.findByEmail() resolves null', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(null);
-
-          result = await userFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-
-    describe('having an id and an email in another case', () => {
-      let queryFixture: UserFindQuery;
-
-      beforeAll(() => {
-        queryFixture = new UserFindQuery({
-          email: EMAIL_IN_ANOTHER_CASE_FIXTURE,
-          id: UserFixtures.any.id,
-        });
-      });
-
-      describe('when called, and userPersistenceOutputPort.findById() resolves a user with that email', () => {
-        let userFixture: UserWithCredentialVersion;
-        let result: unknown;
-
-        beforeAll(async () => {
-          userFixture = UserFixtures.any;
-
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(
-            userFixture,
-          );
-
-          result = await userFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userPersistenceOutputPort.findById()', () => {
-          expect(
-            userPersistenceOutputPortMock.findById,
-          ).toHaveBeenCalledExactlyOnceWith(userFixture.id);
-        });
-
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
-        });
-
-        it('should return the user', () => {
-          expect(result).toBe(userFixture);
-        });
-      });
-
-      describe('when called, and userPersistenceOutputPort.findById() resolves a user with another email', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce({
-            ...UserFixtures.any,
-            email: ANOTHER_EMAIL_FIXTURE,
+            result = await userFindQueryHandler.handle(queryFixture);
           });
 
-          result = await userFindQueryHandler.handle(queryFixture);
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call userFindQueryValidator.validate()', () => {
+            expect(
+              userFindQueryValidatorMock.validate,
+            ).toHaveBeenCalledExactlyOnceWith(queryFixture);
+          });
+
+          it('should call userPersistenceOutputPort.find()', () => {
+            expect(
+              userPersistenceOutputPortMock.find,
+            ).toHaveBeenCalledExactlyOnceWith(expectedCriteria);
+          });
+
+          it('should return the users', () => {
+            expect(result).toBe(usersFixture);
+          });
         });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-
-      describe('when called, and userPersistenceOutputPort.findById() resolves null', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(null);
-
-          result = await userFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
+      },
+    );
 
     describe('having a malformed id', () => {
-      let queryFixture: UserFindQuery;
-
-      beforeAll(() => {
-        queryFixture = new UserFindQuery({
-          id: UserFixtures.withIdMalformed,
-        });
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          result = await userFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should not call userPersistenceOutputPort.findById()', () => {
-          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
-        });
-
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-
-    describe('having a malformed id and an email', () => {
       let queryFixture: UserFindQuery;
 
       beforeAll(() => {
@@ -310,46 +183,55 @@ describe(UserFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userPersistenceOutputPort.findById()', () => {
-          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.find()', () => {
+          expect(userPersistenceOutputPortMock.find).not.toHaveBeenCalled();
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
+        it('should return no users', () => {
+          expect(result).toStrictEqual([]);
         });
       });
     });
 
-    describe('having no criteria', () => {
+    describe('having a query the validator refuses', () => {
+      let queryFixture: UserFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new UserFindQuery({
+          emailLike: 'sm',
+        });
+      });
+
       describe('when called', () => {
-        let result: unknown;
+        let errorFixture: UserFindQueryInvalidError;
+        let thrown: unknown;
 
         beforeAll(async () => {
-          result = await userFindQueryHandler.handle(new UserFindQuery({}));
+          errorFixture = new UserFindQueryInvalidError();
+
+          userFindQueryValidatorMock.validate.mockImplementationOnce(
+            (): never => {
+              throw errorFixture;
+            },
+          );
+
+          try {
+            await userFindQueryHandler.handle(queryFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userPersistenceOutputPort.findById()', () => {
-          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.find()', () => {
+          expect(userPersistenceOutputPortMock.find).not.toHaveBeenCalled();
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
+        it('should throw the validator error', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
     });

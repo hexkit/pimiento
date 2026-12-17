@@ -15,6 +15,7 @@ export type {
   StoreCreation,
   StoreUpdate,
   User,
+  UserPage,
 } from './generated/v1/schemas.js';
 
 export type ProblemCode = Problem['code'];
