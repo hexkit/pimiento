@@ -4,6 +4,7 @@ import {
   emailVerificationOperation,
   passwordResetOperation,
   passwordResetRequestOperation,
+  searchUsersOperation,
   signInWithPasswordOperation,
   signOutOperation,
   signUpWithPasswordOperation,
@@ -18,4 +19,5 @@ export const userHttpOperationByName: Readonly<Record<string, HttpOperation>> =
     'sign-in': signInWithPasswordOperation,
     'sign-out': signOutOperation,
     'sign-up': signUpWithPasswordOperation,
+    'user search': searchUsersOperation,
   };

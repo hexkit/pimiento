@@ -6,28 +6,38 @@ import {
   HttpStatusCode,
   Post,
   StatusCode,
+  UseGuard,
 } from '@inversifyjs/http-core';
 import {
   OasOperationId,
+  OasParameter,
   OasRequestBody,
   OasResponse,
   OasSecurity,
   OasSummary,
   OasTag,
 } from '@inversifyjs/http-open-api';
-import { ValidatedBody } from '@inversifyjs/open-api-validation';
+import {
+  ValidatedBody,
+  ValidatedQuery,
+} from '@inversifyjs/open-api-validation';
 import {
   AccessTokenServiceClient,
   type AuthenticateResponse,
+  type SearchUsersResponse,
   type SignUpWithOAuthIdentityResponse,
   type SignUpWithPasswordResponse,
+  type User,
+  UserServiceClient,
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
+import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type IdTokenCredentials,
   type PasswordCredentials,
   type User as HttpUser,
+  type UserPage,
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
@@ -43,21 +53,31 @@ import {
   conflictResponseObject,
   contentTooLargeResponseObject,
   internalServerErrorResponseObject,
+  roleForbiddenResponseObject,
   serviceUnavailableResponseObject,
   tooManyRequestsResponseObject,
   unauthorizedResponseObject,
   unprocessableContentResponseObject,
   unsupportedMediaTypeResponseObject,
+  userSearchBadRequestResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import {
   AUTH_GRPC_TIMEOUT_MILLISECONDS,
   OAUTH_GRPC_TIMEOUT_MILLISECONDS,
 } from '../../grpc/data/authGrpcTimeoutMilliseconds.js';
 import {
+  emailLikeParameterObject,
+  pageParameterObject,
+  pageSizeParameterObject,
+} from '../../open-api/data/userParameterObjects.js';
+import {
   createdMemberResponseObject,
   currentUserResponseObject,
+  userPageResponseObject,
 } from '../../open-api/data/userResponseObjects.js';
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
+import { AdminUserGuard } from '../guards/AdminUserGuard.js';
+import { type UserSearchParameters } from '../models/UserSearchParameters.js';
 
 const USERS_TAG: string = 'users';
 
@@ -65,15 +85,19 @@ const USERS_TAG: string = 'users';
 export class UserHttpController {
   readonly #userSelfServiceClient: UserSelfServiceClient;
   readonly #accessTokenServiceClient: AccessTokenServiceClient;
+  readonly #userServiceClient: UserServiceClient;
 
   constructor(
     @inject(UserSelfServiceClient)
     userSelfServiceClient: UserSelfServiceClient,
     @inject(AccessTokenServiceClient)
     accessTokenServiceClient: AccessTokenServiceClient,
+    @inject(UserServiceClient)
+    userServiceClient: UserServiceClient,
   ) {
     this.#userSelfServiceClient = userSelfServiceClient;
     this.#accessTokenServiceClient = accessTokenServiceClient;
+    this.#userServiceClient = userServiceClient;
   }
 
   @OasOperationId('findCurrentUser')
@@ -109,6 +133,55 @@ export class UserHttpController {
     );
 
     return buildHttpUser(response.user);
+  }
+
+  @OasOperationId('searchUsers')
+  @OasSummary('Search users by email, one page at a time, as an admin')
+  @OasTag(USERS_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(emailLikeParameterObject)
+  @OasParameter(pageParameterObject)
+  @OasParameter(pageSizeParameterObject)
+  @OasResponse(HttpStatusCode.OK, userPageResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, userSearchBadRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, roleForbiddenResponseObject)
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    serviceUnavailableResponseObject,
+  )
+  @Get()
+  @UseGuard(AdminUserGuard)
+  public async searchUsers(
+    @ValidatedQuery() parameters: UserSearchParameters,
+  ): Promise<UserPage> {
+    const page: number = parameters.page ?? DEFAULT_PAGE;
+    const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
+
+    const response: SearchUsersResponse = await callGrpcUnary(
+      this.#userServiceClient.search.bind(this.#userServiceClient),
+      {
+        emailLike: parameters.emailLike,
+        page,
+        pageSize,
+      },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    return {
+      items: response.users.map((user: User): HttpUser => buildHttpUser(user)),
+      page,
+      pageSize,
+    };
   }
 
   @OasOperationId('signUpWithOAuthIdentity')

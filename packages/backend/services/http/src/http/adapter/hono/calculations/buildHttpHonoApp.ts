@@ -9,6 +9,7 @@ import { type HttpEnvironment } from '../../../../env/application/models/HttpEnv
 import { buildProblemResponse } from '../../../../problems/adapter/hono/calculations/buildProblemResponse.js';
 import { httpOperations } from '../data/httpOperations.js';
 import { buildClientAddressMiddleware } from '../middlewares/buildClientAddressMiddleware.js';
+import { buildQueryParametersMiddleware } from '../middlewares/buildQueryParametersMiddleware.js';
 import { queryStringMiddleware } from '../middlewares/queryStringMiddleware.js';
 import { requestShapeMiddleware } from '../middlewares/requestShapeMiddleware.js';
 import { securityHeadersMiddleware } from '../middlewares/securityHeadersMiddleware.js';
@@ -69,7 +70,9 @@ export function buildHttpHonoApp(
       app.on(
         operation.method,
         operation.path,
-        queryStringMiddleware,
+        operation.queryParameters === undefined
+          ? queryStringMiddleware
+          : buildQueryParametersMiddleware(operation.queryParameters),
         clientAddressMiddleware,
       );
     }

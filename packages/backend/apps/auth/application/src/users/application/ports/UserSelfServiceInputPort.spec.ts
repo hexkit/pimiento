@@ -261,7 +261,7 @@ describe(UserSelfServiceInputPort, () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce(userFixture.id);
           arrangeVerificationMail();
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result =
             await userSelfServiceInputPort.signUpWithPassword(
@@ -332,9 +332,9 @@ describe(UserSelfServiceInputPort, () => {
               .mockResolvedValueOnce(undefined)
               .mockResolvedValueOnce(undefined)
               .mockRejectedValueOnce(mailErrorFixture);
-            queryBusMock.send.mockResolvedValueOnce(
+            queryBusMock.send.mockResolvedValueOnce([
               UserFixtures.withEmailVerifiedFalse,
-            );
+            ]);
 
             result =
               await userSelfServiceInputPort.signUpWithPassword(
@@ -372,9 +372,9 @@ describe(UserSelfServiceInputPort, () => {
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(mailErrorFixture);
-          queryBusMock.send.mockResolvedValueOnce(
+          queryBusMock.send.mockResolvedValueOnce([
             UserFixtures.withEmailVerifiedFalse,
-          );
+          ]);
 
           thrown = await catchError(async () =>
             userSelfServiceInputPort.signUpWithPassword(credentialsFixture),
@@ -461,7 +461,7 @@ describe(UserSelfServiceInputPort, () => {
         beforeAll(async () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce(UserFixtures.any.id);
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           thrown = await catchError(async () =>
             userSelfServiceInputPort.signUpWithPassword(credentialsFixture),
@@ -524,7 +524,7 @@ describe(UserSelfServiceInputPort, () => {
           beforeAll(async () => {
             arrangePasswordResetMail();
             commandBusMock.send.mockResolvedValue(undefined);
-            queryBusMock.send.mockResolvedValueOnce(userFixture);
+            queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
             result =
               await userSelfServiceInputPort.requestPasswordReset(
@@ -570,7 +570,7 @@ describe(UserSelfServiceInputPort, () => {
 
         beforeAll(async () => {
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           result =
             await userSelfServiceInputPort.requestPasswordReset(requestFixture);
@@ -606,7 +606,7 @@ describe(UserSelfServiceInputPort, () => {
               .mockResolvedValueOnce(undefined)
               .mockResolvedValueOnce(undefined)
               .mockRejectedValueOnce(mailErrorFixture);
-            queryBusMock.send.mockResolvedValueOnce(UserFixtures.any);
+            queryBusMock.send.mockResolvedValueOnce([UserFixtures.any]);
 
             result =
               await userSelfServiceInputPort.requestPasswordReset(
@@ -636,7 +636,7 @@ describe(UserSelfServiceInputPort, () => {
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(mailErrorFixture);
-          queryBusMock.send.mockResolvedValueOnce(UserFixtures.any);
+          queryBusMock.send.mockResolvedValueOnce([UserFixtures.any]);
 
           thrown = await catchError(async () =>
             userSelfServiceInputPort.requestPasswordReset(requestFixture),
@@ -920,9 +920,9 @@ describe(UserSelfServiceInputPort, () => {
         beforeAll(async () => {
           arrangeVerificationMail();
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(
+          queryBusMock.send.mockResolvedValueOnce([
             UserFixtures.withEmailVerifiedFalse,
-          );
+          ]);
 
           result =
             await userSelfServiceInputPort.requestEmailVerification(
@@ -954,17 +954,17 @@ describe(UserSelfServiceInputPort, () => {
         });
       });
 
-      describe.each<[string, UserWithEmailVerification | null]>([
-        ['no user', null],
-        ['a verified user', UserFixtures.any],
+      describe.each<[string, UserWithEmailVerification[]]>([
+        ['no user', []],
+        ['a verified user', [UserFixtures.any]],
       ])(
         'when called, and the find resolves %s',
-        (_: string, userFixture: UserWithEmailVerification | null) => {
+        (_: string, usersFixture: UserWithEmailVerification[]) => {
           let result: unknown;
 
           beforeAll(async () => {
             commandBusMock.send.mockResolvedValue(undefined);
-            queryBusMock.send.mockResolvedValueOnce(userFixture);
+            queryBusMock.send.mockResolvedValueOnce(usersFixture);
 
             result =
               await userSelfServiceInputPort.requestEmailVerification(
@@ -997,9 +997,9 @@ describe(UserSelfServiceInputPort, () => {
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(new EmailAlreadyVerifiedError());
-          queryBusMock.send.mockResolvedValueOnce(
+          queryBusMock.send.mockResolvedValueOnce([
             UserFixtures.withEmailVerifiedFalse,
-          );
+          ]);
 
           result =
             await userSelfServiceInputPort.requestEmailVerification(
@@ -1030,9 +1030,9 @@ describe(UserSelfServiceInputPort, () => {
             .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(new MailServerUnavailableError());
-          queryBusMock.send.mockResolvedValueOnce(
+          queryBusMock.send.mockResolvedValueOnce([
             UserFixtures.withEmailVerifiedFalse,
-          );
+          ]);
 
           result =
             await userSelfServiceInputPort.requestEmailVerification(
@@ -1117,7 +1117,7 @@ describe(UserSelfServiceInputPort, () => {
             .mockReturnValueOnce(userFixture.id)
             .mockReturnValueOnce(UserFixtures.anyIdentityId);
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result =
             await userSelfServiceInputPort.signUpWithOAuthIdentity(
@@ -1270,7 +1270,7 @@ describe(UserSelfServiceInputPort, () => {
             .mockReturnValueOnce(UserFixtures.withOAuthIdentity.id)
             .mockReturnValueOnce(UserFixtures.anyIdentityId);
           commandBusMock.send.mockResolvedValue(undefined);
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           thrown = await catchError(async () =>
             userSelfServiceInputPort.signUpWithOAuthIdentity(

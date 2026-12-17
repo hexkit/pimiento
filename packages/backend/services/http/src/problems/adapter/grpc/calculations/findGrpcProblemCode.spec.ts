@@ -93,6 +93,11 @@ describe(findGrpcProblemCode, () => {
       'invalid-user',
     ],
     [
+      'the INVALID_USER_QUERY user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_USER_QUERY' },
+      'invalid-request',
+    ],
+    [
       'the OAUTH_IDENTITY_ALREADY_USED user reason',
       { domain: 'auth.user.v1', reason: 'OAUTH_IDENTITY_ALREADY_USED' },
       'oauth-identity-already-used',

@@ -60,7 +60,7 @@ describe(AccessTokenInputPort, () => {
 
         queryBusMock.send
           .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
-          .mockResolvedValueOnce(userFixture);
+          .mockResolvedValueOnce([userFixture]);
 
         result = await accessTokenInputPort.authenticate(
           AccessTokenFixtures.any,
@@ -117,7 +117,7 @@ describe(AccessTokenInputPort, () => {
       beforeAll(async () => {
         queryBusMock.send
           .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
-          .mockResolvedValueOnce(null);
+          .mockResolvedValueOnce([]);
 
         thrown = await catchError(async () =>
           accessTokenInputPort.authenticate(AccessTokenFixtures.any),
@@ -141,7 +141,7 @@ describe(AccessTokenInputPort, () => {
           .mockResolvedValueOnce(
             AccessTokenFixtures.withCredentialVersionStaleRecord,
           )
-          .mockResolvedValueOnce(UserFixtures.any);
+          .mockResolvedValueOnce([UserFixtures.any]);
 
         thrown = await catchError(async () =>
           accessTokenInputPort.authenticate(AccessTokenFixtures.any),
@@ -171,7 +171,7 @@ describe(AccessTokenInputPort, () => {
 
         queryBusMock.send
           .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
-          .mockResolvedValueOnce(userFixture);
+          .mockResolvedValueOnce([userFixture]);
 
         result = await accessTokenInputPort.authenticateAdmin(
           AccessTokenFixtures.any,
@@ -193,10 +193,12 @@ describe(AccessTokenInputPort, () => {
       beforeAll(async () => {
         queryBusMock.send
           .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
-          .mockResolvedValueOnce({
-            ...UserFixtures.any,
-            roles: [UserRole.member],
-          });
+          .mockResolvedValueOnce([
+            {
+              ...UserFixtures.any,
+              roles: [UserRole.member],
+            },
+          ]);
 
         thrown = await catchError(async () =>
           accessTokenInputPort.authenticateAdmin(AccessTokenFixtures.any),
@@ -240,7 +242,7 @@ describe(AccessTokenInputPort, () => {
       beforeAll(async () => {
         queryBusMock.send
           .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
-          .mockResolvedValueOnce(UserFixtures.any);
+          .mockResolvedValueOnce([UserFixtures.any]);
         commandBusMock.send.mockResolvedValueOnce(undefined);
 
         result = await accessTokenInputPort.signOut(AccessTokenFixtures.any);

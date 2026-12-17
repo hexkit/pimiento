@@ -56,3 +56,15 @@ export const createdMemberResponseObject: OpenApi3Dot1ResponseObject = {
   content: USER_CONTENT,
   description: 'The created user. Its only role is member.',
 };
+
+export const userPageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/UserPage',
+      },
+    },
+  },
+  description:
+    'One page of users ordered by email, with the page and the page size it was read with. A page past the last user has no items.',
+};

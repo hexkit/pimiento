@@ -28,6 +28,7 @@ const FAILING_PATH: string = '/v1/authentications/password';
 const REACHABLE_PATH: string = '/v1/users/password';
 const CURRENT_AUTHENTICATION_PATH: string = '/v1/authentications/current';
 const CURRENT_USER_PATH: string = '/v1/users/me';
+const USERS_PATH: string = '/v1/users';
 const FAILURE_MESSAGE: string = 'boom';
 const STACKLESS_FAILING_PATH: string = '/v1/authentications/oauth';
 const STORES_PATH: string = '/v1/stores';
@@ -137,7 +138,7 @@ describe(buildHttpHonoApp, () => {
       beforeAll(async () => {
         response = await request(
           app,
-          '/v1/users',
+          '/v1/unknown',
           buildJsonRequestInit(JSON_BODY),
         );
         result = await readAppResponse(response);
@@ -890,6 +891,87 @@ describe(buildHttpHonoApp, () => {
         expect(result.status).toBe(200);
       });
     });
+  });
+
+  describe('having an allowed origin, with the user search operation', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+
+      app.get(USERS_PATH, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.json({});
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['no query string', ''],
+      ['every search parameter', '?emailLike=smith&page=2&pageSize=20'],
+    ])(
+      'when called, and a user search with %s is sent',
+      (_: string, search: string) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, `${USERS_PATH}${search}`, {
+              method: 'GET',
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reach the route', () => {
+          expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+          expect(result.status).toBe(200);
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['an unknown parameter', '?roles=admin'],
+      ['a repeated parameter', '?page=1&page=2'],
+    ])(
+      'when called, and a user search with %s is sent',
+      (_: string, search: string) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, `${USERS_PATH}${search}`, {
+              method: 'GET',
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer an invalid-request problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            status: 400,
+          });
+        });
+      },
+    );
   });
 
   describe('having a meter provider', () => {

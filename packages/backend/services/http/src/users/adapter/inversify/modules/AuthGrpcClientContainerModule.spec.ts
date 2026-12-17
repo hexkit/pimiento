@@ -5,6 +5,7 @@ import 'reflect-metadata';
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
 import {
   AccessTokenServiceClient,
+  UserServiceClient,
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import { Container } from 'inversify';
@@ -19,6 +20,7 @@ const {
   createInsecureMock,
   insecureCredentialsFixture,
   userSelfServiceClientMock,
+  userServiceClientMock,
 } = vitest.hoisted(() => {
   const insecureCredentials: symbol = Symbol();
 
@@ -31,6 +33,7 @@ const {
     userSelfServiceClientMock: vitest.fn(
       function UserSelfServiceClient(): void {},
     ),
+    userServiceClientMock: vitest.fn(function UserServiceClient(): void {}),
   };
 });
 
@@ -49,6 +52,8 @@ vitest.mock(
       accessTokenServiceClientMock as unknown as typeof AccessTokenServiceClient,
     UserSelfServiceClient:
       userSelfServiceClientMock as unknown as typeof UserSelfServiceClient,
+    UserServiceClient:
+      userServiceClientMock as unknown as typeof UserServiceClient,
   }),
 );
 
@@ -58,6 +63,8 @@ describe(AuthGrpcClientContainerModule, () => {
       let container: Container;
       let firstAccessTokenServiceClient: AccessTokenServiceClient;
       let secondAccessTokenServiceClient: AccessTokenServiceClient;
+      let firstUserServiceClient: UserServiceClient;
+      let secondUserServiceClient: UserServiceClient;
       let firstUserSelfServiceClient: UserSelfServiceClient;
       let secondUserSelfServiceClient: UserSelfServiceClient;
 
@@ -73,6 +80,8 @@ describe(AuthGrpcClientContainerModule, () => {
         secondAccessTokenServiceClient = container.get(
           AccessTokenServiceClient,
         );
+        firstUserServiceClient = container.get(UserServiceClient);
+        secondUserServiceClient = container.get(UserServiceClient);
         firstUserSelfServiceClient = container.get(UserSelfServiceClient);
         secondUserSelfServiceClient = container.get(UserSelfServiceClient);
       });
@@ -94,6 +103,20 @@ describe(AuthGrpcClientContainerModule, () => {
           HttpEnvironmentFixtures.any.authGrpcAddress,
           insecureCredentialsFixture,
         );
+      });
+
+      it('should build one user client for the auth gRPC address with insecure credentials', () => {
+        expect(userServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.authGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
+      it('should bind the user client as a singleton', () => {
+        expect(firstUserServiceClient).toBe(
+          userServiceClientMock.mock.instances[0],
+        );
+        expect(secondUserServiceClient).toBe(firstUserServiceClient);
       });
 
       it('should bind the access token client as a singleton', () => {

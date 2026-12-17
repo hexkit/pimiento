@@ -30,7 +30,7 @@ export class HttpApiDriver {
 
   public async send(request: HttpRequest): Promise<RecordedHttpResponse> {
     const response: Response = await fetch(
-      new URL(request.operation.path, this.#options.httpApiUrl),
+      this.#buildUrl(request),
       this.#buildRequestInit(request),
     );
 
@@ -81,6 +81,16 @@ export class HttpApiDriver {
     }
 
     return requestInit;
+  }
+
+  #buildUrl(request: HttpRequest): URL {
+    const url: URL = new URL(request.operation.path, this.#options.httpApiUrl);
+
+    for (const [name, value] of Object.entries(request.query ?? {})) {
+      url.searchParams.set(name, value);
+    }
+
+    return url;
   }
 
   async #readBody(request: HttpRequest, response: Response): Promise<unknown> {

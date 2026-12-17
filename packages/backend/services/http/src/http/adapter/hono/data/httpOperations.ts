@@ -54,6 +54,12 @@ export const httpOperations: readonly HttpOperation[] = [
   {
     body: false,
     method: 'GET',
+    path: '/v1/users',
+    queryParameters: ['emailLike', 'page', 'pageSize'],
+  },
+  {
+    body: false,
+    method: 'GET',
     path: '/v1/users/me',
   },
   {

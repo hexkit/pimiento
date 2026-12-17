@@ -98,6 +98,12 @@ describe(UserServiceClient, () => {
       it('should be the UserService definition', () => {
         expect(UserServiceClient.service).toBe(UserServiceService);
       });
+
+      it('should expose search', () => {
+        expect(UserServiceClient.service.search.path).toBe(
+          '/auth.user.v1.UserService/Search',
+        );
+      });
     });
   });
 });
@@ -133,6 +139,7 @@ describe('the user error reasons', () => {
         'INVALID_PASSWORD_RESET_TOKEN',
       ],
       [UserErrorReason.INVALID_USER, 'INVALID_USER'],
+      [UserErrorReason.INVALID_USER_QUERY, 'INVALID_USER_QUERY'],
       [
         UserErrorReason.OAUTH_IDENTITY_ALREADY_USED,
         'OAUTH_IDENTITY_ALREADY_USED',

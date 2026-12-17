@@ -9,6 +9,7 @@ import { OAuthIdentityAlreadyUsedError } from '../../../application/models/OAuth
 import { OAuthIssuerAlreadyLinkedError } from '../../../application/models/OAuthIssuerAlreadyLinkedError.js';
 import { type PasswordCredential } from '../../../application/models/PasswordCredential.js';
 import { UserEmailAlreadyUsedError } from '../../../application/models/UserEmailAlreadyUsedError.js';
+import { type UserFindCriteria } from '../../../application/models/UserFindCriteria.js';
 import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
 import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
@@ -147,6 +148,7 @@ describe(UserPersistencePrismaAdapter, () => {
   let transactionUserUpdateMock: ReturnType<typeof vitest.fn>;
   let userCreateMock: ReturnType<typeof vitest.fn>;
   let userFindFirstMock: ReturnType<typeof vitest.fn>;
+  let userFindManyMock: ReturnType<typeof vitest.fn>;
   let userFindUniqueMock: ReturnType<typeof vitest.fn>;
   let userPersistencePrismaAdapter: UserPersistencePrismaAdapter;
   let userUpdateMock: ReturnType<typeof vitest.fn>;
@@ -167,6 +169,7 @@ describe(UserPersistencePrismaAdapter, () => {
     transactionUserUpdateMock = vitest.fn();
     userCreateMock = vitest.fn();
     userFindFirstMock = vitest.fn();
+    userFindManyMock = vitest.fn();
     userFindUniqueMock = vitest.fn();
     userUpdateMock = vitest.fn();
 
@@ -213,6 +216,7 @@ describe(UserPersistencePrismaAdapter, () => {
       user: {
         create: userCreateMock,
         findFirst: userFindFirstMock,
+        findMany: userFindManyMock,
         findUnique: userFindUniqueMock,
         update: userUpdateMock,
       },
@@ -1678,6 +1682,90 @@ describe(UserPersistencePrismaAdapter, () => {
         });
       });
     });
+  });
+
+  describe('.find', () => {
+    describe.each<[string, UserFindCriteria, unknown[]]>([
+      [
+        'no filters',
+        {
+          email: undefined,
+          emailLike: undefined,
+          id: undefined,
+          limit: 10,
+          offset: 0,
+        },
+        [],
+      ],
+      [
+        'an id and an email',
+        {
+          email: UserFixtures.any.email,
+          emailLike: undefined,
+          id: UserFixtures.any.id,
+          limit: 10,
+          offset: 0,
+        },
+        [{ id: UserFixtures.any.id }, { email: UserFixtures.any.email }],
+      ],
+      [
+        'an emailLike with LIKE special characters',
+        {
+          email: undefined,
+          emailLike: 'j_smith%',
+          id: undefined,
+          limit: 20,
+          offset: 40,
+        },
+        [{ email: { contains: 'j\\_smith\\%' } }],
+      ],
+    ])(
+      'having criteria with %s',
+      (
+        _: string,
+        criteriaFixture: UserFindCriteria,
+        expectedFilters: unknown[],
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            userFindManyMock.mockResolvedValueOnce([
+              userRow(UserFixtures.withOAuthIdentity, null),
+            ]);
+
+            result = await userPersistencePrismaAdapter.find(criteriaFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call user.findMany() ordered by email and paginated', () => {
+            expect(userFindManyMock).toHaveBeenCalledExactlyOnceWith({
+              include: USER_INCLUDE_FIXTURE,
+              orderBy: {
+                email: 'asc',
+              },
+              skip: criteriaFixture.offset,
+              take: criteriaFixture.limit,
+              where: {
+                AND: expectedFilters,
+              },
+            });
+          });
+
+          it('should return the users', () => {
+            expect(result).toStrictEqual([
+              {
+                ...UserFixtures.withOAuthIdentity,
+                passwordSet: false,
+              },
+            ]);
+          });
+        });
+      },
+    );
   });
 
   describe('.findById', () => {

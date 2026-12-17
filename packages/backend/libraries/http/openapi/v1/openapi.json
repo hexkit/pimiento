@@ -11,10 +11,7 @@
       "PasswordCredentials": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "email",
-          "password"
-        ],
+        "required": ["email", "password"],
         "properties": {
           "email": {
             "type": "string",
@@ -29,10 +26,7 @@
       "PasswordReset": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "token",
-          "password"
-        ],
+        "required": ["token", "password"],
         "properties": {
           "token": {
             "type": "string",
@@ -48,9 +42,7 @@
       "PasswordResetRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "email"
-        ],
+        "required": ["email"],
         "properties": {
           "email": {
             "type": "string",
@@ -61,10 +53,7 @@
       "IdTokenCredentials": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "idToken",
-          "nonce"
-        ],
+        "required": ["idToken", "nonce"],
         "properties": {
           "idToken": {
             "type": "string",
@@ -80,9 +69,7 @@
       "EmailVerification": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "token"
-        ],
+        "required": ["token"],
         "properties": {
           "token": {
             "type": "string",
@@ -94,9 +81,7 @@
       "EmailVerificationRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "email"
-        ],
+        "required": ["email"],
         "properties": {
           "email": {
             "type": "string",
@@ -107,10 +92,7 @@
       "OAuthIdentity": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "issuer",
-          "subject"
-        ],
+        "required": ["issuer", "subject"],
         "properties": {
           "issuer": {
             "type": "string"
@@ -146,10 +128,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "admin",
-                "member"
-              ]
+              "enum": ["admin", "member"]
             }
           },
           "passwordSet": {
@@ -163,14 +142,31 @@
           }
         }
       },
+      "UserPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "Authentication": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "accessToken",
-          "expiresAt",
-          "user"
-        ],
+        "required": ["accessToken", "expiresAt", "user"],
         "properties": {
           "accessToken": {
             "type": "string",
@@ -190,10 +186,7 @@
       "Store": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "name"
-        ],
+        "required": ["id", "name"],
         "properties": {
           "id": {
             "type": "string",
@@ -207,9 +200,7 @@
       "StoreCreation": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "properties": {
           "name": {
             "type": "string"
@@ -219,9 +210,7 @@
       "StoreUpdate": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "properties": {
           "name": {
             "type": "string"
@@ -231,12 +220,7 @@
       "Problem": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "type",
-          "title",
-          "status",
-          "code"
-        ],
+        "required": ["type", "title", "status", "code"],
         "properties": {
           "type": {
             "type": "string",
@@ -292,7 +276,7 @@
     },
     {
       "name": "users",
-      "description": "Sign up as a member, and read the signed-in user."
+      "description": "Sign up as a member, read the signed-in user, and search users as an admin."
     }
   ]
 }

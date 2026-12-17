@@ -50,6 +50,13 @@ export class GrpcServiceErrorFixtures {
     );
   }
 
+  public static get withInvalidUserQuery(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid user query', {
+      domain: 'auth.user.v1',
+      reason: 'INVALID_USER_QUERY',
+    });
+  }
+
   public static get withAttemptStoreUnavailable(): ServiceError {
     return buildServiceError(status.UNAVAILABLE, 'attempt store unavailable', {
       domain: 'auth.user.v1',

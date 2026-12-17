@@ -48,6 +48,7 @@ const PROBLEM_CODE_BY_USER_ERROR_REASON: Readonly<
   [UserErrorReason.INVALID_PASSWORD_RESET_TOKEN]:
     'invalid-password-reset-token',
   [UserErrorReason.INVALID_USER]: 'invalid-user',
+  [UserErrorReason.INVALID_USER_QUERY]: 'invalid-request',
   [UserErrorReason.OAUTH_IDENTITY_ALREADY_USED]: 'oauth-identity-already-used',
   [UserErrorReason.OAUTH_ISSUER_ALREADY_LINKED]: NO_HTTP_OPERATION_CAUSES_IT,
   [UserErrorReason.OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE]:

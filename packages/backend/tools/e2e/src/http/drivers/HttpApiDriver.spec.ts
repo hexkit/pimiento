@@ -246,6 +246,41 @@ describe(HttpApiDriver, () => {
       });
     });
 
+    describe('having a request with a query', () => {
+      let requestFixture: HttpRequest;
+
+      beforeAll(() => {
+        requestFixture = {
+          operation: HttpOperationFixtures.any,
+          query: {
+            emailLike: 'smith',
+            page: '2',
+          },
+        };
+      });
+
+      describe('when called, and fetch() resolves an empty response', () => {
+        beforeAll(async () => {
+          fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+          await httpApiDriver.send(requestFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fetch() with the query in the URL', () => {
+          expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+            new URL(
+              'http://127.0.0.1:20021/v1/users/me?emailLike=smith&page=2',
+            ),
+            expect.any(Object),
+          );
+        });
+      });
+    });
+
     describe('having a driver without forwarding', () => {
       let requestFixture: HttpRequest;
       let httpApiDriverWithoutForwarding: HttpApiDriver;

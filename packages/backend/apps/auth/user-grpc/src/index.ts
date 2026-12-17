@@ -25,6 +25,8 @@ export {
   LinkOAuthIdentityResponse,
   OAuthIdentity,
   protobufPackage as userErrorDomain,
+  SearchUsersRequest,
+  SearchUsersResponse,
   SetPasswordRequest,
   SetPasswordResponse,
   User,
