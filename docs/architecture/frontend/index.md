@@ -71,7 +71,7 @@ Configuration comes from the environment at request time, not at build time, so 
 | `PIMIENTO_WEB_PUBLIC_HTTP_API_URL` | The HTTP service, as the browser reaches it. Pages pass it to client components. |
 | `PIMIENTO_WEB_REDIS_URL` | The Redis that stores sessions. |
 | `PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET` | One of the HTTP service's `PIMIENTO_HTTP_FORWARDING_SECRETS`. Set it together with `PIMIENTO_WEB_TRUST_PROXY_HOPS`, or leave both empty. |
-| `PIMIENTO_WEB_TRUST_PROXY_HOPS` | The number of proxies in front of the storefront that append to `X-Forwarded-For`, from 1 through 10. |
+| `PIMIENTO_WEB_TRUST_PROXY_HOPS` | The number of proxies in front of the storefront that append to `x-forwarded-for`, from 1 through 10. |
 | `PORT` | The port `next start` and `next dev` listen on. `.env.example` sets 5173, the origin the auth mail links and CORS settings expect. |
 
 ## Styling

@@ -52,7 +52,7 @@ describe(revokeAccessToken, () => {
         expect(deleteFromHttpApi).toHaveBeenCalledExactlyOnceWith(
           WebEnvironmentFixtures.any.httpApiUrl,
           '/v1/authentications/current',
-          { Authorization: `Bearer ${accessTokenFixture}` },
+          { authorization: `Bearer ${accessTokenFixture}` },
         );
       });
 

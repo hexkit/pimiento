@@ -19,25 +19,33 @@ import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
 @injectable()
 export class StoreManagementInputPort {
+  readonly #commandBus: CommandBus;
+  readonly #queryBus: QueryBus;
+  readonly #uuidV4Generator: UuidV4Generator;
+
   constructor(
     @inject(commandBusIdentifier)
-    private readonly commandBus: CommandBus,
+    commandBus: CommandBus,
     @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
+    queryBus: QueryBus,
     @inject(UuidV4Generator)
-    private readonly uuidV4Generator: UuidV4Generator,
-  ) {}
+    uuidV4Generator: UuidV4Generator,
+  ) {
+    this.#commandBus = commandBus;
+    this.#queryBus = queryBus;
+    this.#uuidV4Generator = uuidV4Generator;
+  }
 
   public async create(store: StoreToCreate): Promise<Store> {
-    const id: string = this.uuidV4Generator.generate();
+    const id: string = this.#uuidV4Generator.generate();
 
-    await this.commandBus.send(new CreateStoreCommand(id, store.name));
+    await this.#commandBus.send(new CreateStoreCommand(id, store.name));
 
     return this.findById(id);
   }
 
   public async delete(id: string): Promise<void> {
-    await this.commandBus.send(new DeleteStoreCommand(id));
+    await this.#commandBus.send(new DeleteStoreCommand(id));
   }
 
   public async findById(id: string): Promise<Store> {
@@ -52,11 +60,11 @@ export class StoreManagementInputPort {
   }
 
   public async findMany(ids: readonly string[]): Promise<Store[]> {
-    return this.queryBus.send<Store[]>(new StoreFindQuery({ ids }));
+    return this.#queryBus.send<Store[]>(new StoreFindQuery({ ids }));
   }
 
   public async update(store: StoreToUpdate): Promise<Store> {
-    await this.commandBus.send(new UpdateStoreCommand(store.id, store.name));
+    await this.#commandBus.send(new UpdateStoreCommand(store.id, store.name));
 
     return this.findById(store.id);
   }

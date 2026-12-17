@@ -20,18 +20,21 @@ import {
 export class VerifyEmailCommandHandler {
   readonly #emailLinkTokenService: EmailLinkTokenService =
     new EmailLinkTokenService();
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: VerifyEmailCommand): Promise<void> {
     if (!this.#emailLinkTokenService.isWellFormedToken(command.token)) {
       throw new EmailVerificationTokenInvalidError();
     }
 
-    const verified: boolean = await this.userPersistenceOutputPort.verifyEmail(
+    const verified: boolean = await this.#userPersistenceOutputPort.verifyEmail(
       this.#emailLinkTokenService.hashToken(command.token),
       new Date(),
     );

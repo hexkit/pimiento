@@ -67,7 +67,7 @@ async function readProblemResponse(
 ): Promise<ProblemResponse> {
   return {
     body: await response.json(),
-    contentType: response.headers.get('Content-Type'),
+    contentType: response.headers.get('content-type'),
     status: response.status,
   };
 }
@@ -251,7 +251,7 @@ describe(ProblemHttpErrorFilter, () => {
         });
 
         it('should return a Retry-After header', () => {
-          expect(response.headers.get('Retry-After')).toBe('30');
+          expect(response.headers.get('retry-after')).toBe('30');
         });
       });
     });
@@ -272,7 +272,7 @@ describe(ProblemHttpErrorFilter, () => {
         });
 
         it('should not return a Retry-After header', () => {
-          expect(response.headers.has('Retry-After')).toBe(false);
+          expect(response.headers.has('retry-after')).toBe(false);
         });
       });
     });
@@ -375,7 +375,7 @@ describe(ProblemHttpErrorFilter, () => {
         });
 
         it('should return a WWW-Authenticate Bearer header', () => {
-          expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
+          expect(response.headers.get('www-authenticate')).toBe('Bearer');
         });
       });
     });
@@ -415,7 +415,7 @@ describe(ProblemHttpErrorFilter, () => {
         });
 
         it('should return a Retry-After header', () => {
-          expect(response.headers.get('Retry-After')).toBe(
+          expect(response.headers.get('retry-after')).toBe(
             RETRY_AFTER_SECONDS.toString(),
           );
         });

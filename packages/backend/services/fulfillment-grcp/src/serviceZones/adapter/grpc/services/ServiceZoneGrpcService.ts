@@ -42,17 +42,21 @@ import { inject } from 'inversify';
 
 @Service(ServiceZoneServiceService)
 export class ServiceZoneGrpcService {
+  readonly #serviceZoneManagementInputPort: ServiceZoneManagementInputPort;
+
   constructor(
     @inject(ServiceZoneManagementInputPort)
-    private readonly serviceZoneManagementInputPort: ServiceZoneManagementInputPort,
-  ) {}
+    serviceZoneManagementInputPort: ServiceZoneManagementInputPort,
+  ) {
+    this.#serviceZoneManagementInputPort = serviceZoneManagementInputPort;
+  }
 
   @RPC('createMany')
   public async createMany(call: {
     request: CreateManyServiceZoneRequest;
   }): Promise<CreateManyServiceZoneResponse> {
     const serviceZones: ServiceZone[] =
-      await this.serviceZoneManagementInputPort.createMany(
+      await this.#serviceZoneManagementInputPort.createMany(
         call.request.serviceZones.map(
           (serviceZone: CreateServiceZone): ServiceZoneToCreate =>
             this.#toServiceZoneToCreate(serviceZone),
@@ -71,7 +75,7 @@ export class ServiceZoneGrpcService {
   public async deleteMany(call: {
     request: DeleteManyServiceZoneRequest;
   }): Promise<DeleteManyServiceZoneResponse> {
-    await this.serviceZoneManagementInputPort.deleteMany(call.request.ids);
+    await this.#serviceZoneManagementInputPort.deleteMany(call.request.ids);
 
     return {};
   }
@@ -81,7 +85,7 @@ export class ServiceZoneGrpcService {
     request: FindServiceZoneRequest;
   }): Promise<FindServiceZoneResponse> {
     const serviceZones: ServiceZone[] =
-      await this.serviceZoneManagementInputPort.find(
+      await this.#serviceZoneManagementInputPort.find(
         this.#toServiceZoneFindProperties(call.request),
       );
 

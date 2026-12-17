@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import 'reflect-metadata';
 
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
-import { AccessTokenServiceClient } from '@pimiento/backend-auth-user-grpc';
 import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
 import { Container } from 'inversify';
 
@@ -55,9 +54,6 @@ describe(StoreHttpContainerModule, () => {
       beforeAll(() => {
         container = new Container();
 
-        container
-          .bind(AccessTokenServiceClient)
-          .toConstantValue(Symbol() as unknown as AccessTokenServiceClient);
         container.bind(HttpEnvironmentService).toConstantValue({
           get: (): HttpEnvironment => HttpEnvironmentFixtures.any,
         } as HttpEnvironmentService);

@@ -20,15 +20,19 @@ const METADATA_KEY_PREFIX: string = 'auth:oauth:metadata:';
 
 @injectable()
 export class OAuthProviderRedisCache {
+  readonly #redisClient: RedisClientType;
+
   constructor(
     @inject(authRedisClientIdentifier)
-    private readonly redisClient: RedisClientType,
-  ) {}
+    redisClient: RedisClientType,
+  ) {
+    this.#redisClient = redisClient;
+  }
 
   public async claimKeySetRefresh(jwksUri: string): Promise<boolean> {
     try {
       const reply: string | null = await withRedisCallTimeout(
-        this.redisClient.set(`${KEY_SET_REFRESH_KEY_PREFIX}${jwksUri}`, '1', {
+        this.#redisClient.set(`${KEY_SET_REFRESH_KEY_PREFIX}${jwksUri}`, '1', {
           condition: 'NX',
           expiration: {
             type: 'PX',
@@ -123,7 +127,7 @@ export class OAuthProviderRedisCache {
   async #read(key: string): Promise<unknown> {
     try {
       const value: string | null = await withRedisCallTimeout(
-        this.redisClient.get(key),
+        this.#redisClient.get(key),
       );
 
       return value === null ? undefined : JSON.parse(value);
@@ -138,7 +142,7 @@ export class OAuthProviderRedisCache {
     expirySeconds: number,
   ): Promise<void> {
     await withRedisCallTimeout(
-      this.redisClient.set(key, JSON.stringify(value), {
+      this.#redisClient.set(key, JSON.stringify(value), {
         expiration: {
           type: 'EX',
           value: expirySeconds,

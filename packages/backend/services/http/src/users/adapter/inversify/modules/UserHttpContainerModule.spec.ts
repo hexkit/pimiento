@@ -14,6 +14,8 @@ import { EmailVerificationRequestHttpController } from '../../http/controllers/E
 import { PasswordResetHttpController } from '../../http/controllers/PasswordResetHttpController.js';
 import { PasswordResetRequestHttpController } from '../../http/controllers/PasswordResetRequestHttpController.js';
 import { UserHttpController } from '../../http/controllers/UserHttpController.js';
+import { AdminUserGuard } from '../../http/guards/AdminUserGuard.js';
+import { AuthenticatedUserGuard } from '../../http/guards/AuthenticatedUserGuard.js';
 import { UserHttpContainerModule } from './UserHttpContainerModule.js';
 
 describe(UserHttpContainerModule, () => {
@@ -35,6 +37,22 @@ describe(UserHttpContainerModule, () => {
 
       afterAll(async () => {
         await container.unbindAllAsync();
+      });
+
+      it('should bind AdminUserGuard as a singleton', () => {
+        const firstBinding: AdminUserGuard = container.get(AdminUserGuard);
+
+        expect(firstBinding).toBeInstanceOf(AdminUserGuard);
+        expect(container.get(AdminUserGuard)).toBe(firstBinding);
+      });
+
+      it('should bind AuthenticatedUserGuard as a singleton', () => {
+        const firstBinding: AuthenticatedUserGuard = container.get(
+          AuthenticatedUserGuard,
+        );
+
+        expect(firstBinding).toBeInstanceOf(AuthenticatedUserGuard);
+        expect(container.get(AuthenticatedUserGuard)).toBe(firstBinding);
       });
 
       it('should bind AuthenticationHttpController as a singleton', () => {

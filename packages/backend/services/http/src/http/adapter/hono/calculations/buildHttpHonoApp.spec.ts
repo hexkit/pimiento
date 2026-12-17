@@ -88,7 +88,7 @@ function buildJsonRequestInit(body: string): RequestInit {
   return {
     body,
     headers: {
-      'Content-Type': 'application/json',
+      'content-type': 'application/json',
     },
     method: 'POST',
   };
@@ -155,11 +155,11 @@ describe(buildHttpHonoApp, () => {
       });
 
       it('should answer Cache-Control no-store', () => {
-        expect(response.headers.get('Cache-Control')).toBe('no-store');
+        expect(response.headers.get('cache-control')).toBe('no-store');
       });
 
       it('should answer X-Content-Type-Options nosniff', () => {
-        expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+        expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       });
     });
 
@@ -186,7 +186,7 @@ describe(buildHttpHonoApp, () => {
       });
 
       it('should answer Allow POST', () => {
-        expect(response.headers.get('Allow')).toBe('POST');
+        expect(response.headers.get('allow')).toBe('POST');
       });
     });
 
@@ -203,7 +203,7 @@ describe(buildHttpHonoApp, () => {
         {
           body: JSON_BODY,
           headers: {
-            'Content-Type': 'text/plain',
+            'content-type': 'text/plain',
           },
           method: 'POST',
         },
@@ -318,8 +318,8 @@ describe(buildHttpHonoApp, () => {
           await request(app, REACHABLE_PATH, {
             ...buildJsonRequestInit(JSON_BODY),
             headers: {
-              'Content-Type': 'application/json',
-              'X-Forwarded-For': '198.51.100.1',
+              'content-type': 'application/json',
+              'x-forwarded-for': '198.51.100.1',
             },
           }),
         );
@@ -349,8 +349,8 @@ describe(buildHttpHonoApp, () => {
       beforeAll(async () => {
         response = await request(app, REACHABLE_PATH, {
           headers: {
-            'Access-Control-Request-Method': 'POST',
-            Origin: ALLOWED_ORIGIN,
+            'access-control-request-method': 'POST',
+            origin: ALLOWED_ORIGIN,
           },
           method: 'OPTIONS',
         });
@@ -362,9 +362,9 @@ describe(buildHttpHonoApp, () => {
 
       it('should answer the CORS headers', () => {
         expect({
-          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
-          allowOrigin: response.headers.get('Access-Control-Allow-Origin'),
-          maxAge: response.headers.get('Access-Control-Max-Age'),
+          allowMethods: response.headers.get('access-control-allow-methods'),
+          allowOrigin: response.headers.get('access-control-allow-origin'),
+          maxAge: response.headers.get('access-control-max-age'),
           status: response.status,
         }).toStrictEqual({
           allowMethods: 'POST',
@@ -381,8 +381,8 @@ describe(buildHttpHonoApp, () => {
       beforeAll(async () => {
         response = await request(app, REACHABLE_PATH, {
           headers: {
-            'Access-Control-Request-Method': 'POST',
-            Origin: 'https://evil.example',
+            'access-control-request-method': 'POST',
+            origin: 'https://evil.example',
           },
           method: 'OPTIONS',
         });
@@ -414,8 +414,8 @@ describe(buildHttpHonoApp, () => {
       beforeAll(async () => {
         response = await request(app, '/v1/unknown', {
           headers: {
-            'Access-Control-Request-Method': 'POST',
-            Origin: ALLOWED_ORIGIN,
+            'access-control-request-method': 'POST',
+            origin: ALLOWED_ORIGIN,
           },
           method: 'OPTIONS',
         });
@@ -426,7 +426,7 @@ describe(buildHttpHonoApp, () => {
       });
 
       it('should answer no Access-Control-Allow-Origin header', () => {
-        expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+        expect(response.headers.get('access-control-allow-origin')).toBeNull();
       });
 
       it('should answer a not-found problem', async () => {
@@ -488,8 +488,8 @@ describe(buildHttpHonoApp, () => {
           await request(app, REACHABLE_PATH, {
             ...buildJsonRequestInit(JSON_BODY),
             headers: {
-              'Content-Type': 'application/json',
-              'X-Forwarded-For': '198.51.100.9, 198.51.100.1',
+              'content-type': 'application/json',
+              'x-forwarded-for': '198.51.100.9, 198.51.100.1',
             },
           }),
         );
@@ -535,9 +535,9 @@ describe(buildHttpHonoApp, () => {
           await request(app, REACHABLE_PATH, {
             ...buildJsonRequestInit(JSON_BODY),
             headers: {
-              'Content-Type': 'application/json',
-              'Pimiento-Client-Address': '203.0.113.7',
-              'Pimiento-Forwarding-Secret':
+              'content-type': 'application/json',
+              'pimiento-client-address': '203.0.113.7',
+              'pimiento-forwarding-secret':
                 HttpEnvironmentFixtures.withForwardingSecrets
                   .forwardingSecrets[1] ?? '',
             },
@@ -624,7 +624,7 @@ describe(buildHttpHonoApp, () => {
           await request(app, CURRENT_AUTHENTICATION_PATH, {
             body: 'ignored',
             headers: {
-              'Content-Type': 'text/plain',
+              'content-type': 'text/plain',
             },
             method: 'DELETE',
           }),
@@ -647,9 +647,9 @@ describe(buildHttpHonoApp, () => {
       beforeAll(async () => {
         response = await request(app, CURRENT_AUTHENTICATION_PATH, {
           headers: {
-            'Access-Control-Request-Headers': 'authorization',
-            'Access-Control-Request-Method': 'DELETE',
-            Origin: ALLOWED_ORIGIN,
+            'access-control-request-headers': 'authorization',
+            'access-control-request-method': 'DELETE',
+            origin: ALLOWED_ORIGIN,
           },
           method: 'OPTIONS',
         });
@@ -661,11 +661,11 @@ describe(buildHttpHonoApp, () => {
 
       it('should answer the DELETE method and the Authorization header', () => {
         expect({
-          allowHeaders: response.headers.get('Access-Control-Allow-Headers'),
-          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
+          allowHeaders: response.headers.get('access-control-allow-headers'),
+          allowMethods: response.headers.get('access-control-allow-methods'),
           status: response.status,
         }).toStrictEqual({
-          allowHeaders: 'Authorization,Content-Type',
+          allowHeaders: 'authorization,content-type',
           allowMethods: 'DELETE',
           status: 204,
         });
@@ -697,7 +697,7 @@ describe(buildHttpHonoApp, () => {
       });
 
       it('should answer Allow DELETE', () => {
-        expect(response.headers.get('Allow')).toBe('DELETE');
+        expect(response.headers.get('allow')).toBe('DELETE');
       });
     });
 
@@ -708,8 +708,8 @@ describe(buildHttpHonoApp, () => {
         result = await readAppResponse(
           await request(app, CURRENT_USER_PATH, {
             headers: {
-              'Pimiento-Client-Address': '198.51.100.1',
-              'Pimiento-Forwarding-Secret': 'wrong-forwarding-secret',
+              'pimiento-client-address': '198.51.100.1',
+              'pimiento-forwarding-secret': 'wrong-forwarding-secret',
             },
             method: 'GET',
           }),
@@ -809,7 +809,7 @@ describe(buildHttpHonoApp, () => {
         });
 
         it(`should answer Allow ${allow}`, () => {
-          expect(response.headers.get('Allow')).toBe(allow);
+          expect(response.headers.get('allow')).toBe(allow);
         });
       },
     );
@@ -820,9 +820,9 @@ describe(buildHttpHonoApp, () => {
       beforeAll(async () => {
         response = await request(app, STORE_PATH, {
           headers: {
-            'Access-Control-Request-Headers': 'authorization,content-type',
-            'Access-Control-Request-Method': 'PATCH',
-            Origin: ALLOWED_ORIGIN,
+            'access-control-request-headers': 'authorization,content-type',
+            'access-control-request-method': 'PATCH',
+            origin: ALLOWED_ORIGIN,
           },
           method: 'OPTIONS',
         });
@@ -834,7 +834,7 @@ describe(buildHttpHonoApp, () => {
 
       it('should answer the GET and PATCH methods', () => {
         expect({
-          allowMethods: response.headers.get('Access-Control-Allow-Methods'),
+          allowMethods: response.headers.get('access-control-allow-methods'),
           status: response.status,
         }).toStrictEqual({
           allowMethods: 'GET,PATCH',

@@ -19,18 +19,24 @@ import { RevokeAccessTokenCommand } from '../models/RevokeAccessTokenCommand.js'
 
 @injectable()
 export class AccessTokenInputPort {
+  readonly #commandBus: CommandBus;
+  readonly #queryBus: QueryBus;
+
   constructor(
     @inject(commandBusIdentifier)
-    private readonly commandBus: CommandBus,
+    commandBus: CommandBus,
     @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
-  ) {}
+    queryBus: QueryBus,
+  ) {
+    this.#commandBus = commandBus;
+    this.#queryBus = queryBus;
+  }
 
   public async authenticate(
     accessToken: string,
   ): Promise<UserWithEmailVerification> {
     const record: AccessTokenRecord | null =
-      await this.queryBus.send<AccessTokenRecord | null>(
+      await this.#queryBus.send<AccessTokenRecord | null>(
         new AccessTokenFindQuery(accessToken),
       );
 
@@ -39,7 +45,7 @@ export class AccessTokenInputPort {
     }
 
     const user: UserWithCredentialVersion | null =
-      await this.queryBus.send<UserWithCredentialVersion | null>(
+      await this.#queryBus.send<UserWithCredentialVersion | null>(
         new UserFindQuery({
           id: record.userId,
         }),
@@ -68,6 +74,6 @@ export class AccessTokenInputPort {
   public async signOut(accessToken: string): Promise<void> {
     await this.authenticate(accessToken);
 
-    await this.commandBus.send(new RevokeAccessTokenCommand(accessToken));
+    await this.#commandBus.send(new RevokeAccessTokenCommand(accessToken));
   }
 }

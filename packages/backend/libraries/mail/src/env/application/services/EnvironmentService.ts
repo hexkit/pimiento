@@ -10,16 +10,23 @@ import { type ProcessEnvironment } from '../models/ProcessEnvironment.js';
 
 @injectable()
 export class EnvironmentService {
+  readonly #configService: ConfigService<ProcessEnvironment>;
+  readonly #environmentFromProcessEnvironmentBuilder: EnvironmentFromProcessEnvironmentBuilder;
+
   constructor(
     @inject(configServiceIdentifier)
-    private readonly configService: ConfigService<ProcessEnvironment>,
+    configService: ConfigService<ProcessEnvironment>,
     @inject(EnvironmentFromProcessEnvironmentBuilder)
-    private readonly environmentFromProcessEnvironmentBuilder: EnvironmentFromProcessEnvironmentBuilder,
-  ) {}
+    environmentFromProcessEnvironmentBuilder: EnvironmentFromProcessEnvironmentBuilder,
+  ) {
+    this.#configService = configService;
+    this.#environmentFromProcessEnvironmentBuilder =
+      environmentFromProcessEnvironmentBuilder;
+  }
 
   public get(): Environment {
-    return this.environmentFromProcessEnvironmentBuilder.build(
-      this.configService.get(),
+    return this.#environmentFromProcessEnvironmentBuilder.build(
+      this.#configService.get(),
     );
   }
 }

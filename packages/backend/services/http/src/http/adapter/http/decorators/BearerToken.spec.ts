@@ -44,7 +44,7 @@ describe(BearerToken, () => {
   });
 
   describe.each<[string, Record<string, string>, string]>([
-    ['a bearer authorization header', { Authorization: 'Bearer x' }, 'x'],
+    ['a bearer authorization header', { authorization: 'Bearer x' }, 'x'],
     ['no authorization header', {}, ''],
   ])(
     'having %s',

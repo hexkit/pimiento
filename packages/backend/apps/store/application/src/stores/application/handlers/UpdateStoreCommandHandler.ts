@@ -20,11 +20,14 @@ import {
 @injectable()
 export class UpdateStoreCommandHandler {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
     @inject(storePersistenceOutputPortIdentifier)
-    private readonly storePersistenceOutputPort: StorePersistenceOutputPort,
-  ) {}
+    storePersistenceOutputPort: StorePersistenceOutputPort,
+  ) {
+    this.#storePersistenceOutputPort = storePersistenceOutputPort;
+  }
 
   public async handle(command: UpdateStoreCommand): Promise<void> {
     const id: string | undefined = this.#storeService.normalizeId(command.id);
@@ -37,7 +40,7 @@ export class UpdateStoreCommandHandler {
       throw new StoreInvalidError();
     }
 
-    await this.storePersistenceOutputPort.update({
+    await this.#storePersistenceOutputPort.update({
       id,
       name: command.name,
     });

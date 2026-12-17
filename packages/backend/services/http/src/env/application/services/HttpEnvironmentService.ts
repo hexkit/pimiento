@@ -10,16 +10,23 @@ import { type HttpProcessEnvironment } from '../models/HttpProcessEnvironment.js
 
 @injectable()
 export class HttpEnvironmentService {
+  readonly #configService: ConfigService<HttpProcessEnvironment>;
+  readonly #httpEnvironmentFromProcessEnvironmentBuilder: HttpEnvironmentFromProcessEnvironmentBuilder;
+
   constructor(
     @inject(configServiceIdentifier)
-    private readonly configService: ConfigService<HttpProcessEnvironment>,
+    configService: ConfigService<HttpProcessEnvironment>,
     @inject(HttpEnvironmentFromProcessEnvironmentBuilder)
-    private readonly httpEnvironmentFromProcessEnvironmentBuilder: HttpEnvironmentFromProcessEnvironmentBuilder,
-  ) {}
+    httpEnvironmentFromProcessEnvironmentBuilder: HttpEnvironmentFromProcessEnvironmentBuilder,
+  ) {
+    this.#configService = configService;
+    this.#httpEnvironmentFromProcessEnvironmentBuilder =
+      httpEnvironmentFromProcessEnvironmentBuilder;
+  }
 
   public get(): HttpEnvironment {
-    return this.httpEnvironmentFromProcessEnvironmentBuilder.build(
-      this.configService.get(),
+    return this.#httpEnvironmentFromProcessEnvironmentBuilder.build(
+      this.#configService.get(),
     );
   }
 }

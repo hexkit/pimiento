@@ -47,15 +47,22 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
   readonly #keySetRefreshes: Map<string, Promise<OAuthProviderKeySet>> =
     new Map();
   readonly #oauthIssuerService: OAuthIssuerService = new OAuthIssuerService();
+  readonly #environmentService: EnvironmentService;
+  readonly #oauthProviderHttpClient: OAuthProviderHttpClient;
+  readonly #oauthProviderRedisCache: OAuthProviderRedisCache;
 
   constructor(
     @inject(EnvironmentService)
-    private readonly environmentService: EnvironmentService,
+    environmentService: EnvironmentService,
     @inject(OAuthProviderHttpClient)
-    private readonly oauthProviderHttpClient: OAuthProviderHttpClient,
+    oauthProviderHttpClient: OAuthProviderHttpClient,
     @inject(OAuthProviderRedisCache)
-    private readonly oauthProviderRedisCache: OAuthProviderRedisCache,
-  ) {}
+    oauthProviderRedisCache: OAuthProviderRedisCache,
+  ) {
+    this.#environmentService = environmentService;
+    this.#oauthProviderHttpClient = oauthProviderHttpClient;
+    this.#oauthProviderRedisCache = oauthProviderRedisCache;
+  }
 
   public async verify(idToken: string): Promise<OAuthIdTokenClaims> {
     try {
@@ -97,7 +104,7 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
     }
 
     const configuration: OAuthIssuerConfiguration | undefined =
-      this.environmentService
+      this.#environmentService
         .get()
         .oauthIssuers.find(
           (candidate: OAuthIssuerConfiguration): boolean =>
@@ -113,7 +120,7 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
 
   async #getKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
     const cachedKeySet: OAuthProviderKeySet | undefined =
-      await this.oauthProviderRedisCache.getKeySet(jwksUri);
+      await this.#oauthProviderRedisCache.getKeySet(jwksUri);
     const fetchedKeySet: OAuthProviderKeySet | undefined =
       this.#fetchedKeySetsNotYetCached.get(jwksUri);
 
@@ -131,27 +138,27 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
 
   async #getMetadata(issuer: string): Promise<OAuthProviderMetadata> {
     const cachedMetadata: OAuthProviderMetadata | undefined =
-      await this.oauthProviderRedisCache.getMetadata(issuer);
+      await this.#oauthProviderRedisCache.getMetadata(issuer);
 
     if (cachedMetadata !== undefined) {
       return cachedMetadata;
     }
 
     const metadata: OAuthProviderMetadata =
-      await this.oauthProviderHttpClient.fetchMetadata(issuer);
+      await this.#oauthProviderHttpClient.fetchMetadata(issuer);
 
-    await this.oauthProviderRedisCache.setMetadata(issuer, metadata);
+    await this.#oauthProviderRedisCache.setMetadata(issuer, metadata);
 
     return metadata;
   }
 
   async #fetchAndStoreKeySet(jwksUri: string): Promise<OAuthProviderKeySet> {
     const keySet: OAuthProviderKeySet =
-      await this.oauthProviderHttpClient.fetchKeySet(jwksUri);
+      await this.#oauthProviderHttpClient.fetchKeySet(jwksUri);
 
     this.#fetchedKeySetsNotYetCached.set(jwksUri, keySet);
 
-    await this.oauthProviderRedisCache.setKeySet(jwksUri, keySet);
+    await this.#oauthProviderRedisCache.setKeySet(jwksUri, keySet);
 
     return keySet;
   }
@@ -174,7 +181,7 @@ export class OAuthIdTokenJoseAdapter implements OAuthIdTokenOutputPort {
       return inFlightClaim;
     }
 
-    const claim: Promise<boolean> = this.oauthProviderRedisCache
+    const claim: Promise<boolean> = this.#oauthProviderRedisCache
       .claimKeySetRefresh(jwksUri)
       .finally((): void => {
         this.#keySetRefreshClaims.delete(jwksUri);

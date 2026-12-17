@@ -21,11 +21,14 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
   UserWithCredentialVersion | null
 > {
   readonly #userService: UserService = new UserService();
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(
     query: UserFindQuery,
@@ -40,7 +43,7 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
         return null;
       }
 
-      return this.userPersistenceOutputPort.findByEmail(email);
+      return this.#userPersistenceOutputPort.findByEmail(email);
     }
 
     if (!this.#userService.isValidId(query.id)) {
@@ -48,7 +51,7 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
     }
 
     const user: UserWithCredentialVersion | null =
-      await this.userPersistenceOutputPort.findById(query.id);
+      await this.#userPersistenceOutputPort.findById(query.id);
 
     if (user === null || (email !== undefined && user.email !== email)) {
       return null;

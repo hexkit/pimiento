@@ -39,7 +39,7 @@ describe(signInWithPassword, () => {
 
     beforeAll(async () => {
       forwardingHeadersFixture = {
-        'Pimiento-Client-Address': '203.0.113.7',
+        'pimiento-client-address': '203.0.113.7',
       };
       resultFixture = { isSuccess: true, value: SessionFixtures.any };
 

@@ -19,15 +19,19 @@ export class UserFindByOAuthIdentityQueryHandler implements CqrsQueryHandler<
   UserFindByOAuthIdentityQuery,
   UserWithCredentialVersion | null
 > {
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
+
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(
     query: UserFindByOAuthIdentityQuery,
   ): Promise<UserWithCredentialVersion | null> {
-    return this.userPersistenceOutputPort.findByOAuthIdentity(
+    return this.#userPersistenceOutputPort.findByOAuthIdentity(
       query.issuer,
       query.subject,
     );

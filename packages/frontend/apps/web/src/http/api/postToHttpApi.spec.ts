@@ -17,7 +17,7 @@ const BODY_FIXTURE: object = { email: 'shopper@pimiento.test' };
 
 function buildJsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'content-type': 'application/json' },
     status,
   });
 }
@@ -50,7 +50,7 @@ describe(postToHttpApi, () => {
         {
           body: JSON.stringify(BODY_FIXTURE),
           cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'content-type': 'application/json' },
           method: 'POST',
         },
       );
@@ -62,8 +62,8 @@ describe(postToHttpApi, () => {
       fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
       await postToHttpApi(HTTP_API_URL_FIXTURE, PATH_FIXTURE, BODY_FIXTURE, {
-        'Content-Type': 'text/plain',
-        'Pimiento-Client-Address': '203.0.113.7',
+        'content-type': 'text/plain',
+        'pimiento-client-address': '203.0.113.7',
       });
     });
 
@@ -78,8 +78,8 @@ describe(postToHttpApi, () => {
           body: JSON.stringify(BODY_FIXTURE),
           cache: 'no-store',
           headers: {
-            'Content-Type': 'application/json',
-            'Pimiento-Client-Address': '203.0.113.7',
+            'content-type': 'application/json',
+            'pimiento-client-address': '203.0.113.7',
           },
           method: 'POST',
         },

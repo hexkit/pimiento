@@ -25,8 +25,8 @@ Read these before changing the suite:
 - Never import an application package or a service package. Import contract types from `@pimiento/backend-http`, and read response bodies with `requireContractBody`, which validates them against the OpenAPI document. Never cast a body.
 - `Given` acts and asserts that the precondition holds. `When` acts and records, without asserting. `Then` asserts on recorded responses.
 - Steps talk to the world, never to a driver.
-- Every scenario is isolated: every actor gets a unique email from `buildScenarioEmail`, every scenario gets its own client address, and the `After` hook deletes only that scenario's mail. Never reset a shared store, never depend on another scenario, and never wait a fixed time.
-- Requests carry `Pimiento-Client-Address` and `Pimiento-Forwarding-Secret`, so attempt limits count each scenario apart. Keep the forwarding secret in `.env`, never in code.
+- Every scenario is isolated: every actor gets a unique email from `buildScenarioEmail`, every scenario gets its own client address when forwarding is configured, and the `After` hook deletes only that scenario's mail. Never reset a shared store, never depend on another scenario, and never wait a fixed time.
+- With a forwarding secret configured, requests carry `pimiento-client-address` and `pimiento-forwarding-secret`, so attempt limits count each scenario apart. Without one, they carry neither, and the suite needs a system whose attempt limits are off. Keep the forwarding secret in `.env`, never in code.
 - Every variable is validated by the zod schema in `src/env` and read with `readEnvironment()`. Never read `process.env` elsewhere.
 - Support code (drivers, calculations, schemas, stores) has colocated `*.spec.ts` files that follow the unit testing doc. Steps, hooks, and the world are exercised by the suite and have no unit tests.
 - Backend import rules apply: local ESM imports end in `.js`, and domain-like models are interfaces and type aliases.

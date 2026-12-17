@@ -1,51 +1,22 @@
 import { isIPv4, isIPv6 } from 'node:net';
 
 import { SelfServiceAttemptAction } from '../models/SelfServiceAttemptAction.js';
-import { type SelfServiceAttemptLimit } from '../models/SelfServiceAttemptLimit.js';
 import { UserService } from './UserService.js';
 
 const FIFTEEN_MINUTES_MS: number = 900_000;
 const ONE_HOUR_MS: number = 3_600_000;
 
-const LIMITS: Readonly<
-  Record<SelfServiceAttemptAction, SelfServiceAttemptLimit>
-> = {
-  [SelfServiceAttemptAction.emailVerificationByClientAddress]: {
-    limit: 30,
-    windowMs: ONE_HOUR_MS,
-  },
-  [SelfServiceAttemptAction.emailVerificationRequestByClientAddress]: {
-    limit: 10,
-    windowMs: ONE_HOUR_MS,
-  },
-  [SelfServiceAttemptAction.emailVerificationRequestByEmail]: {
-    limit: 3,
-    windowMs: ONE_HOUR_MS,
-  },
-  [SelfServiceAttemptAction.passwordResetByClientAddress]: {
-    limit: 30,
-    windowMs: ONE_HOUR_MS,
-  },
-  [SelfServiceAttemptAction.passwordResetRequestByClientAddress]: {
-    limit: 10,
-    windowMs: ONE_HOUR_MS,
-  },
-  [SelfServiceAttemptAction.passwordResetRequestByEmail]: {
-    limit: 3,
-    windowMs: ONE_HOUR_MS,
-  },
-  [SelfServiceAttemptAction.passwordSignInByEmail]: {
-    limit: 10,
-    windowMs: FIFTEEN_MINUTES_MS,
-  },
-  [SelfServiceAttemptAction.signInByClientAddress]: {
-    limit: 50,
-    windowMs: FIFTEEN_MINUTES_MS,
-  },
-  [SelfServiceAttemptAction.signUpByClientAddress]: {
-    limit: 10,
-    windowMs: ONE_HOUR_MS,
-  },
+const WINDOWS_MS: Readonly<Record<SelfServiceAttemptAction, number>> = {
+  [SelfServiceAttemptAction.emailVerificationByClientAddress]: ONE_HOUR_MS,
+  [SelfServiceAttemptAction.emailVerificationRequestByClientAddress]:
+    ONE_HOUR_MS,
+  [SelfServiceAttemptAction.emailVerificationRequestByEmail]: ONE_HOUR_MS,
+  [SelfServiceAttemptAction.passwordResetByClientAddress]: ONE_HOUR_MS,
+  [SelfServiceAttemptAction.passwordResetRequestByClientAddress]: ONE_HOUR_MS,
+  [SelfServiceAttemptAction.passwordResetRequestByEmail]: ONE_HOUR_MS,
+  [SelfServiceAttemptAction.passwordSignInByEmail]: FIFTEEN_MINUTES_MS,
+  [SelfServiceAttemptAction.signInByClientAddress]: FIFTEEN_MINUTES_MS,
+  [SelfServiceAttemptAction.signUpByClientAddress]: ONE_HOUR_MS,
 };
 
 const EMAIL_ACTIONS: ReadonlySet<SelfServiceAttemptAction> = new Set([
@@ -81,8 +52,8 @@ export class SelfServiceAttemptService {
       : this.#countedAddress(value);
   }
 
-  public limitOf(action: SelfServiceAttemptAction): SelfServiceAttemptLimit {
-    return LIMITS[action];
+  public windowMsOf(action: SelfServiceAttemptAction): number {
+    return WINDOWS_MS[action];
   }
 
   #countedAddress(address: string): string {

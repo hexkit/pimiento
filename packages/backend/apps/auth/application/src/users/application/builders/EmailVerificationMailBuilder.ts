@@ -13,10 +13,14 @@ export class EmailVerificationMailBuilder implements Builder<
   AccountMailContent,
   [string]
 > {
+  readonly #environmentService: EnvironmentService;
+
   constructor(
     @inject(EnvironmentService)
-    private readonly environmentService: EnvironmentService,
-  ) {}
+    environmentService: EnvironmentService,
+  ) {
+    this.#environmentService = environmentService;
+  }
 
   public build(token: string): AccountMailContent {
     const link: string = this.#buildLink(token);
@@ -39,7 +43,7 @@ The link expires in 24 hours. If you did not sign up, ignore this email.
 
   #buildLink(token: string): string {
     const url: URL = new URL(
-      this.environmentService.get().emailVerificationUrl,
+      this.#environmentService.get().emailVerificationUrl,
     );
 
     url.searchParams.set(TOKEN_QUERY_PARAMETER, token);

@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { SelfServiceAttemptAction } from '../models/SelfServiceAttemptAction.js';
-import { type SelfServiceAttemptLimit } from '../models/SelfServiceAttemptLimit.js';
 import { SelfServiceAttemptService } from './SelfServiceAttemptService.js';
 
 describe(SelfServiceAttemptService, () => {
@@ -200,113 +199,35 @@ describe(SelfServiceAttemptService, () => {
     });
   });
 
-  describe('.limitOf', () => {
-    describe.each<[SelfServiceAttemptAction, SelfServiceAttemptLimit]>([
-      [
-        SelfServiceAttemptAction.emailVerificationByClientAddress,
-        { limit: 30, windowMs: 3_600_000 },
-      ],
+  describe('.windowMsOf', () => {
+    describe.each<[SelfServiceAttemptAction, number]>([
+      [SelfServiceAttemptAction.emailVerificationByClientAddress, 3_600_000],
       [
         SelfServiceAttemptAction.emailVerificationRequestByClientAddress,
-        { limit: 10, windowMs: 3_600_000 },
+        3_600_000,
       ],
-      [
-        SelfServiceAttemptAction.emailVerificationRequestByEmail,
-        { limit: 3, windowMs: 3_600_000 },
-      ],
-      [
-        SelfServiceAttemptAction.passwordResetByClientAddress,
-        { limit: 30, windowMs: 3_600_000 },
-      ],
-      [
-        SelfServiceAttemptAction.passwordResetRequestByClientAddress,
-        { limit: 10, windowMs: 3_600_000 },
-      ],
-      [
-        SelfServiceAttemptAction.passwordResetRequestByEmail,
-        { limit: 3, windowMs: 3_600_000 },
-      ],
+      [SelfServiceAttemptAction.emailVerificationRequestByEmail, 3_600_000],
+      [SelfServiceAttemptAction.passwordResetByClientAddress, 3_600_000],
+      [SelfServiceAttemptAction.passwordResetRequestByClientAddress, 3_600_000],
+      [SelfServiceAttemptAction.passwordResetRequestByEmail, 3_600_000],
+      [SelfServiceAttemptAction.passwordSignInByEmail, 900_000],
+      [SelfServiceAttemptAction.signInByClientAddress, 900_000],
+      [SelfServiceAttemptAction.signUpByClientAddress, 3_600_000],
     ])(
       'having SelfServiceAttemptAction.%s',
-      (
-        actionFixture: SelfServiceAttemptAction,
-        expected: SelfServiceAttemptLimit,
-      ) => {
+      (actionFixture: SelfServiceAttemptAction, expected: number) => {
         describe('when called', () => {
           let result: unknown;
 
           beforeAll(() => {
-            result = selfServiceAttemptService.limitOf(actionFixture);
+            result = selfServiceAttemptService.windowMsOf(actionFixture);
           });
 
-          it('should return its limit per hour', () => {
-            expect(result).toStrictEqual(expected);
+          it('should return its window in milliseconds', () => {
+            expect(result).toBe(expected);
           });
         });
       },
     );
-
-    describe('having SelfServiceAttemptAction.passwordSignInByEmail', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = selfServiceAttemptService.limitOf(
-            SelfServiceAttemptAction.passwordSignInByEmail,
-          );
-        });
-
-        it('should return 10 per 15 minutes', () => {
-          const expected: SelfServiceAttemptLimit = {
-            limit: 10,
-            windowMs: 900_000,
-          };
-
-          expect(result).toStrictEqual(expected);
-        });
-      });
-    });
-
-    describe('having SelfServiceAttemptAction.signInByClientAddress', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = selfServiceAttemptService.limitOf(
-            SelfServiceAttemptAction.signInByClientAddress,
-          );
-        });
-
-        it('should return 50 per 15 minutes', () => {
-          const expected: SelfServiceAttemptLimit = {
-            limit: 50,
-            windowMs: 900_000,
-          };
-
-          expect(result).toStrictEqual(expected);
-        });
-      });
-    });
-
-    describe('having SelfServiceAttemptAction.signUpByClientAddress', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(() => {
-          result = selfServiceAttemptService.limitOf(
-            SelfServiceAttemptAction.signUpByClientAddress,
-          );
-        });
-
-        it('should return 10 per hour', () => {
-          const expected: SelfServiceAttemptLimit = {
-            limit: 10,
-            windowMs: 3_600_000,
-          };
-
-          expect(result).toStrictEqual(expected);
-        });
-      });
-    });
   });
 });

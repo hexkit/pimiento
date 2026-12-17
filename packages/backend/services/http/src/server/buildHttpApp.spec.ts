@@ -16,6 +16,8 @@ import { type Logger } from '@inversifyjs/logger';
 import { createNoopMeter, type Meter } from '@opentelemetry/api';
 import {
   AccessTokenServiceClient,
+  type AuthenticateAdminRequest,
+  type AuthenticateAdminResponse,
   type AuthenticateRequest,
   type AuthenticateResponse,
   type RequestEmailVerificationRequest,
@@ -47,6 +49,11 @@ import {
   type User as HttpUser,
 } from '@pimiento/backend-http';
 import { meterProviderIdentifier } from '@pimiento/backend-metrics';
+import {
+  type CreateStoreRequest,
+  type CreateStoreResponse,
+  StoreServiceClient,
+} from '@pimiento/backend-store-store-grpc';
 import { type Hono } from 'hono';
 import { Container } from 'inversify';
 
@@ -59,6 +66,9 @@ import {
 import { loggerServiceIdentifier } from '../logger/application/ports/loggerServiceIdentifier.js';
 import { GrpcServiceErrorFixtures } from '../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { buildHttpStore } from '../stores/adapter/http/calculations/buildHttpStore.js';
+import { StoreHttpController } from '../stores/adapter/http/controllers/StoreHttpController.js';
+import { StoreFixtures } from '../stores/adapter/http/fixtures/StoreFixtures.js';
 import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
 import { UserHttpContainerModule } from '../users/adapter/inversify/modules/UserHttpContainerModule.js';
@@ -95,7 +105,7 @@ const OPERATIONS: readonly Operation[] = [
 ];
 
 const BEARER_HEADERS: Readonly<Record<string, string>> = {
-  Authorization: `Bearer ${AccessTokenFixtures.any}`,
+  authorization: `Bearer ${AccessTokenFixtures.any}`,
 };
 
 const PASSWORD_CREDENTIALS: Readonly<Record<string, unknown>> = {
@@ -125,7 +135,14 @@ interface AccessTokenServiceClientMock {
   authenticate: Mock<
     GrpcUnaryMethod<AuthenticateRequest, AuthenticateResponse>
   >;
+  authenticateAdmin: Mock<
+    GrpcUnaryMethod<AuthenticateAdminRequest, AuthenticateAdminResponse>
+  >;
   signOut: Mock<GrpcUnaryMethod<SignOutRequest, SignOutResponse>>;
+}
+
+interface StoreServiceClientMock {
+  create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
 }
 
 interface UserSelfServiceClientMock {
@@ -172,7 +189,7 @@ function buildJsonRequest(
   return {
     body: JSON.stringify(body),
     headers: {
-      'Content-Type': 'application/json',
+      'content-type': 'application/json',
       ...headers,
     },
     method: 'POST',
@@ -228,6 +245,7 @@ async function buildApp(
   logger: Logger,
   userSelfServiceClient: UserSelfServiceClientMock,
   accessTokenServiceClient: AccessTokenServiceClientMock,
+  storeServiceClient?: StoreServiceClientMock,
 ): Promise<Hono> {
   const container: Container = new Container();
 
@@ -243,6 +261,14 @@ async function buildApp(
   container
     .bind(UserSelfServiceClient)
     .toConstantValue(userSelfServiceClient as unknown as UserSelfServiceClient);
+
+  if (storeServiceClient !== undefined) {
+    container
+      .bind(StoreServiceClient)
+      .toConstantValue(storeServiceClient as unknown as StoreServiceClient);
+    container.bind(StoreHttpController).toSelf().inSingletonScope();
+  }
+
   container.load(
     new ProblemHttpContainerModule(),
     new UserHttpContainerModule(),
@@ -278,6 +304,7 @@ function buildHttpAuthentication(user: User): HttpAuthentication {
 describe(buildHttpApp, () => {
   let accessTokenServiceClientMock: AccessTokenServiceClientMock;
   let loggerMock: Mocked<Pick<Logger, 'error' | 'info' | 'warn'>>;
+  let storeServiceClientMock: StoreServiceClientMock;
   let userSelfServiceClientMock: UserSelfServiceClientMock;
 
   beforeAll(() => {
@@ -288,7 +315,11 @@ describe(buildHttpApp, () => {
     };
     accessTokenServiceClientMock = {
       authenticate: vitest.fn(),
+      authenticateAdmin: vitest.fn(),
       signOut: vitest.fn(),
+    };
+    storeServiceClientMock = {
+      create: vitest.fn(),
     };
     userSelfServiceClientMock = {
       requestEmailVerification: vitest.fn(),
@@ -325,7 +356,7 @@ describe(buildHttpApp, () => {
         response = await handle(
           app,
           buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS, {
-            'X-Forwarded-For': '198.51.100.1',
+            'x-forwarded-for': '198.51.100.1',
           }),
         );
       });
@@ -358,17 +389,17 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer application/json', () => {
-        expect(response.headers.get('Content-Type')).toMatch(
+        expect(response.headers.get('content-type')).toMatch(
           /^application\/json/,
         );
       });
 
       it('should answer Cache-Control no-store', () => {
-        expect(response.headers.get('Cache-Control')).toBe('no-store');
+        expect(response.headers.get('cache-control')).toBe('no-store');
       });
 
       it('should answer X-Content-Type-Options nosniff', () => {
-        expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+        expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       });
     });
 
@@ -433,7 +464,7 @@ describe(buildHttpApp, () => {
             '/v1/authentications/password',
             PASSWORD_CREDENTIALS,
             {
-              'Content-Type': 'application/json; charset=utf-8',
+              'content-type': 'application/json; charset=utf-8',
             },
           ),
         );
@@ -467,7 +498,7 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer no Set-Cookie header', () => {
-        expect(response.headers.get('Set-Cookie')).toBeNull();
+        expect(response.headers.get('set-cookie')).toBeNull();
       });
     });
 
@@ -595,7 +626,7 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer WWW-Authenticate Bearer', () => {
-        expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
+        expect(response.headers.get('www-authenticate')).toBe('Bearer');
       });
     });
 
@@ -610,7 +641,7 @@ describe(buildHttpApp, () => {
         response = await handle(app, {
           headers: {
             ...BEARER_HEADERS,
-            'Content-Type': 'text/plain',
+            'content-type': 'text/plain',
           },
           method: 'DELETE',
           path: '/v1/authentications/current',
@@ -684,7 +715,7 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer Cache-Control no-store', () => {
-        expect(response.headers.get('Cache-Control')).toBe('no-store');
+        expect(response.headers.get('cache-control')).toBe('no-store');
       });
     });
 
@@ -980,7 +1011,7 @@ describe(buildHttpApp, () => {
         {
           body: 'email=jsmith%40example.com&password=correct-horse',
           headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
+            'content-type': 'application/x-www-form-urlencoded',
           },
           method: 'POST',
           path: '/v1/users/password',
@@ -990,7 +1021,7 @@ describe(buildHttpApp, () => {
       [
         'a JSON content type with another charset',
         buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS, {
-          'Content-Type': 'application/json; charset=latin1',
+          'content-type': 'application/json; charset=latin1',
         }),
         buildProblem('unsupported-media-type', 415, 'Unsupported Media Type'),
       ],
@@ -1008,7 +1039,7 @@ describe(buildHttpApp, () => {
         {
           body: `"${'a'.repeat(MAX_BODY_BYTES - 1)}"`,
           headers: {
-            'Content-Type': 'application/json',
+            'content-type': 'application/json',
           },
           method: 'POST',
           path: '/v1/users/password',
@@ -1020,7 +1051,7 @@ describe(buildHttpApp, () => {
         {
           body: '{"email":',
           headers: {
-            'Content-Type': 'application/json',
+            'content-type': 'application/json',
           },
           method: 'POST',
           path: '/v1/authentications/password',
@@ -1217,13 +1248,13 @@ describe(buildHttpApp, () => {
         });
 
         it('should answer application/problem+json', () => {
-          expect(response.headers.get('Content-Type')).toBe(
+          expect(response.headers.get('content-type')).toBe(
             'application/problem+json',
           );
         });
 
         it('should answer Cache-Control no-store', () => {
-          expect(response.headers.get('Cache-Control')).toBe('no-store');
+          expect(response.headers.get('cache-control')).toBe('no-store');
         });
       });
     });
@@ -1263,7 +1294,7 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer Allow POST', () => {
-        expect(response.headers.get('Allow')).toBe('POST');
+        expect(response.headers.get('allow')).toBe('POST');
       });
     });
 
@@ -1405,8 +1436,8 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer Retry-After', () => {
-        expect(response.headers.get('Retry-After')).toBe(
+      it('should answer retry-after', () => {
+        expect(response.headers.get('retry-after')).toBe(
           RETRY_AFTER_SECONDS.toString(),
         );
       });
@@ -1629,7 +1660,7 @@ describe(buildHttpApp, () => {
 
       it('should answer 200 with HTML', () => {
         expect({
-          contentType: response.headers.get('Content-Type'),
+          contentType: response.headers.get('content-type'),
           status: response.status,
         }).toStrictEqual({
           contentType: expect.stringMatching(/^text\/html/),
@@ -1649,7 +1680,7 @@ describe(buildHttpApp, () => {
         response = await handle(
           app,
           buildJsonRequest('/v1/users/password', PASSWORD_CREDENTIALS, {
-            Origin: ALLOWED_ORIGIN,
+            origin: ALLOWED_ORIGIN,
           }),
         );
       });
@@ -1659,18 +1690,18 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer Access-Control-Allow-Origin with that origin', () => {
-        expect(response.headers.get('Access-Control-Allow-Origin')).toBe(
+        expect(response.headers.get('access-control-allow-origin')).toBe(
           ALLOWED_ORIGIN,
         );
       });
 
-      it('should answer Vary Origin', () => {
-        expect(response.headers.get('Vary')).toBe('Origin');
+      it('should answer Vary origin', () => {
+        expect(response.headers.get('vary')).toBe('Origin');
       });
 
       it('should answer no Access-Control-Allow-Credentials header', () => {
         expect(
-          response.headers.get('Access-Control-Allow-Credentials'),
+          response.headers.get('access-control-allow-credentials'),
         ).toBeNull();
       });
     });
@@ -1688,9 +1719,9 @@ describe(buildHttpApp, () => {
         beforeAll(async () => {
           response = await handle(app, {
             headers: {
-              'Access-Control-Request-Headers': 'authorization, content-type',
-              'Access-Control-Request-Method': method,
-              Origin: ALLOWED_ORIGIN,
+              'access-control-request-headers': 'authorization, content-type',
+              'access-control-request-method': method,
+              origin: ALLOWED_ORIGIN,
             },
             method: 'OPTIONS',
             path,
@@ -1699,14 +1730,14 @@ describe(buildHttpApp, () => {
 
         it('should answer 204 with the allow headers', () => {
           expect({
-            allowHeaders: response.headers.get('Access-Control-Allow-Headers'),
-            allowMethods: response.headers.get('Access-Control-Allow-Methods'),
-            allowOrigin: response.headers.get('Access-Control-Allow-Origin'),
-            maxAge: response.headers.get('Access-Control-Max-Age'),
+            allowHeaders: response.headers.get('access-control-allow-headers'),
+            allowMethods: response.headers.get('access-control-allow-methods'),
+            allowOrigin: response.headers.get('access-control-allow-origin'),
+            maxAge: response.headers.get('access-control-max-age'),
             status: response.status,
-            vary: response.headers.get('Vary'),
+            vary: response.headers.get('vary'),
           }).toStrictEqual({
-            allowHeaders: 'Authorization,Content-Type',
+            allowHeaders: 'authorization,content-type',
             allowMethods: method,
             allowOrigin: ALLOWED_ORIGIN,
             maxAge: '600',
@@ -1723,8 +1754,8 @@ describe(buildHttpApp, () => {
       beforeAll(async () => {
         response = await handle(app, {
           headers: {
-            'Access-Control-Request-Method': 'POST',
-            Origin: 'https://evil.example',
+            'access-control-request-method': 'POST',
+            origin: 'https://evil.example',
           },
           method: 'OPTIONS',
           path: '/v1/users/password',
@@ -1732,7 +1763,7 @@ describe(buildHttpApp, () => {
       });
 
       it('should answer no Access-Control-Allow-Origin header', () => {
-        expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+        expect(response.headers.get('access-control-allow-origin')).toBeNull();
       });
     });
   });
@@ -1761,7 +1792,7 @@ describe(buildHttpApp, () => {
             '/v1/authentications/password',
             PASSWORD_CREDENTIALS,
             {
-              'X-Forwarded-For': '198.51.100.9, 198.51.100.1',
+              'x-forwarded-for': '198.51.100.9, 198.51.100.1',
             },
           ),
         );
@@ -1786,5 +1817,128 @@ describe(buildHttpApp, () => {
         );
       });
     });
+  });
+
+  describe('having an allowed origin and the store controller', () => {
+    let app: Hono;
+
+    beforeAll(async () => {
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
+        storeServiceClientMock,
+      );
+    });
+
+    describe('when called, and a store creation by an admin is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeServiceClientMock.create.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.any }),
+        );
+
+        response = await handle(
+          app,
+          buildJsonRequest(
+            '/v1/stores',
+            { name: StoreFixtures.any.name },
+            BEARER_HEADERS,
+          ),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call accessTokenServiceClient.authenticateAdmin() with the token', () => {
+        expect(
+          accessTokenServiceClientMock.authenticateAdmin,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { accessToken: AccessTokenFixtures.any },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should call storeServiceClient.create() with the name', () => {
+        expect(storeServiceClientMock.create).toHaveBeenCalledExactlyOnceWith(
+          { name: StoreFixtures.any.name },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 201 with the store', () => {
+        expect(response).toStrictEqual({
+          body: buildHttpStore({ store: StoreFixtures.any }),
+          headers: expect.any(Headers),
+          status: 201,
+        });
+      });
+    });
+
+    describe.each<[string, Record<string, unknown>, ServiceError, Problem]>([
+      [
+        'without a token',
+        { name: StoreFixtures.any.name },
+        GrpcServiceErrorFixtures.withInvalidAccessToken,
+        buildProblem('authentication-required', 401, 'Unauthorized'),
+      ],
+      [
+        'without a token and with an invalid body',
+        {},
+        GrpcServiceErrorFixtures.withInvalidAccessToken,
+        buildProblem('authentication-required', 401, 'Unauthorized'),
+      ],
+      [
+        'by a member',
+        { name: StoreFixtures.any.name },
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+    ])(
+      'when called, and a store creation %s is handled',
+      (
+        _: string,
+        body: Record<string, unknown>,
+        errorFixture: ServiceError,
+        problem: Problem,
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            failGrpcUnaryWith(errorFixture),
+          );
+
+          response = await handle(app, buildJsonRequest('/v1/stores', body));
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call storeServiceClient.create()', () => {
+          expect(storeServiceClientMock.create).not.toHaveBeenCalled();
+        });
+
+        it('should answer the problem', () => {
+          expect(response).toStrictEqual({
+            body: problem,
+            headers: expect.any(Headers),
+            status: problem.status,
+          });
+        });
+      },
+    );
   });
 });

@@ -158,7 +158,7 @@ describe(getCurrentUser, () => {
       expect(getFromHttpApi).toHaveBeenCalledExactlyOnceWith(
         WebEnvironmentFixtures.any.httpApiUrl,
         '/v1/users/me',
-        { Authorization: `Bearer ${SessionFixtures.any.accessToken}` },
+        { authorization: `Bearer ${SessionFixtures.any.accessToken}` },
       );
     });
 

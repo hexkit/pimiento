@@ -13,14 +13,18 @@ const KEY_PREFIX: string = 'auth:access-token:';
 
 @injectable()
 export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort {
+  readonly #redisClient: RedisClientType;
+
   constructor(
     @inject(authRedisClientIdentifier)
-    private readonly redisClient: RedisClientType,
-  ) {}
+    redisClient: RedisClientType,
+  ) {
+    this.#redisClient = redisClient;
+  }
 
   public async find(tokenHash: string): Promise<AccessTokenRecord | null> {
     const value: string | null = await this.#call(
-      this.redisClient.get(this.#buildKey(tokenHash)),
+      this.#redisClient.get(this.#buildKey(tokenHash)),
     );
 
     return value === null ? null : this.#parseRecord(value);
@@ -37,7 +41,7 @@ export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort
     };
 
     await this.#call(
-      this.redisClient.set(
+      this.#redisClient.set(
         this.#buildKey(tokenHash),
         JSON.stringify(storedRecord),
         {
@@ -51,7 +55,7 @@ export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort
   }
 
   public async revoke(tokenHash: string): Promise<void> {
-    await this.#call(this.redisClient.del(this.#buildKey(tokenHash)));
+    await this.#call(this.#redisClient.del(this.#buildKey(tokenHash)));
   }
 
   #buildKey(tokenHash: string): string {

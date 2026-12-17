@@ -24,13 +24,18 @@ import {
 @injectable()
 export class CreateUserWithOAuthIdentityCommandHandler {
   readonly #userService: UserService = new UserService();
+  readonly #oauthIdTokenOutputPort: OAuthIdTokenOutputPort;
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(oauthIdTokenOutputPortIdentifier)
-    private readonly oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
+    oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#oauthIdTokenOutputPort = oauthIdTokenOutputPort;
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(
     command: CreateUserWithOAuthIdentityCommand,
@@ -41,9 +46,8 @@ export class CreateUserWithOAuthIdentityCommandHandler {
       throw new UserInvalidError();
     }
 
-    const claims: OAuthIdTokenClaims = await this.oauthIdTokenOutputPort.verify(
-      command.idToken,
-    );
+    const claims: OAuthIdTokenClaims =
+      await this.#oauthIdTokenOutputPort.verify(command.idToken);
 
     if (
       typeof claims.emailVerified !== 'boolean' ||
@@ -59,7 +63,7 @@ export class CreateUserWithOAuthIdentityCommandHandler {
       throw new UserInvalidError();
     }
 
-    await this.userPersistenceOutputPort.createWithOAuthIdentity({
+    await this.#userPersistenceOutputPort.createWithOAuthIdentity({
       email,
       id: command.id,
       identity: {

@@ -19,11 +19,14 @@ import {
 @injectable()
 export class DeleteStoreCommandHandler {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
     @inject(storePersistenceOutputPortIdentifier)
-    private readonly storePersistenceOutputPort: StorePersistenceOutputPort,
-  ) {}
+    storePersistenceOutputPort: StorePersistenceOutputPort,
+  ) {
+    this.#storePersistenceOutputPort = storePersistenceOutputPort;
+  }
 
   public async handle(command: DeleteStoreCommand): Promise<void> {
     const id: string | undefined = this.#storeService.normalizeId(command.id);
@@ -32,6 +35,6 @@ export class DeleteStoreCommandHandler {
       throw new StoreNotFoundError();
     }
 
-    await this.storePersistenceOutputPort.delete(id);
+    await this.#storePersistenceOutputPort.delete(id);
   }
 }

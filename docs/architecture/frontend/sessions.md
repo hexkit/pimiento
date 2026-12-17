@@ -4,18 +4,18 @@ The HTTP service authenticates a password and answers with an access token, its 
 
 ## Sign-in
 
-1. The sign-in form posts to the `signIn` Server Action. Next.js rejects a Server Action whose `Origin` does not match the host, which protects it against cross-site requests.
+1. The sign-in form posts to the `signIn` Server Action. Next.js rejects a Server Action whose `origin` does not match the host, which protects it against cross-site requests.
 2. `signIn` calls `POST /v1/authentications/password` from the server, with `PIMIENTO_WEB_HTTP_API_URL` and the [shopper's address](#shopper-address).
 3. On success it stores the authentication as a session in Redis and sets the session cookie, then redirects to `/account`.
 4. On a problem it returns the code to the form. `email-not-verified` also shows the form that sends a new confirmation link.
 
 ## Shopper address
 
-The HTTP service counts sign-in attempts per client address. The storefront server makes the call, so it names the shopper's address in `Pimiento-Client-Address` and proves it is trusted with the shared secret in `Pimiento-Forwarding-Secret`, as [forwarded client address](../backend/http.md#forwarded-client-address) describes.
+The HTTP service counts sign-in attempts per client address. The storefront server makes the call, so it names the shopper's address in `pimiento-client-address` and proves it is trusted with the shared secret in `pimiento-forwarding-secret`, as [forwarded client address](../backend/http.md#forwarded-client-address) describes.
 
-The storefront finds the address in `X-Forwarded-For`: the entry `PIMIENTO_WEB_TRUST_PROXY_HOPS` places from the right, the address the outermost trusted proxy saw. Every proxy in front of the storefront must append to that header, and the storefront must be reachable only through them. When no IP address sits at that position, the storefront refuses to sign in and logs `ShopperAddressUnknownError`, instead of being counted under its own address.
+The storefront finds the address in `x-forwarded-for`: the entry `PIMIENTO_WEB_TRUST_PROXY_HOPS` places from the right, the address the outermost trusted proxy saw. Every proxy in front of the storefront must append to that header, and the storefront must be reachable only through them. When no IP address sits at that position, the storefront refuses to sign in and logs `ShopperAddressUnknownError`, instead of being counted under its own address.
 
-With both variables empty, the storefront sends no address and the HTTP service counts the storefront server's own address. That is right in local development, where the browser and the storefront share `127.0.0.1`, and wrong anywhere else. The hops cannot be 0: Next.js keeps an `X-Forwarded-For` the browser sends, so without a proxy that appends to it the browser would choose its own address.
+With both variables empty, the storefront sends no address and the HTTP service counts the storefront server's own address. That is right in local development, where the browser and the storefront share `127.0.0.1`, and wrong anywhere else. The hops cannot be 0: Next.js keeps an `x-forwarded-for` the browser sends, so without a proxy that appends to it the browser would choose its own address.
 
 ## Storage
 

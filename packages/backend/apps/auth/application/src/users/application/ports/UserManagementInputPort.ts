@@ -35,36 +35,50 @@ import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
 @injectable()
 export class UserManagementInputPort {
+  readonly #commandBus: CommandBus;
+  readonly #queryBus: QueryBus;
+  readonly #uuidV4Generator: UuidV4Generator;
+  readonly #idTokenClaimsReader: IdTokenClaimsReader;
+  readonly #emailLinkTokenGenerator: EmailLinkTokenGenerator;
+  readonly #emailVerificationMailBuilder: EmailVerificationMailBuilder;
+
   constructor(
     @inject(commandBusIdentifier)
-    private readonly commandBus: CommandBus,
+    commandBus: CommandBus,
     @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
+    queryBus: QueryBus,
     @inject(UuidV4Generator)
-    private readonly uuidV4Generator: UuidV4Generator,
+    uuidV4Generator: UuidV4Generator,
     @inject(IdTokenClaimsReader)
-    private readonly idTokenClaimsReader: IdTokenClaimsReader,
+    idTokenClaimsReader: IdTokenClaimsReader,
     @inject(EmailLinkTokenGenerator)
-    private readonly emailLinkTokenGenerator: EmailLinkTokenGenerator,
+    emailLinkTokenGenerator: EmailLinkTokenGenerator,
     @inject(EmailVerificationMailBuilder)
-    private readonly emailVerificationMailBuilder: EmailVerificationMailBuilder,
-  ) {}
+    emailVerificationMailBuilder: EmailVerificationMailBuilder,
+  ) {
+    this.#commandBus = commandBus;
+    this.#queryBus = queryBus;
+    this.#uuidV4Generator = uuidV4Generator;
+    this.#idTokenClaimsReader = idTokenClaimsReader;
+    this.#emailLinkTokenGenerator = emailLinkTokenGenerator;
+    this.#emailVerificationMailBuilder = emailVerificationMailBuilder;
+  }
 
   public async authenticateWithOAuth(
     idToken: string,
   ): Promise<UserWithEmailVerification> {
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new AuthenticateWithOAuthCommand(
-        this.uuidV4Generator.generate(),
+        this.#uuidV4Generator.generate(),
         idToken,
       ),
     );
 
     const { issuer, subject }: OAuthIssuerSubject =
-      this.idTokenClaimsReader.readIssuerAndSubject(idToken);
+      this.#idTokenClaimsReader.readIssuerAndSubject(idToken);
 
     const user: UserWithEmailVerification | null =
-      await this.queryBus.send<UserWithEmailVerification | null>(
+      await this.#queryBus.send<UserWithEmailVerification | null>(
         new UserFindByOAuthIdentityQuery(issuer, subject),
       );
 
@@ -79,7 +93,7 @@ export class UserManagementInputPort {
     email: string,
     password: string,
   ): Promise<UserWithEmailVerification> {
-    return this.queryBus.send<UserWithEmailVerification>(
+    return this.#queryBus.send<UserWithEmailVerification>(
       new AuthenticateWithPasswordQuery(email, password),
     );
   }
@@ -87,12 +101,12 @@ export class UserManagementInputPort {
   public async createWithOAuthIdentity(
     user: UserToCreateWithOAuthIdentity,
   ): Promise<UserWithEmailVerification> {
-    const id: string = this.uuidV4Generator.generate();
+    const id: string = this.#uuidV4Generator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new CreateUserWithOAuthIdentityCommand(
         id,
-        this.uuidV4Generator.generate(),
+        this.#uuidV4Generator.generate(),
         user.idToken,
         user.roles,
       ),
@@ -104,9 +118,9 @@ export class UserManagementInputPort {
   public async createWithPassword(
     user: UserToCreateWithPassword,
   ): Promise<UserWithEmailVerification> {
-    const id: string = this.uuidV4Generator.generate();
+    const id: string = this.#uuidV4Generator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new CreateUserWithPasswordCommand(
         id,
         user.email,
@@ -126,7 +140,7 @@ export class UserManagementInputPort {
   public async find(
     properties: Partial<UserFindQuery>,
   ): Promise<UserWithEmailVerification | null> {
-    return this.queryBus.send<UserWithEmailVerification | null>(
+    return this.#queryBus.send<UserWithEmailVerification | null>(
       new UserFindQuery(properties),
     );
   }
@@ -135,10 +149,10 @@ export class UserManagementInputPort {
     userId: string,
     idToken: string,
   ): Promise<UserWithEmailVerification> {
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new LinkOAuthIdentityCommand(
         userId,
-        this.uuidV4Generator.generate(),
+        this.#uuidV4Generator.generate(),
         idToken,
       ),
     );
@@ -150,18 +164,18 @@ export class UserManagementInputPort {
     userId: string,
     password: string,
   ): Promise<UserWithEmailVerification> {
-    await this.commandBus.send(new SetUserPasswordCommand(userId, password));
+    await this.#commandBus.send(new SetUserPasswordCommand(userId, password));
 
     return this.#findWrittenUser(userId);
   }
 
   public async verifyEmail(token: string): Promise<void> {
-    await this.commandBus.send(new VerifyEmailCommand(token));
+    await this.#commandBus.send(new VerifyEmailCommand(token));
   }
 
   async #findWrittenUser(userId: string): Promise<UserWithEmailVerification> {
     const user: UserWithEmailVerification | null =
-      await this.queryBus.send<UserWithEmailVerification | null>(
+      await this.#queryBus.send<UserWithEmailVerification | null>(
         new UserFindQuery({
           id: userId,
         }),
@@ -177,17 +191,17 @@ export class UserManagementInputPort {
   async #startEmailVerification(
     user: UserWithEmailVerification,
   ): Promise<void> {
-    const token: string = this.emailLinkTokenGenerator.generate();
+    const token: string = this.#emailLinkTokenGenerator.generate();
 
-    await this.commandBus.send(
+    await this.#commandBus.send(
       new IssueEmailVerificationCommand(user.id, token),
     );
 
     try {
-      await this.commandBus.send(
+      await this.#commandBus.send(
         new SendMailCommand({
-          ...this.emailVerificationMailBuilder.build(token),
-          id: this.uuidV4Generator.generate(),
+          ...this.#emailVerificationMailBuilder.build(token),
+          id: this.#uuidV4Generator.generate(),
           to: user.email,
         }),
       );

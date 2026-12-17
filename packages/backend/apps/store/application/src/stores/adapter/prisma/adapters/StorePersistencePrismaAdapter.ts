@@ -31,14 +31,18 @@ interface PersistenceErrorMapping {
 
 @injectable()
 export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort {
+  readonly #prismaClient: PrismaClient;
+
   constructor(
     @injectPrismaClient
-    private readonly prismaClient: PrismaClient,
-  ) {}
+    prismaClient: PrismaClient,
+  ) {
+    this.#prismaClient = prismaClient;
+  }
 
   public async create(store: Store): Promise<void> {
     try {
-      await this.prismaClient.store.create({
+      await this.#prismaClient.store.create({
         data: {
           id: store.id,
           name: store.name,
@@ -54,7 +58,7 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
 
   public async delete(id: string): Promise<void> {
     try {
-      await this.prismaClient.store.delete({
+      await this.#prismaClient.store.delete({
         where: {
           id,
         },
@@ -71,7 +75,7 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
     let rows: PrismaStore[];
 
     try {
-      rows = await this.prismaClient.store.findMany({
+      rows = await this.#prismaClient.store.findMany({
         where: {
           id: {
             in: [...ids],
@@ -90,7 +94,7 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
 
   public async update(store: Store): Promise<void> {
     try {
-      await this.prismaClient.store.update({
+      await this.#prismaClient.store.update({
         data: {
           name: store.name,
         },

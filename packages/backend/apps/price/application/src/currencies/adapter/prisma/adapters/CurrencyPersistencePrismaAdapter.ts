@@ -33,10 +33,14 @@ interface PersistenceErrorMapping {
 
 @injectable()
 export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutputPort {
+  readonly #prismaClient: PrismaClient;
+
   constructor(
     @injectPrismaClient
-    private readonly prismaClient: PrismaClient,
-  ) {}
+    prismaClient: PrismaClient,
+  ) {
+    this.#prismaClient = prismaClient;
+  }
 
   public async createMany(command: CreateManyCurrencyCommand): Promise<void> {
     if (command.currencies.length === 0) {
@@ -44,7 +48,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
     }
 
     try {
-      await this.prismaClient.currency.createMany({
+      await this.#prismaClient.currency.createMany({
         data: command.currencies.map(
           (
             currency: CreateCurrencyCommand,
@@ -69,7 +73,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
 
   public async delete(command: DeleteCurrencyCommand): Promise<void> {
     try {
-      await this.prismaClient.currency.delete({
+      await this.#prismaClient.currency.delete({
         where: {
           id: command.id,
         },
@@ -84,7 +88,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
   }
 
   public async findByCodes(query: CurrencyFindQuery): Promise<Currency[]> {
-    const rows: PrismaCurrency[] = await this.prismaClient.currency.findMany({
+    const rows: PrismaCurrency[] = await this.#prismaClient.currency.findMany({
       where: this.#toWhereInput(query),
     });
 
@@ -95,7 +99,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
     query: CurrencyFindByIdQuery,
   ): Promise<Currency | null> {
     const row: PrismaCurrency | null =
-      await this.prismaClient.currency.findUnique({
+      await this.#prismaClient.currency.findUnique({
         where: {
           id: query.id,
         },
@@ -110,7 +114,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
 
   public async update(command: UpdateCurrencyCommand): Promise<void> {
     try {
-      await this.prismaClient.currency.updateMany({
+      await this.#prismaClient.currency.updateMany({
         data: this.#toCurrencyUpdateManyInput(command),
         where: this.#toWhereInput(command.query),
       });

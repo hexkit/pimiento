@@ -34,16 +34,20 @@ import { UserGrpcErrorFilter } from '../filters/UserGrpcErrorFilter.js';
 @Service(UserSelfServiceService)
 @UseErrorFilter(UserGrpcErrorFilter)
 export class UserSelfServiceGrpcService {
+  readonly #userSelfServiceInputPort: UserSelfServiceInputPort;
+
   constructor(
     @inject(UserSelfServiceInputPort)
-    private readonly userSelfServiceInputPort: UserSelfServiceInputPort,
-  ) {}
+    userSelfServiceInputPort: UserSelfServiceInputPort,
+  ) {
+    this.#userSelfServiceInputPort = userSelfServiceInputPort;
+  }
 
   @RPC('requestEmailVerification')
   public async requestEmailVerification(call: {
     request: RequestEmailVerificationRequest;
   }): Promise<RequestEmailVerificationResponse> {
-    await this.userSelfServiceInputPort.requestEmailVerification({
+    await this.#userSelfServiceInputPort.requestEmailVerification({
       clientAddress: call.request.clientAddress,
       email: call.request.email,
     });
@@ -55,7 +59,7 @@ export class UserSelfServiceGrpcService {
   public async requestPasswordReset(call: {
     request: RequestPasswordResetRequest;
   }): Promise<RequestPasswordResetResponse> {
-    await this.userSelfServiceInputPort.requestPasswordReset({
+    await this.#userSelfServiceInputPort.requestPasswordReset({
       clientAddress: call.request.clientAddress,
       email: call.request.email,
     });
@@ -67,7 +71,7 @@ export class UserSelfServiceGrpcService {
   public async resetPassword(call: {
     request: ResetPasswordRequest;
   }): Promise<ResetPasswordResponse> {
-    await this.userSelfServiceInputPort.resetPassword({
+    await this.#userSelfServiceInputPort.resetPassword({
       clientAddress: call.request.clientAddress,
       password: call.request.password,
       token: call.request.token,
@@ -81,7 +85,7 @@ export class UserSelfServiceGrpcService {
     request: SignInWithOAuthRequest;
   }): Promise<SignInWithOAuthResponse> {
     const grant: AccessTokenGrant =
-      await this.userSelfServiceInputPort.signInWithOAuth({
+      await this.#userSelfServiceInputPort.signInWithOAuth({
         clientAddress: call.request.clientAddress,
         idToken: call.request.idToken,
         nonce: call.request.nonce,
@@ -97,7 +101,7 @@ export class UserSelfServiceGrpcService {
     request: SignInWithPasswordRequest;
   }): Promise<SignInWithPasswordResponse> {
     const grant: AccessTokenGrant =
-      await this.userSelfServiceInputPort.signInWithPassword({
+      await this.#userSelfServiceInputPort.signInWithPassword({
         clientAddress: call.request.clientAddress,
         email: call.request.email,
         password: call.request.password,
@@ -113,7 +117,7 @@ export class UserSelfServiceGrpcService {
     request: SignUpWithOAuthIdentityRequest;
   }): Promise<SignUpWithOAuthIdentityResponse> {
     const user: UserWithEmailVerification =
-      await this.userSelfServiceInputPort.signUpWithOAuthIdentity({
+      await this.#userSelfServiceInputPort.signUpWithOAuthIdentity({
         clientAddress: call.request.clientAddress,
         idToken: call.request.idToken,
         nonce: call.request.nonce,
@@ -129,7 +133,7 @@ export class UserSelfServiceGrpcService {
     request: SignUpWithPasswordRequest;
   }): Promise<SignUpWithPasswordResponse> {
     const user: UserWithEmailVerification =
-      await this.userSelfServiceInputPort.signUpWithPassword({
+      await this.#userSelfServiceInputPort.signUpWithPassword({
         clientAddress: call.request.clientAddress,
         email: call.request.email,
         password: call.request.password,
@@ -144,7 +148,7 @@ export class UserSelfServiceGrpcService {
   public async verifyEmail(call: {
     request: SelfServiceVerifyEmailRequest;
   }): Promise<SelfServiceVerifyEmailResponse> {
-    await this.userSelfServiceInputPort.verifyEmail({
+    await this.#userSelfServiceInputPort.verifyEmail({
       clientAddress: call.request.clientAddress,
       token: call.request.token,
     });

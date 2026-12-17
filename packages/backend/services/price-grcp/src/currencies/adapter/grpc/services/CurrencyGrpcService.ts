@@ -25,17 +25,21 @@ import { inject } from 'inversify';
 
 @Service(CurrencyServiceService)
 export class CurrencyGrpcService {
+  readonly #currencyManagementInputPort: CurrencyManagementInputPort;
+
   constructor(
     @inject(CurrencyManagementInputPort)
-    private readonly currencyManagementInputPort: CurrencyManagementInputPort,
-  ) {}
+    currencyManagementInputPort: CurrencyManagementInputPort,
+  ) {
+    this.#currencyManagementInputPort = currencyManagementInputPort;
+  }
 
   @RPC('createMany')
   public async createMany(call: {
     request: CreateManyCurrencyRequest;
   }): Promise<CreateManyCurrencyResponse> {
     const currencies: Currency[] =
-      await this.currencyManagementInputPort.createMany(
+      await this.#currencyManagementInputPort.createMany(
         call.request.currencies.map(
           (currency: CreateCurrency): CurrencyToCreate =>
             this.#toCurrencyToCreate(currency),
@@ -53,7 +57,7 @@ export class CurrencyGrpcService {
   public async delete(call: {
     request: DeleteCurrencyRequest;
   }): Promise<DeleteCurrencyResponse> {
-    await this.currencyManagementInputPort.delete(call.request.id);
+    await this.#currencyManagementInputPort.delete(call.request.id);
 
     return {};
   }
@@ -62,7 +66,7 @@ export class CurrencyGrpcService {
   public async find(call: {
     request: FindCurrencyRequest;
   }): Promise<FindCurrencyResponse> {
-    const currencies: Currency[] = await this.currencyManagementInputPort.find(
+    const currencies: Currency[] = await this.#currencyManagementInputPort.find(
       this.#toCurrencyFindProperties(call.request),
     );
 
@@ -78,7 +82,7 @@ export class CurrencyGrpcService {
     request: UpdateCurrencyRequest;
   }): Promise<UpdateCurrencyResponse> {
     const currency: Currency | null =
-      await this.currencyManagementInputPort.update(
+      await this.#currencyManagementInputPort.update(
         this.#toCurrencyToUpdate(call.request),
       );
 

@@ -17,6 +17,7 @@ import {
   AuthPrismaContainerModule,
   AuthRedisContainerModule,
   MailContainerModule,
+  selfServiceAttemptLimitVariableNames,
   UserContainerModule,
 } from '@pimiento/backend-auth-application';
 import {
@@ -48,6 +49,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_AUTH_OAUTH_ISSUERS',
   'PIMIENTO_AUTH_PASSWORD_RESET_URL',
   'PIMIENTO_AUTH_REDIS_URL',
+  ...Object.values(selfServiceAttemptLimitVariableNames),
   'PIMIENTO_MAIL_FROM_ADDRESS',
   'PIMIENTO_MAIL_FROM_NAME',
   'PIMIENTO_MAIL_SMTP_URL',

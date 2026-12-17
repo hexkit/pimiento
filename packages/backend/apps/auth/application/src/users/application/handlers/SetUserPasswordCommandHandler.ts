@@ -24,13 +24,18 @@ import {
 @injectable()
 export class SetUserPasswordCommandHandler {
   readonly #userService: UserService = new UserService();
+  readonly #passwordHasherOutputPort: PasswordHasherOutputPort;
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(passwordHasherOutputPortIdentifier)
-    private readonly passwordHasherOutputPort: PasswordHasherOutputPort,
+    passwordHasherOutputPort: PasswordHasherOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#passwordHasherOutputPort = passwordHasherOutputPort;
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: SetUserPasswordCommand): Promise<void> {
     if (!this.#userService.isValidId(command.userId)) {
@@ -46,9 +51,9 @@ export class SetUserPasswordCommandHandler {
     }
 
     const passwordHash: string =
-      await this.passwordHasherOutputPort.hash(password);
+      await this.#passwordHasherOutputPort.hash(password);
 
-    await this.userPersistenceOutputPort.setPassword(
+    await this.#userPersistenceOutputPort.setPassword(
       command.userId,
       passwordHash,
     );

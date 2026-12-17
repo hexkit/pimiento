@@ -20,14 +20,22 @@ import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
 @injectable()
 export class CurrencyManagementInputPort {
+  readonly #commandBus: CommandBus;
+  readonly #queryBus: QueryBus;
+  readonly #uuidV4Generator: UuidV4Generator;
+
   constructor(
     @inject(commandBusIdentifier)
-    private readonly commandBus: CommandBus,
+    commandBus: CommandBus,
     @inject(queryBusIdentifier)
-    private readonly queryBus: QueryBus,
+    queryBus: QueryBus,
     @inject(UuidV4Generator)
-    private readonly uuidV4Generator: UuidV4Generator,
-  ) {}
+    uuidV4Generator: UuidV4Generator,
+  ) {
+    this.#commandBus = commandBus;
+    this.#queryBus = queryBus;
+    this.#uuidV4Generator = uuidV4Generator;
+  }
 
   public async createMany(
     currencies: readonly CurrencyToCreate[],
@@ -39,9 +47,9 @@ export class CurrencyManagementInputPort {
     const command: CreateManyCurrencyCommand =
       this.#toCreateManyCurrencyCommand(currencies);
 
-    await this.commandBus.send(command);
+    await this.#commandBus.send(command);
 
-    return this.queryBus.send<Currency[]>(
+    return this.#queryBus.send<Currency[]>(
       new CurrencyFindQuery({
         codes: command.currencies.map(
           (currency: CreateCurrencyCommand): string => currency.code,
@@ -51,13 +59,13 @@ export class CurrencyManagementInputPort {
   }
 
   public async delete(id: string): Promise<void> {
-    await this.commandBus.send(new DeleteCurrencyCommand(id));
+    await this.#commandBus.send(new DeleteCurrencyCommand(id));
   }
 
   public async find(
     properties: Partial<CurrencyFindQuery>,
   ): Promise<Currency[]> {
-    return this.queryBus.send<Currency[]>(new CurrencyFindQuery(properties));
+    return this.#queryBus.send<Currency[]>(new CurrencyFindQuery(properties));
   }
 
   public async update(currency: CurrencyToUpdate): Promise<Currency | null> {
@@ -67,9 +75,9 @@ export class CurrencyManagementInputPort {
       codes: [currency.code],
     });
 
-    await this.commandBus.send(new UpdateCurrencyCommand(query, currency));
+    await this.#commandBus.send(new UpdateCurrencyCommand(query, currency));
 
-    const currencies: Currency[] = await this.queryBus.send<Currency[]>(query);
+    const currencies: Currency[] = await this.#queryBus.send<Currency[]>(query);
 
     return currencies.at(0) ?? null;
   }
@@ -92,7 +100,7 @@ export class CurrencyManagementInputPort {
     return {
       code: currency.code,
       decimal_digits: currency.decimal_digits,
-      id: this.uuidV4Generator.generate(),
+      id: this.#uuidV4Generator.generate(),
       name: currency.name,
       native_symbol: currency.native_symbol,
       symbol: currency.symbol,

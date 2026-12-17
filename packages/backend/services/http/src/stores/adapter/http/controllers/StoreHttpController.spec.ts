@@ -9,13 +9,6 @@ import {
 } from 'vitest';
 
 import { Metadata, type ServiceError } from '@grpc/grpc-js';
-import {
-  type AccessTokenServiceClient,
-  type AuthenticateAdminRequest,
-  type AuthenticateAdminResponse,
-  type AuthenticateRequest,
-  type AuthenticateResponse,
-} from '@pimiento/backend-auth-user-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
   type CreateStoreRequest,
@@ -32,15 +25,12 @@ import {
   failGrpcUnaryWith,
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
-import { AccessTokenFixtures } from '../../../../users/adapter/http/fixtures/AccessTokenFixtures.js';
-import { UserFixtures } from '../../../../users/adapter/http/fixtures/UserFixtures.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
 import { StoreFixtures } from '../fixtures/StoreFixtures.js';
 import { StoreHttpController } from './StoreHttpController.js';
 
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
-const AUTH_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
@@ -48,27 +38,13 @@ interface StoreServiceClientMock {
   update: Mock<GrpcUnaryMethod<UpdateStoreRequest, UpdateStoreResponse>>;
 }
 
-interface AccessTokenServiceClientMock {
-  authenticate: Mock<
-    GrpcUnaryMethod<AuthenticateRequest, AuthenticateResponse>
-  >;
-  authenticateAdmin: Mock<
-    GrpcUnaryMethod<AuthenticateAdminRequest, AuthenticateAdminResponse>
-  >;
-}
-
 describe(StoreHttpController, () => {
-  let accessTokenServiceClientMock: AccessTokenServiceClientMock;
   let storeServiceClientMock: StoreServiceClientMock;
   let storeHttpController: StoreHttpController;
 
   beforeAll(() => {
     vitest.useFakeTimers({ now: NOW_MILLISECONDS });
 
-    accessTokenServiceClientMock = {
-      authenticate: vitest.fn(),
-      authenticateAdmin: vitest.fn(),
-    };
     storeServiceClientMock = {
       create: vitest.fn(),
       get: vitest.fn(),
@@ -76,7 +52,6 @@ describe(StoreHttpController, () => {
     };
 
     storeHttpController = new StoreHttpController(
-      accessTokenServiceClientMock as unknown as AccessTokenServiceClient,
       storeServiceClientMock as unknown as StoreServiceClient,
     );
   });
@@ -90,32 +65,17 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
-        );
         storeServiceClientMock.create.mockImplementationOnce(
           answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
-        result = await storeHttpController.createStore(
-          AccessTokenFixtures.any,
-          { name: StoreFixtures.any.name },
-        );
+        result = await storeHttpController.createStore({
+          name: StoreFixtures.any.name,
+        });
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
-      });
-
-      it('should call accessTokenServiceClient.authenticateAdmin() with the deadline', () => {
-        expect(
-          accessTokenServiceClientMock.authenticateAdmin,
-        ).toHaveBeenCalledExactlyOnceWith(
-          { accessToken: AccessTokenFixtures.any },
-          new Metadata(),
-          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
-          expect.any(Function),
-        );
       });
 
       it('should call storeServiceClient.create() with the deadline', () => {
@@ -134,48 +94,6 @@ describe(StoreHttpController, () => {
       });
     });
 
-    describe.each<[string, ServiceError]>([
-      [
-        'an INVALID_ACCESS_TOKEN failure',
-        GrpcServiceErrorFixtures.withInvalidAccessToken,
-      ],
-      [
-        'an ACCESS_FORBIDDEN failure',
-        GrpcServiceErrorFixtures.withAccessForbidden,
-      ],
-    ])(
-      'when called, and accessTokenServiceClient.authenticateAdmin() fails with %s',
-      (_: string, errorFixture: ServiceError) => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-            failGrpcUnaryWith(errorFixture),
-          );
-
-          try {
-            await storeHttpController.createStore(AccessTokenFixtures.any, {
-              name: StoreFixtures.any.name,
-            });
-          } catch (error: unknown) {
-            result = error;
-          }
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should not call storeServiceClient.create()', () => {
-          expect(storeServiceClientMock.create).not.toHaveBeenCalled();
-        });
-
-        it('should throw the rejection', () => {
-          expect(result).toBe(errorFixture);
-        });
-      },
-    );
-
     describe('when called, and storeServiceClient.create() fails', () => {
       let errorFixture: ServiceError;
       let result: unknown;
@@ -183,15 +101,12 @@ describe(StoreHttpController, () => {
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withStoreNameAlreadyUsed;
 
-        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
-        );
         storeServiceClientMock.create.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 
         try {
-          await storeHttpController.createStore(AccessTokenFixtures.any, {
+          await storeHttpController.createStore({
             name: StoreFixtures.any.name,
           });
         } catch (error: unknown) {
@@ -214,32 +129,15 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.any }),
-        );
         storeServiceClientMock.get.mockImplementationOnce(
           answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
-        result = await storeHttpController.findStore(
-          AccessTokenFixtures.any,
-          StoreFixtures.any.id,
-        );
+        result = await storeHttpController.findStore(StoreFixtures.any.id);
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
-      });
-
-      it('should call accessTokenServiceClient.authenticate() with the deadline', () => {
-        expect(
-          accessTokenServiceClientMock.authenticate,
-        ).toHaveBeenCalledExactlyOnceWith(
-          { accessToken: AccessTokenFixtures.any },
-          new Metadata(),
-          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
-          expect.any(Function),
-        );
       });
 
       it('should call storeServiceClient.get() with the deadline', () => {
@@ -258,40 +156,6 @@ describe(StoreHttpController, () => {
       });
     });
 
-    describe('when called, and accessTokenServiceClient.authenticate() fails', () => {
-      let errorFixture: ServiceError;
-      let result: unknown;
-
-      beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withInvalidAccessToken;
-
-        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
-          failGrpcUnaryWith(errorFixture),
-        );
-
-        try {
-          await storeHttpController.findStore(
-            AccessTokenFixtures.any,
-            StoreFixtures.any.id,
-          );
-        } catch (error: unknown) {
-          result = error;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should not call storeServiceClient.get()', () => {
-        expect(storeServiceClientMock.get).not.toHaveBeenCalled();
-      });
-
-      it('should throw the rejection', () => {
-        expect(result).toBe(errorFixture);
-      });
-    });
-
     describe('when called, and storeServiceClient.get() fails', () => {
       let errorFixture: ServiceError;
       let result: unknown;
@@ -299,18 +163,12 @@ describe(StoreHttpController, () => {
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withStoreNotFound;
 
-        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.any }),
-        );
         storeServiceClientMock.get.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 
         try {
-          await storeHttpController.findStore(
-            AccessTokenFixtures.any,
-            'not-a-uuid',
-          );
+          await storeHttpController.findStore('not-a-uuid');
         } catch (error: unknown) {
           result = error;
         }
@@ -331,33 +189,17 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
-        );
         storeServiceClientMock.update.mockImplementationOnce(
           answerGrpcUnaryWith({ store: StoreFixtures.withNameRenamed }),
         );
 
-        result = await storeHttpController.updateStore(
-          AccessTokenFixtures.any,
-          StoreFixtures.any.id,
-          { name: StoreFixtures.withNameRenamed.name },
-        );
+        result = await storeHttpController.updateStore(StoreFixtures.any.id, {
+          name: StoreFixtures.withNameRenamed.name,
+        });
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
-      });
-
-      it('should call accessTokenServiceClient.authenticateAdmin() with the deadline', () => {
-        expect(
-          accessTokenServiceClientMock.authenticateAdmin,
-        ).toHaveBeenCalledExactlyOnceWith(
-          { accessToken: AccessTokenFixtures.any },
-          new Metadata(),
-          { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
-          expect.any(Function),
-        );
       });
 
       it('should call storeServiceClient.update() with the deadline', () => {
@@ -379,41 +221,6 @@ describe(StoreHttpController, () => {
       });
     });
 
-    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails', () => {
-      let errorFixture: ServiceError;
-      let result: unknown;
-
-      beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withAccessForbidden;
-
-        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-          failGrpcUnaryWith(errorFixture),
-        );
-
-        try {
-          await storeHttpController.updateStore(
-            AccessTokenFixtures.any,
-            StoreFixtures.any.id,
-            { name: StoreFixtures.withNameRenamed.name },
-          );
-        } catch (error: unknown) {
-          result = error;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should not call storeServiceClient.update()', () => {
-        expect(storeServiceClientMock.update).not.toHaveBeenCalled();
-      });
-
-      it('should throw the rejection', () => {
-        expect(result).toBe(errorFixture);
-      });
-    });
-
     describe('when called, and storeServiceClient.update() fails', () => {
       let errorFixture: ServiceError;
       let result: unknown;
@@ -421,19 +228,14 @@ describe(StoreHttpController, () => {
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withInvalidStore;
 
-        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
-        );
         storeServiceClientMock.update.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 
         try {
-          await storeHttpController.updateStore(
-            AccessTokenFixtures.any,
-            StoreFixtures.any.id,
-            { name: '' },
-          );
+          await storeHttpController.updateStore(StoreFixtures.any.id, {
+            name: '',
+          });
         } catch (error: unknown) {
           result = error;
         }

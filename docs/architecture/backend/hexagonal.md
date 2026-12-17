@@ -61,10 +61,14 @@ An adapter is `@injectable()` and implements the port. Infrastructure clients ar
 ```ts
 @injectable()
 export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersistenceOutputPort {
+  readonly #prismaClient: PrismaClient;
+
   constructor(
     @injectPrismaClient
-    private readonly prismaClient: PrismaClient,
-  ) {}
+    prismaClient: PrismaClient,
+  ) {
+    this.#prismaClient = prismaClient;
+  }
 
   public async createMany(
     command: CreateManyServiceZoneCommand,

@@ -5,7 +5,7 @@ import { readHttpApiResult } from './readHttpApiResult.ts';
 
 function buildJsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'content-type': 'application/json' },
     status,
   });
 }

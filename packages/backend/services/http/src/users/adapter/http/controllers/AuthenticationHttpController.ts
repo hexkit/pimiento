@@ -61,12 +61,18 @@ const AUTHENTICATIONS_TAG: string = 'authentications';
 
 @Controller('/v1/authentications')
 export class AuthenticationHttpController {
+  readonly #userSelfServiceClient: UserSelfServiceClient;
+  readonly #accessTokenServiceClient: AccessTokenServiceClient;
+
   constructor(
     @inject(UserSelfServiceClient)
-    private readonly userSelfServiceClient: UserSelfServiceClient,
+    userSelfServiceClient: UserSelfServiceClient,
     @inject(AccessTokenServiceClient)
-    private readonly accessTokenServiceClient: AccessTokenServiceClient,
-  ) {}
+    accessTokenServiceClient: AccessTokenServiceClient,
+  ) {
+    this.#userSelfServiceClient = userSelfServiceClient;
+    this.#accessTokenServiceClient = accessTokenServiceClient;
+  }
 
   @OasOperationId('signOut')
   @OasSummary('Sign out, revoking the access token of the request')
@@ -92,7 +98,9 @@ export class AuthenticationHttpController {
   @StatusCode(HttpStatusCode.NO_CONTENT)
   public async signOut(@BearerToken() accessToken: string): Promise<void> {
     await callGrpcUnary(
-      this.accessTokenServiceClient.signOut.bind(this.accessTokenServiceClient),
+      this.#accessTokenServiceClient.signOut.bind(
+        this.#accessTokenServiceClient,
+      ),
       { accessToken },
       AUTH_GRPC_TIMEOUT_MILLISECONDS,
     );
@@ -127,8 +135,8 @@ export class AuthenticationHttpController {
     @ClientAddress() clientAddress: string,
   ): Promise<HttpAuthentication> {
     const response: SignInWithOAuthResponse = await callGrpcUnary(
-      this.userSelfServiceClient.signInWithOAuth.bind(
-        this.userSelfServiceClient,
+      this.#userSelfServiceClient.signInWithOAuth.bind(
+        this.#userSelfServiceClient,
       ),
       {
         clientAddress,
@@ -170,8 +178,8 @@ export class AuthenticationHttpController {
     @ClientAddress() clientAddress: string,
   ): Promise<HttpAuthentication> {
     const response: SignInWithPasswordResponse = await callGrpcUnary(
-      this.userSelfServiceClient.signInWithPassword.bind(
-        this.userSelfServiceClient,
+      this.#userSelfServiceClient.signInWithPassword.bind(
+        this.#userSelfServiceClient,
       ),
       {
         clientAddress,

@@ -48,6 +48,6 @@ export function buildProblemResponse(
 
   return context.body(JSON.stringify(problem), status, {
     ...headers,
-    'Content-Type': PROBLEM_CONTENT_TYPE,
+    'content-type': PROBLEM_CONTENT_TYPE,
   });
 }

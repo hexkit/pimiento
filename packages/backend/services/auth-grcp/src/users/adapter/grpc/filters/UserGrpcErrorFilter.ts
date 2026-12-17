@@ -160,10 +160,14 @@ const REASONED_GRPC_FAILURES: readonly ReasonedGrpcFailureByError[] = [
 
 @CatchError()
 export class UserGrpcErrorFilter implements ErrorFilter {
+  readonly #logger: Logger;
+
   constructor(
     @inject(loggerServiceIdentifier)
-    private readonly logger: Logger,
-  ) {}
+    logger: Logger,
+  ) {
+    this.#logger = logger;
+  }
 
   public catch(error: unknown): never {
     throw this.#toGrpcError(error);
@@ -209,7 +213,7 @@ export class UserGrpcErrorFilter implements ErrorFilter {
       return this.#buildReasonedGrpcError(failure);
     }
 
-    this.logger.error(`Unexpected failure: ${this.#describe(error)}`);
+    this.#logger.error(`Unexpected failure: ${this.#describe(error)}`);
 
     return new InternalGrpcError('internal error');
   }

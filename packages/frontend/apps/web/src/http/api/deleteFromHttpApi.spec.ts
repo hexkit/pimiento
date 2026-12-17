@@ -14,7 +14,7 @@ import { deleteFromHttpApi } from './deleteFromHttpApi.ts';
 const HTTP_API_URL_FIXTURE: string = 'https://api.pimiento.test';
 const PATH_FIXTURE: string = '/v1/authentications/current';
 const HEADERS_FIXTURE: Readonly<Record<string, string>> = {
-  Authorization: 'Bearer token',
+  authorization: 'Bearer token',
 };
 
 describe(deleteFromHttpApi, () => {
@@ -114,7 +114,7 @@ describe(deleteFromHttpApi, () => {
             type: 'about:blank',
           }),
           {
-            headers: { 'Content-Type': 'application/problem+json' },
+            headers: { 'content-type': 'application/problem+json' },
             status: 401,
           },
         ),

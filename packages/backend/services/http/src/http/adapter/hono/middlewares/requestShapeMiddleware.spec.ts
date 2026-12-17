@@ -88,7 +88,7 @@ describe(requestShapeMiddleware, () => {
       {
         body: 'email=jsmith%40example.com',
         headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
+          'content-type': 'application/x-www-form-urlencoded',
         },
         method: 'POST',
       },
@@ -100,7 +100,7 @@ describe(requestShapeMiddleware, () => {
       {
         body: JSON.stringify(JSON_BODY),
         headers: {
-          'Content-Type': 'application/json',
+          'content-type': 'application/json',
         },
         method: 'POST',
       },
@@ -112,7 +112,7 @@ describe(requestShapeMiddleware, () => {
       {
         body: '{"email":',
         headers: {
-          'Content-Type': 'application/json',
+          'content-type': 'application/json',
         },
         method: 'POST',
       },
@@ -164,7 +164,7 @@ describe(requestShapeMiddleware, () => {
           await app.request(OPERATION_PATH, {
             body: JSON.stringify(JSON_BODY),
             headers: {
-              'Content-Type': 'application/json; charset=utf-8',
+              'content-type': 'application/json; charset=utf-8',
             },
             method: 'POST',
           }),
@@ -219,7 +219,7 @@ describe(requestShapeMiddleware, () => {
               body,
               duplex: 'half',
               headers: {
-                'Content-Type': 'application/json',
+                'content-type': 'application/json',
               },
               method: 'POST',
             }),

@@ -22,17 +22,21 @@ import { UserGrpcErrorFilter } from '../../../../users/adapter/grpc/filters/User
 @Service(AccessTokenServiceService)
 @UseErrorFilter(UserGrpcErrorFilter)
 export class AccessTokenGrpcService {
+  readonly #accessTokenInputPort: AccessTokenInputPort;
+
   constructor(
     @inject(AccessTokenInputPort)
-    private readonly accessTokenInputPort: AccessTokenInputPort,
-  ) {}
+    accessTokenInputPort: AccessTokenInputPort,
+  ) {
+    this.#accessTokenInputPort = accessTokenInputPort;
+  }
 
   @RPC('authenticate')
   public async authenticate(call: {
     request: AuthenticateRequest;
   }): Promise<AuthenticateResponse> {
     const user: UserWithEmailVerification =
-      await this.accessTokenInputPort.authenticate(call.request.accessToken);
+      await this.#accessTokenInputPort.authenticate(call.request.accessToken);
 
     return {
       user: buildUserMessage(user),
@@ -44,7 +48,7 @@ export class AccessTokenGrpcService {
     request: AuthenticateAdminRequest;
   }): Promise<AuthenticateAdminResponse> {
     const user: UserWithEmailVerification =
-      await this.accessTokenInputPort.authenticateAdmin(
+      await this.#accessTokenInputPort.authenticateAdmin(
         call.request.accessToken,
       );
 
@@ -57,7 +61,7 @@ export class AccessTokenGrpcService {
   public async signOut(call: {
     request: SignOutRequest;
   }): Promise<SignOutResponse> {
-    await this.accessTokenInputPort.signOut(call.request.accessToken);
+    await this.#accessTokenInputPort.signOut(call.request.accessToken);
 
     return {};
   }

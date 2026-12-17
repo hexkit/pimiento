@@ -10,4 +10,13 @@ export class EnvironmentFixtures {
 
     return fixture;
   }
+
+  public static get withoutForwardingSecret(): Environment {
+    const fixture: Environment = {
+      ...EnvironmentFixtures.any,
+      forwardingSecret: undefined,
+    };
+
+    return fixture;
+  }
 }

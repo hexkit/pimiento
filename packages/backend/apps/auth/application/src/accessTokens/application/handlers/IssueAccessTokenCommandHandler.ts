@@ -18,14 +18,17 @@ import {
 @injectable()
 export class IssueAccessTokenCommandHandler {
   readonly #accessTokenService: AccessTokenService = new AccessTokenService();
+  readonly #accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort;
 
   constructor(
     @inject(accessTokenPersistenceOutputPortIdentifier)
-    private readonly accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort,
-  ) {}
+    accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort,
+  ) {
+    this.#accessTokenPersistenceOutputPort = accessTokenPersistenceOutputPort;
+  }
 
   public async handle(command: IssueAccessTokenCommand): Promise<void> {
-    await this.accessTokenPersistenceOutputPort.issue(
+    await this.#accessTokenPersistenceOutputPort.issue(
       this.#accessTokenService.hashToken(command.token),
       {
         credentialVersion: command.credentialVersion,

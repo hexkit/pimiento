@@ -10,6 +10,8 @@ import {
 
 import { createHash } from 'node:crypto';
 
+import { EnvironmentFixtures } from '../../../env/application/fixtures/EnvironmentFixtures.js';
+import { type EnvironmentService } from '../../../env/application/services/EnvironmentService.js';
 import { SelfServiceAttemptAction } from '../../domain/models/SelfServiceAttemptAction.js';
 import { ConsumeSelfServiceAttemptCommand } from '../models/ConsumeSelfServiceAttemptCommand.js';
 import { TooManyAttemptsError } from '../models/TooManyAttemptsError.js';
@@ -25,17 +27,22 @@ function sha256Hex(value: string): string {
 
 describe(ConsumeSelfServiceAttemptCommandHandler, () => {
   let consumeSelfServiceAttemptCommandHandler: ConsumeSelfServiceAttemptCommandHandler;
+  let environmentServiceMock: Mocked<Pick<EnvironmentService, 'get'>>;
   let selfServiceAttemptOutputPortMock: Mocked<SelfServiceAttemptOutputPort>;
 
   beforeAll(() => {
     vitest.useFakeTimers({ now: NOW_MS });
 
+    environmentServiceMock = {
+      get: vitest.fn(),
+    };
     selfServiceAttemptOutputPortMock = {
       consume: vitest.fn(),
     };
 
     consumeSelfServiceAttemptCommandHandler =
       new ConsumeSelfServiceAttemptCommandHandler(
+        environmentServiceMock as unknown as EnvironmentService,
         selfServiceAttemptOutputPortMock,
       );
   });
@@ -55,12 +62,48 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
         );
       });
 
+      describe('when called, and no limit is configured for the action', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.any,
+          );
+
+          result =
+            await consumeSelfServiceAttemptCommandHandler.handle(
+              commandFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call environmentService.get()', () => {
+          expect(environmentServiceMock.get).toHaveBeenCalledExactlyOnceWith();
+        });
+
+        it('should not call selfServiceAttemptOutputPort.consume()', () => {
+          expect(
+            selfServiceAttemptOutputPortMock.consume,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+
       describe('when called, and the count is at the limit', () => {
         let result: unknown;
 
         beforeAll(async () => {
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
           selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
-            count: 10,
+            count: 12,
             resetAt: NOW_MS + 60_000,
           });
 
@@ -98,8 +141,11 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
           selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
-            count: 11,
+            count: 13,
             resetAt: NOW_MS + 90_200,
           });
 
@@ -129,6 +175,9 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
         beforeAll(async () => {
           portErrorFixture = new Error('consume rejected');
 
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
           selfServiceAttemptOutputPortMock.consume.mockRejectedValueOnce(
             portErrorFixture,
           );
@@ -166,6 +215,9 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
         let result: unknown;
 
         beforeAll(async () => {
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
           selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
             count: 50,
             resetAt: NOW_MS + 60_000,
@@ -199,6 +251,9 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
           selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
             count: 51,
             resetAt: NOW_MS - 1_000,
@@ -234,6 +289,9 @@ describe(ConsumeSelfServiceAttemptCommandHandler, () => {
             '::ffff:203.0.113.7',
           );
 
+          environmentServiceMock.get.mockReturnValueOnce(
+            EnvironmentFixtures.withSelfServiceAttemptLimits,
+          );
           selfServiceAttemptOutputPortMock.consume.mockResolvedValueOnce({
             count: 1,
             resetAt: NOW_MS + 3_600_000,

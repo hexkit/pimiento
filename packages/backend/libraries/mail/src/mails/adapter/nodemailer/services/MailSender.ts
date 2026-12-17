@@ -27,13 +27,18 @@ export class MailSender {
   readonly #emailAddressService: EmailAddressService =
     new EmailAddressService();
   readonly #mailService: MailService = new MailService();
+  readonly #transporter: Transporter;
+  readonly #environmentService: EnvironmentService;
 
   constructor(
     @inject(mailSmtpTransporterIdentifier)
-    private readonly transporter: Transporter,
+    transporter: Transporter,
     @inject(EnvironmentService)
-    private readonly environmentService: EnvironmentService,
-  ) {}
+    environmentService: EnvironmentService,
+  ) {
+    this.#transporter = transporter;
+    this.#environmentService = environmentService;
+  }
 
   public async send(mail: Mail): Promise<void> {
     if (!this.#isValid(mail)) {
@@ -44,10 +49,10 @@ export class MailSender {
       throw new MailRejectedError();
     }
 
-    const environment: Environment = this.environmentService.get();
+    const environment: Environment = this.#environmentService.get();
 
     try {
-      await this.transporter.sendMail({
+      await this.#transporter.sendMail({
         from: {
           address: environment.fromAddress,
           name: environment.fromName,

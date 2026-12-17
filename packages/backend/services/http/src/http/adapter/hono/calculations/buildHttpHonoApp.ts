@@ -15,7 +15,7 @@ import { securityHeadersMiddleware } from '../middlewares/securityHeadersMiddlew
 import { type HttpOperation } from '../models/HttpOperation.js';
 import { matchesHttpPathPattern } from './matchesHttpPathPattern.js';
 
-const ALLOWED_REQUEST_HEADERS: string[] = ['Authorization', 'Content-Type'];
+const ALLOWED_REQUEST_HEADERS: string[] = ['authorization', 'content-type'];
 const ALLOW_HEADER_SEPARATOR: string = ', ';
 const MAX_BODY_BYTES: number = 16_384;
 const PREFLIGHT_MAX_AGE_SECONDS: number = 600;
@@ -83,7 +83,7 @@ export function buildHttpHonoApp(
 
     if (allowedMethods !== undefined) {
       return buildProblemResponse(context, 'method-not-allowed', {
-        Allow: allowedMethods.join(ALLOW_HEADER_SEPARATOR),
+        allow: allowedMethods.join(ALLOW_HEADER_SEPARATOR),
       });
     }
 
@@ -116,7 +116,7 @@ function buildAllowedOriginCorsMiddleware(
     context: MiddlewareContext,
     next: Next,
   ): Promise<Response | undefined> => {
-    if (!allowedOriginSet.has(context.req.header('Origin') ?? '')) {
+    if (!allowedOriginSet.has(context.req.header('origin') ?? '')) {
       await next();
 
       return undefined;

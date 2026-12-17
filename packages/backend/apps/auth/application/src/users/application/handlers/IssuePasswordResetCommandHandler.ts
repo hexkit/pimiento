@@ -22,18 +22,21 @@ export class IssuePasswordResetCommandHandler {
   readonly #emailLinkTokenService: EmailLinkTokenService =
     new EmailLinkTokenService();
   readonly #userService: UserService = new UserService();
+  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
     @inject(userPersistenceOutputPortIdentifier)
-    private readonly userPersistenceOutputPort: UserPersistenceOutputPort,
-  ) {}
+    userPersistenceOutputPort: UserPersistenceOutputPort,
+  ) {
+    this.#userPersistenceOutputPort = userPersistenceOutputPort;
+  }
 
   public async handle(command: IssuePasswordResetCommand): Promise<void> {
     if (!this.#userService.isValidId(command.userId)) {
       throw new UserNotFoundError();
     }
 
-    await this.userPersistenceOutputPort.replacePasswordResetToken(
+    await this.#userPersistenceOutputPort.replacePasswordResetToken(
       command.userId,
       this.#emailLinkTokenService.hashToken(command.token),
       this.#emailLinkTokenService.passwordResetExpiresAtFrom(new Date()),
