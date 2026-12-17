@@ -22,7 +22,8 @@ Only services load the library. An application records no metrics of its own.
 
 - `rpc.system.name`: `grpc`.
 - `rpc.method`: the full method name, such as `pimiento.store.v1.StoreService/FindStore`.
-- `rpc.status_code`: the status name, such as `OK` or `NOT_FOUND`. A call the client cancels is `CANCELLED`.
+- `rpc.status_code`: the status name, such as `OK` or `NOT_FOUND`. A call the client cancels is `CANCELLED`, and a call whose deadline expires is `DEADLINE_EXCEEDED`: grpc-js sends that status itself, past the interceptors, so the interceptor reads the deadline when the call is cancelled.
+- `error.type`: the status name, only for the statuses OpenTelemetry counts as server errors: `UNKNOWN`, `DEADLINE_EXCEEDED`, `UNIMPLEMENTED`, `INTERNAL`, `UNAVAILABLE`, and `DATA_LOSS`. A successful call, and an expected failure such as `NOT_FOUND`, has no `error.type`.
 
 Prometheus reads it as `rpc_server_call_duration`.
 
@@ -34,7 +35,7 @@ Prometheus reads it as `rpc_server_call_duration`.
 
 ## Local Prometheus
 
-`pnpm start:dev` starts Prometheus with the other dev dependencies, at http://localhost:9090. Its configuration is `packages/backend/tools/docker/prometheus/prometheus.yml`, with one job per service:
+`pnpm start:dev` starts Prometheus after the other dev dependencies and the migrations, at http://localhost:9090. Its configuration is `packages/backend/tools/docker/prometheus/prometheus.yml`, with one job per service:
 
 | Job                | Metrics port |
 | ------------------ | ------------ |

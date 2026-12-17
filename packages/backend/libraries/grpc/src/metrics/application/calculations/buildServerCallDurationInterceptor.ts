@@ -1,4 +1,5 @@
 import {
+  type Deadline,
   type ServerInterceptingCallInterface,
   ServerInterceptingCall,
   type ServerInterceptor,
@@ -7,8 +8,13 @@ import {
   type StatusObject,
   status,
 } from '@grpc/grpc-js';
-import { type Histogram, type MeterProvider } from '@opentelemetry/api';
 import {
+  type Attributes,
+  type Histogram,
+  type MeterProvider,
+} from '@opentelemetry/api';
+import {
+  ATTR_ERROR_TYPE,
   ATTR_RPC_METHOD,
   ATTR_RPC_STATUS_CODE,
   ATTR_RPC_SYSTEM_NAME,
@@ -26,6 +32,32 @@ const CALL_DURATION_BUCKET_BOUNDARIES_SECONDS: number[] = [
 ];
 
 type StatusCode = StatusObject['code'];
+
+const SERVER_ERROR_STATUS_CODES: ReadonlySet<StatusCode> = new Set([
+  status.DATA_LOSS,
+  status.DEADLINE_EXCEEDED,
+  status.INTERNAL,
+  status.UNAVAILABLE,
+  status.UNIMPLEMENTED,
+  status.UNKNOWN,
+]);
+
+function hasDeadlineExpired(deadline: Deadline): boolean {
+  return deadline.valueOf() <= Date.now();
+}
+
+function buildCallAttributes(methodPath: string, code: StatusCode): Attributes {
+  const statusName: string = status[code];
+
+  return {
+    ...(SERVER_ERROR_STATUS_CODES.has(code)
+      ? { [ATTR_ERROR_TYPE]: statusName }
+      : {}),
+    [ATTR_RPC_METHOD]: methodPath.replace(METHOD_PATH_PREFIX, ''),
+    [ATTR_RPC_STATUS_CODE]: statusName,
+    [ATTR_RPC_SYSTEM_NAME]: RPC_SYSTEM_NAME_VALUE_GRPC,
+  };
+}
 
 export function buildServerCallDurationInterceptor(
   meterProvider: MeterProvider,
@@ -58,14 +90,7 @@ export function buildServerCallDurationInterceptor(
 
       callDuration.record(
         (performance.now() - startTime) / MILLISECONDS_PER_SECOND,
-        {
-          [ATTR_RPC_METHOD]: methodDefinition.path.replace(
-            METHOD_PATH_PREFIX,
-            '',
-          ),
-          [ATTR_RPC_STATUS_CODE]: status[code],
-          [ATTR_RPC_SYSTEM_NAME]: RPC_SYSTEM_NAME_VALUE_GRPC,
-        },
+        buildCallAttributes(methodDefinition.path, code),
       );
     };
 
@@ -80,7 +105,11 @@ export function buildServerCallDurationInterceptor(
       start: (next: (listener?: ServerListener) => void): void => {
         next({
           onCancel: (): void => {
-            recordCallDuration(status.CANCELLED);
+            recordCallDuration(
+              hasDeadlineExpired(call.getDeadline())
+                ? status.DEADLINE_EXCEEDED
+                : status.CANCELLED,
+            );
           },
         });
       },

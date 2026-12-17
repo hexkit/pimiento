@@ -28,11 +28,17 @@ const METHOD_PATH_FIXTURE: string = '/pimiento.store.v1.StoreService/FindStore';
 const START_TIME_MILLISECONDS: number = 1000;
 const END_TIME_MILLISECONDS: number = 1250;
 const EXPECTED_DURATION_SECONDS: number = 0.25;
+const NOW_MILLISECONDS: number = 1_800_000_000_000;
+const PAST_DEADLINE_MILLISECONDS: number = NOW_MILLISECONDS - 1;
 
 type InterceptingServerListener = Parameters<
   ServerInterceptingCallInterface['start']
 >[0];
 type PartialStatus = Pick<StatusObject, 'code' | 'details'>;
+type NextCall = Pick<
+  ServerInterceptingCallInterface,
+  'getDeadline' | 'sendStatus' | 'start'
+>;
 
 function buildInterceptingServerListenerMock(): Mocked<InterceptingServerListener> {
   return {
@@ -43,10 +49,9 @@ function buildInterceptingServerListenerMock(): Mocked<InterceptingServerListene
   };
 }
 
-function buildNextCallMock(): Mocked<
-  Pick<ServerInterceptingCallInterface, 'sendStatus' | 'start'>
-> {
+function buildNextCallMock(): Mocked<NextCall> {
   return {
+    getDeadline: vitest.fn().mockReturnValue(Infinity),
     sendStatus: vitest.fn(),
     start: vitest.fn(),
   };
@@ -54,7 +59,7 @@ function buildNextCallMock(): Mocked<
 
 function interceptCall(
   interceptor: ServerInterceptor,
-  nextCall: Pick<ServerInterceptingCallInterface, 'sendStatus' | 'start'>,
+  nextCall: NextCall,
 ): ServerInterceptingCall {
   return interceptor(
     { path: METHOD_PATH_FIXTURE } as ServerMethodDefinition<unknown, unknown>,
@@ -136,9 +141,7 @@ describe(buildServerCallDurationInterceptor, () => {
 
   describe('having a call that ends with a status', () => {
     describe('when the interceptor is called, and the status is sent', () => {
-      let nextCallMock: Mocked<
-        Pick<ServerInterceptingCallInterface, 'sendStatus' | 'start'>
-      >;
+      let nextCallMock: Mocked<NextCall>;
       let statusFixture: PartialStatus;
 
       beforeAll(() => {
@@ -186,14 +189,50 @@ describe(buildServerCallDurationInterceptor, () => {
     });
   });
 
+  describe('having a call that ends with a server error status', () => {
+    describe('when the interceptor is called, and the status is sent', () => {
+      beforeAll(() => {
+        const nextCallMock: Mocked<NextCall> = buildNextCallMock();
+
+        vitest
+          .spyOn(performance, 'now')
+          .mockReturnValueOnce(START_TIME_MILLISECONDS)
+          .mockReturnValueOnce(END_TIME_MILLISECONDS);
+
+        const call: ServerInterceptingCall = interceptCall(
+          buildServerCallDurationInterceptor(meterProviderMock),
+          nextCallMock,
+        );
+
+        call.start(buildInterceptingServerListenerMock());
+        call.sendStatus({ code: status.INTERNAL, details: 'Internal error' });
+      });
+
+      afterAll(() => {
+        vitest.restoreAllMocks();
+        vitest.clearAllMocks();
+      });
+
+      it('should record the call duration with the status name as the error type', () => {
+        expect(histogramMock.record).toHaveBeenCalledExactlyOnceWith(
+          EXPECTED_DURATION_SECONDS,
+          {
+            'error.type': 'INTERNAL',
+            'rpc.method': 'pimiento.store.v1.StoreService/FindStore',
+            'rpc.status_code': 'INTERNAL',
+            'rpc.system.name': 'grpc',
+          },
+        );
+      });
+    });
+  });
+
   describe('having a call the client cancels', () => {
     describe('when the interceptor is called, and the call is cancelled', () => {
       let listenerMock: Mocked<InterceptingServerListener>;
 
       beforeAll(() => {
-        const nextCallMock: Mocked<
-          Pick<ServerInterceptingCallInterface, 'sendStatus' | 'start'>
-        > = buildNextCallMock();
+        const nextCallMock: Mocked<NextCall> = buildNextCallMock();
 
         listenerMock = buildInterceptingServerListenerMock();
 
@@ -233,12 +272,51 @@ describe(buildServerCallDurationInterceptor, () => {
     });
   });
 
+  describe('having a call whose deadline expires', () => {
+    describe('when the interceptor is called, and the call is cancelled', () => {
+      beforeAll(() => {
+        const nextCallMock: Mocked<NextCall> = buildNextCallMock();
+
+        nextCallMock.getDeadline.mockReturnValue(PAST_DEADLINE_MILLISECONDS);
+
+        vitest.spyOn(Date, 'now').mockReturnValue(NOW_MILLISECONDS);
+        vitest
+          .spyOn(performance, 'now')
+          .mockReturnValueOnce(START_TIME_MILLISECONDS)
+          .mockReturnValueOnce(END_TIME_MILLISECONDS);
+
+        const call: ServerInterceptingCall = interceptCall(
+          buildServerCallDurationInterceptor(meterProviderMock),
+          nextCallMock,
+        );
+
+        call.start(buildInterceptingServerListenerMock());
+        readStartedListener(nextCallMock).onCancel();
+      });
+
+      afterAll(() => {
+        vitest.restoreAllMocks();
+        vitest.clearAllMocks();
+      });
+
+      it('should record the call duration as deadline exceeded', () => {
+        expect(histogramMock.record).toHaveBeenCalledExactlyOnceWith(
+          EXPECTED_DURATION_SECONDS,
+          {
+            'error.type': 'DEADLINE_EXCEEDED',
+            'rpc.method': 'pimiento.store.v1.StoreService/FindStore',
+            'rpc.status_code': 'DEADLINE_EXCEEDED',
+            'rpc.system.name': 'grpc',
+          },
+        );
+      });
+    });
+  });
+
   describe('having a call cancelled after its status was sent', () => {
     describe('when the interceptor is called, the status is sent, and the call is cancelled', () => {
       beforeAll(() => {
-        const nextCallMock: Mocked<
-          Pick<ServerInterceptingCallInterface, 'sendStatus' | 'start'>
-        > = buildNextCallMock();
+        const nextCallMock: Mocked<NextCall> = buildNextCallMock();
 
         vitest
           .spyOn(performance, 'now')
