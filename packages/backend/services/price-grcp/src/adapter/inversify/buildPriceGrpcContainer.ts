@@ -16,6 +16,10 @@ import {
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import {
+  EnvContainerModule as MetricsEnvContainerModule,
+  MetricsPrometheusContainerModule,
+} from '@pimiento/backend-metrics';
+import {
   CurrencyContainerModule,
   EnvContainerModule,
   PricePrismaContainerModule,
@@ -23,6 +27,16 @@ import {
 import { Container } from 'inversify';
 
 import { CurrencyGrpcContainerModule } from '../../currencies/adapter/inversify/modules/CurrencyGrpcContainerModule.js';
+
+const METRICS_SERVICE_NAME: string = 'price-grpc';
+
+const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_METRICS_HOST',
+  'PIMIENTO_METRICS_PORT',
+  'PIMIENTO_PRICE_DATABASE_URL',
+  'PIMIENTO_PRICE_GRPC_HOST',
+  'PIMIENTO_PRICE_GRPC_PORT',
+];
 
 export async function buildPriceGrpcContainer(): Promise<Container> {
   const container: Container = new Container();
@@ -35,17 +49,12 @@ export async function buildPriceGrpcContainer(): Promise<Container> {
             path: ['.env'],
           }).load();
 
-          if (env['PIMIENTO_PRICE_DATABASE_URL'] !== undefined) {
-            config['PIMIENTO_PRICE_DATABASE_URL'] =
-              env['PIMIENTO_PRICE_DATABASE_URL'];
-          }
-          if (env['PIMIENTO_PRICE_GRPC_HOST'] !== undefined) {
-            config['PIMIENTO_PRICE_GRPC_HOST'] =
-              env['PIMIENTO_PRICE_GRPC_HOST'];
-          }
-          if (env['PIMIENTO_PRICE_GRPC_PORT'] !== undefined) {
-            config['PIMIENTO_PRICE_GRPC_PORT'] =
-              env['PIMIENTO_PRICE_GRPC_PORT'];
+          for (const name of PROCESS_ENVIRONMENT_NAMES) {
+            const value: string | undefined = env[name];
+
+            if (value !== undefined) {
+              config[name] = value;
+            }
           }
 
           return config;
@@ -55,6 +64,10 @@ export async function buildPriceGrpcContainer(): Promise<Container> {
     new EnvContainerModule(),
     new PricePrismaContainerModule(),
     new CurrencyContainerModule(),
+    new MetricsEnvContainerModule(),
+    new MetricsPrometheusContainerModule({
+      serviceName: METRICS_SERVICE_NAME,
+    }),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {

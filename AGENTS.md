@@ -18,6 +18,7 @@ Backend work:
 - [Hexagonal architecture](docs/architecture/backend/hexagonal.md)
 - [gRPC](docs/architecture/backend/grpc.md)
 - [HTTP](docs/architecture/backend/http.md)
+- [Metrics](docs/architecture/backend/metrics.md)
 
 Frontend work:
 
@@ -85,6 +86,7 @@ Source is split into `src/app` (routes only) and feature folders with `models`, 
 - A gRPC service uses `@inversifyjs/grpc-core` and `@inversifyjs/grpc-js`. Its error filter throws a `GrpcError` whose metadata comes from `buildGrpcErrorMetadata`, with a reason from its contract's enum.
 - The HTTP service never imports an application package. Lint forbids importing any `@pimiento/backend-*-application` package there, and the management `UserServiceClient`, in specs too.
 - The HTTP service uses `@inversifyjs/http-core`, `@inversifyjs/http-hono`, `@inversifyjs/http-open-api`, and `@inversifyjs/open-api-validation`.
+- Every service serves Prometheus metrics on its own port with `@pimiento/backend-metrics`. A gRPC service adds `buildServerCallDurationInterceptor` from `@pimiento/backend-grpc`, and the HTTP service records requests with `@hono/otel`, as [metrics](docs/architecture/backend/metrics.md) describes.
 - Backend environment variables are validated with a zod schema in the package's `env` feature and parsed with `parseEnvironment` from `@pimiento/backend-env`, as the [backend architecture](docs/architecture/backend/index.md#environment) describes. Never read an unvalidated variable.
 - Frontend configuration is read at request time with `readWebEnvironment()`. Never use `NEXT_PUBLIC_*` variables.
 - A frontend client component never imports a `server/` module. Secrets, Redis, and internal URLs stay on the server.

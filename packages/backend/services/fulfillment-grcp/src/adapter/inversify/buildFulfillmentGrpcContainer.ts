@@ -20,9 +20,23 @@ import {
   FulfillmentPrismaContainerModule,
   ServiceZoneContainerModule,
 } from '@pimiento/backend-fulfillment-application';
+import {
+  EnvContainerModule as MetricsEnvContainerModule,
+  MetricsPrometheusContainerModule,
+} from '@pimiento/backend-metrics';
 import { Container } from 'inversify';
 
 import { ServiceZoneGrpcContainerModule } from '../../serviceZones/adapter/inversify/modules/ServiceZoneGrpcContainerModule.js';
+
+const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
+
+const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_FULFULLMENT_DATABASE_URL',
+  'PIMIENTO_FULFULLMENT_GRPC_HOST',
+  'PIMIENTO_FULFULLMENT_GRPC_PORT',
+  'PIMIENTO_METRICS_HOST',
+  'PIMIENTO_METRICS_PORT',
+];
 
 export async function buildFulfillmentGrpcContainer(): Promise<Container> {
   const container: Container = new Container();
@@ -35,17 +49,12 @@ export async function buildFulfillmentGrpcContainer(): Promise<Container> {
             path: ['.env'],
           }).load();
 
-          if (env['PIMIENTO_FULFULLMENT_DATABASE_URL'] !== undefined) {
-            config['PIMIENTO_FULFULLMENT_DATABASE_URL'] =
-              env['PIMIENTO_FULFULLMENT_DATABASE_URL'];
-          }
-          if (env['PIMIENTO_FULFULLMENT_GRPC_HOST'] !== undefined) {
-            config['PIMIENTO_FULFULLMENT_GRPC_HOST'] =
-              env['PIMIENTO_FULFULLMENT_GRPC_HOST'];
-          }
-          if (env['PIMIENTO_FULFULLMENT_GRPC_PORT'] !== undefined) {
-            config['PIMIENTO_FULFULLMENT_GRPC_PORT'] =
-              env['PIMIENTO_FULFULLMENT_GRPC_PORT'];
+          for (const name of PROCESS_ENVIRONMENT_NAMES) {
+            const value: string | undefined = env[name];
+
+            if (value !== undefined) {
+              config[name] = value;
+            }
           }
 
           return config;
@@ -55,6 +64,10 @@ export async function buildFulfillmentGrpcContainer(): Promise<Container> {
     new EnvContainerModule(),
     new FulfillmentPrismaContainerModule(),
     new ServiceZoneContainerModule(),
+    new MetricsEnvContainerModule(),
+    new MetricsPrometheusContainerModule({
+      serviceName: METRICS_SERVICE_NAME,
+    }),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {

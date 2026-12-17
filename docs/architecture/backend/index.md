@@ -55,6 +55,8 @@ An application uses a library with infrastructure through an output port, like a
 
 Mail is the example. Auth's input ports send auth's own `SendMailCommand`. `SendMailCommandHandler` calls `MailDeliveryOutputPort`, and auth's `MailContainerModule` binds that port to `MailSender` from `@pimiento/backend-mail`. The input ports catch `MailRejectedError` and `MailServerUnavailableError` from the library. The auth gRPC service loads the library's `EnvContainerModule` and `MailSmtpContainerModule`, lists the `PIMIENTO_MAIL_*` variables in its process environment list, its `turbo.json` `start` environment, and its `.env.example`, and reads the mail `EnvironmentService` before it listens.
 
+Some libraries serve services and no application. `@pimiento/backend-metrics` is one: every service loads its container modules to serve Prometheus metrics, as [metrics](./metrics.md) describes.
+
 Every service runs as many instances behind an autoscaling group. [Running many instances](../instances.md) describes which state goes to a shared store and what process memory may hold.
 
 ## Type checks

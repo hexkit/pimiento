@@ -15,7 +15,9 @@
         "PIMIENTO_AUTH_REDIS_URL",
         "PIMIENTO_MAIL_FROM_ADDRESS",
         "PIMIENTO_MAIL_FROM_NAME",
-        "PIMIENTO_MAIL_SMTP_URL"
+        "PIMIENTO_MAIL_SMTP_URL",
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT"
       ]
     },
     "start:dev": {
@@ -33,7 +35,9 @@
         "PIMIENTO_AUTH_REDIS_URL",
         "PIMIENTO_MAIL_FROM_ADDRESS",
         "PIMIENTO_MAIL_FROM_NAME",
-        "PIMIENTO_MAIL_SMTP_URL"
+        "PIMIENTO_MAIL_SMTP_URL",
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT"
       ]
     }
   }

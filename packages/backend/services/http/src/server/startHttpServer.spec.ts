@@ -14,6 +14,11 @@ import { type AddressInfo } from 'node:net';
 import { type ServerType } from '@hono/node-server';
 import { type Logger } from '@inversifyjs/logger';
 import { EnvironmentInvalidError } from '@pimiento/backend-env';
+import {
+  type Environment as MetricsEnvironment,
+  EnvironmentService as MetricsEnvironmentService,
+  PrometheusExporter,
+} from '@pimiento/backend-metrics';
 import { type Hono } from 'hono';
 import { type Container } from 'inversify';
 
@@ -22,13 +27,13 @@ import { type HttpEnvironment } from '../env/application/models/HttpEnvironment.
 import { HttpEnvironmentService } from '../env/application/services/HttpEnvironmentService.js';
 import { type StartedHttpServer, startHttpServer } from './startHttpServer.js';
 
-const { buildHttpAppMock, buildHttpContainerMock, serveMock } = vitest.hoisted(
-  () => ({
+const { buildHttpAppMock, buildHttpContainerMock, serveMock, startServerMock } =
+  vitest.hoisted(() => ({
     buildHttpAppMock: vitest.fn(),
     buildHttpContainerMock: vitest.fn(),
     serveMock: vitest.fn(),
-  }),
-);
+    startServerMock: vitest.fn(),
+  }));
 
 vitest.mock(import('../adapter/inversify/buildHttpContainer.js'), () => ({
   buildHttpContainer: buildHttpContainerMock,
@@ -47,6 +52,11 @@ vitest.mock(import('@hono/node-server'), async (importOriginal) => {
     serve: serveMock as unknown as (typeof actual)['serve'],
   };
 });
+
+const METRICS_ENVIRONMENT: MetricsEnvironment = {
+  host: '0.0.0.0',
+  port: 9464,
+};
 
 class ServerStub extends EventEmitter {
   constructor(private readonly port: number) {
@@ -68,6 +78,18 @@ function createContainer(getHttpEnvironment: () => HttpEnvironment): Container {
       if (serviceIdentifier === HttpEnvironmentService) {
         return {
           get: getHttpEnvironment,
+        };
+      }
+
+      if (serviceIdentifier === MetricsEnvironmentService) {
+        return {
+          get: (): MetricsEnvironment => METRICS_ENVIRONMENT,
+        };
+      }
+
+      if (serviceIdentifier === PrometheusExporter) {
+        return {
+          startServer: startServerMock,
         };
       }
 
@@ -119,6 +141,7 @@ describe(startHttpServer, () => {
         );
         serverStub = new ServerStub(boundPort);
 
+        startServerMock.mockResolvedValueOnce(undefined);
         buildHttpContainerMock.mockResolvedValueOnce(container);
         buildHttpAppMock.mockResolvedValueOnce(appFixture);
         serveMock.mockImplementationOnce((): ServerStub => {
@@ -148,6 +171,10 @@ describe(startHttpServer, () => {
         );
       });
 
+      it('should start the metrics server', () => {
+        expect(startServerMock).toHaveBeenCalledExactlyOnceWith();
+      });
+
       it('should call serve()', () => {
         expect(serveMock).toHaveBeenCalledExactlyOnceWith({
           fetch: appFixture.fetch,
@@ -159,6 +186,8 @@ describe(startHttpServer, () => {
       it('should return a StartedHttpServer', () => {
         const expected: StartedHttpServer = {
           host: httpEnvironmentFixture.host,
+          metricsHost: METRICS_ENVIRONMENT.host,
+          metricsPort: METRICS_ENVIRONMENT.port,
           port: boundPort,
           server: serverStub as unknown as ServerType,
         };
@@ -176,6 +205,7 @@ describe(startHttpServer, () => {
 
         listenError = new Error('listen EADDRINUSE: address already in use');
 
+        startServerMock.mockResolvedValueOnce(undefined);
         buildHttpContainerMock.mockResolvedValueOnce(
           createContainer((): HttpEnvironment => httpEnvironmentFixture),
         );
@@ -207,6 +237,45 @@ describe(startHttpServer, () => {
 
       it('should reject with the listen error', () => {
         expect(thrown).toBe(listenError);
+      });
+    });
+  });
+
+  describe('having a metrics port in use', () => {
+    describe('when called', () => {
+      let metricsServerError: Error;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        metricsServerError = new Error(
+          'listen EADDRINUSE: address already in use',
+        );
+
+        startServerMock.mockRejectedValueOnce(metricsServerError);
+        buildHttpContainerMock.mockResolvedValueOnce(
+          createContainer((): HttpEnvironment => HttpEnvironmentFixtures.any),
+        );
+        buildHttpAppMock.mockResolvedValueOnce({
+          fetch: vitest.fn(),
+        });
+
+        try {
+          await startHttpServer(loggerMock as unknown as Logger);
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call serve()', () => {
+        expect(serveMock).not.toHaveBeenCalled();
+      });
+
+      it('should reject with the metrics server error', () => {
+        expect(thrown).toBe(metricsServerError);
       });
     });
   });
