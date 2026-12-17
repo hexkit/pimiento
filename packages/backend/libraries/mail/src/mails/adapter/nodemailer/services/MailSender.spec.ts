@@ -202,7 +202,13 @@ describe(MailSender, () => {
       });
     });
 
-    describe.each<[string, unknown, typeof MailRejectedError]>([
+    describe.each<
+      [
+        string,
+        unknown,
+        typeof MailRejectedError | typeof MailServerUnavailableError,
+      ]
+    >([
       [
         'a permanent envelope refusal',
         buildNodemailerError({
@@ -294,7 +300,9 @@ describe(MailSender, () => {
       (
         _: string,
         errorFixture: unknown,
-        expectedErrorType: typeof MailRejectedError,
+        expectedErrorType:
+          | typeof MailRejectedError
+          | typeof MailServerUnavailableError,
       ) => {
         describe('when called, and transporter.sendMail() rejects', () => {
           let result: unknown;

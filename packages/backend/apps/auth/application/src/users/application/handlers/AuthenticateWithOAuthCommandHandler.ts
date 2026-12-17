@@ -166,8 +166,8 @@ export class AuthenticateWithOAuthCommandHandler {
     claims: OAuthIdTokenClaims,
   ): Promise<void> {
     if (
-      !(error instanceof OAuthIdentityAlreadyUsedError) &&
-      !(error instanceof OAuthIssuerAlreadyLinkedError)
+      !OAuthIdentityAlreadyUsedError.is(error) &&
+      !OAuthIssuerAlreadyLinkedError.is(error)
     ) {
       throw error;
     }

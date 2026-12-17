@@ -57,7 +57,7 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
   }
 
   #toGrpcError(error: unknown): GrpcError {
-    if (error instanceof StoreInvalidError) {
+    if (StoreInvalidError.is(error)) {
       return this.#buildReasonedGrpcError(
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid store',
@@ -65,7 +65,7 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
       );
     }
 
-    if (error instanceof StoreNotFoundError) {
+    if (StoreNotFoundError.is(error)) {
       return this.#buildReasonedGrpcError(
         GrpcStatusCode.NOT_FOUND,
         'store not found',
@@ -73,7 +73,7 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
       );
     }
 
-    if (error instanceof StoreNameAlreadyUsedError) {
+    if (StoreNameAlreadyUsedError.is(error)) {
       return this.#buildReasonedGrpcError(
         GrpcStatusCode.ALREADY_EXISTS,
         'store name already used',
@@ -81,7 +81,7 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
       );
     }
 
-    if (error instanceof StorePersistenceUnavailableError) {
+    if (StorePersistenceUnavailableError.is(error)) {
       return this.#buildReasonedGrpcError(
         GrpcStatusCode.UNAVAILABLE,
         'store database unavailable',

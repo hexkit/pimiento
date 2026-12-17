@@ -18,13 +18,13 @@ The reasons are an enum in the service's proto, so they are part of the contract
 `@pimiento/backend-grpc` (`packages/backend/libraries/grpc`) holds the wire-compatible `google.rpc` messages and the helpers both sides use:
 
 - `buildGrpcErrorMetadata(code, message, details)` returns the trailer for a `GrpcError`.
-- `isGrpcServiceError(error)` and `readGrpcErrorDetails(metadata)` let a caller recognize a failed call and read its domain, reason, and retry delay. Details that are missing or cannot be decoded read as `undefined`.
+- `isGrpcServiceError(error)` and `readGrpcErrorDetails(metadata)` let a caller recognize a failed call and read its domain, reason, and retry delay. `isGrpcServiceError` checks the metadata by its `get` method rather than with `instanceof Metadata`, so it recognizes failures from any copy of `@grpc/grpc-js`, as [type checks](./index.md#type-checks) describes. Details that are missing or cannot be decoded read as `undefined`.
 - `callGrpcUnary(method, request, timeoutMilliseconds)` calls a unary RPC of a generated client as a promise, with a deadline.
 
 The service's error filter maps each application error to one status code and one reason:
 
 ```ts
-if (error instanceof StoreNotFoundError) {
+if (StoreNotFoundError.is(error)) {
   return this.#buildReasonedGrpcError(
     GrpcStatusCode.NOT_FOUND,
     'store not found',
@@ -33,7 +33,7 @@ if (error instanceof StoreNotFoundError) {
 }
 ```
 
-With many reasons, a filter can keep the mapping in a table of error class, status code, details, and reason instead, as `UserGrpcErrorFilter` does. `#buildReasonedGrpcError` builds a `GrpcError` with the status code, the fixed details text, and the metadata from `buildGrpcErrorMetadata`. Any other error is `INTERNAL` with the details `internal error` and no `ErrorInfo`. The filter logs its cause and never sends it.
+With many reasons, a filter can keep the mapping in a table of error class, status code, details, and reason instead, matched with each class's static `is`, as `UserGrpcErrorFilter` does. `#buildReasonedGrpcError` builds a `GrpcError` with the status code, the fixed details text, and the metadata from `buildGrpcErrorMetadata`. Any other error is `INTERNAL` with the details `internal error` and no `ErrorInfo`. The filter logs its cause and never sends it.
 
 A new reason is a contract change: add it to the enum and map it in the filter, and every caller that maps reasons gets a type error until it maps the new one too.
 

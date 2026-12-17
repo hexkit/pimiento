@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { Metadata } from '@grpc/grpc-js';
+import { Metadata, type MetadataValue } from '@grpc/grpc-js';
 
 import { isGrpcServiceError } from './isGrpcServiceError.js';
 
@@ -13,6 +13,14 @@ describe(isGrpcServiceError, () => {
       Object.assign(new Error('5 NOT_FOUND: store not found'), {
         code: NOT_FOUND_CODE,
         metadata: new Metadata(),
+      }),
+      true,
+    ],
+    [
+      'an Error whose metadata comes from another copy of @grpc/grpc-js',
+      Object.assign(new Error('5 NOT_FOUND: store not found'), {
+        code: NOT_FOUND_CODE,
+        metadata: { get: (): MetadataValue[] => [] },
       }),
       true,
     ],
@@ -35,6 +43,22 @@ describe(isGrpcServiceError, () => {
       Object.assign(new Error('boom'), {
         code: NOT_FOUND_CODE,
         metadata: {},
+      }),
+      false,
+    ],
+    [
+      'an Error whose metadata get is not a function',
+      Object.assign(new Error('boom'), {
+        code: NOT_FOUND_CODE,
+        metadata: { get: 'value' },
+      }),
+      false,
+    ],
+    [
+      'an Error with null metadata',
+      Object.assign(new Error('boom'), {
+        code: NOT_FOUND_CODE,
+        metadata: null,
       }),
       false,
     ],

@@ -193,8 +193,8 @@ export class UserManagementInputPort {
       );
     } catch (error: unknown) {
       if (
-        !(error instanceof MailServerUnavailableError) &&
-        !(error instanceof MailRejectedError)
+        !MailServerUnavailableError.is(error) &&
+        !MailRejectedError.is(error)
       ) {
         throw error;
       }

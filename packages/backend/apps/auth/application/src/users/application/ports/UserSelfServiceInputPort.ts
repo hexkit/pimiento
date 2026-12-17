@@ -206,7 +206,7 @@ export class UserSelfServiceInputPort {
     try {
       await this.#startEmailVerification(user);
     } catch (error: unknown) {
-      if (!(error instanceof EmailAlreadyVerifiedError)) {
+      if (!EmailAlreadyVerifiedError.is(error)) {
         throw error;
       }
     }
@@ -342,8 +342,8 @@ export class UserSelfServiceInputPort {
       );
     } catch (error: unknown) {
       if (
-        !(error instanceof MailServerUnavailableError) &&
-        !(error instanceof MailRejectedError)
+        !MailServerUnavailableError.is(error) &&
+        !MailRejectedError.is(error)
       ) {
         throw error;
       }

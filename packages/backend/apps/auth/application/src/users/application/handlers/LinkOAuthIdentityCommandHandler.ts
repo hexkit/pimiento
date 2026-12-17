@@ -53,8 +53,8 @@ export class LinkOAuthIdentityCommandHandler {
       });
     } catch (error: unknown) {
       if (
-        !(error instanceof OAuthIdentityAlreadyUsedError) &&
-        !(error instanceof OAuthIssuerAlreadyLinkedError)
+        !OAuthIdentityAlreadyUsedError.is(error) &&
+        !OAuthIssuerAlreadyLinkedError.is(error)
       ) {
         throw error;
       }

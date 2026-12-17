@@ -1,4 +1,13 @@
-import { Metadata, type ServiceError } from '@grpc/grpc-js';
+import { type ServiceError } from '@grpc/grpc-js';
+
+function isGrpcMetadata(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'get' in value &&
+    typeof value.get === 'function'
+  );
+}
 
 export function isGrpcServiceError(error: unknown): error is ServiceError {
   return (
@@ -6,6 +15,6 @@ export function isGrpcServiceError(error: unknown): error is ServiceError {
     'code' in error &&
     typeof error.code === 'number' &&
     'metadata' in error &&
-    error.metadata instanceof Metadata
+    isGrpcMetadata(error.metadata)
   );
 }
