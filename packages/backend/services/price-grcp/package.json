@@ -13,6 +13,8 @@
     "@inversifyjs/grpc-js": "1.0.4",
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-common": "workspace:*",
+    "@pimiento/backend-grpc": "workspace:*",
+    "@pimiento/backend-metrics": "workspace:*",
     "@pimiento/backend-price-application": "workspace:*",
     "@pimiento/backend-price-currency-grpc": "workspace:*",
     "inversify": "8.3.1",

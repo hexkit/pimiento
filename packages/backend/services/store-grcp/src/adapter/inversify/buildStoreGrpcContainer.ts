@@ -17,6 +17,10 @@ import {
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import {
+  EnvContainerModule as MetricsEnvContainerModule,
+  MetricsPrometheusContainerModule,
+} from '@pimiento/backend-metrics';
+import {
   EnvContainerModule,
   StoreContainerModule,
   StorePrismaContainerModule,
@@ -25,6 +29,16 @@ import { Container } from 'inversify';
 
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { StoreGrpcContainerModule } from '../../stores/adapter/inversify/modules/StoreGrpcContainerModule.js';
+
+const METRICS_SERVICE_NAME: string = 'store-grpc';
+
+const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_METRICS_HOST',
+  'PIMIENTO_METRICS_PORT',
+  'PIMIENTO_STORE_DATABASE_URL',
+  'PIMIENTO_STORE_GRPC_HOST',
+  'PIMIENTO_STORE_GRPC_PORT',
+];
 
 export async function buildStoreGrpcContainer(
   logger: Logger,
@@ -41,17 +55,12 @@ export async function buildStoreGrpcContainer(
             path: ['.env'],
           }).load();
 
-          if (env['PIMIENTO_STORE_DATABASE_URL'] !== undefined) {
-            config['PIMIENTO_STORE_DATABASE_URL'] =
-              env['PIMIENTO_STORE_DATABASE_URL'];
-          }
-          if (env['PIMIENTO_STORE_GRPC_HOST'] !== undefined) {
-            config['PIMIENTO_STORE_GRPC_HOST'] =
-              env['PIMIENTO_STORE_GRPC_HOST'];
-          }
-          if (env['PIMIENTO_STORE_GRPC_PORT'] !== undefined) {
-            config['PIMIENTO_STORE_GRPC_PORT'] =
-              env['PIMIENTO_STORE_GRPC_PORT'];
+          for (const name of PROCESS_ENVIRONMENT_NAMES) {
+            const value: string | undefined = env[name];
+
+            if (value !== undefined) {
+              config[name] = value;
+            }
           }
 
           return config;
@@ -61,6 +70,10 @@ export async function buildStoreGrpcContainer(
     new EnvContainerModule(),
     new StorePrismaContainerModule(),
     new StoreContainerModule(),
+    new MetricsEnvContainerModule(),
+    new MetricsPrometheusContainerModule({
+      serviceName: METRICS_SERVICE_NAME,
+    }),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {

@@ -4,6 +4,8 @@
   "tasks": {
     "start": {
       "env": [
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT",
         "PIMIENTO_PRICE_DATABASE_URL",
         "PIMIENTO_PRICE_GRPC_HOST",
         "PIMIENTO_PRICE_GRPC_PORT"
@@ -12,6 +14,8 @@
     "start:dev": {
       "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
       "env": [
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT",
         "PIMIENTO_PRICE_DATABASE_URL",
         "PIMIENTO_PRICE_GRPC_HOST",
         "PIMIENTO_PRICE_GRPC_PORT"

@@ -30,7 +30,8 @@ Process memory holds only things that keep each instance correct on its own:
 - caches of data that any instance can fetch again, such as an OpenID provider's metadata and public keys, with a maximum age;
 - one call in flight shared by concurrent requests to the same instance;
 - connections to other services, such as the gRPC client channels of the HTTP service;
-- configuration read at start-up.
+- configuration read at start-up;
+- metrics, which Prometheus scrapes from every instance and adds up, as [metrics](backend/metrics.md#many-instances) describes.
 
 With N instances these cost up to N times the work of one instance. They never change an answer. The test is this: if losing the value, or having N different copies of it, could let through a request that a single instance would refuse, the value is shared state and belongs in a shared store.
 

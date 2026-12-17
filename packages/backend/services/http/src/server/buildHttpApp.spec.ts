@@ -13,6 +13,7 @@ import 'reflect-metadata';
 
 import { Metadata, type ServiceError } from '@grpc/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
+import { createNoopMeter, type Meter } from '@opentelemetry/api';
 import {
   AccessTokenServiceClient,
   type AuthenticateRequest,
@@ -45,6 +46,7 @@ import {
   type ProblemCode,
   type User as HttpUser,
 } from '@pimiento/backend-http';
+import { meterProviderIdentifier } from '@pimiento/backend-metrics';
 import { type Hono } from 'hono';
 import { Container } from 'inversify';
 
@@ -230,6 +232,9 @@ async function buildApp(
   const container: Container = new Container();
 
   container.bind(loggerServiceIdentifier).toConstantValue(logger);
+  container.bind(meterProviderIdentifier).toConstantValue({
+    getMeter: (): Meter => createNoopMeter(),
+  });
   container
     .bind(AccessTokenServiceClient)
     .toConstantValue(

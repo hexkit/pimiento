@@ -28,11 +28,17 @@ import {
   EnvContainerModule as MailEnvContainerModule,
   MailSmtpContainerModule,
 } from '@pimiento/backend-mail';
+import {
+  EnvContainerModule as MetricsEnvContainerModule,
+  MetricsPrometheusContainerModule,
+} from '@pimiento/backend-metrics';
 import { Container } from 'inversify';
 
 import { AccessTokenGrpcContainerModule } from '../../accessTokens/adapter/inversify/modules/AccessTokenGrpcContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { UserGrpcContainerModule } from '../../users/adapter/inversify/modules/UserGrpcContainerModule.js';
+
+const METRICS_SERVICE_NAME: string = 'auth-grpc';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_AUTH_DATABASE_URL',
@@ -45,6 +51,8 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_MAIL_FROM_ADDRESS',
   'PIMIENTO_MAIL_FROM_NAME',
   'PIMIENTO_MAIL_SMTP_URL',
+  'PIMIENTO_METRICS_HOST',
+  'PIMIENTO_METRICS_PORT',
 ];
 
 export async function buildAuthGrpcContainer(
@@ -82,6 +90,10 @@ export async function buildAuthGrpcContainer(
     new MailEnvContainerModule(),
     new MailSmtpContainerModule(),
     new MailContainerModule(),
+    new MetricsEnvContainerModule(),
+    new MetricsPrometheusContainerModule({
+      serviceName: METRICS_SERVICE_NAME,
+    }),
   );
 
   const provider: CqrsProvider = new CqrsProvider([], {

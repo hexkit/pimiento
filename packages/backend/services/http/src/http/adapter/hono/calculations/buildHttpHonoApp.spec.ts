@@ -9,6 +9,12 @@ import {
 } from 'vitest';
 
 import { type Logger } from '@inversifyjs/logger';
+import {
+  createNoopMeter,
+  type Histogram,
+  type Meter,
+  type MeterProvider,
+} from '@opentelemetry/api';
 import { type Problem } from '@pimiento/backend-http';
 import { type Context, type Hono } from 'hono';
 
@@ -32,6 +38,10 @@ const JSON_BODY: string = JSON.stringify({
   email: 'jsmith@example.com',
   password: 'correct-horse',
 });
+
+const NOOP_METER_PROVIDER: MeterProvider = {
+  getMeter: (): Meter => createNoopMeter(),
+};
 
 interface AppResponse {
   body: unknown;
@@ -100,6 +110,7 @@ describe(buildHttpHonoApp, () => {
       app = buildHttpHonoApp(
         HttpEnvironmentFixtures.withAllowedOriginApp,
         loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
       );
 
       app.post(FAILING_PATH, (): never => {
@@ -459,6 +470,7 @@ describe(buildHttpHonoApp, () => {
       app = buildHttpHonoApp(
         HttpEnvironmentFixtures.withTrustProxyHopsOne,
         loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
       );
 
       app.post(REACHABLE_PATH, (context: Context): Response =>
@@ -505,6 +517,7 @@ describe(buildHttpHonoApp, () => {
       app = buildHttpHonoApp(
         HttpEnvironmentFixtures.withForwardingSecrets,
         loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
       );
 
       app.post(REACHABLE_PATH, (context: Context): Response =>
@@ -559,6 +572,7 @@ describe(buildHttpHonoApp, () => {
           allowedOrigins: [ALLOWED_ORIGIN],
         },
         loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
       );
 
       app.get(CURRENT_USER_PATH, (context: Context): Response => {
@@ -757,6 +771,7 @@ describe(buildHttpHonoApp, () => {
           allowedOrigins: [ALLOWED_ORIGIN],
         },
         loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
       );
 
       app.get(STORE_PATH_PATTERN, (context: Context): Response => {
@@ -873,6 +888,63 @@ describe(buildHttpHonoApp, () => {
       it('should reach the route', () => {
         expect(routeHandlerMock).toHaveBeenCalledTimes(1);
         expect(result.status).toBe(200);
+      });
+    });
+  });
+
+  describe('having a meter provider', () => {
+    let app: Hono;
+    let requestDurationMock: Mocked<Histogram>;
+    let meterProviderMock: Mocked<MeterProvider>;
+
+    beforeAll(() => {
+      requestDurationMock = {
+        record: vitest.fn(),
+      };
+
+      const meter: Meter = createNoopMeter();
+
+      vitest
+        .spyOn(meter, 'createHistogram')
+        .mockReturnValue(requestDurationMock);
+
+      meterProviderMock = {
+        getMeter: vitest
+          .fn()
+          .mockReturnValue(meter) as Mocked<MeterProvider>['getMeter'],
+      };
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        meterProviderMock,
+      );
+
+      app.get(STORE_PATH_PATTERN, (context: Context): Response =>
+        context.json({}),
+      );
+    });
+
+    describe('when called, and a store path is requested', () => {
+      beforeAll(async () => {
+        await request(app, STORE_PATH, {
+          method: 'GET',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should record the request duration under the route pattern', () => {
+        expect(requestDurationMock.record).toHaveBeenCalledExactlyOnceWith(
+          expect.any(Number),
+          expect.objectContaining({
+            'http.request.method': 'GET',
+            'http.response.status_code': 200,
+            'http.route': STORE_PATH_PATTERN,
+          }),
+        );
       });
     });
   });

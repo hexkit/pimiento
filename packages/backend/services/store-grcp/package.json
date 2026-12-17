@@ -14,6 +14,7 @@
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
+    "@pimiento/backend-metrics": "workspace:*",
     "@pimiento/backend-store-application": "workspace:*",
     "@pimiento/backend-store-store-grpc": "workspace:*",
     "inversify": "8.3.1",

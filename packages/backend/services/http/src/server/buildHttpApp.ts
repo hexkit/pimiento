@@ -2,7 +2,9 @@ import { InversifyHonoHttpAdapter } from '@inversifyjs/http-hono';
 import { SwaggerUiProvider } from '@inversifyjs/http-open-api';
 import { type Logger } from '@inversifyjs/logger';
 import { OpenApiValidationPipe } from '@inversifyjs/open-api-validation/v3Dot1';
+import { type MeterProvider } from '@opentelemetry/api';
 import { httpOpenApiObject } from '@pimiento/backend-http';
+import { meterProviderIdentifier } from '@pimiento/backend-metrics';
 import { type Hono } from 'hono';
 import { type Container } from 'inversify';
 
@@ -30,12 +32,14 @@ export async function buildHttpApp(
 
   swaggerUiProvider.provide(container);
 
+  const meterProvider: MeterProvider = container.get(meterProviderIdentifier);
+
   const adapter: InversifyHonoHttpAdapter = new InversifyHonoHttpAdapter(
     container,
     {
       logger,
     },
-    buildHttpHonoApp(httpEnvironment, logger),
+    buildHttpHonoApp(httpEnvironment, logger, meterProvider),
   );
 
   adapter.useGlobalPipe(

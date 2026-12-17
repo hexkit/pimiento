@@ -1,6 +1,13 @@
 import { type Server, ServerCredentials } from '@grpc/grpc-js';
 import { InversifyGrpcJsAdapter } from '@inversifyjs/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
+import { buildServerCallDurationInterceptor } from '@pimiento/backend-grpc';
+import {
+  type Environment as MetricsEnvironment,
+  EnvironmentService as MetricsEnvironmentService,
+  meterProviderIdentifier,
+  PrometheusExporter,
+} from '@pimiento/backend-metrics';
 import {
   type Environment,
   EnvironmentService,
@@ -11,6 +18,8 @@ import { buildPriceGrpcContainer } from '../adapter/inversify/buildPriceGrpcCont
 
 export interface StartedPriceGrpcServer {
   host: string;
+  metricsHost: string;
+  metricsPort: number;
   port: number;
   server: Server;
 }
@@ -20,13 +29,26 @@ export async function startPriceGrpcServer(
 ): Promise<StartedPriceGrpcServer> {
   const container: Container = await buildPriceGrpcContainer();
   const environment: Environment = container.get(EnvironmentService).get();
+  const metricsEnvironment: MetricsEnvironment = container
+    .get(MetricsEnvironmentService)
+    .get();
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
       logger: logger ?? false,
+      serverOptions: {
+        interceptors: [
+          buildServerCallDurationInterceptor(
+            container.get(meterProviderIdentifier),
+          ),
+        ],
+      },
     },
   );
   const server: Server = await adapter.build();
+
+  await container.get(PrometheusExporter).startServer();
+
   const port: number = await bindGrpcServer(
     server,
     `${environment.grpcHost}:${environment.grpcPort}`,
@@ -34,6 +56,8 @@ export async function startPriceGrpcServer(
 
   return {
     host: environment.grpcHost,
+    metricsHost: metricsEnvironment.host,
+    metricsPort: metricsEnvironment.port,
     port,
     server,
   };

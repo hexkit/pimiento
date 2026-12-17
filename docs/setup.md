@@ -56,7 +56,7 @@ pnpm start:dev
 
 `pnpm start:dev` starts dev dependencies, runs `pnpm db:migrate`, and then starts the services and the storefront. `pnpm db:migrate` runs the `db:migrate` script in every package that defines one. `pnpm start` starts the services and the storefront, without the dev dependencies. Each service reads its own `.env`. The dev dependencies keep running after the services stop; `pnpm stop:dev` stops them.
 
-Open the storefront at http://localhost:5173. The dev mail server catches every mail the services send, such as the email confirmation and password reset links: read them at http://localhost:1080.
+Open the storefront at http://localhost:5173. The dev mail server catches every mail the services send, such as the email confirmation and password reset links: read them at http://localhost:1080. Prometheus scrapes the metrics of every running service: query them at http://localhost:9090, as [metrics](architecture/backend/metrics.md#local-prometheus) describes.
 
 To run the backend end-to-end suite against the running services, follow [end-to-end tests](../packages/backend/tools/e2e/docs/index.md#running-the-suite) and run `pnpm test:e2e`.
 

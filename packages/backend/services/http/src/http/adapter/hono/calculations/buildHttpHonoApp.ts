@@ -1,4 +1,6 @@
+import { httpInstrumentationMiddleware } from '@hono/otel';
 import { type Logger } from '@inversifyjs/logger';
+import { type MeterProvider } from '@opentelemetry/api';
 import { type Context, Hono, type MiddlewareHandler, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -23,6 +25,7 @@ type MiddlewareContext = Parameters<MiddlewareHandler>[0];
 export function buildHttpHonoApp(
   httpEnvironment: HttpEnvironment,
   logger: Logger,
+  meterProvider: MeterProvider,
 ): Hono {
   const app: Hono = new Hono();
   const methodsByPath: ReadonlyMap<string, readonly string[]> =
@@ -38,6 +41,12 @@ export function buildHttpHonoApp(
       buildProblemResponse(context, 'payload-too-large'),
   });
 
+  app.use(
+    httpInstrumentationMiddleware({
+      disableTracing: true,
+      meterProvider,
+    }),
+  );
   app.use(securityHeadersMiddleware);
 
   for (const [path, methods] of methodsByPath) {
