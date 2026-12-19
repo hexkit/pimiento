@@ -78,7 +78,6 @@ import {
   type RecordedSend,
   RecordingAmqpTransportProvider,
 } from '../../amqp/fixtures/RecordingAmqpTransportProvider.js';
-import { UsersCreatedEventAmqpRoute } from '../../amqp/routes/UsersCreatedEventAmqpRoute.js';
 import { UserEventCqrsAdapter } from '../../cqrs/adapters/UserEventCqrsAdapter.js';
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
@@ -412,18 +411,6 @@ describe(UserContainerModule, () => {
         );
 
         expect(firstBinding).toBeInstanceOf(UserEventCqrsAdapter);
-        expect(secondBinding).toBe(firstBinding);
-      });
-
-      it('should bind UsersCreatedEventAmqpRoute as a singleton', () => {
-        const firstBinding: UsersCreatedEventAmqpRoute = container.get(
-          UsersCreatedEventAmqpRoute,
-        );
-        const secondBinding: UsersCreatedEventAmqpRoute = container.get(
-          UsersCreatedEventAmqpRoute,
-        );
-
-        expect(firstBinding).toBeInstanceOf(UsersCreatedEventAmqpRoute);
         expect(secondBinding).toBe(firstBinding);
       });
 

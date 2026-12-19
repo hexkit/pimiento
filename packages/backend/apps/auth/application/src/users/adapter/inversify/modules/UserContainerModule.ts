@@ -28,7 +28,6 @@ import { EmailLinkTokenGenerator } from '../../../application/services/EmailLink
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UserFindQueryValidator } from '../../../application/services/UserFindQueryValidator.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
-import { UsersCreatedEventAmqpRoute } from '../../amqp/routes/UsersCreatedEventAmqpRoute.js';
 import { UserEventCqrsAdapter } from '../../cqrs/adapters/UserEventCqrsAdapter.js';
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
@@ -112,8 +111,6 @@ export class UserContainerModule extends ContainerModule {
       options.bind(OAuthProviderHttpClient).toSelf().inSingletonScope();
 
       options.bind(OAuthProviderRedisCache).toSelf().inSingletonScope();
-
-      options.bind(UsersCreatedEventAmqpRoute).toSelf().inSingletonScope();
 
       options
         .bind(userPersistenceOutputPortIdentifier)

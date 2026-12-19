@@ -1,5 +1,5 @@
 import {
-  type HandlerConfig,
+  type MessageRouteConfig,
   type TransportProvider,
   type TransportProviderConfig,
 } from '@inversifyjs/framework-cqrs';
@@ -14,7 +14,7 @@ export interface RecordedSend {
 }
 
 export class RecordingAmqpTransportProvider implements TransportProvider<Amqp1Dot0TransportParams> {
-  public readonly handlerConfigs: HandlerConfig[] = [];
+  public readonly messageRouteConfigs: MessageRouteConfig[] = [];
   public readonly sends: RecordedSend[] = [];
 
   readonly #identifier: symbol = new Amqp1Dot0TransportDeclaration({
@@ -25,19 +25,19 @@ export class RecordingAmqpTransportProvider implements TransportProvider<Amqp1Do
   public getConfigList(): Iterable<
     TransportProviderConfig<Amqp1Dot0TransportParams>
   > {
-    return this.handlerConfigs.map(
+    return this.messageRouteConfigs.map(
       (
-        handlerConfig: HandlerConfig,
+        messageRouteConfig: MessageRouteConfig,
       ): TransportProviderConfig<Amqp1Dot0TransportParams> => {
         const declaration: Amqp1Dot0TransportDeclaration =
-          handlerConfig.transport as Amqp1Dot0TransportDeclaration;
+          messageRouteConfig.transport as Amqp1Dot0TransportDeclaration;
 
         return {
           params: {
             address: declaration.address,
             connectionIdentifier: declaration.connectionIdentifier,
           },
-          type: handlerConfig.message.type,
+          type: messageRouteConfig.message.type,
         };
       },
     );
@@ -49,9 +49,10 @@ export class RecordingAmqpTransportProvider implements TransportProvider<Amqp1Do
 
   public async initialize(
     _container: unknown,
-    configList: Iterable<HandlerConfig>,
+    _configList: unknown,
+    messageRouteConfigList: Iterable<MessageRouteConfig>,
   ): Promise<void> {
-    this.handlerConfigs.push(...configList);
+    this.messageRouteConfigs.push(...messageRouteConfigList);
   }
 
   public async send(

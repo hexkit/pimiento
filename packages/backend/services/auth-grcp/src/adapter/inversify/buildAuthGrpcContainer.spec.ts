@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import {
   type CommandBus,
   type EventBus,
-  type HandlerConfig,
+  type MessageRouteConfig,
   type QueryBus,
   type TransportProvider,
 } from '@inversifyjs/framework-cqrs';
@@ -134,23 +134,29 @@ describe(buildAuthGrpcContainer, () => {
     });
 
     it('should initialize the AMQP transport provider with the users.created route', () => {
-      const [, configList]: [unknown, Iterable<HandlerConfig>] =
-        transportProviderFake.initialize.mock.calls[0] as unknown as [
-          unknown,
-          Iterable<HandlerConfig>,
-        ];
+      const [, , messageRouteConfigList]: [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ] = transportProviderFake.initialize.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ];
 
       expect(
-        [...configList].map((handlerConfig: HandlerConfig) => {
-          const declaration: AmqpTransportDeclarationFields =
-            handlerConfig.transport as unknown as AmqpTransportDeclarationFields;
+        [...messageRouteConfigList].map(
+          (messageRouteConfig: MessageRouteConfig) => {
+            const declaration: AmqpTransportDeclarationFields =
+              messageRouteConfig.transport as unknown as AmqpTransportDeclarationFields;
 
-          return {
-            address: declaration.address,
-            connectionIdentifier: declaration.connectionIdentifier,
-            messageIdentifier: handlerConfig.message.identifier,
-          };
-        }),
+            return {
+              address: declaration.address,
+              connectionIdentifier: declaration.connectionIdentifier,
+              messageIdentifier: messageRouteConfig.message.identifier,
+            };
+          },
+        ),
       ).toStrictEqual([
         {
           address: '/exchanges/users.created',

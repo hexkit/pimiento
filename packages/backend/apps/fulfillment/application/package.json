@@ -5,7 +5,7 @@
   },
   "description": "Pimiento fulfillment backend application package",
   "dependencies": {
-    "@inversifyjs/framework-cqrs": "0.1.0",
+    "@inversifyjs/framework-cqrs": "0.2.0",
     "@inversifyjs/prisma": "1.0.0",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",

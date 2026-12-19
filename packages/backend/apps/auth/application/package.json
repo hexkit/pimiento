@@ -5,8 +5,8 @@
   },
   "description": "Pimiento auth backend application package",
   "dependencies": {
-    "@inversifyjs/framework-cqrs": "0.1.0",
-    "@inversifyjs/framework-cqrs-amqp": "0.3.0",
+    "@inversifyjs/framework-cqrs": "0.2.0",
+    "@inversifyjs/framework-cqrs-amqp": "0.4.0",
     "@inversifyjs/prisma": "1.0.0",
     "@pimiento/backend-amqp": "workspace:*",
     "@pimiento/backend-common": "workspace:*",

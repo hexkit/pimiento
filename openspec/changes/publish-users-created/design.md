@@ -12,17 +12,17 @@ Users are stored by two handlers: `CreateUserWithPasswordCommandHandler` and `Cr
 
 ### What the AMQP transport offers
 
-From the published declarations of `@inversifyjs/framework-cqrs-amqp@0.3.0` (`./v1Dot0` export) and the inversify docs:
+From the published declarations of `@inversifyjs/framework-cqrs-amqp@0.4.0` (`./v1Dot0` export) and the inversify docs:
 
 - The package speaks AMQP 1.0, not 0-9-1. A route is an address and a connection identifier: `new Amqp1Dot0TransportDeclaration({ address, connectionIdentifier })`. There are no exchanges, routing keys, or queue declarations in its API.
 - `new Amqp1Dot0TransportProvider({ connections, handlerErrorOutcome?, listenersEnabled?, logger?, onSendFailure?, sendRetry?, sendTimeout?, serializer? })`, with `close(options?: { drainTimeout?: number }): Promise<void>`. A connection is `{ identifier, connectionOptions: { host, port?, virtualHost?, sasl?, tls?, reconnect?, ... }, listenersEnabled?, senderOptions?, receiverOptions? }`. Reconnect is on by default. `sendTimeout` bounds each attempt's wait for the link, credit, and the peer outcome, and is unset by default. The first attempt is not bounded by the retry options, so `sendTimeout` is what bounds it during an outage.
 - `sendRetry` is `{ backoff?, maxAttempts?, maxElapsedTime?, maxPendingRetries?, shouldRetry? }`, one policy per provider for both buses. Without `sendRetry` nothing is retried. With it, the defaults are 10 attempts, exponential backoff with full jitter, at most 10000 sends waiting between attempts, and no time budget. The default `shouldRetry` retries `released`, `modified` without `undeliverable-here`, and `disconnected` or `timeout` failures that are not in doubt. It never retries an in-doubt failure, where an attempt left the process without an outcome, so a default retry cannot duplicate a message.
 - A send the transport gives up on is an `Amqp1Dot0SendError` with `reason` (`closed`, `disconnected`, `modified`, `rejected`, `released`, `timeout`, `undeliverable`, or `unknown`), `attempts`, `inDoubt`, and `params`. `onSendFailure({ error, message })` receives every message given up, and the provider logger records the failure.
 - `close({ drainTimeout })` waits up to `drainTimeout` milliseconds for sends in progress, retries included, then gives up whatever is pending with reason `closed` and resolves once those `onSendFailure` calls finish.
-- The transport learns routes only from handler declarations. `@Event` takes an identifier and nothing else, and `CqrsProvider` takes no publisher-side route. A publisher binds a handler for the event with the AMQP declaration and runs the provider with listeners disabled, so the handler never receives anything and only supplies the route. Without it the event bus logs "No transport provider found for event ...".
+- `@Event` and `@Command` take `transports`, with the syntax of the handler decorators: where the message is sent. A handler's `transports` are where it is received from. A message declaration has no default and never makes a transport receive, so a publisher declares the transport on the event and binds no handler.
 - `EventBus.send` returns `void` without waiting for the transport. The transport retries and logs on its own.
 - The default `Amqp1Dot0JsonSerializer` writes `JSON.stringify(message)` into one UTF-8 data section.
-- `@inversifyjs/framework-cqrs-amqp@0.3.0` peers on `@inversifyjs/framework-cqrs@^0.1.0`. The repository pins `0.0.2`. `CommandHandlerOptions` is identical in both. `0.1.0` replaces the internal `CommandHandlerConfig` with `HandlerConfig`, which no package here imports.
+- `@inversifyjs/framework-cqrs-amqp@0.4.0` peers on `@inversifyjs/framework-cqrs@^0.2.0`. The repository pinned `0.0.2`. The handler decorators are unchanged; `TransportProvider.initialize` gains a third argument, the message routes, which only a fake transport here implements.
 
 ### What RabbitMQ does with AMQP 1.0
 
@@ -79,30 +79,28 @@ The port is the application boundary, not a wrapper of the event bus: its adapte
 
 `UserEventCqrsAdapter` (`src/users/adapter/cqrs/adapters`) implements the port. It injects the event bus through `eventBusIdentifier` and sends `new UsersCreatedEvent([...userIds])`. The event bus never throws and does not wait for the broker, so `publishCreated` resolves as soon as the event is handed over. The adapter is resolved on the first create, after the service binds the buses, the same way the input ports resolve the command bus.
 
-### The AMQP route is a listener-less handler in the auth adapter layer
+### The event declares its AMQP transport
 
 ```ts
-@EventHandler({
-  event: UsersCreatedEvent,
+@Event({
+  identifier: 'auth.users.created',
   transports: [
     new Amqp1Dot0TransportDeclaration({
-      address: USERS_CREATED_EXCHANGE_ADDRESS,
+      address: '/exchanges/users.created',
       connectionIdentifier: amqpConnectionIdentifier,
     }),
   ],
 })
-@injectable()
-export class UsersCreatedEventAmqpRoute
-  implements Amqp1Dot0MessageHandler<UsersCreatedEvent> { ... }
+export class UsersCreatedEvent { ... }
 ```
 
-`UsersCreatedEventAmqpRoute` lives in `src/users/adapter/amqp/routes`. `USERS_CREATED_EXCHANGE_ADDRESS` is the constant `/exchanges/users.created` next to it. The exchange name is part of the message contract, not an infrastructure address: every environment's broker has an exchange with this name, and the connection URL is what changes per environment. A decorator runs at import time, so the address cannot come from the environment anyway.
+The exchange name is part of the message contract, not an infrastructure address: every environment's broker has an exchange with this name, and the connection URL is what changes per environment. A decorator runs at import time, so the address cannot come from the environment anyway.
 
-The auth service runs the transport with listeners disabled, so neither method is ever called by the framework in auth. `deserialize` returns `undefined` and `handle` resolves with nothing, which, if listeners were ever enabled on this connection by mistake, rejects any delivery instead of acting on it. A consumer never reuses this class: it attaches to its own queue address, not to the exchange.
+Auth declares no handler for the event. A message declaration never makes a transport receive, and the auth service runs the transport with listeners disabled anyway. A consumer declares its own handler with its own queue address.
 
-`UserContainerModule` binds `UserEventCqrsAdapter` to `userEventOutputPortIdentifier` and `UsersCreatedEventAmqpRoute` with `.toSelf().inSingletonScope()`. A process that loads `UserContainerModule` therefore needs an AMQP transport provider with a connection named `amqpConnectionIdentifier`, or `provide` has no transport for the declaration. The auth gRPC service is the only such process.
+`UserContainerModule` binds `UserEventCqrsAdapter` to `userEventOutputPortIdentifier`. A process that provides the CQRS buses with the auth event loaded needs an AMQP transport provider with a connection named `amqpConnectionIdentifier`, or the event bus has no transport for the declaration. The auth gRPC service is the only such process.
 
-The auth application depends on `@inversifyjs/framework-cqrs-amqp` for the declaration and the handler type, and on `@pimiento/backend-amqp` for `amqpConnectionIdentifier` only. It imports no transport provider and no connection code.
+The auth application depends on `@inversifyjs/framework-cqrs-amqp` for the declaration, and on `@pimiento/backend-amqp` for `amqpConnectionIdentifier` only. It imports no transport provider and no connection code.
 
 ### A library owns the connection
 
@@ -174,13 +172,13 @@ An invalid value throws `EnvironmentInvalidError` with the fixed message `PIMIEN
 
 1. Adds `PIMIENTO_AMQP_URL` to `PROCESS_ENVIRONMENT_NAMES`, to both `env` lists in the service's `turbo.json` (the `start` task's and the `start:dev` task's, because `start:dev` runs `start` in strict mode), and to `.env.example`.
 2. Loads `new AmqpEnvContainerModule()` and `new AmqpContainerModule(logger)` with the other modules, importing the env module under an alias, as it does for mail and metrics.
-3. Resolves `amqpTransportProviderIdentifier` and builds `new CqrsProvider([amqpTransportProvider], { logger: false })`. `provide(container)` registers `UsersCreatedEventAmqpRoute` on the transport and opens the connection.
+3. Resolves `amqpTransportProviderIdentifier` and builds `new CqrsProvider([amqpTransportProvider], { logger: false })`. `provide(container)` passes the `UsersCreatedEvent` route to the transport and opens the connection.
 
 `startAuthGrpcServer` calls `get()` on the AMQP `EnvironmentService` before it listens, so a bad `PIMIENTO_AMQP_URL` stops the service at startup. It returns a `stop()` that shuts the gRPC server down and then unbinds the container, which closes the transport, the SMTP transporter, and the Redis client through their deactivation hooks. `index.ts` calls `stop()` on `SIGTERM` and `SIGINT`.
 
 A broker that is down at startup does not stop the service: the transport reconnects in the background, and publishes wait and retry until it is back or the budget runs out. Users keep signing up during a broker outage.
 
-This is the target, not the behavior of `framework-cqrs-amqp@0.3.0`: its `initialize` opens the first connection with reconnect disabled and rejects when that fails, and `CqrsProvider.provide` waits for it, so a broker that is down at startup stops the service. An outage after startup behaves as described. The scenario "A stopped broker does not stop startup" stays open until the transport can start without its first connection; the request is filed upstream.
+This is the target, not the behavior of `framework-cqrs-amqp@0.4.0`: its `initialize` opens the first connection with reconnect disabled and rejects when that fails, and `CqrsProvider.provide` waits for it, so a broker that is down at startup stops the service. An outage after startup behaves as described. The scenario "A stopped broker does not stop startup" stays open until the transport can start without its first connection; the request is filed upstream.
 
 The drain runs after the gRPC server has stopped accepting calls and finished the ones in flight, so every create that committed has already handed its event to the transport. The platform's stop grace period must exceed the gRPC shutdown plus the 10-second drain, or the kill lands mid-drain.
 
@@ -246,11 +244,11 @@ The dev queue is for local inspection only: it gives every published message a d
 
 ### Upgrade the CQRS framework
 
-Bump `@inversifyjs/framework-cqrs` to `0.1.0` in `backend-common`, the four applications, and the four gRPC services in one task, then run every package's specs. The handler and decorator API the repository uses is unchanged between the two versions; the upgrade is required by the AMQP package peer range.
+Bump `@inversifyjs/framework-cqrs` to `0.2.0` in `backend-common`, the four applications, and the four gRPC services in one task, then run every package's specs. The handler decorator API the repository uses is unchanged; the upgrade is required by the AMQP package peer range and brings `transports` on `@Event`.
 
 ### Docs
 
-- `docs/architecture/backend/cqrs.md` gains "Events across processes": an application announces a fact through an output port, its adapter sends an `@Event` class on the event bus, the AMQP route is a listener-less `@EventHandler` in the adapter layer, the service passes the transport from `@pimiento/backend-amqp` to `CqrsProvider`, and delivery is at most once with retries for sends that certainly did not reach the broker.
+- `docs/architecture/backend/cqrs.md` gains "Events across processes": an application announces a fact through an output port, its adapter sends an `@Event` class on the event bus, the `@Event` declares the AMQP transport it is sent to, the service passes the transport from `@pimiento/backend-amqp` to `CqrsProvider`, and delivery is at most once with retries for sends that certainly did not reach the broker.
 - `docs/architecture/backend/hexagonal.md` lists the broker as an outward call behind an output port.
 - `docs/architecture/backend/index.md` adds `@pimiento/backend-amqp` to the libraries.
 - `docs/architecture/instances.md` says a published event, and a send waiting for a retry, are not shared state and do not fail closed.
@@ -262,6 +260,6 @@ Bump `@inversifyjs/framework-cqrs` to `0.1.0` in `backend-common`, the four appl
 - [Lost messages] An outage past the retry budget, an in-doubt timeout, or a hard kill drops the announcement, and a hard kill leaves no log line. → Accepted until a consumer needs completeness; the outbox replaces the adapter then.
 - [Memory during an outage] Up to 10000 events wait in each instance between attempts. → Each is a few hundred bytes, and the one-minute budget empties the backlog.
 - [Unverified transport details] The docs do not say whether `provide` waits for the connection, what happens to a send when 10000 retries are already pending, or whether an attempt to a missing exchange reports `rejected` or another reason. → Task 7.3 checks them against a real broker before the change is done, together with the body bytes, the `vhost:` hostname, startup with the broker down, and a restart during publishing.
-- [A dummy handler] `UsersCreatedEventAmqpRoute` exists only to declare a route, because the framework has no publisher-side declaration. → It is named a route, lives in the adapter layer, does nothing, and the docs explain why.
+- [Transport in the application layer] `UsersCreatedEvent` lives in the application layer and names an AMQP declaration and `amqpConnectionIdentifier`. → Both are declarations, not infrastructure: the event imports no connection code, and the service still owns the provider.
 - [Topology drift] The exchange is created by broker definitions, not by code, so an environment without it logs `amqp:not-found` on every create. → The dev definitions are the reference, and setup docs name the exchange.
-- [Framework upgrade] Moving every package to `framework-cqrs@0.1.0` touches services that do not publish. → One task, verified by the full unit suite and `pnpm run build`.
+- [Framework upgrade] Moving every package to `framework-cqrs@0.2.0` touches services that do not publish. → One task, verified by the full unit suite and `pnpm run build`.

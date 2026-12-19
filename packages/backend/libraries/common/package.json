@@ -9,7 +9,7 @@
     "@inversifyjs/foundation-oxlint-config": "0.2.1",
     "@inversifyjs/foundation-typescript-config": "0.2.2",
     "@inversifyjs/foundation-vitest-config": "0.2.5",
-    "@inversifyjs/framework-cqrs": "0.1.0",
+    "@inversifyjs/framework-cqrs": "0.2.0",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "inversify": "8.3.1",
@@ -37,7 +37,7 @@
   },
   "name": "@pimiento/backend-common",
   "peerDependencies": {
-    "@inversifyjs/framework-cqrs": "0.1.0",
+    "@inversifyjs/framework-cqrs": "0.2.0",
     "inversify": "^8.3.1"
   },
   "type": "module",
