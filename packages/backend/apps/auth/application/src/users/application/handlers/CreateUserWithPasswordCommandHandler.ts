@@ -12,6 +12,10 @@ import {
   passwordHasherOutputPortIdentifier,
 } from '../ports/PasswordHasherOutputPort.js';
 import {
+  type UserEventOutputPort,
+  userEventOutputPortIdentifier,
+} from '../ports/UserEventOutputPort.js';
+import {
   type UserPersistenceOutputPort,
   userPersistenceOutputPortIdentifier,
 } from '../ports/UserPersistenceOutputPort.js';
@@ -24,6 +28,7 @@ import {
 export class CreateUserWithPasswordCommandHandler {
   readonly #userService: UserService = new UserService();
   readonly #passwordHasherOutputPort: PasswordHasherOutputPort;
+  readonly #userEventOutputPort: UserEventOutputPort;
   readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
@@ -31,8 +36,11 @@ export class CreateUserWithPasswordCommandHandler {
     passwordHasherOutputPort: PasswordHasherOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
     userPersistenceOutputPort: UserPersistenceOutputPort,
+    @inject(userEventOutputPortIdentifier)
+    userEventOutputPort: UserEventOutputPort,
   ) {
     this.#passwordHasherOutputPort = passwordHasherOutputPort;
+    this.#userEventOutputPort = userEventOutputPort;
     this.#userPersistenceOutputPort = userPersistenceOutputPort;
   }
 
@@ -60,5 +68,7 @@ export class CreateUserWithPasswordCommandHandler {
       passwordHash,
       roles,
     });
+
+    await this.#userEventOutputPort.publishCreated([command.id]);
   }
 }

@@ -33,7 +33,7 @@ Backend features are split into `domain`, `application`, and `adapter`. Handlers
 
 Persistence is an output port: the application calls outward. The gRPC service drives those use cases through an input port. The input port sends commands and queries. An input port the application fulfills is that class. Name every port for its direction (`OutputPort` or `InputPort`).
 
-Applications never call each other in process, and no application package depends on another. Services call services: the HTTP service calls gRPC services, and a gRPC service may call another gRPC service through an output port of the application it drives, implemented with the other service's contract client. Shared code with no use case of its own, such as mail delivery in `@pimiento/backend-mail`, is a library. An application reaches a library with infrastructure through an output port, and the service loads the library's container modules. [Applications, libraries, and services](docs/architecture/backend/index.md#applications-libraries-and-services) describes the rules.
+Applications never call each other in process, and no application package depends on another. Services call services: the HTTP service calls gRPC services, and a gRPC service may call another gRPC service through an output port of the application it drives, implemented with the other service's contract client. Shared code with no use case of its own, such as mail delivery in `@pimiento/backend-mail` or the broker connection in `@pimiento/backend-amqp`, is a library. An application reaches a library with infrastructure through an output port, and the service loads the library's container modules. [Applications, libraries, and services](docs/architecture/backend/index.md#applications-libraries-and-services) describes the rules.
 
 ## Services
 
@@ -81,6 +81,7 @@ Source is split into `src/app` (routes only) and feature folders with `models`, 
 - A Prisma adapter implements the port and receives the client through `@injectPrismaClient`. `@injectPrismaClient` reads one global identifier, so a process loads one Prisma application, as [hexagonal architecture](docs/architecture/backend/hexagonal.md) describes.
 - Bind handlers with `.toSelf().inSingletonScope()`. Bind a port identifier to the adapter in the feature `ContainerModule`.
 - In-process commands use `SyncTransportDeclaration`. Add another transport only when the task asks for it.
+- An event for other processes goes out through an output port whose adapter sends an `@Event` on the event bus. Its AMQP route is a listener-less `@EventHandler` in the adapter layer, and the service passes the transport from `@pimiento/backend-amqp` to `CqrsProvider`. Auth publishes `users.created` this way. Exchanges and queues live in the broker definitions (`packages/backend/tools/docker/rabbitmq/definitions.json` for dev), never in code.
 - A package `index.ts` exports domain types, application commands and queries, and container modules. Adapters and handlers stay internal.
 - Backend packages import local ESM modules with a `.js` extension. Frontend packages import them with their source extension (`.ts`, `.tsx`), as [frontend tooling](docs/architecture/frontend/tooling.md) explains.
 - `src/generated/**` is generated. Change the source, then let `pnpm run build` regenerate it. Gitignore it, and ignore it in lint and format.

@@ -131,3 +131,17 @@ await this.commandBus.send(
 ```
 
 `SendMailCommandHandler` calls `MailDeliveryOutputPort`, which the container binds to `MailSender` from `@pimiento/backend-mail`. With `SyncTransportDeclaration` the handler runs inside the same call, so a delivery error reaches the input port, which decides what to do when its own writes succeeded and the mail failed.
+
+## Events across processes
+
+An application announces a fact to other processes with an event. Auth announces every user it stores with a `users.created` message whose body is `{"ids":["<id>"]}`.
+
+The handler that stored the user calls an output port, `UserEventOutputPort.publishCreated`, after the persistence call resolves. A handler never sends on a bus, and a refused create publishes nothing. `UserEventCqrsAdapter` implements the port: it sends `UsersCreatedEvent`, an `@Event` class, on the process event bus. The event bus hands the event to its transport and returns without waiting, so a broker failure never fails the create.
+
+`@inversifyjs/framework-cqrs-amqp` learns a route only from a handler declaration. `UsersCreatedEventAmqpRoute` is that declaration: an `@EventHandler` in the adapter layer with an `Amqp1Dot0TransportDeclaration` for the address `/exchanges/users.created` and the connection `amqpConnectionIdentifier`. It never receives anything: the publishing service runs the transport with listeners disabled, its `deserialize` returns `undefined`, and its `handle` does nothing.
+
+The service owns the connection. It loads the container modules of `@pimiento/backend-amqp` and passes the transport provider bound to `amqpTransportProviderIdentifier` to its `CqrsProvider`. The application imports only `amqpConnectionIdentifier` from the library. With `@inversifyjs/framework-cqrs-amqp` 0.3.0, `CqrsProvider.provide` waits for the first connection: a service that cannot reach its broker at start-up fails to start. After the first connection opens, the transport reconnects on its own.
+
+Delivery is at most once. The transport retries a send that certainly did not reach the broker (a released message, a lost connection, or a timeout before the message left the process) for up to 10 attempts within one minute. It never retries a send that may have reached the broker, so no message is published twice. A message it gives up on is logged without its body. On `SIGTERM` or `SIGINT` the service stops accepting calls, finishes the calls in flight, and drains pending sends for up to 10 seconds before it closes the connection. A hard kill loses pending messages.
+
+The exchange is not declared from code: AMQP 1.0 has no declare frame, and the topology belongs to the broker definitions. The dev broker loads its definitions from `packages/backend/tools/docker/rabbitmq/definitions.json`.

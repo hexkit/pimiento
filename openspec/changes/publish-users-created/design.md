@@ -180,6 +180,8 @@ An invalid value throws `EnvironmentInvalidError` with the fixed message `PIMIEN
 
 A broker that is down at startup does not stop the service: the transport reconnects in the background, and publishes wait and retry until it is back or the budget runs out. Users keep signing up during a broker outage.
 
+This is the target, not the behavior of `framework-cqrs-amqp@0.3.0`: its `initialize` opens the first connection with reconnect disabled and rejects when that fails, and `CqrsProvider.provide` waits for it, so a broker that is down at startup stops the service. An outage after startup behaves as described. The scenario "A stopped broker does not stop startup" stays open until the transport can start without its first connection; the request is filed upstream.
+
 The drain runs after the gRPC server has stopped accepting calls and finished the ones in flight, so every create that committed has already handed its event to the transport. The platform's stop grace period must exceed the gRPC shutdown plus the 10-second drain, or the kill lands mid-drain.
 
 ### Delivery is at most once with retries, and the create always wins
@@ -232,10 +234,11 @@ dev-broker:
     - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
 ```
 
-`rabbitmq/rabbitmq.conf` sets `load_definitions = /etc/rabbitmq/definitions.json`. When definitions load at boot RabbitMQ creates no default user, so `definitions.json` holds everything:
+`rabbitmq/rabbitmq.conf` sets `load_definitions = /etc/rabbitmq/definitions.json` and `loopback_users = none`. When definitions load at boot RabbitMQ creates no default user, so `definitions.json` holds everything:
 
-- vhost `pimiento`;
-- user `pimiento` with the `password_hash` of `pimiento` from `rabbitmqctl hash_password`, tag `administrator`, and full permissions on `pimiento`;
+- vhosts `/` and `pimiento`;
+- user `pimiento` with the `password_hash` of `pimiento` from `rabbitmqctl hash_password`, no tags, and full permissions on `pimiento`: the services connect as this user;
+- user `guest` with the `password_hash` of `guest`, tag `administrator`, and full permissions on `/` and `pimiento`: the well-known admin for the management UI. `rabbitmq.conf` sets `loopback_users = none` so `guest` can log in through the published port. The broker only runs in local development, so a well-known admin is acceptable;
 - exchange `users.created`, type `fanout`, durable, not auto-delete;
 - queue `dev.users.created`, classic, durable, with `x-max-length: 1000` and `x-overflow: drop-head`, bound to `users.created`.
 

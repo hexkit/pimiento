@@ -20,6 +20,7 @@ import { oauthIdTokenOutputPortIdentifier } from '../../../application/ports/OAu
 import { oauthNonceOutputPortIdentifier } from '../../../application/ports/OAuthNonceOutputPort.js';
 import { passwordHasherOutputPortIdentifier } from '../../../application/ports/PasswordHasherOutputPort.js';
 import { selfServiceAttemptOutputPortIdentifier } from '../../../application/ports/SelfServiceAttemptOutputPort.js';
+import { userEventOutputPortIdentifier } from '../../../application/ports/UserEventOutputPort.js';
 import { UserManagementInputPort } from '../../../application/ports/UserManagementInputPort.js';
 import { userPersistenceOutputPortIdentifier } from '../../../application/ports/UserPersistenceOutputPort.js';
 import { UserSelfServiceInputPort } from '../../../application/ports/UserSelfServiceInputPort.js';
@@ -27,6 +28,8 @@ import { EmailLinkTokenGenerator } from '../../../application/services/EmailLink
 import { IdTokenClaimsReader } from '../../../application/services/IdTokenClaimsReader.js';
 import { UserFindQueryValidator } from '../../../application/services/UserFindQueryValidator.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
+import { UsersCreatedEventAmqpRoute } from '../../amqp/routes/UsersCreatedEventAmqpRoute.js';
+import { UserEventCqrsAdapter } from '../../cqrs/adapters/UserEventCqrsAdapter.js';
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
 import { PasswordHasherNodeAdapter } from '../../node/adapters/PasswordHasherNodeAdapter.js';
@@ -110,6 +113,8 @@ export class UserContainerModule extends ContainerModule {
 
       options.bind(OAuthProviderRedisCache).toSelf().inSingletonScope();
 
+      options.bind(UsersCreatedEventAmqpRoute).toSelf().inSingletonScope();
+
       options
         .bind(userPersistenceOutputPortIdentifier)
         .to(UserPersistencePrismaAdapter)
@@ -133,6 +138,11 @@ export class UserContainerModule extends ContainerModule {
       options
         .bind(selfServiceAttemptOutputPortIdentifier)
         .to(SelfServiceAttemptRedisAdapter)
+        .inSingletonScope();
+
+      options
+        .bind(userEventOutputPortIdentifier)
+        .to(UserEventCqrsAdapter)
         .inSingletonScope();
     });
   }

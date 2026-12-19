@@ -11,8 +11,10 @@ import {
 import { type UserWithEmailVerification } from '../../domain/models/UserWithEmailVerification.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { UserEmailAlreadyUsedError } from '../models/UserEmailAlreadyUsedError.js';
 import { UserInvalidError } from '../models/UserInvalidError.js';
 import { type PasswordHasherOutputPort } from '../ports/PasswordHasherOutputPort.js';
+import { type UserEventOutputPort } from '../ports/UserEventOutputPort.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
 import { CreateUserWithPasswordCommandHandler } from './CreateUserWithPasswordCommandHandler.js';
 
@@ -23,6 +25,7 @@ const UNNORMALIZED_EMAIL_FIXTURE: string = '  JSmith@Example.com ';
 describe(CreateUserWithPasswordCommandHandler, () => {
   let createUserWithPasswordCommandHandler: CreateUserWithPasswordCommandHandler;
   let passwordHasherOutputPortMock: Mocked<PasswordHasherOutputPort>;
+  let userEventOutputPortMock: Mocked<UserEventOutputPort>;
   let userPersistenceOutputPortMock: Mocked<UserPersistenceOutputPort>;
 
   beforeAll(() => {
@@ -30,6 +33,9 @@ describe(CreateUserWithPasswordCommandHandler, () => {
       dummyHash: vitest.fn(),
       hash: vitest.fn(),
       verify: vitest.fn(),
+    };
+    userEventOutputPortMock = {
+      publishCreated: vitest.fn(),
     };
     userPersistenceOutputPortMock = {
       createWithOAuthIdentity: vitest.fn(),
@@ -52,6 +58,7 @@ describe(CreateUserWithPasswordCommandHandler, () => {
       new CreateUserWithPasswordCommandHandler(
         passwordHasherOutputPortMock,
         userPersistenceOutputPortMock,
+        userEventOutputPortMock,
       );
   });
 
@@ -93,6 +100,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
             userPersistenceOutputPortMock.createWithPassword,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -132,6 +143,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithPassword,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
     });
@@ -173,6 +188,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
             userPersistenceOutputPortMock.createWithPassword,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -213,6 +232,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
             userPersistenceOutputPortMock.createWithPassword,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -252,6 +275,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithPassword,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
     });
@@ -306,8 +333,90 @@ describe(CreateUserWithPasswordCommandHandler, () => {
           });
         });
 
+        it('should call userEventOutputPort.publishCreated()', () => {
+          expect(
+            userEventOutputPortMock.publishCreated,
+          ).toHaveBeenCalledExactlyOnceWith([userFixture.id]);
+        });
+
+        it('should call userEventOutputPort.publishCreated() after userPersistenceOutputPort.createWithPassword()', () => {
+          expect(
+            userEventOutputPortMock.publishCreated.mock.invocationCallOrder[0],
+          ).toBeGreaterThan(
+            userPersistenceOutputPortMock.createWithPassword.mock
+              .invocationCallOrder[0] as number,
+          );
+        });
+
         it('should return undefined', () => {
           expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.createWithPassword() rejects with UserEmailAlreadyUsedError', () => {
+        let emailAlreadyUsedErrorFixture: UserEmailAlreadyUsedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          emailAlreadyUsedErrorFixture = new UserEmailAlreadyUsedError();
+
+          passwordHasherOutputPortMock.hash.mockResolvedValueOnce(
+            UserFixtures.anyPasswordHash,
+          );
+          userPersistenceOutputPortMock.createWithPassword.mockRejectedValueOnce(
+            emailAlreadyUsedErrorFixture,
+          );
+
+          try {
+            await createUserWithPasswordCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the UserEmailAlreadyUsedError', () => {
+          expect(thrown).toBe(emailAlreadyUsedErrorFixture);
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and userEventOutputPort.publishCreated() rejects', () => {
+        let publishErrorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          publishErrorFixture = new Error('publish rejected');
+
+          passwordHasherOutputPortMock.hash.mockResolvedValueOnce(
+            UserFixtures.anyPasswordHash,
+          );
+          userPersistenceOutputPortMock.createWithPassword.mockResolvedValueOnce(
+            undefined,
+          );
+          userEventOutputPortMock.publishCreated.mockRejectedValueOnce(
+            publishErrorFixture,
+          );
+
+          try {
+            await createUserWithPasswordCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the publish error', () => {
+          expect(thrown).toBe(publishErrorFixture);
         });
       });
 
@@ -341,6 +450,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithPassword,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
 
@@ -377,6 +490,10 @@ describe(CreateUserWithPasswordCommandHandler, () => {
 
         it('should reject with the persistence error', () => {
           expect(thrown).toBe(persistenceErrorFixture);
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
     });
