@@ -77,7 +77,7 @@ The proposal put both events on one queue so a deletion could not overtake its c
 - A message released after a database failure, or redelivered after a lost connection, comes back after later ones.
 - The resolve flow races the listener: it can learn from auth that a user exists, then the listener applies the deletion, then the resolve records the reference. No queue is involved.
 
-In every case a reference to a deleted user would come back and stay forever. So the store application records each applied deletion in `UserEntityRefTombstone` and never adds a reference for a tombstoned identifier. `add` and `remove` each run in one transaction that first takes `pg_advisory_xact_lock(hashtextextended('user-entity-ref:' || id, 0))` for each identifier, in sorted order to avoid deadlocks, so a check and the write that follows it never interleave with the other operation for the same user:
+In every case a reference to a deleted user would come back and stay forever. So the store application records each applied deletion in `UserEntityRefTombstone` and never adds a reference for a tombstoned identifier. `add` and `remove` each run in one transaction that first takes `pg_advisory_xact_lock(hashtextextended('user-entity-ref:' || id, 0))` for each lowercase identifier, in sorted order to avoid deadlocks, so a check and the write that follows it never interleave with the other operation for the same user:
 
 - `remove(ids)`: insert the tombstones with `ON CONFLICT DO NOTHING`, then delete the references. The cascade deletes the managers.
 - `add(ids)`: insert a reference for each identifier without a tombstone with `ON CONFLICT DO NOTHING`, then return the identifiers that have a reference.
@@ -95,7 +95,7 @@ The add-manager handler resolves the user through two output ports:
 3. `UserEntityRefPersistenceOutputPort.add([userId])`. Not returned, because a tombstone appeared since step 2: `UserNotFoundError`.
 4. `StoreManagerPersistenceOutputPort.add(storeId, userId)` with `ON CONFLICT DO NOTHING`. A foreign key violation on `user_id` (the user was deleted after step 1 or 3) is `UserNotFoundError`. One on `store_id` is `StoreNotFoundError`.
 
-The handler checks the store first, so a missing store never costs an auth call. Step 4 runs in its own transaction: it needs no lock, because the foreign key refuses a reference deleted meanwhile. Steps 3 and 4 are deliberately not one transaction. A reference left by a failed step 4 is the row the listener records for `auth.users.created`: auth just confirmed the user, and the tombstone and lock rules still keep it from outliving a deletion. Rolling it back could remove a reference another resolve or the listener relies on. A malformed identifier is `UserNotFoundError` before step 1, as malformed store identifiers already are.
+The handler checks the store first, so a missing store never costs an auth call. Step 4 runs in its own transaction: it needs no lock, because the foreign key refuses a reference deleted meanwhile. Steps 3 and 4 are deliberately not one transaction. A reference left by a failed step 4 is the row the listener records for `auth.users.created`: auth just confirmed the user, and the tombstone and lock rules still keep it from outliving a deletion. Rolling it back could remove a reference another resolve or the listener relies on. Before step 1 the handler checks that the identifier is a UUID and lowercases it: a malformed identifier is `UserNotFoundError`, as malformed store identifiers already are, and every step uses the lowercase value.
 
 Step 2 asks auth through the internal gRPC service, as [applications, libraries, and services](../../../docs/architecture/backend/index.md#applications-libraries-and-services) allows. The store application depends on `@pimiento/backend-auth-user-grpc` for the client and the reason enum, never on the auth application. `buildStoreGrpcContainer` reads `PIMIENTO_STORE_AUTH_GRPC_ADDRESS`. Only the store gRPC service binds the directory adapter. The listener never resolves.
 
@@ -166,7 +166,7 @@ export class UsersDeletedAmqpHandler
 }
 ```
 
-`UsersCreatedMessage` and `UsersDeletedMessage` are the listener's own `@Event` classes, with no transport of their own. They are not auth's classes, which declare publish addresses. `UserEntityRefInputPort` sends `AddUserEntityRefsCommand` or `RemoveUserEntityRefsCommand`, whose handlers call `UserEntityRefPersistenceOutputPort`. Both drop identifiers that are not UUIDs.
+`UsersCreatedMessage` and `UsersDeletedMessage` are the listener's own `@Event` classes, with no transport of their own. They are not auth's classes, which declare publish addresses. `UserEntityRefInputPort` sends `AddUserEntityRefsCommand` or `RemoveUserEntityRefsCommand`, whose handlers call `UserEntityRefPersistenceOutputPort`. Both drop identifiers that are not UUIDs and lowercase the rest, so the listener and the resolve flow lock and write the same value for one user.
 
 The store gRPC service keeps serving requests while the listener is down, and the listener scales with event volume, not with request volume. That is why the listener is its own process rather than a receiver inside the store gRPC service.
 
