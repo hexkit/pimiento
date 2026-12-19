@@ -19,6 +19,7 @@ Backend work:
 - [gRPC](docs/architecture/backend/grpc.md)
 - [HTTP](docs/architecture/backend/http.md)
 - [Metrics](docs/architecture/backend/metrics.md)
+- [Entity references](docs/architecture/backend/entity-references.md)
 
 Frontend work:
 
