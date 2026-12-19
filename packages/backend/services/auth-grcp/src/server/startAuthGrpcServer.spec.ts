@@ -4,12 +4,17 @@ import {
   describe,
   expect,
   it,
+  type Mock,
   type Mocked,
   vitest,
 } from 'vitest';
 
 import { type Server } from '@grpc/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
+import {
+  type Environment as AmqpEnvironment,
+  EnvironmentService as AmqpEnvironmentService,
+} from '@pimiento/backend-amqp';
 import {
   type Environment,
   EnvironmentService,
@@ -45,6 +50,13 @@ interface BindAsyncServer {
     credentials: unknown,
     callback: (error: Error | null, boundPort: number) => void,
   ) => void;
+  tryShutdown: Mock<(callback: (error?: Error) => void) => void>;
+}
+
+interface ContainerOptions {
+  readAmqpEnvironment?: () => AmqpEnvironment;
+  readMailEnvironment?: () => MailEnvironment;
+  unbindAllAsync?: Mock<() => Promise<void>>;
 }
 
 const {
@@ -122,6 +134,20 @@ const MAIL_ENVIRONMENT: MailEnvironment = {
   smtpUrl: 'smtp://127.0.0.1:1025',
 };
 
+const AMQP_ENVIRONMENT: AmqpEnvironment = {
+  url: {
+    host: '127.0.0.1',
+    password: 'pimiento',
+    port: 5672,
+    tls: false,
+    username: 'pimiento',
+    virtualHost: 'pimiento',
+  },
+};
+
+const INVALID_AMQP_URL_MESSAGE: string =
+  'PIMIENTO_AMQP_URL is invalid: expected an amqp or amqps URL with a user, a password, a host, and a virtual host';
+
 const NO_SELF_SERVICE_ATTEMPT_LIMITS: SelfServiceAttemptLimits = {
   [SelfServiceAttemptAction.emailVerificationByClientAddress]: undefined,
   [SelfServiceAttemptAction.emailVerificationRequestByClientAddress]: undefined,
@@ -146,13 +172,34 @@ const EVERY_SELF_SERVICE_ATTEMPT_LIMIT: SelfServiceAttemptLimits = {
   [SelfServiceAttemptAction.signUpByClientAddress]: 10,
 };
 
+const VALID_ENVIRONMENT: Environment = {
+  databaseUrl: 'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_auth',
+  emailVerificationUrl: 'http://localhost:5173/verify-email',
+  grpcHost: '127.0.0.1',
+  grpcPort: '0',
+  oauthIssuers: [],
+  passwordResetUrl: 'http://localhost:5173/reset-password',
+  redisUrl: 'redis://127.0.0.1:6379',
+  selfServiceAttemptLimits: EVERY_SELF_SERVICE_ATTEMPT_LIMIT,
+};
+
 function createContainer(
   environment: Environment,
-  readMailEnvironment: () => MailEnvironment = (): MailEnvironment =>
-    MAIL_ENVIRONMENT,
+  options: ContainerOptions = {},
 ): Container {
+  const readAmqpEnvironment: () => AmqpEnvironment =
+    options.readAmqpEnvironment ?? ((): AmqpEnvironment => AMQP_ENVIRONMENT);
+  const readMailEnvironment: () => MailEnvironment =
+    options.readMailEnvironment ?? ((): MailEnvironment => MAIL_ENVIRONMENT);
+
   return {
     get: (serviceIdentifier: unknown): unknown => {
+      if (serviceIdentifier === AmqpEnvironmentService) {
+        return {
+          get: readAmqpEnvironment,
+        };
+      }
+
       if (serviceIdentifier === EnvironmentService) {
         return {
           get: (): Environment => environment,
@@ -183,6 +230,7 @@ function createContainer(
 
       throw new Error('Unexpected service identifier');
     },
+    unbindAllAsync: options.unbindAllAsync ?? vitest.fn(),
   } as unknown as Container;
 }
 
@@ -202,6 +250,7 @@ function createServer(options: {
   boundPort: number;
   captured: CapturedBind;
   error: Error | null;
+  shutdownError?: Error;
 }): BindAsyncServer {
   return {
     bindAsync: (
@@ -213,6 +262,9 @@ function createServer(options: {
       options.captured.credentials = credentials;
       callback(options.error, options.boundPort);
     },
+    tryShutdown: vitest.fn((callback: (error?: Error) => void): void => {
+      callback(options.shutdownError);
+    }),
   };
 }
 
@@ -556,8 +608,10 @@ describe(startAuthGrpcServer, () => {
               redisUrl: 'redis://127.0.0.1:6379',
               selfServiceAttemptLimits: EVERY_SELF_SERVICE_ATTEMPT_LIMIT,
             },
-            (): MailEnvironment => {
-              throw mailEnvironmentError;
+            {
+              readMailEnvironment: (): MailEnvironment => {
+                throw mailEnvironmentError;
+              },
             },
           ),
         );
@@ -579,6 +633,157 @@ describe(startAuthGrpcServer, () => {
 
       it('should reject with the mail environment error', () => {
         expect(thrown).toBe(mailEnvironmentError);
+      });
+    });
+  });
+  describe('having an invalid AMQP environment', () => {
+    describe('when called', () => {
+      let amqpEnvironmentError: EnvironmentInvalidError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        amqpEnvironmentError = new EnvironmentInvalidError(
+          INVALID_AMQP_URL_MESSAGE,
+        );
+
+        buildAuthGrpcContainerMock.mockResolvedValue(
+          createContainer(VALID_ENVIRONMENT, {
+            readAmqpEnvironment: (): AmqpEnvironment => {
+              throw amqpEnvironmentError;
+            },
+          }),
+        );
+
+        try {
+          await startAuthGrpcServer(loggerFixture);
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not build the gRPC server', () => {
+        expect(adapterBuildMock).not.toHaveBeenCalled();
+      });
+
+      it('should reject with the AMQP environment error', () => {
+        expect(thrown).toBe(amqpEnvironmentError);
+      });
+
+      it('should reject with a message without the URL', () => {
+        expect((thrown as EnvironmentInvalidError).message).not.toMatch(
+          /amqp:\/\//,
+        );
+      });
+    });
+  });
+
+  describe('having a started server', () => {
+    describe('when stop() is called', () => {
+      let server: BindAsyncServer;
+      let unbindAllAsyncMock: Mock<() => Promise<void>>;
+      let result: unknown;
+
+      beforeAll(async () => {
+        server = createServer({
+          boundPort: 0,
+          captured: {
+            address: undefined,
+            credentials: undefined,
+          },
+          error: null,
+        });
+        unbindAllAsyncMock = vitest.fn(async (): Promise<void> => undefined);
+
+        createInsecureMock.mockReturnValue({});
+        startServerMock.mockResolvedValue(undefined);
+        buildAuthGrpcContainerMock.mockResolvedValue(
+          createContainer(VALID_ENVIRONMENT, {
+            unbindAllAsync: unbindAllAsyncMock,
+          }),
+        );
+        adapterBuildMock.mockResolvedValue(server);
+
+        const started: StartedAuthGrpcServer =
+          await startAuthGrpcServer(loggerFixture);
+
+        result = await started.stop();
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call server.tryShutdown()', () => {
+        expect(server.tryShutdown).toHaveBeenCalledTimes(1);
+      });
+
+      it('should call container.unbindAllAsync()', () => {
+        expect(unbindAllAsyncMock).toHaveBeenCalledExactlyOnceWith();
+      });
+
+      it('should shut the server down before unbinding the container', () => {
+        expect(server.tryShutdown.mock.invocationCallOrder[0]).toBeLessThan(
+          unbindAllAsyncMock.mock.invocationCallOrder[0] as number,
+        );
+      });
+
+      it('should return undefined', () => {
+        expect(result).toBeUndefined();
+      });
+    });
+
+    describe('when stop() is called, and server.tryShutdown() fails', () => {
+      let shutdownError: Error;
+      let unbindAllAsyncMock: Mock<() => Promise<void>>;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        shutdownError = new Error('shutdown failed');
+        unbindAllAsyncMock = vitest.fn(async (): Promise<void> => undefined);
+
+        createInsecureMock.mockReturnValue({});
+        startServerMock.mockResolvedValue(undefined);
+        buildAuthGrpcContainerMock.mockResolvedValue(
+          createContainer(VALID_ENVIRONMENT, {
+            unbindAllAsync: unbindAllAsyncMock,
+          }),
+        );
+        adapterBuildMock.mockResolvedValue(
+          createServer({
+            boundPort: 0,
+            captured: {
+              address: undefined,
+              credentials: undefined,
+            },
+            error: null,
+            shutdownError,
+          }),
+        );
+
+        const started: StartedAuthGrpcServer =
+          await startAuthGrpcServer(loggerFixture);
+
+        try {
+          await started.stop();
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reject with the shutdown error', () => {
+        expect(thrown).toBe(shutdownError);
+      });
+
+      it('should not call container.unbindAllAsync()', () => {
+        expect(unbindAllAsyncMock).not.toHaveBeenCalled();
       });
     });
   });

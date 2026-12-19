@@ -1,0 +1,81 @@
+{
+  "bindings": [
+    {
+      "arguments": {},
+      "destination": "dev.users.created",
+      "destination_type": "queue",
+      "routing_key": "",
+      "source": "users.created",
+      "vhost": "pimiento"
+    }
+  ],
+  "exchanges": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "users.created",
+      "type": "fanout",
+      "vhost": "pimiento"
+    }
+  ],
+  "permissions": [
+    {
+      "configure": ".*",
+      "read": ".*",
+      "user": "guest",
+      "vhost": "/",
+      "write": ".*"
+    },
+    {
+      "configure": ".*",
+      "read": ".*",
+      "user": "guest",
+      "vhost": "pimiento",
+      "write": ".*"
+    },
+    {
+      "configure": ".*",
+      "read": ".*",
+      "user": "pimiento",
+      "vhost": "pimiento",
+      "write": ".*"
+    }
+  ],
+  "queues": [
+    {
+      "arguments": {
+        "x-max-length": 1000,
+        "x-overflow": "drop-head",
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "dev.users.created",
+      "vhost": "pimiento"
+    }
+  ],
+  "users": [
+    {
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "name": "guest",
+      "password_hash": "toO5WrXcx8aLkyxXCPLG9IL6FSqSzfotV3teSmi0G2yFaUYs",
+      "tags": ["administrator"]
+    },
+    {
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "name": "pimiento",
+      "password_hash": "NrfuLvvHXCVlYFa6lwyMgkqqC8B08dchmLFLNt7ugIozaGIO",
+      "tags": []
+    }
+  ],
+  "vhosts": [
+    {
+      "name": "/"
+    },
+    {
+      "name": "pimiento"
+    }
+  ]
+}

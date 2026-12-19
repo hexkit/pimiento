@@ -1,6 +1,7 @@
 import { type Server, ServerCredentials } from '@grpc/grpc-js';
 import { InversifyGrpcJsAdapter } from '@inversifyjs/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
+import { EnvironmentService as AmqpEnvironmentService } from '@pimiento/backend-amqp';
 import {
   type Environment,
   EnvironmentService,
@@ -25,6 +26,7 @@ export interface StartedAuthGrpcServer {
   metricsPort: number;
   port: number;
   server: Server;
+  stop: () => Promise<void>;
 }
 
 export async function startAuthGrpcServer(
@@ -36,6 +38,7 @@ export async function startAuthGrpcServer(
     .get(MetricsEnvironmentService)
     .get();
   container.get(MailEnvironmentService).get();
+  container.get(AmqpEnvironmentService).get();
 
   warnAboutUnlimitedSelfServiceAttempts(logger, environment);
 
@@ -67,7 +70,27 @@ export async function startAuthGrpcServer(
     metricsPort: metricsEnvironment.port,
     port,
     server,
+    stop: async (): Promise<void> => {
+      await shutDownGrpcServer(server);
+      await container.unbindAllAsync();
+    },
   };
+}
+
+async function shutDownGrpcServer(server: Server): Promise<void> {
+  return new Promise<void>(
+    (resolve: () => void, reject: (error: Error) => void): void => {
+      server.tryShutdown((error?: Error): void => {
+        if (error !== undefined) {
+          reject(error);
+
+          return;
+        }
+
+        resolve();
+      });
+    },
+  );
 }
 
 function warnAboutUnlimitedSelfServiceAttempts(

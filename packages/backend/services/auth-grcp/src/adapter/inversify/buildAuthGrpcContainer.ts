@@ -12,6 +12,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AmqpContainerModule,
+  EnvContainerModule as AmqpEnvContainerModule,
+  amqpTransportProviderIdentifier,
+} from '@pimiento/backend-amqp';
+import {
   AccessTokenContainerModule,
   EnvContainerModule,
   AuthPrismaContainerModule,
@@ -50,6 +55,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_AUTH_PASSWORD_RESET_URL',
   'PIMIENTO_AUTH_REDIS_URL',
   ...Object.values(selfServiceAttemptLimitVariableNames),
+  'PIMIENTO_AMQP_URL',
   'PIMIENTO_MAIL_FROM_ADDRESS',
   'PIMIENTO_MAIL_FROM_NAME',
   'PIMIENTO_MAIL_SMTP_URL',
@@ -96,11 +102,16 @@ export async function buildAuthGrpcContainer(
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
     }),
+    new AmqpEnvContainerModule(),
+    new AmqpContainerModule(logger),
   );
 
-  const provider: CqrsProvider = new CqrsProvider([], {
-    logger: false,
-  });
+  const provider: CqrsProvider = new CqrsProvider(
+    [container.get(amqpTransportProviderIdentifier)],
+    {
+      logger: false,
+    },
+  );
 
   await provider.provide(container);
 
