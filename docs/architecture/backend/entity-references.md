@@ -50,8 +50,9 @@ An event is published only after the change it announces is committed. The owner
 
 ```prisma
 model UserEntityRef {
-  id         String   @id @db.Uuid
-  created_at DateTime @default(now())
+  id             String         @id @db.Uuid
+  created_at     DateTime       @default(now())
+  store_managers StoreManager[]
 }
 
 model UserEntityRefTombstone {
@@ -63,7 +64,7 @@ model UserEntityRefTombstone {
 - `<Entity>EntityRef` holds one row per referenced entity: its identifier, the owner's, and when this application recorded it. Dependent tables declare a foreign key to it with `onDelete: Cascade`.
 - `<Entity>EntityRefTombstone` holds the identifiers the owner deleted. A tombstone is never removed. It is what makes every write [order-independent](#order-does-not-matter): an identifier with a tombstone is never referenced again. Owners generate UUIDs and never reuse one, so a tombstone can never block a new entity.
 
-Dependent tables point at the reference, never at the tombstone:
+Dependent tables point at the reference, never at the tombstone, and the reference lists each of them as the other side of the relation, as Prisma requires:
 
 ```prisma
 model StoreManager {

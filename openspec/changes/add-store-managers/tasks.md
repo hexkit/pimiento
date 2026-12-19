@@ -6,7 +6,7 @@
 
 ## 1. Broker
 
-- [ ] 1.1 In `packages/backend/tools/docker/rabbitmq/definitions.json`, replace `users.created` and `dev.users.created` with the `users.events` topic exchange, `dev.users.events` bound with `#`, the quorum queue `store.users.events` bound with `auth.users.created` and `auth.users.deleted` and dead-lettered to `store.users.events.dead`, and the quorum queue `store.users.events.dead`, as `design.md` describes. Verify with `docker compose up dev-broker` and the management UI.
+- [ ] 1.1 In `packages/backend/tools/docker/rabbitmq/definitions.json`, replace `users.created` and `dev.users.created` with the `users.events` topic exchange, `dev.users.events` bound with `#`, the quorum queue `store.users.events` bound with `auth.users.created` and `auth.users.deleted` and dead-lettered to `store.users.events.dead`, and the quorum queue `store.users.events.dead`, as `design.md` describes. Verify from the repository root with `docker compose -f packages/backend/tools/docker/compose.yaml up --wait dev-broker` reporting healthy, then the management UI.
 
 ## 2. AMQP library
 
