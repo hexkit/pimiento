@@ -172,7 +172,7 @@ An invalid value throws `EnvironmentInvalidError` with the fixed message `PIMIEN
 
 `buildAuthGrpcContainer`:
 
-1. Adds `PIMIENTO_AMQP_URL` to `PROCESS_ENVIRONMENT_NAMES`, to `turbo.json` `start` env, and to `.env.example`.
+1. Adds `PIMIENTO_AMQP_URL` to `PROCESS_ENVIRONMENT_NAMES`, to both `env` lists in the service's `turbo.json` (the `start` task's and the `start:dev` task's, because `start:dev` runs `start` in strict mode), and to `.env.example`.
 2. Loads `new AmqpEnvContainerModule()` and `new AmqpContainerModule(logger)` with the other modules, importing the env module under an alias, as it does for mail and metrics.
 3. Resolves `amqpTransportProviderIdentifier` and builds `new CqrsProvider([amqpTransportProvider], { logger: false })`. `provide(container)` registers `UsersCreatedEventAmqpRoute` on the transport and opens the connection.
 
