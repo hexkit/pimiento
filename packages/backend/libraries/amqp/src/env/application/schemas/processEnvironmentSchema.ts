@@ -15,7 +15,7 @@ const NON_ASCII_PATTERN: RegExp = /[\u0080-\uFFFF]/;
 const PATH_SEPARATOR: string = '/';
 const PERCENT_ENCODING_MARKER: string = '%';
 const QUERY_OR_FRAGMENT_DELIMITER_PATTERN: RegExp = /[?#]/;
-const RAW_PATH_PATTERN: RegExp = /^[^:]*:\/\/[^/]*(.*)$/;
+const RAW_PATH_PATTERN: RegExp = /^[^:]*:\/\/[^/]*([^\t\n\r]*)$/;
 
 const DEFAULT_PORTS: ReadonlyMap<string, number> = new Map([
   [AMQP_PROTOCOL, AMQP_DEFAULT_PORT],

@@ -91,6 +91,20 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         },
       ],
       [
+        'an amqp URL with a line separator in the virtual host',
+        'amqp://u:p@127.0.0.1:5672/pim\u2028iento',
+        {
+          url: {
+            host: '127.0.0.1',
+            password: 'p',
+            port: 5672,
+            tls: false,
+            username: 'u',
+            virtualHost: 'pim\u2028iento',
+          },
+        },
+      ],
+      [
         'an amqp URL with an IPv6 host',
         'amqp://u:p@[::1]:5672/pimiento',
         {
@@ -140,6 +154,14 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
       [
         'an amqp URL whose path starts with a dot segment',
         'amqp://u:p@127.0.0.1:5672/./pimiento',
+      ],
+      [
+        'an amqp URL with a tab in the virtual host',
+        'amqp://u:p@127.0.0.1:5672/pim\tiento',
+      ],
+      [
+        'an amqp URL with a line feed in the virtual host',
+        'amqp://u:p@127.0.0.1:5672/pim\niento',
       ],
       [
         'an amqp URL with a non-ASCII user',
