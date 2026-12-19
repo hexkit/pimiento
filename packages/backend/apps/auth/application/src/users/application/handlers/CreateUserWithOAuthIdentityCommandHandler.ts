@@ -13,6 +13,10 @@ import {
   oauthIdTokenOutputPortIdentifier,
 } from '../ports/OAuthIdTokenOutputPort.js';
 import {
+  type UserEventOutputPort,
+  userEventOutputPortIdentifier,
+} from '../ports/UserEventOutputPort.js';
+import {
   type UserPersistenceOutputPort,
   userPersistenceOutputPortIdentifier,
 } from '../ports/UserPersistenceOutputPort.js';
@@ -25,6 +29,7 @@ import {
 export class CreateUserWithOAuthIdentityCommandHandler {
   readonly #userService: UserService = new UserService();
   readonly #oauthIdTokenOutputPort: OAuthIdTokenOutputPort;
+  readonly #userEventOutputPort: UserEventOutputPort;
   readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
@@ -32,8 +37,11 @@ export class CreateUserWithOAuthIdentityCommandHandler {
     oauthIdTokenOutputPort: OAuthIdTokenOutputPort,
     @inject(userPersistenceOutputPortIdentifier)
     userPersistenceOutputPort: UserPersistenceOutputPort,
+    @inject(userEventOutputPortIdentifier)
+    userEventOutputPort: UserEventOutputPort,
   ) {
     this.#oauthIdTokenOutputPort = oauthIdTokenOutputPort;
+    this.#userEventOutputPort = userEventOutputPort;
     this.#userPersistenceOutputPort = userPersistenceOutputPort;
   }
 
@@ -73,5 +81,7 @@ export class CreateUserWithOAuthIdentityCommandHandler {
       },
       roles,
     });
+
+    await this.#userEventOutputPort.publishCreated([command.id]);
   }
 }

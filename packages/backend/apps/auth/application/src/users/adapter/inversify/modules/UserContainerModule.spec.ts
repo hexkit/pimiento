@@ -5,10 +5,13 @@ import 'reflect-metadata';
 import {
   type CommandBus,
   CqrsProvider,
+  type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import { amqpConnectionIdentifier } from '@pimiento/backend-amqp';
 import {
   commandBusIdentifier,
+  eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
@@ -37,6 +40,7 @@ import { UserFindQueryHandler } from '../../../application/handlers/UserFindQuer
 import { VerifyEmailCommandHandler } from '../../../application/handlers/VerifyEmailCommandHandler.js';
 import { CreateUserWithPasswordCommand } from '../../../application/models/CreateUserWithPasswordCommand.js';
 import { ResetPasswordCommand } from '../../../application/models/ResetPasswordCommand.js';
+import { UsersCreatedEvent } from '../../../application/models/UsersCreatedEvent.js';
 import { VerifyEmailCommand } from '../../../application/models/VerifyEmailCommand.js';
 import {
   type OAuthIdTokenOutputPort,
@@ -54,6 +58,10 @@ import {
   type SelfServiceAttemptOutputPort,
   selfServiceAttemptOutputPortIdentifier,
 } from '../../../application/ports/SelfServiceAttemptOutputPort.js';
+import {
+  type UserEventOutputPort,
+  userEventOutputPortIdentifier,
+} from '../../../application/ports/UserEventOutputPort.js';
 import { UserManagementInputPort } from '../../../application/ports/UserManagementInputPort.js';
 import {
   type UserPersistenceOutputPort,
@@ -66,6 +74,11 @@ import { UserFindQueryValidator } from '../../../application/services/UserFindQu
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { OAuthIssuerService } from '../../../domain/services/OAuthIssuerService.js';
 import { UserService } from '../../../domain/services/UserService.js';
+import {
+  type RecordedSend,
+  RecordingAmqpTransportProvider,
+} from '../../amqp/fixtures/RecordingAmqpTransportProvider.js';
+import { UserEventCqrsAdapter } from '../../cqrs/adapters/UserEventCqrsAdapter.js';
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
 import { PasswordHasherNodeAdapter } from '../../node/adapters/PasswordHasherNodeAdapter.js';
@@ -98,6 +111,9 @@ describe(UserContainerModule, () => {
         const commandBus: CommandBus = {
           send: async (): Promise<void> => undefined,
         };
+        const eventBus: EventBus = {
+          send: (): void => undefined,
+        };
         const queryBus: QueryBus = {
           send: async <TResult = unknown>(): Promise<TResult> =>
             undefined as TResult,
@@ -106,6 +122,7 @@ describe(UserContainerModule, () => {
         container = new Container();
 
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
+        container.bind(eventBusIdentifier).toConstantValue(eventBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         bindInfrastructure(container, {});
         container.bind(AccessTokenGenerator).toSelf();
@@ -385,6 +402,18 @@ describe(UserContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
+      it('should bind userEventOutputPortIdentifier to UserEventCqrsAdapter as a singleton', () => {
+        const firstBinding: UserEventOutputPort = container.get(
+          userEventOutputPortIdentifier,
+        );
+        const secondBinding: UserEventOutputPort = container.get(
+          userEventOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(UserEventCqrsAdapter);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
       it('should not bind UserService', () => {
         expect(container.isBound(UserService)).toBe(false);
       });
@@ -398,9 +427,11 @@ describe(UserContainerModule, () => {
   describe('having a sync command bus', () => {
     describe('when a CreateUserWithPasswordCommand is sent', () => {
       let createMock: ReturnType<typeof vitest.fn>;
+      let transportProvider: RecordingAmqpTransportProvider;
 
       beforeAll(async () => {
         createMock = vitest.fn(async () => ({}));
+        transportProvider = new RecordingAmqpTransportProvider();
 
         const container: Container = new Container();
 
@@ -411,11 +442,16 @@ describe(UserContainerModule, () => {
         });
         container.load(new UserContainerModule());
 
-        const provider: CqrsProvider = new CqrsProvider([], {
+        const provider: CqrsProvider = new CqrsProvider([transportProvider], {
           logger: false,
         });
 
         await provider.provide(container);
+
+        container
+          .bind(eventBusIdentifier)
+          .toConstantValue(provider.getEventBus());
+
         await provider
           .getCommandBus()
           .send(
@@ -441,6 +477,18 @@ describe(UserContainerModule, () => {
             roles: UserFixtures.withRolesMember,
           },
         });
+      });
+
+      it('should send one UsersCreatedEvent through the AMQP transport', () => {
+        expect(transportProvider.sends).toStrictEqual<RecordedSend[]>([
+          {
+            message: new UsersCreatedEvent([UserFixtures.any.id]),
+            params: {
+              address: '/exchanges/users.created',
+              connectionIdentifier: amqpConnectionIdentifier,
+            },
+          },
+        ]);
       });
     });
 

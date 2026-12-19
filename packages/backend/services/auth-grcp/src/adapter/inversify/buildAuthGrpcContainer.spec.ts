@@ -3,9 +3,12 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import {
   type CommandBus,
   type EventBus,
+  type MessageRouteConfig,
   type QueryBus,
+  type TransportProvider,
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
+import { amqpTransportProviderIdentifier } from '@pimiento/backend-amqp';
 import {
   AccessTokenInputPort,
   EnvironmentService,
@@ -17,7 +20,7 @@ import {
   eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
-import { type Container } from 'inversify';
+import { type Container, type ContainerModuleLoadOptions } from 'inversify';
 
 import { AccessTokenGrpcService } from '../../accessTokens/adapter/grpc/services/AccessTokenGrpcService.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
@@ -26,9 +29,52 @@ import { UserGrpcService } from '../../users/adapter/grpc/services/UserGrpcServi
 import { UserSelfServiceGrpcService } from '../../users/adapter/grpc/services/UserSelfServiceGrpcService.js';
 import { buildAuthGrpcContainer } from './buildAuthGrpcContainer.js';
 
+interface AmqpTransportDeclarationFields {
+  address: string;
+  connectionIdentifier: string | symbol;
+}
+
 const mailSmtpTransporterIdentifier: symbol = Symbol.for(
   'mail.SmtpTransporter',
 );
+
+const { amqpContainerModuleConstructorMock, transportProviderFake } =
+  vitest.hoisted(() => ({
+    amqpContainerModuleConstructorMock: vitest.fn(),
+    transportProviderFake: {
+      getConfigList: vitest.fn(() => []),
+      getIdentifier: vitest.fn(() =>
+        Symbol.for(
+          '@inversifyjs/framework-cqrs-amqp/v1Dot0/transportIdentifier',
+        ),
+      ),
+      initialize: vitest.fn(async () => undefined),
+      send: vitest.fn(async () => undefined),
+    },
+  }));
+
+vitest.mock(import('@pimiento/backend-amqp'), async (importOriginal) => {
+  const actual: Awaited<ReturnType<typeof importOriginal>> =
+    await importOriginal();
+  const { ContainerModule } = await import('inversify');
+
+  class AmqpContainerModuleFake extends ContainerModule {
+    constructor(logger: Logger) {
+      super((options: ContainerModuleLoadOptions) => {
+        options
+          .bind(actual.amqpTransportProviderIdentifier)
+          .toConstantValue(transportProviderFake as never);
+      });
+
+      amqpContainerModuleConstructorMock(logger);
+    }
+  }
+
+  return {
+    ...actual,
+    AmqpContainerModule: AmqpContainerModuleFake,
+  };
+});
 
 describe(buildAuthGrpcContainer, () => {
   describe('when called', () => {
@@ -38,6 +84,10 @@ describe(buildAuthGrpcContainer, () => {
     let sendMailMock: ReturnType<typeof vitest.fn>;
 
     beforeAll(async () => {
+      vitest.stubEnv(
+        'PIMIENTO_AMQP_URL',
+        'amqp://pimiento:pimiento@127.0.0.1:5672/pimiento',
+      );
       vitest.stubEnv('PIMIENTO_AUTH_GRPC_PORT', '50999');
       vitest.stubEnv('PIMIENTO_MAIL_FROM_ADDRESS', 'no-reply@pimiento.test');
       vitest.stubEnv('PIMIENTO_MAIL_FROM_NAME', 'Pimiento');
@@ -67,6 +117,53 @@ describe(buildAuthGrpcContainer, () => {
 
     it('should bind the logger', () => {
       expect(container.get(loggerServiceIdentifier)).toBe(loggerFixture);
+    });
+
+    it('should build the AMQP container module with the logger', () => {
+      expect(
+        amqpContainerModuleConstructorMock,
+      ).toHaveBeenCalledExactlyOnceWith(loggerFixture);
+    });
+
+    it('should bind the AMQP transport provider', () => {
+      expect(
+        container.get<TransportProvider<unknown>>(
+          amqpTransportProviderIdentifier,
+        ),
+      ).toBe(transportProviderFake);
+    });
+
+    it('should initialize the AMQP transport provider with the users.created route', () => {
+      const [, , messageRouteConfigList]: [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ] = transportProviderFake.initialize.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ];
+
+      expect(
+        [...messageRouteConfigList].map(
+          (messageRouteConfig: MessageRouteConfig) => {
+            const declaration: AmqpTransportDeclarationFields =
+              messageRouteConfig.transport as unknown as AmqpTransportDeclarationFields;
+
+            return {
+              address: declaration.address,
+              connectionIdentifier: declaration.connectionIdentifier,
+              messageIdentifier: messageRouteConfig.message.identifier,
+            };
+          },
+        ),
+      ).toStrictEqual([
+        {
+          address: '/exchanges/users.created',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          messageIdentifier: 'auth.users.created',
+        },
+      ]);
     });
 
     it('should bind UserGrpcErrorFilter as a singleton', () => {

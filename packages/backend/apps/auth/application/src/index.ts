@@ -53,6 +53,7 @@ export { UserFindQuery } from './users/application/models/UserFindQuery.js';
 export { UserFindQueryInvalidError } from './users/application/models/UserFindQueryInvalidError.js';
 export { UserInvalidError } from './users/application/models/UserInvalidError.js';
 export { UserNotFoundError } from './users/application/models/UserNotFoundError.js';
+export { UsersCreatedEvent } from './users/application/models/UsersCreatedEvent.js';
 export type { UserToCreateWithOAuthIdentity } from './users/application/models/UserToCreateWithOAuthIdentity.js';
 export type { UserToCreateWithPassword } from './users/application/models/UserToCreateWithPassword.js';
 export { VerifyEmailCommand } from './users/application/models/VerifyEmailCommand.js';

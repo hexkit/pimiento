@@ -12,8 +12,10 @@ import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthProviderError } from '../models/OAuthProviderError.js';
+import { UserEmailAlreadyUsedError } from '../models/UserEmailAlreadyUsedError.js';
 import { UserInvalidError } from '../models/UserInvalidError.js';
 import { type OAuthIdTokenOutputPort } from '../ports/OAuthIdTokenOutputPort.js';
+import { type UserEventOutputPort } from '../ports/UserEventOutputPort.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
 import { CreateUserWithOAuthIdentityCommandHandler } from './CreateUserWithOAuthIdentityCommandHandler.js';
 
@@ -22,11 +24,15 @@ const UNKNOWN_ROLE_FIXTURE: string = 'owner';
 describe(CreateUserWithOAuthIdentityCommandHandler, () => {
   let createUserWithOAuthIdentityCommandHandler: CreateUserWithOAuthIdentityCommandHandler;
   let oauthIdTokenOutputPortMock: Mocked<OAuthIdTokenOutputPort>;
+  let userEventOutputPortMock: Mocked<UserEventOutputPort>;
   let userPersistenceOutputPortMock: Mocked<UserPersistenceOutputPort>;
 
   beforeAll(() => {
     oauthIdTokenOutputPortMock = {
       verify: vitest.fn(),
+    };
+    userEventOutputPortMock = {
+      publishCreated: vitest.fn(),
     };
     userPersistenceOutputPortMock = {
       createWithOAuthIdentity: vitest.fn(),
@@ -49,6 +55,7 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
       new CreateUserWithOAuthIdentityCommandHandler(
         oauthIdTokenOutputPortMock,
         userPersistenceOutputPortMock,
+        userEventOutputPortMock,
       );
   });
 
@@ -92,6 +99,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -133,6 +144,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
     });
@@ -194,8 +209,94 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
           });
         });
 
+        it('should call userEventOutputPort.publishCreated()', () => {
+          expect(
+            userEventOutputPortMock.publishCreated,
+          ).toHaveBeenCalledExactlyOnceWith([commandFixture.id]);
+        });
+
+        it('should call userEventOutputPort.publishCreated() after userPersistenceOutputPort.createWithOAuthIdentity()', () => {
+          expect(
+            userEventOutputPortMock.publishCreated.mock.invocationCallOrder[0],
+          ).toBeGreaterThan(
+            userPersistenceOutputPortMock.createWithOAuthIdentity.mock
+              .invocationCallOrder[0] as number,
+          );
+        });
+
         it('should return undefined', () => {
           expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and userPersistenceOutputPort.createWithOAuthIdentity() rejects with UserEmailAlreadyUsedError', () => {
+        let emailAlreadyUsedErrorFixture: UserEmailAlreadyUsedError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          emailAlreadyUsedErrorFixture = new UserEmailAlreadyUsedError();
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.createWithOAuthIdentity.mockRejectedValueOnce(
+            emailAlreadyUsedErrorFixture,
+          );
+
+          try {
+            await createUserWithOAuthIdentityCommandHandler.handle(
+              commandFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the UserEmailAlreadyUsedError', () => {
+          expect(thrown).toBe(emailAlreadyUsedErrorFixture);
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and userEventOutputPort.publishCreated() rejects', () => {
+        let publishErrorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          publishErrorFixture = new Error('publish rejected');
+
+          oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
+            UserFixtures.anyIdTokenClaims,
+          );
+          userPersistenceOutputPortMock.createWithOAuthIdentity.mockResolvedValueOnce(
+            undefined,
+          );
+          userEventOutputPortMock.publishCreated.mockRejectedValueOnce(
+            publishErrorFixture,
+          );
+
+          try {
+            await createUserWithOAuthIdentityCommandHandler.handle(
+              commandFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the publish error', () => {
+          expect(thrown).toBe(publishErrorFixture);
         });
       });
 
@@ -228,6 +329,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
 
@@ -267,6 +372,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
 
       describe('when called, and oauthIdTokenOutputPort.verify() resolves claims with emailVerified the string "true"', () => {
@@ -303,6 +412,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
 
@@ -341,6 +454,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
 
       describe('when called, and oauthIdTokenOutputPort.verify() resolves claims without email', () => {
@@ -373,6 +490,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
         });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
+        });
       });
 
       describe('when called, and oauthIdTokenOutputPort.verify() resolves claims with an invalid email', () => {
@@ -404,6 +525,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
 
@@ -439,6 +564,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
           expect(
             userPersistenceOutputPortMock.createWithOAuthIdentity,
           ).not.toHaveBeenCalled();
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
 
@@ -477,6 +606,10 @@ describe(CreateUserWithOAuthIdentityCommandHandler, () => {
 
         it('should reject with the persistence error', () => {
           expect(thrown).toBe(persistenceErrorFixture);
+        });
+
+        it('should not call userEventOutputPort.publishCreated()', () => {
+          expect(userEventOutputPortMock.publishCreated).not.toHaveBeenCalled();
         });
       });
     });
