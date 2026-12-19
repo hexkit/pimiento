@@ -158,11 +158,11 @@ PIMIENTO_AMQP_URL=amqp://pimiento:pimiento@127.0.0.1:5672/pimiento
 | scheme | `amqp:` or `amqps:` |
 | host | required, a DNS name or an IP literal |
 | port | optional; `5672` for `amqp:`, `5671` for `amqps:` |
-| username, password | both required, percent-decoded |
-| path | one segment, the virtual host, percent-decoded and not empty |
+| username, password | both required, percent-decoded, ASCII only: rhea 3.0.5's SASL PLAIN client sizes its buffer by string length, so a non-ASCII credential is sent corrupted |
+| path | one segment of the URL as written, before dot segments are removed, percent-decoded and not empty; `%2F` is the default virtual host `/` |
 | query, fragment | refused |
 
-An invalid value throws `EnvironmentInvalidError` with the fixed message `PIMIENTO_AMQP_URL is invalid: expected an amqp or amqps URL with a user, a password, a host, and a virtual host`. The URL carries a password, so the message never contains the value, and the parse failure is not passed as the cause.
+An invalid value throws `EnvironmentInvalidError` with the fixed message `PIMIENTO_AMQP_URL is invalid: expected an amqp or amqps URL with an ASCII user and password, a host, and a virtual host`. The URL carries a password, so the message never contains the value, and the parse failure is not passed as the cause.
 
 `AmqpConnectionOptionsBuilder` turns `AmqpUrl` into `Amqp1Dot0ConnectionOptions`: `host`, `port`, `virtualHost: \`vhost:${virtualHost}\``, SASL PLAIN with the username and password, and `tls: {}` for `amqps:`. Reconnect stays at the package default.
 

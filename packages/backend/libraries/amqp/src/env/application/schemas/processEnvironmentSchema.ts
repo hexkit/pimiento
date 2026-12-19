@@ -4,16 +4,18 @@ import { type AmqpUrl } from '../models/AmqpUrl.js';
 import { type Environment } from '../models/Environment.js';
 
 const AMQP_URL_ERROR: string =
-  'expected an amqp or amqps URL with a user, a password, a host, and a virtual host';
+  'expected an amqp or amqps URL with an ASCII user and password, a host, and a virtual host';
 
 const AMQP_PROTOCOL: string = 'amqp:';
 const AMQPS_PROTOCOL: string = 'amqps:';
 const AMQP_DEFAULT_PORT: number = 5672;
 const AMQPS_DEFAULT_PORT: number = 5671;
 const IP_LITERAL_HOSTNAME_PATTERN: RegExp = /^\[(.*)\]$/;
+const NON_ASCII_PATTERN: RegExp = /[\u0080-\uFFFF]/;
 const PATH_SEPARATOR: string = '/';
 const PERCENT_ENCODING_MARKER: string = '%';
 const QUERY_OR_FRAGMENT_DELIMITER_PATTERN: RegExp = /[?#]/;
+const RAW_PATH_PATTERN: RegExp = /^[^:]*:\/\/[^/]*(.*)$/;
 
 const DEFAULT_PORTS: ReadonlyMap<string, number> = new Map([
   [AMQP_PROTOCOL, AMQP_DEFAULT_PORT],
@@ -28,8 +30,24 @@ function decodeComponent(component: string): string | undefined {
   }
 }
 
-function parseVirtualHost(pathname: string): string | undefined {
-  const [empty, segment, ...rest]: string[] = pathname.split(PATH_SEPARATOR);
+function isSaslPlainCredential(
+  credential: string | undefined,
+): credential is string {
+  return (
+    credential !== undefined &&
+    credential !== '' &&
+    !NON_ASCII_PATTERN.test(credential)
+  );
+}
+
+function parseVirtualHost(value: string): string | undefined {
+  const rawPath: string | undefined = RAW_PATH_PATTERN.exec(value)?.[1];
+
+  if (rawPath === undefined) {
+    return undefined;
+  }
+
+  const [empty, segment, ...rest]: string[] = rawPath.split(PATH_SEPARATOR);
 
   if (
     empty !== '' ||
@@ -65,13 +83,11 @@ function parseAmqpUrl(value: string): AmqpUrl | undefined {
 
   const username: string | undefined = decodeComponent(url.username);
   const password: string | undefined = decodeComponent(url.password);
-  const virtualHost: string | undefined = parseVirtualHost(url.pathname);
+  const virtualHost: string | undefined = parseVirtualHost(value);
 
   if (
-    username === undefined ||
-    username === '' ||
-    password === undefined ||
-    password === '' ||
+    !isSaslPlainCredential(username) ||
+    !isSaslPlainCredential(password) ||
     virtualHost === undefined ||
     virtualHost === ''
   ) {

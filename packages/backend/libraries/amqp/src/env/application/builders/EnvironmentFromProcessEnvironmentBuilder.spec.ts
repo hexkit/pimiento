@@ -7,7 +7,7 @@ import { type Environment } from '../models/Environment.js';
 import { EnvironmentFromProcessEnvironmentBuilder } from './EnvironmentFromProcessEnvironmentBuilder.js';
 
 const INVALID_AMQP_URL_MESSAGE: string =
-  'PIMIENTO_AMQP_URL is invalid: expected an amqp or amqps URL with a user, a password, a host, and a virtual host';
+  'PIMIENTO_AMQP_URL is invalid: expected an amqp or amqps URL with an ASCII user and password, a host, and a virtual host';
 
 function captureError(callback: () => unknown): unknown {
   try {
@@ -77,6 +77,20 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
         },
       ],
       [
+        'an amqp URL with the default virtual host',
+        'amqp://u:p@127.0.0.1:5672/%2F',
+        {
+          url: {
+            host: '127.0.0.1',
+            password: 'p',
+            port: 5672,
+            tls: false,
+            username: 'u',
+            virtualHost: '/',
+          },
+        },
+      ],
+      [
         'an amqp URL with an IPv6 host',
         'amqp://u:p@[::1]:5672/pimiento',
         {
@@ -119,6 +133,22 @@ describe(EnvironmentFromProcessEnvironmentBuilder, () => {
       ['an amqp URL with no path', 'amqp://u:p@127.0.0.1:5672'],
       ['an amqp URL with an empty path', 'amqp://u:p@127.0.0.1:5672/'],
       ['an amqp URL with two path segments', 'amqp://u:p@127.0.0.1:5672/a/b'],
+      [
+        'an amqp URL whose path collapses to one segment',
+        'amqp://u:p@127.0.0.1:5672/a/../pimiento',
+      ],
+      [
+        'an amqp URL whose path starts with a dot segment',
+        'amqp://u:p@127.0.0.1:5672/./pimiento',
+      ],
+      [
+        'an amqp URL with a non-ASCII user',
+        'amqp://us%C3%A9r:p@127.0.0.1:5672/pimiento',
+      ],
+      [
+        'an amqp URL with a non-ASCII password',
+        'amqp://u:p%C3%A9ss@127.0.0.1:5672/pimiento',
+      ],
       ['an amqp URL with a query', 'amqp://u:p@127.0.0.1:5672/pimiento?x=1'],
       [
         'an amqp URL with an empty query',

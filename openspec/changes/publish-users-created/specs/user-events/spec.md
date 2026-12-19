@@ -103,7 +103,7 @@ When the system gives up a message, it SHALL log the exchange address, the reaso
 - **THEN** the auth service logs that the message was given up in doubt
 
 ### Requirement: Drain on a graceful stop
-On `SIGTERM` or `SIGINT` the auth service SHALL stop accepting calls, finish the calls in progress, and then wait up to 10 seconds for pending sends, retries included, before it closes the broker connection. A message still pending after that SHALL be given up and logged. A process killed without a stop signal loses its pending messages.
+On `SIGTERM` or `SIGINT` the auth service SHALL stop accepting calls, finish the calls in progress, and then wait up to 10 seconds for pending sends, retries included, before it closes the broker connection. A second stop signal during that time SHALL NOT cut the stop short. A message still pending after that SHALL be given up and logged. A process killed without a stop signal loses its pending messages.
 
 #### Scenario: A stop during a short outage delivers the message
 - **WHEN** the broker is stopped, a shopper signs up, the auth service receives `SIGTERM`, and the broker starts again within 5 seconds
@@ -116,7 +116,7 @@ On `SIGTERM` or `SIGINT` the auth service SHALL stop accepting calls, finish the
 - **AND** it logs that the message was given up because the connection closed
 
 ### Requirement: Broker configuration
-The auth service SHALL read the broker location from `PIMIENTO_AMQP_URL`: an `amqp` or `amqps` URL with a user, a password, a host, an optional port, and a virtual host as its only path segment, with no query and no fragment. An invalid value SHALL stop the service at startup with a message that does not contain the value. A broker that is unreachable at startup SHALL NOT stop the service.
+The auth service SHALL read the broker location from `PIMIENTO_AMQP_URL`: an `amqp` or `amqps` URL with an ASCII user and password, a host, an optional port, and a virtual host as its only path segment, with no query and no fragment. An invalid value SHALL stop the service at startup with a message that does not contain the value. A broker that is unreachable at startup SHALL NOT stop the service.
 
 #### Scenario: A valid URL starts the service
 - **WHEN** `PIMIENTO_AMQP_URL` is `amqp://pimiento:pimiento@127.0.0.1:5672/pimiento`

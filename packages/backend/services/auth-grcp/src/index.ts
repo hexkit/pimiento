@@ -46,7 +46,7 @@ async function main(): Promise<void> {
   let stopping: Promise<void> | undefined;
 
   for (const signal of STOP_SIGNALS) {
-    process.once(signal, (): void => {
+    process.on(signal, (): void => {
       stopping ??= stopOnSignal(logger, started, signal);
     });
   }
