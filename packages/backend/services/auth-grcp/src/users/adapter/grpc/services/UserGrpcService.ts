@@ -14,6 +14,8 @@ import {
   type CreateWithOAuthIdentityResponse,
   type CreateWithPasswordRequest,
   type CreateWithPasswordResponse,
+  type DeleteManyUsersRequest,
+  type DeleteManyUsersResponse,
   type FindUserRequest,
   type FindUserResponse,
   type LinkOAuthIdentityRequest,
@@ -103,6 +105,15 @@ export class UserGrpcService {
     };
   }
 
+  @RPC('deleteMany')
+  public async deleteMany(call: {
+    request: DeleteManyUsersRequest;
+  }): Promise<DeleteManyUsersResponse> {
+    await this.#userManagementInputPort.deleteMany(call.request.ids);
+
+    return {};
+  }
+
   @RPC('find')
   public async find(call: {
     request: FindUserRequest;
@@ -144,6 +155,7 @@ export class UserGrpcService {
     const users: UserWithEmailVerification[] =
       await this.#userManagementInputPort.findMany({
         emailLike: call.request.emailLike,
+        ids: call.request.ids,
         page: call.request.page,
         pageSize: call.request.pageSize,
       });

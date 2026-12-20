@@ -18,6 +18,7 @@ import {
   type AuthenticateWithPasswordRequest,
   type CreateWithOAuthIdentityRequest,
   type CreateWithPasswordRequest,
+  type DeleteManyUsersRequest,
   type LinkOAuthIdentityRequest,
   type SearchUsersRequest,
   type SetPasswordRequest,
@@ -38,6 +39,7 @@ describe(UserGrpcService, () => {
       | 'authenticateWithPassword'
       | 'createWithOAuthIdentity'
       | 'createWithPassword'
+      | 'deleteMany'
       | 'find'
       | 'findMany'
       | 'linkOAuthIdentity'
@@ -80,6 +82,7 @@ describe(UserGrpcService, () => {
       authenticateWithPassword: vitest.fn(),
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
+      deleteMany: vitest.fn(),
       find: vitest.fn(),
       findMany: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
@@ -243,12 +246,55 @@ describe(UserGrpcService, () => {
       });
     });
   });
+  describe('.deleteMany', () => {
+    describe('having a request with user ids', () => {
+      let requestFixture: DeleteManyUsersRequest;
+
+      beforeAll(() => {
+        requestFixture = { ids: [UserFixtures.any.id] };
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          userManagementInputPortMock.deleteMany.mockResolvedValueOnce(
+            undefined,
+          );
+
+          result = await userGrpcService.deleteMany({
+            request: requestFixture,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userManagementInputPort.deleteMany()', () => {
+          expect(
+            userManagementInputPortMock.deleteMany,
+          ).toHaveBeenCalledExactlyOnceWith(requestFixture.ids);
+        });
+
+        it('should return an empty response', () => {
+          expect(result).toStrictEqual({});
+        });
+      });
+    });
+  });
+
   describe('.search', () => {
     describe.each<[string, SearchUsersRequest]>([
-      ['an empty request', {}],
+      ['an empty request', { ids: [] }],
       [
-        'an emailLike, a page and a page size',
-        { emailLike: 'smith', page: 2, pageSize: 20 },
+        'an emailLike, ids, a page and a page size',
+        {
+          emailLike: 'smith',
+          ids: [UserFixtures.any.id],
+          page: 2,
+          pageSize: 20,
+        },
       ],
     ])('having %s', (_: string, requestFixture: SearchUsersRequest) => {
       describe('when called', () => {
@@ -274,6 +320,7 @@ describe(UserGrpcService, () => {
             userManagementInputPortMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith({
             emailLike: requestFixture.emailLike,
+            ids: requestFixture.ids,
             page: requestFixture.page,
             pageSize: requestFixture.pageSize,
           });
@@ -323,7 +370,7 @@ describe(UserGrpcService, () => {
 
           try {
             await userGrpcService.search({
-              request: { emailLike: 'sm' },
+              request: { emailLike: 'sm', ids: [] },
             });
           } catch (error: unknown) {
             thrown = error;

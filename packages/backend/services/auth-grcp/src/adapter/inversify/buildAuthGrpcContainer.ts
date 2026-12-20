@@ -25,6 +25,7 @@ import {
   selfServiceAttemptLimitVariableNames,
   UserContainerModule,
 } from '@pimiento/backend-auth-application';
+import { usersEventsSerializers } from '@pimiento/backend-auth-user-events';
 import {
   commandBusIdentifier,
   eventBusIdentifier,
@@ -103,7 +104,7 @@ export async function buildAuthGrpcContainer(
       serviceName: METRICS_SERVICE_NAME,
     }),
     new AmqpEnvContainerModule(),
-    new AmqpContainerModule(logger),
+    new AmqpContainerModule(logger, { serializers: usersEventsSerializers }),
   );
 
   const provider: CqrsProvider = new CqrsProvider(

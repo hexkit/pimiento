@@ -15,6 +15,7 @@ import {
   AuthenticationFailedError,
   EmailAlreadyVerifiedError,
   EmailNotVerifiedError,
+  InvalidUserIdsError,
   EmailVerificationTokenInvalidError,
   OAuthIdentityAlreadyUsedError,
   OAuthIssuerAlreadyLinkedError,
@@ -66,6 +67,12 @@ const REASONED_GRPC_FAILURES: readonly ReasonedGrpcFailureByError[] = [
     details: 'invalid user query',
     errorType: UserFindQueryInvalidError,
     reason: UserErrorReason.INVALID_USER_QUERY,
+  },
+  {
+    code: GrpcStatusCode.INVALID_ARGUMENT,
+    details: 'invalid user ids',
+    errorType: InvalidUserIdsError,
+    reason: UserErrorReason.INVALID_USER_IDS,
   },
   {
     code: GrpcStatusCode.NOT_FOUND,

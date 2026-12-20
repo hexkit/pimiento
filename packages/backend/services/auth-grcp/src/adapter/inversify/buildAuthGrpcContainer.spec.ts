@@ -15,6 +15,7 @@ import {
   SendMailCommand,
   UserSelfServiceInputPort,
 } from '@pimiento/backend-auth-application';
+import { usersEventsSerializers } from '@pimiento/backend-auth-user-events';
 import {
   commandBusIdentifier,
   eventBusIdentifier,
@@ -59,14 +60,14 @@ vitest.mock(import('@pimiento/backend-amqp'), async (importOriginal) => {
   const { ContainerModule } = await import('inversify');
 
   class AmqpContainerModuleFake extends ContainerModule {
-    constructor(logger: Logger) {
+    constructor(logger: Logger, moduleOptions?: unknown) {
       super((options: ContainerModuleLoadOptions) => {
         options
           .bind(actual.amqpTransportProviderIdentifier)
           .toConstantValue(transportProviderFake as never);
       });
 
-      amqpContainerModuleConstructorMock(logger);
+      amqpContainerModuleConstructorMock(logger, moduleOptions);
     }
   }
 
@@ -119,10 +120,12 @@ describe(buildAuthGrpcContainer, () => {
       expect(container.get(loggerServiceIdentifier)).toBe(loggerFixture);
     });
 
-    it('should build the AMQP container module with the logger', () => {
+    it('should build the AMQP container module with the logger and the users events serializers', () => {
       expect(
         amqpContainerModuleConstructorMock,
-      ).toHaveBeenCalledExactlyOnceWith(loggerFixture);
+      ).toHaveBeenCalledExactlyOnceWith(loggerFixture, {
+        serializers: usersEventsSerializers,
+      });
     });
 
     it('should bind the AMQP transport provider', () => {
@@ -133,7 +136,7 @@ describe(buildAuthGrpcContainer, () => {
       ).toBe(transportProviderFake);
     });
 
-    it('should initialize the AMQP transport provider with the users.created route', () => {
+    it('should initialize the AMQP transport provider with the users events routes', () => {
       const [, , messageRouteConfigList]: [
         unknown,
         unknown,
@@ -159,9 +162,14 @@ describe(buildAuthGrpcContainer, () => {
         ),
       ).toStrictEqual([
         {
-          address: '/exchanges/users.created',
+          address: '/exchanges/users.events/auth.users.created',
           connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
           messageIdentifier: 'auth.users.created',
+        },
+        {
+          address: '/exchanges/users.events/auth.users.deleted',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          messageIdentifier: 'auth.users.deleted',
         },
       ]);
     });

@@ -21,6 +21,7 @@ import {
   AuthenticationFailedError,
   EmailAlreadyVerifiedError,
   EmailNotVerifiedError,
+  InvalidUserIdsError,
   EmailVerificationTokenInvalidError,
   OAuthIdentityAlreadyUsedError,
   OAuthIssuerAlreadyLinkedError,
@@ -79,6 +80,13 @@ describe(UserGrpcErrorFilter, () => {
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid user query',
         UserErrorReason.INVALID_USER_QUERY,
+      ],
+      [
+        'an InvalidUserIdsError',
+        new InvalidUserIdsError(),
+        GrpcStatusCode.INVALID_ARGUMENT,
+        'invalid user ids',
+        UserErrorReason.INVALID_USER_IDS,
       ],
       [
         'a UserNotFoundError',
