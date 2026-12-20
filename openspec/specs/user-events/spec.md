@@ -115,7 +115,7 @@ On `SIGTERM` or `SIGINT` the auth service SHALL stop accepting calls, finish the
 - **AND** it logs that the message was given up because the connection closed
 
 ### Requirement: Broker configuration
-The auth service SHALL read the broker location from `PIMIENTO_AMQP_URL`: an `amqp` or `amqps` URL with an ASCII user and password, a host, an optional port, and a virtual host as its only path segment, with no query and no fragment. An invalid value SHALL stop the service at startup with a message that does not contain the value. A broker that is unreachable at startup SHALL NOT stop the service.
+The auth service SHALL read the broker location from `PIMIENTO_AMQP_URL`: an `amqp` or `amqps` URL with an ASCII user and password, a host, an optional port, and a virtual host as its only path segment, with no query and no fragment. An invalid value SHALL stop the service at startup with a message that does not contain the value.
 
 #### Scenario: A valid URL starts the service
 - **WHEN** `PIMIENTO_AMQP_URL` is `amqp://pimiento:pimiento@127.0.0.1:5672/pimiento`
@@ -134,6 +134,9 @@ The auth service SHALL read the broker location from `PIMIENTO_AMQP_URL`: an `am
 - **WHEN** `PIMIENTO_AMQP_URL` is `amqp://pimiento:pimiento@127.0.0.1:5672/pimiento?heartbeat=0`
 - **THEN** the auth service stops at startup
 
-#### Scenario: A stopped broker does not stop startup
+### Requirement: Start without a broker
+A broker that is unreachable at startup SHALL NOT stop the auth service. This is a target the service does not meet yet: `framework-cqrs-amqp@0.4.0` rejects when its first broker connection fails, and `startAuthGrpcServer` waits for it before listening, so a broker that is down at startup stops the service. An outage after startup behaves as this specification describes.
+
+#### Scenario: A stopped broker does not stop startup (open)
 - **WHEN** `PIMIENTO_AMQP_URL` is valid and no broker listens at it
 - **THEN** the auth service starts and serves requests

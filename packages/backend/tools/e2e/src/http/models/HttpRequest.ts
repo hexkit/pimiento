@@ -6,4 +6,5 @@ export interface HttpRequest {
   operation: HttpOperation;
   pathParameters?: Readonly<Record<string, string>>;
   query?: Readonly<Record<string, string>>;
+  timeoutMs?: number;
 }

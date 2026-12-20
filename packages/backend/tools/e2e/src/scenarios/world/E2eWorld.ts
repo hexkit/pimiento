@@ -15,6 +15,7 @@ import { type MailQuery } from '../../mail/models/MailQuery.js';
 import { AuthUserGrpcDriver } from '../../users/drivers/AuthUserGrpcDriver.js';
 import { type ScenarioShopper } from '../../users/models/ScenarioShopper.js';
 import { buildScenarioHttpApiForwarding } from '../calculations/buildScenarioHttpApiForwarding.js';
+import { redactScenarioSecrets } from '../calculations/redactScenarioSecrets.js';
 import { type ScenarioResourceMap } from '../models/ScenarioResourceMap.js';
 import { RecordedResponses } from '../services/RecordedResponses.js';
 import { ScenarioResources } from '../services/ScenarioResources.js';
@@ -95,8 +96,8 @@ export class E2eWorld extends World {
   public toJSON(): Record<string, unknown> {
     return {
       clientAddress: this.#forwarding?.clientAddress,
-      resources: this.resources.toJSON(),
-      responses: this.responses.toJSON(),
+      resources: redactScenarioSecrets(this.resources.toJSON()),
+      responses: redactScenarioSecrets(this.responses.toJSON()),
     };
   }
 

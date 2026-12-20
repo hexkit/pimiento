@@ -73,7 +73,7 @@ export class HttpApiDriver {
     const requestInit: RequestInit = {
       headers: this.#buildHeaders(request),
       method: request.operation.method,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(request.timeoutMs ?? REQUEST_TIMEOUT_MS),
     };
 
     if (request.body !== undefined) {

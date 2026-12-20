@@ -5,6 +5,7 @@ import {
   expect,
   it,
   type Mock,
+  type MockInstance,
   vitest,
 } from 'vitest';
 
@@ -323,6 +324,47 @@ describe(HttpApiDriver, () => {
         });
       });
     });
+
+    describe.each<[string, number | undefined, number]>([
+      ['a timeout', 250, 250],
+      ['no timeout', undefined, 10_000],
+    ])(
+      'having a request with %s',
+      (_: string, timeoutMs: number | undefined, expectedTimeoutMs: number) => {
+        let requestFixture: HttpRequest;
+
+        beforeAll(() => {
+          requestFixture = {
+            operation: HttpOperationFixtures.any,
+            ...(timeoutMs === undefined ? {} : { timeoutMs }),
+          };
+        });
+
+        describe('when called, and fetch() resolves an empty response', () => {
+          let abortSignalTimeoutSpy: MockInstance<typeof AbortSignal.timeout>;
+
+          beforeAll(async () => {
+            abortSignalTimeoutSpy = vitest.spyOn(AbortSignal, 'timeout');
+            fetchMock.mockResolvedValueOnce(
+              new Response(null, { status: 204 }),
+            );
+
+            await httpApiDriver.send(requestFixture);
+          });
+
+          afterAll(() => {
+            abortSignalTimeoutSpy.mockRestore();
+            vitest.clearAllMocks();
+          });
+
+          it('should cancel the request after the timeout', () => {
+            expect(abortSignalTimeoutSpy).toHaveBeenCalledExactlyOnceWith(
+              expectedTimeoutMs,
+            );
+          });
+        });
+      },
+    );
 
     describe('having a driver without forwarding', () => {
       let requestFixture: HttpRequest;

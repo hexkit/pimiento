@@ -8,6 +8,7 @@ export async function sendStoreManagerOperation(
   operation: HttpOperation,
   storeId: string,
   userId: string | undefined,
+  timeoutMs?: number,
 ): Promise<RecordedHttpResponse> {
   const accessToken: string | undefined = world.resources.find(
     'authentication',
@@ -17,6 +18,7 @@ export async function sendStoreManagerOperation(
   return world.send(name, {
     ...(accessToken === undefined ? {} : { accessToken }),
     operation,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
     pathParameters: {
       storeId,
       ...(userId === undefined ? {} : { userId }),

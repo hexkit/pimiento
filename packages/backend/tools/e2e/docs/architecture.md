@@ -53,7 +53,7 @@ The alias is the actor's name from the Gherkin, such as `"Alice"`. Two actors in
 
 Steps talk to the world, never to a driver. The world keeps its drivers private and exposes `send`, `waitForMail`, `deleteScenarioMails`, `createAdmin`, and `close`. The `After` hook calls `close` to release the scenario's gRPC channel.
 
-When a step fails, an `AfterStep` hook attaches the world as JSON: the client address, every resource, and every recorded response. The failure output shows it under the failed step.
+When a step fails, an `AfterStep` hook attaches the world as JSON: the client address, every resource, and every recorded response. The failure output shows it under the failed step. `redactScenarioSecrets` replaces every `accessToken` and `token` in it first, so a report never carries a credential, such as an admin's access token or a mailed link token, that still works against the test API.
 
 ## Contract
 

@@ -13,6 +13,7 @@ export async function listStoreManagerUserIds(
   world: E2eWorld,
   name: string,
   storeAlias: string,
+  timeoutMs: number,
 ): Promise<string[]> {
   const response: RecordedHttpResponse = await sendStoreManagerOperation(
     world,
@@ -20,6 +21,7 @@ export async function listStoreManagerUserIds(
     listStoreManagersOperation,
     world.resources.require('store', storeAlias).id,
     undefined,
+    timeoutMs,
   );
 
   assertStatus(response, STORE_MANAGERS_LISTED_STATUS);

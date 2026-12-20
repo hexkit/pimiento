@@ -14,24 +14,49 @@ export async function waitForStoreManagerUserIds(
   expectedUserIds: readonly string[],
 ): Promise<void> {
   const deadline: number = Date.now() + WAIT_TIMEOUT_MS;
-  let userIds: string[] = await listStoreManagerUserIds(
-    world,
-    name,
-    storeAlias,
+  let userIds: string[] | undefined;
+
+  for (;;) {
+    try {
+      userIds = await listStoreManagerUserIds(
+        world,
+        name,
+        storeAlias,
+        deadline - Date.now(),
+      );
+    } catch (error: unknown) {
+      if (Date.now() < deadline) {
+        throw error;
+      }
+
+      throw buildDeadlineError(storeAlias, userIds, expectedUserIds, error);
+    }
+
+    if (isDeepStrictEqual(userIds, expectedUserIds)) {
+      return;
+    }
+
+    const remainingMs: number = deadline - Date.now();
+
+    if (remainingMs <= 0) {
+      throw buildDeadlineError(storeAlias, userIds, expectedUserIds, undefined);
+    }
+
+    await setTimeout(Math.min(POLL_INTERVAL_MS, remainingMs));
+  }
+}
+
+function buildDeadlineError(
+  storeAlias: string,
+  userIds: string[] | undefined,
+  expectedUserIds: readonly string[],
+  cause: unknown,
+): Error {
+  const lastAnswer: string =
+    userIds === undefined ? 'never listed' : `were ${JSON.stringify(userIds)}`;
+
+  return new Error(
+    `The managers of the store "${storeAlias}" ${lastAnswer} instead of ${JSON.stringify(expectedUserIds)} after ${WAIT_TIMEOUT_MS.toString()} ms`,
+    { cause },
   );
-
-  while (
-    !isDeepStrictEqual(userIds, expectedUserIds) &&
-    Date.now() < deadline
-  ) {
-    await setTimeout(POLL_INTERVAL_MS);
-
-    userIds = await listStoreManagerUserIds(world, name, storeAlias);
-  }
-
-  if (!isDeepStrictEqual(userIds, expectedUserIds)) {
-    throw new Error(
-      `The managers of the store "${storeAlias}" were ${JSON.stringify(userIds)} instead of ${JSON.stringify(expectedUserIds)} after ${WAIT_TIMEOUT_MS.toString()} ms`,
-    );
-  }
 }
