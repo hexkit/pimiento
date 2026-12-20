@@ -10,7 +10,7 @@ flowchart TD
   assertions[Assertions]
   world[World]
   drivers[Drivers]
-  system[HTTP API and MailDev]
+  system[HTTP API, MailDev, and the auth gRPC service]
 
   features --> steps
   steps --> actions
@@ -28,7 +28,7 @@ flowchart TD
 | Actions | `src/<feature>/actions` | One interaction with the system, such as `signInWithPassword`. An action sends requests or reads mail through the world and records what it learns. It does not assert, unless it is a composite precondition such as `signUpVerifiedShopper`. |
 | Assertions | `src/<feature>/assertions`, `src/http/assertions` | Reusable checks on recorded responses, with `node:assert/strict`. |
 | World | `src/scenarios/world` | `E2eWorld`, the state of one scenario. |
-| Drivers | `src/<feature>/drivers` | The only modules that reach the network: `HttpApiDriver` and `MaildevMailboxDriver`. |
+| Drivers | `src/<feature>/drivers` | The only modules that reach the network: `HttpApiDriver`, `MaildevMailboxDriver`, and `AuthUserGrpcDriver`. |
 
 Next to those layers, a feature folder holds `models` (interfaces and type aliases), `calculations` (pure functions), `schemas` (zod and contract validation), `data` (constant operations and mail subjects), `hooks` (Cucumber lifecycle), and `fixtures` (test data for unit tests). Folders are named after their role, so `cucumber.js` loads every `lib/**/steps/*.js` and `lib/**/hooks/*.js` and nothing else.
 
@@ -38,7 +38,8 @@ Features in this package:
 - `http`: the HTTP API driver, its models, contract validation, and generic HTTP assertions.
 - `mail`: the MailDev driver and link token extraction.
 - `scenarios`: the world, its state stores, scenario isolation, and the Cucumber hooks.
-- `users`: sign-up, email verification, sign-in, sign-out, and password reset.
+- `stores`: store creation and store managers.
+- `users`: sign-up, email verification, sign-in, sign-out, password reset, user deletion, and the auth gRPC driver that creates admins.
 
 ## The world
 
@@ -50,9 +51,9 @@ Cucumber builds a new `E2eWorld` for every scenario, so nothing leaks between sc
 
 The alias is the actor's name from the Gherkin, such as `"Alice"`. Two actors in one scenario never overwrite each other's responses or resources.
 
-Steps talk to the world, never to a driver. The world keeps its drivers private and exposes `send`, `waitForMail`, and `deleteScenarioMails`.
+Steps talk to the world, never to a driver. The world keeps its drivers private and exposes `send`, `waitForMail`, `deleteScenarioMails`, `createAdmin`, and `close`. The `After` hook calls `close` to release the scenario's gRPC channel.
 
-When a step fails, an `AfterStep` hook attaches the world as JSON: the client address, every resource, and every recorded response. The failure output shows it under the failed step.
+When a step fails, an `AfterStep` hook attaches the world as JSON: the client address, every resource, and every recorded response. The failure output shows it under the failed step. `redactScenarioSecrets` replaces every `accessToken` and `token` in it first, so a report never carries a credential, such as an admin's access token or a mailed link token, that still works against the test API.
 
 ## Contract
 
@@ -63,6 +64,16 @@ Request bodies are typed with the contract types, such as `PasswordCredentials` 
 ## Mail
 
 The auth service sends mail over SMTP to MailDev in the docker dev dependencies. `MaildevMailboxDriver` reads it through the MailDev web API: `GET /api/email` with the `to.address` and `subject` filters, polled every 100 ms for up to 5 seconds. `extractLinkToken` reads the `token` query parameter of the first link in the plain text body, which is what a shopper's browser would send back. The suite never builds a link or a token itself.
+
+## Admins
+
+The public API never grants a role, so `"Ada" is a verified admin with password "…"` creates the user through the `CreateWithPassword` RPC of the internal auth gRPC service, with the admin and member roles and a deadline, through `AuthUserGrpcDriver` and the client from `@pimiento/backend-auth-user-grpc`. The auth service mails that user a verification link, as it does on sign-up, so the step then follows the link through the HTTP API. `"Ada" signed in as an admin with password "…"` signs in through the HTTP API and checks the admin role. From then on an admin is an actor like any other.
+
+The driver only sets up state. An outcome is always checked through the HTTP API.
+
+## Eventual outcomes
+
+Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds` does, and fails with the last answer when the deadline passes.
 
 ## Isolation
 

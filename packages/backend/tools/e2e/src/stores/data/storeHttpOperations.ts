@@ -5,6 +5,11 @@ export const addStoreManagerOperation: HttpOperation = {
   path: '/v1/stores/{storeId}/managers/{userId}',
 };
 
+export const createStoreOperation: HttpOperation = {
+  method: 'POST',
+  path: '/v1/stores',
+};
+
 export const listStoreManagersOperation: HttpOperation = {
   method: 'GET',
   path: '/v1/stores/{storeId}/managers',

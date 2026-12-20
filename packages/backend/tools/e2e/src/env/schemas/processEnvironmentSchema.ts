@@ -1,3 +1,4 @@
+import { nonEmptyStringSchema } from '@pimiento/backend-env';
 import { z } from 'zod';
 
 import { type Environment } from '../models/Environment.js';
@@ -19,6 +20,7 @@ const httpUrlSchema: z.ZodURL = z.url({
 });
 
 const processEnvironmentVariablesSchema = z.object({
+  PIMIENTO_E2E_AUTH_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_E2E_HTTP_API_URL: httpUrlSchema,
   PIMIENTO_E2E_HTTP_FORWARDING_SECRET: z.preprocess(
     blankToUndefined,
@@ -35,6 +37,7 @@ export const processEnvironmentSchema: z.ZodType<Environment> =
     (
       processEnvironment: z.output<typeof processEnvironmentVariablesSchema>,
     ): Environment => ({
+      authGrpcAddress: processEnvironment.PIMIENTO_E2E_AUTH_GRPC_ADDRESS,
       forwardingSecret: processEnvironment.PIMIENTO_E2E_HTTP_FORWARDING_SECRET,
       httpApiUrl: processEnvironment.PIMIENTO_E2E_HTTP_API_URL,
       maildevUrl: processEnvironment.PIMIENTO_E2E_MAILDEV_URL,

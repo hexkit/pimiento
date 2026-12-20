@@ -1,4 +1,6 @@
 import { type IWorldOptions, World } from '@cucumber/cucumber';
+import { credentials } from '@grpc/grpc-js';
+import { UserServiceClient } from '@pimiento/backend-auth-user-grpc';
 
 import { readEnvironment } from '../../env/calculations/readEnvironment.js';
 import { type Environment } from '../../env/models/Environment.js';
@@ -10,18 +12,22 @@ import { type RecordedHttpResponse } from '../../http/models/RecordedHttpRespons
 import { MaildevMailboxDriver } from '../../mail/drivers/MaildevMailboxDriver.js';
 import { type Mail } from '../../mail/models/Mail.js';
 import { type MailQuery } from '../../mail/models/MailQuery.js';
+import { AuthUserGrpcDriver } from '../../users/drivers/AuthUserGrpcDriver.js';
 import { type ScenarioShopper } from '../../users/models/ScenarioShopper.js';
 import { buildScenarioHttpApiForwarding } from '../calculations/buildScenarioHttpApiForwarding.js';
+import { redactScenarioSecrets } from '../calculations/redactScenarioSecrets.js';
 import { type ScenarioResourceMap } from '../models/ScenarioResourceMap.js';
 import { RecordedResponses } from '../services/RecordedResponses.js';
 import { ScenarioResources } from '../services/ScenarioResources.js';
 
 const MAIL_POLL_INTERVAL_MS: number = 100;
 const MAIL_WAIT_TIMEOUT_MS: number = 5_000;
+const AUTH_GRPC_DEADLINE_MS: number = 5_000;
 
 export class E2eWorld extends World {
   public readonly resources: ScenarioResources<ScenarioResourceMap>;
   public readonly responses: RecordedResponses;
+  readonly #authUserGrpcDriver: AuthUserGrpcDriver;
   readonly #forwarding: HttpApiForwarding | undefined;
   readonly #httpApiDriver: HttpApiDriver;
   readonly #maildevMailboxDriver: MaildevMailboxDriver;
@@ -32,6 +38,13 @@ export class E2eWorld extends World {
     const environment: Environment = readEnvironment();
 
     this.resources = new ScenarioResources();
+    this.#authUserGrpcDriver = new AuthUserGrpcDriver(
+      new UserServiceClient(
+        environment.authGrpcAddress,
+        credentials.createInsecure(),
+      ),
+      { deadlineMs: AUTH_GRPC_DEADLINE_MS },
+    );
     this.responses = new RecordedResponses();
     this.#forwarding = buildScenarioHttpApiForwarding(
       environment.forwardingSecret,
@@ -45,6 +58,14 @@ export class E2eWorld extends World {
       pollIntervalMs: MAIL_POLL_INTERVAL_MS,
       waitTimeoutMs: MAIL_WAIT_TIMEOUT_MS,
     });
+  }
+
+  public close(): void {
+    this.#authUserGrpcDriver.close();
+  }
+
+  public async createAdmin(email: string, password: string): Promise<string> {
+    return this.#authUserGrpcDriver.createAdmin(email, password);
   }
 
   public async deleteScenarioMails(): Promise<void> {
@@ -75,8 +96,8 @@ export class E2eWorld extends World {
   public toJSON(): Record<string, unknown> {
     return {
       clientAddress: this.#forwarding?.clientAddress,
-      resources: this.resources.toJSON(),
-      responses: this.responses.toJSON(),
+      resources: redactScenarioSecrets(this.resources.toJSON()),
+      responses: redactScenarioSecrets(this.responses.toJSON()),
     };
   }
 

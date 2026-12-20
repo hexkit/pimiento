@@ -2,7 +2,9 @@
 
 `@pimiento/backend-e2e` is the end-to-end suite of the backend. It is a backend tool, like the docker dev dependencies next to it, and it ships no code to any service.
 
-The suite treats the public HTTP API as the whole system. A scenario does what a client of `@pimiento/backend-http-service` can do: it sends HTTP requests and reads the mail the platform sends. It never calls a gRPC service, never reads a database or Redis, and never loads an application package. When the HTTP service answers, every service behind it took part: the auth gRPC service, PostgreSQL, Redis, and the mail server.
+The suite treats the public HTTP API as the whole system. A scenario does what a client of `@pimiento/backend-http-service` can do: it sends HTTP requests and reads the mail the platform sends. It never reads a database or Redis, and never loads an application package. When the HTTP service answers, every service behind it took part: the gRPC services, the store listener, PostgreSQL, Redis, RabbitMQ, and the mail server.
+
+The public API never creates an admin, so one step reaches past it: a `Given` that needs an admin creates the user through the internal auth gRPC service, then verifies its email and signs it in through the HTTP API like any shopper. Nothing else calls a gRPC service, and no outcome is ever checked through one.
 
 ```mermaid
 flowchart LR
@@ -17,6 +19,7 @@ flowchart LR
   grpc --> stores
   grpc -- SMTP --> maildev
   suite -- reads the inbox --> maildev
+  suite -. creates admins .-> grpc
 ```
 
 Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features written in Gherkin. The [architecture](./architecture.md) describes how a step reaches the system, and [writing scenarios](./writing-scenarios.md) describes how to add one.
@@ -29,10 +32,8 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Sign in with email and password, read the account, and sign out | `features/users/sign-in.feature` |
 | Reset the password | `features/users/reset-password.feature` |
 | Refuse user search to members and anonymous shoppers | `features/users/search-users.feature` |
-| Refuse user deletion to members and anonymous shoppers | `features/users/delete-user.feature` |
-| Refuse store manager operations to members and anonymous shoppers | `features/stores/store-managers.feature` |
-
-Scenarios that need an admin, such as adding a store manager or deleting a user, wait for the planned admin driver: the public API never creates an admin.
+| Delete a user as an admin, never your own account; refuse it to members and anonymous shoppers | `features/users/delete-user.feature` |
+| Add, list, and remove store managers as an admin, drop a deleted user from the managers; refuse it to members and anonymous shoppers | `features/stores/store-managers.feature` |
 
 ## Running the suite
 
@@ -47,9 +48,9 @@ The suite needs the system running with the docker dev dependencies, so mail rea
 pnpm test:e2e
 ```
 
-`test:e2e` builds this package first, then runs `cucumber-js` with `.env` loaded by dotenvx. Before the first scenario, the suite checks that the HTTP API and MailDev answer, and stops with a message naming the one that does not.
+`test:e2e` builds this package first, then runs `cucumber-js` with `.env` loaded by dotenvx. Before the first scenario, the suite checks that the HTTP API, the auth gRPC service, and MailDev answer, and stops with a message naming the one that does not.
 
-The suite can run against any environment that exposes the HTTP API and a MailDev inbox. It leaves accounts behind, so never point it at production.
+The suite can run against any environment that exposes the HTTP API, the auth gRPC service, and a MailDev inbox. It leaves accounts, admins, and stores behind, so never point it at production.
 
 ## Environment
 
@@ -57,6 +58,7 @@ The environment is validated with a zod schema in `src/env` and parsed with `par
 
 | Variable | Meaning |
 | --- | --- |
+| `PIMIENTO_E2E_AUTH_GRPC_ADDRESS` | Address of the internal auth gRPC service, such as `127.0.0.1:50053`. The suite creates admin users there. |
 | `PIMIENTO_E2E_HTTP_API_URL` | Origin of the HTTP service, such as `http://127.0.0.1:20021`. |
 | `PIMIENTO_E2E_HTTP_FORWARDING_SECRET` | Optional. A forwarding secret the HTTP service accepts: at least 32 visible ASCII characters other than a comma. When set, every request names the scenario's client address with it. When unset or blank, requests carry neither forwarding header. |
 | `PIMIENTO_E2E_MAILDEV_URL` | Origin of the MailDev web API, such as `http://127.0.0.1:1080`. |

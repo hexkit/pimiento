@@ -40,11 +40,11 @@ When a scenario learns something a later step needs, such as an identifier the A
 
 ## Adding a driver
 
-A driver is the only module that may call `fetch` or another client. It takes its options from the environment through the world, has a colocated spec with the network mocked, and is reached only through a world method. A future admin scenario that needs the internal auth gRPC service to create an admin user gets a driver of its own, with the client from `@pimiento/backend-auth-user-grpc`, used only by `Given` steps that set up state the public API cannot create.
+A driver is the only module that may call `fetch` or another client. It takes its options from the environment through the world, has a colocated spec with the network mocked, and is reached only through a world method. `AuthUserGrpcDriver` is the one driver that reaches past the HTTP API: it creates admins, the only state the public API cannot create, and only `Given` steps use it. A scenario that needs an admin starts from `"Ada" is a verified admin with password "…"` and `"Ada" signed in as an admin with password "…"`, which checks the admin role where the shopper step checks the member role.
 
 ## Rules
 
 - Never share state between scenarios, and never depend on another scenario or on what is already in a database.
 - Never read a database, Redis, or a gRPC service to check an outcome. Check it through the API or the inbox, as a client would.
-- Never wait a fixed time. Poll for an outcome with a deadline, as `waitForMail` does.
+- Never wait a fixed time. Poll for an outcome with a deadline, as `waitForMail` and `waitForStoreManagerUserIds` do.
 - Never empty a shared store, such as the whole MailDev inbox. Clean up only what the scenario created.

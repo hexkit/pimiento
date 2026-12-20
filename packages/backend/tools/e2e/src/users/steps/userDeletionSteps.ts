@@ -2,6 +2,7 @@ import { When } from '@cucumber/cucumber';
 
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { deleteUser } from '../actions/deleteUser.js';
+import { UNKNOWN_USER_ID } from '../data/unknownUserId.js';
 
 When(
   '{string} deletes the account of {string}',
@@ -19,8 +20,8 @@ When(
 );
 
 When(
-  '{string} deletes an account',
+  '{string} deletes an unknown account',
   async function (this: E2eWorld, name: string): Promise<void> {
-    await deleteUser(this, name, '6a920dea-cce7-4360-ab93-1dfe2b7477a2');
+    await deleteUser(this, name, UNKNOWN_USER_ID);
   },
 );
