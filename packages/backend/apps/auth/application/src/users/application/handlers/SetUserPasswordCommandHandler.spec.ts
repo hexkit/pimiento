@@ -30,6 +30,7 @@ describe(SetUserPasswordCommandHandler, () => {
     userPersistenceOutputPortMock = {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
+      deleteMany: vitest.fn(),
       find: vitest.fn(),
       findByEmail: vitest.fn(),
       findById: vitest.fn(),

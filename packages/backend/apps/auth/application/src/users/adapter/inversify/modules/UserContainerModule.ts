@@ -8,6 +8,7 @@ import { ConsumeOAuthNonceCommandHandler } from '../../../application/handlers/C
 import { ConsumeSelfServiceAttemptCommandHandler } from '../../../application/handlers/ConsumeSelfServiceAttemptCommandHandler.js';
 import { CreateUserWithOAuthIdentityCommandHandler } from '../../../application/handlers/CreateUserWithOAuthIdentityCommandHandler.js';
 import { CreateUserWithPasswordCommandHandler } from '../../../application/handlers/CreateUserWithPasswordCommandHandler.js';
+import { DeleteManyUsersCommandHandler } from '../../../application/handlers/DeleteManyUsersCommandHandler.js';
 import { IssueEmailVerificationCommandHandler } from '../../../application/handlers/IssueEmailVerificationCommandHandler.js';
 import { IssuePasswordResetCommandHandler } from '../../../application/handlers/IssuePasswordResetCommandHandler.js';
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
@@ -59,6 +60,8 @@ export class UserContainerModule extends ContainerModule {
         .bind(CreateUserWithPasswordCommandHandler)
         .toSelf()
         .inSingletonScope();
+
+      options.bind(DeleteManyUsersCommandHandler).toSelf().inSingletonScope();
 
       options.bind(LinkOAuthIdentityCommandHandler).toSelf().inSingletonScope();
 

@@ -13,6 +13,7 @@ export const userPersistenceOutputPortIdentifier: ServiceIdentifier<UserPersiste
 export interface UserPersistenceOutputPort {
   createWithOAuthIdentity(user: UserWithOAuthIdentityToPersist): Promise<void>;
   createWithPassword(user: UserWithPasswordToPersist): Promise<void>;
+  deleteMany(ids: readonly string[]): Promise<string[]>;
   find(criteria: UserFindCriteria): Promise<UserWithCredentialVersion[]>;
   findByEmail(email: string): Promise<UserWithCredentialVersion | null>;
   findById(id: string): Promise<UserWithCredentialVersion | null>;

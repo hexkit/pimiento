@@ -119,6 +119,14 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     }
   }
 
+  public async deleteMany(ids: readonly string[]): Promise<string[]> {
+    const rows: { id: string }[] = await this.#prismaClient.$queryRaw<
+      { id: string }[]
+    >`DELETE FROM "User" WHERE "id" = ANY(${[...ids]}::uuid[]) RETURNING "id"`;
+
+    return rows.map((row: { id: string }): string => row.id);
+  }
+
   public async find(
     criteria: UserFindCriteria,
   ): Promise<UserWithCredentialVersion[]> {
@@ -467,6 +475,9 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   #buildUserFilters(criteria: UserFindCriteria): Prisma.UserWhereInput[] {
     return [
       ...(criteria.id === undefined ? [] : [{ id: criteria.id }]),
+      ...(criteria.ids === undefined
+        ? []
+        : [{ id: { in: [...criteria.ids] } }]),
       ...(criteria.email === undefined ? [] : [{ email: criteria.email }]),
       ...(criteria.emailLike === undefined
         ? []

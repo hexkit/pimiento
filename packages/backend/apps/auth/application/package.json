@@ -9,6 +9,7 @@
     "@inversifyjs/framework-cqrs-amqp": "0.4.0",
     "@inversifyjs/prisma": "1.0.0",
     "@pimiento/backend-amqp": "workspace:*",
+    "@pimiento/backend-auth-user-events": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-email-address": "workspace:*",
     "@pimiento/backend-env": "workspace:*",

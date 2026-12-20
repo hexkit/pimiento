@@ -24,6 +24,7 @@ import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswor
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { DeleteManyUsersCommand } from '../models/DeleteManyUsersCommand.js';
 import { EmailVerificationTokenInvalidError } from '../models/EmailVerificationTokenInvalidError.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
@@ -1092,6 +1093,40 @@ describe(UserManagementInputPort, () => {
 
         it('should not send a query', () => {
           expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+    });
+  });
+
+  describe('.deleteMany', () => {
+    describe('having user ids', () => {
+      let idsFixture: string[];
+
+      beforeAll(() => {
+        idsFixture = [UserFixtures.any.id];
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          commandBusMock.send.mockResolvedValueOnce(undefined);
+
+          result = await userManagementInputPort.deleteMany(idsFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call commandBus.send()', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new DeleteManyUsersCommand(idsFixture),
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
         });
       });
     });

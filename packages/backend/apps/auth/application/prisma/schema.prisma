@@ -37,20 +37,20 @@ model EmailVerificationToken {
   userId    String   @id @db.Uuid
   tokenHash String   @unique @db.Char(64)
   expiresAt DateTime @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PasswordResetToken {
   userId    String   @id @db.Uuid
   tokenHash String   @unique @db.Char(64)
   expiresAt DateTime @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PasswordCredential {
   userId       String @id @db.Uuid
   passwordHash String
-  user         User   @relation(fields: [userId], references: [id])
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model OAuthIdentity {
@@ -58,7 +58,7 @@ model OAuthIdentity {
   issuer  String
   subject String @db.VarChar(255)
   userId  String @db.Uuid
-  user    User   @relation(fields: [userId], references: [id])
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([issuer, subject])
   @@unique([userId, issuer])

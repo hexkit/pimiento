@@ -25,9 +25,11 @@ export { ConsumeOAuthNonceCommand } from './users/application/models/ConsumeOAut
 export { ConsumeSelfServiceAttemptCommand } from './users/application/models/ConsumeSelfServiceAttemptCommand.js';
 export { CreateUserWithOAuthIdentityCommand } from './users/application/models/CreateUserWithOAuthIdentityCommand.js';
 export { CreateUserWithPasswordCommand } from './users/application/models/CreateUserWithPasswordCommand.js';
+export { DeleteManyUsersCommand } from './users/application/models/DeleteManyUsersCommand.js';
 export { EmailAlreadyVerifiedError } from './users/application/models/EmailAlreadyVerifiedError.js';
 export { EmailNotVerifiedError } from './users/application/models/EmailNotVerifiedError.js';
 export { EmailVerificationTokenInvalidError } from './users/application/models/EmailVerificationTokenInvalidError.js';
+export { InvalidUserIdsError } from './users/application/models/InvalidUserIdsError.js';
 export { IssueEmailVerificationCommand } from './users/application/models/IssueEmailVerificationCommand.js';
 export { IssuePasswordResetCommand } from './users/application/models/IssuePasswordResetCommand.js';
 export { LinkOAuthIdentityCommand } from './users/application/models/LinkOAuthIdentityCommand.js';
@@ -54,6 +56,7 @@ export { UserFindQueryInvalidError } from './users/application/models/UserFindQu
 export { UserInvalidError } from './users/application/models/UserInvalidError.js';
 export { UserNotFoundError } from './users/application/models/UserNotFoundError.js';
 export { UsersCreatedEvent } from './users/application/models/UsersCreatedEvent.js';
+export { UsersDeletedEvent } from './users/application/models/UsersDeletedEvent.js';
 export type { UserToCreateWithOAuthIdentity } from './users/application/models/UserToCreateWithOAuthIdentity.js';
 export type { UserToCreateWithPassword } from './users/application/models/UserToCreateWithPassword.js';
 export { VerifyEmailCommand } from './users/application/models/VerifyEmailCommand.js';

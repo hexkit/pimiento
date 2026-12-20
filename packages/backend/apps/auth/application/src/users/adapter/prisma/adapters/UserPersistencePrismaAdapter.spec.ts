@@ -147,6 +147,7 @@ describe(UserPersistencePrismaAdapter, () => {
   let transactionUserUpdateManyMock: ReturnType<typeof vitest.fn>;
   let transactionUserUpdateMock: ReturnType<typeof vitest.fn>;
   let userCreateMock: ReturnType<typeof vitest.fn>;
+  let queryRawMock: ReturnType<typeof vitest.fn>;
   let userFindFirstMock: ReturnType<typeof vitest.fn>;
   let userFindManyMock: ReturnType<typeof vitest.fn>;
   let userFindUniqueMock: ReturnType<typeof vitest.fn>;
@@ -167,6 +168,7 @@ describe(UserPersistencePrismaAdapter, () => {
     transactionUserFindUniqueMock = vitest.fn();
     transactionUserUpdateManyMock = vitest.fn();
     transactionUserUpdateMock = vitest.fn();
+    queryRawMock = vitest.fn();
     userCreateMock = vitest.fn();
     userFindFirstMock = vitest.fn();
     userFindManyMock = vitest.fn();
@@ -206,6 +208,7 @@ describe(UserPersistencePrismaAdapter, () => {
       );
 
     userPersistencePrismaAdapter = new UserPersistencePrismaAdapter({
+      $queryRaw: queryRawMock,
       $transaction: transactionMock,
       emailVerificationToken: {
         upsert: emailVerificationTokenUpsertMock,
@@ -1684,6 +1687,47 @@ describe(UserPersistencePrismaAdapter, () => {
     });
   });
 
+  describe('.deleteMany', () => {
+    describe('having user ids', () => {
+      let idsFixture: string[];
+
+      beforeAll(() => {
+        idsFixture = [
+          UserFixtures.any.id,
+          UserFixtures.withEmailVerifiedFalse.id,
+        ];
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryRawMock.mockResolvedValueOnce([{ id: UserFixtures.any.id }]);
+
+          result = await userPersistencePrismaAdapter.deleteMany(idsFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call $queryRaw() with a DELETE returning the removed ids', () => {
+          expect(queryRawMock).toHaveBeenCalledExactlyOnceWith(
+            [
+              'DELETE FROM "User" WHERE "id" = ANY(',
+              '::uuid[]) RETURNING "id"',
+            ],
+            idsFixture,
+          );
+        });
+
+        it('should return the removed ids', () => {
+          expect(result).toStrictEqual([UserFixtures.any.id]);
+        });
+      });
+    });
+  });
+
   describe('.find', () => {
     describe.each<[string, UserFindCriteria, unknown[]]>([
       [
@@ -1692,6 +1736,7 @@ describe(UserPersistencePrismaAdapter, () => {
           email: undefined,
           emailLike: undefined,
           id: undefined,
+          ids: undefined,
           limit: 10,
           offset: 0,
         },
@@ -1703,10 +1748,26 @@ describe(UserPersistencePrismaAdapter, () => {
           email: UserFixtures.any.email,
           emailLike: undefined,
           id: UserFixtures.any.id,
+          ids: undefined,
           limit: 10,
           offset: 0,
         },
         [{ id: UserFixtures.any.id }, { email: UserFixtures.any.email }],
+      ],
+      [
+        'ids and an emailLike',
+        {
+          email: undefined,
+          emailLike: 'smith',
+          id: undefined,
+          ids: [UserFixtures.any.id],
+          limit: 10,
+          offset: 0,
+        },
+        [
+          { id: { in: [UserFixtures.any.id] } },
+          { email: { contains: 'smith' } },
+        ],
       ],
       [
         'an emailLike with LIKE special characters',
@@ -1714,6 +1775,7 @@ describe(UserPersistencePrismaAdapter, () => {
           email: undefined,
           emailLike: 'j_smith%',
           id: undefined,
+          ids: undefined,
           limit: 20,
           offset: 40,
         },
