@@ -6,6 +6,7 @@
   "tasks": {
     "start": {
       "env": [
+        "PIMIENTO_AMQP_URL",
         "PIMIENTO_METRICS_HOST",
         "PIMIENTO_METRICS_PORT",
         "PIMIENTO_STORE_AUTH_GRPC_ADDRESS",
@@ -20,6 +21,7 @@
         "@pimiento/backend-docker#start:dev"
       ],
       "env": [
+        "PIMIENTO_AMQP_URL",
         "PIMIENTO_METRICS_HOST",
         "PIMIENTO_METRICS_PORT",
         "PIMIENTO_STORE_AUTH_GRPC_ADDRESS",

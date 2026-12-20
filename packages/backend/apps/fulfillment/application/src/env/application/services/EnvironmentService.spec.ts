@@ -45,8 +45,6 @@ describe(EnvironmentService, () => {
         processEnvironmentFixture = ProcessEnvironmentFixtures.any;
         environmentFixture = {
           databaseUrl: 'postgres://localhost:5432/fulfillment',
-          grpcHost: '127.0.0.1',
-          grpcPort: '50051',
         };
 
         configServiceMock.get.mockReturnValueOnce(processEnvironmentFixture);

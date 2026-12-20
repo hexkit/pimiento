@@ -2,10 +2,6 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { type Server } from '@grpc/grpc-js';
 import {
-  EnvironmentService,
-  type Environment,
-} from '@pimiento/backend-fulfillment-application';
-import {
   type Environment as MetricsEnvironment,
   EnvironmentService as MetricsEnvironmentService,
   meterProviderIdentifier,
@@ -13,6 +9,8 @@ import {
 } from '@pimiento/backend-metrics';
 import { type Container } from 'inversify';
 
+import { type FulfillmentGrpcEnvironment as Environment } from '../env/application/models/FulfillmentGrpcEnvironment.js';
+import { FulfillmentGrpcEnvironmentService as EnvironmentService } from '../env/application/services/FulfillmentGrpcEnvironmentService.js';
 import {
   type StartedFulfillmentGrpcServer,
   startFulfillmentGrpcServer,
@@ -151,8 +149,6 @@ describe(startFulfillmentGrpcServer, () => {
       insecure: true,
     };
     const environment: Environment = {
-      databaseUrl:
-        'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_fulfillment',
       grpcHost: '127.0.0.1',
       grpcPort: '0',
     };

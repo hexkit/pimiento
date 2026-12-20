@@ -11,14 +11,20 @@ import {
 import { StoreFixtures } from '../fixtures/StoreFixtures.js';
 import { CreateStoreCommand } from '../models/CreateStoreCommand.js';
 import { StoreInvalidError } from '../models/StoreInvalidError.js';
+import { type StoreEventOutputPort } from '../ports/StoreEventOutputPort.js';
 import { type StorePersistenceOutputPort } from '../ports/StorePersistenceOutputPort.js';
 import { CreateStoreCommandHandler } from './CreateStoreCommandHandler.js';
 
 describe(CreateStoreCommandHandler, () => {
+  let storeEventOutputPortMock: Mocked<StoreEventOutputPort>;
   let storePersistenceOutputPortMock: Mocked<StorePersistenceOutputPort>;
   let createStoreCommandHandler: CreateStoreCommandHandler;
 
   beforeAll(() => {
+    storeEventOutputPortMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+    };
     storePersistenceOutputPortMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
@@ -27,6 +33,7 @@ describe(CreateStoreCommandHandler, () => {
     };
 
     createStoreCommandHandler = new CreateStoreCommandHandler(
+      storeEventOutputPortMock,
       storePersistenceOutputPortMock,
     );
   });
@@ -61,6 +68,12 @@ describe(CreateStoreCommandHandler, () => {
           expect(storePersistenceOutputPortMock.create).not.toHaveBeenCalled();
         });
 
+        it('should not call storeEventOutputPort.publishCreated()', () => {
+          expect(
+            storeEventOutputPortMock.publishCreated,
+          ).not.toHaveBeenCalled();
+        });
+
         it('should throw a StoreInvalidError', () => {
           expect(result).toBeInstanceOf(StoreInvalidError);
         });
@@ -84,6 +97,9 @@ describe(CreateStoreCommandHandler, () => {
           storePersistenceOutputPortMock.create.mockResolvedValueOnce(
             undefined,
           );
+          storeEventOutputPortMock.publishCreated.mockResolvedValueOnce(
+            undefined,
+          );
 
           result = await createStoreCommandHandler.handle(commandFixture);
         });
@@ -98,8 +114,50 @@ describe(CreateStoreCommandHandler, () => {
           ).toHaveBeenCalledExactlyOnceWith(StoreFixtures.any);
         });
 
+        it('should call storeEventOutputPort.publishCreated() after storePersistenceOutputPort.create()', () => {
+          expect(
+            storeEventOutputPortMock.publishCreated,
+          ).toHaveBeenCalledExactlyOnceWith([StoreFixtures.any.id]);
+          expect(
+            storeEventOutputPortMock.publishCreated.mock.invocationCallOrder[0],
+          ).toBeGreaterThan(
+            storePersistenceOutputPortMock.create.mock.invocationCallOrder[0] ??
+              Infinity,
+          );
+        });
+
         it('should return undefined', () => {
           expect(result).toBeUndefined();
+        });
+      });
+
+      describe('when called, and storeEventOutputPort.publishCreated() rejects', () => {
+        let errorFixture: Error;
+        let result: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('event port rejected');
+
+          storePersistenceOutputPortMock.create.mockResolvedValueOnce(
+            undefined,
+          );
+          storeEventOutputPortMock.publishCreated.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await createStoreCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            result = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the rejection', () => {
+          expect(result).toBe(errorFixture);
         });
       });
 
@@ -123,6 +181,12 @@ describe(CreateStoreCommandHandler, () => {
 
         afterAll(() => {
           vitest.clearAllMocks();
+        });
+
+        it('should not call storeEventOutputPort.publishCreated()', () => {
+          expect(
+            storeEventOutputPortMock.publishCreated,
+          ).not.toHaveBeenCalled();
         });
 
         it('should throw the rejection', () => {

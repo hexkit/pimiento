@@ -5,10 +5,13 @@ import 'reflect-metadata';
 import {
   type CommandBus,
   CqrsProvider,
+  type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import { amqpConnectionIdentifier } from '@pimiento/backend-amqp';
 import {
   commandBusIdentifier,
+  eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
@@ -19,12 +22,22 @@ import { DeleteStoreCommandHandler } from '../../../application/handlers/DeleteS
 import { StoreFindQueryHandler } from '../../../application/handlers/StoreFindQueryHandler.js';
 import { UpdateStoreCommandHandler } from '../../../application/handlers/UpdateStoreCommandHandler.js';
 import { CreateStoreCommand } from '../../../application/models/CreateStoreCommand.js';
+import { StoresCreatedEvent } from '../../../application/models/StoresCreatedEvent.js';
+import {
+  type StoreEventOutputPort,
+  storeEventOutputPortIdentifier,
+} from '../../../application/ports/StoreEventOutputPort.js';
 import { StoreManagementInputPort } from '../../../application/ports/StoreManagementInputPort.js';
 import {
   type StorePersistenceOutputPort,
   storePersistenceOutputPortIdentifier,
 } from '../../../application/ports/StorePersistenceOutputPort.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
+import {
+  type RecordedSend,
+  RecordingAmqpTransportProvider,
+} from '../../amqp/fixtures/RecordingAmqpTransportProvider.js';
+import { StoreEventCqrsAdapter } from '../../cqrs/adapters/StoreEventCqrsAdapter.js';
 import { StorePersistencePrismaAdapter } from '../../prisma/adapters/StorePersistencePrismaAdapter.js';
 import { StoreContainerModule } from './StoreContainerModule.js';
 
@@ -41,6 +54,9 @@ describe(StoreContainerModule, () => {
         const commandBus: CommandBus = {
           send: async (): Promise<void> => undefined,
         };
+        const eventBus: EventBus = {
+          send: (): void => undefined,
+        };
         const queryBus: QueryBus = {
           send: async <TResult = unknown>(): Promise<TResult> =>
             undefined as TResult,
@@ -49,6 +65,7 @@ describe(StoreContainerModule, () => {
         container = new Container();
 
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
+        container.bind(eventBusIdentifier).toConstantValue(eventBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
         container.load(new StoreContainerModule());
@@ -75,6 +92,17 @@ describe(StoreContainerModule, () => {
         },
       );
 
+      it('should bind storeEventOutputPortIdentifier to the CQRS adapter as a singleton', () => {
+        const firstBinding: StoreEventOutputPort = container.get(
+          storeEventOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(StoreEventCqrsAdapter);
+        expect(container.get(storeEventOutputPortIdentifier)).toBe(
+          firstBinding,
+        );
+      });
+
       it('should bind storePersistenceOutputPortIdentifier to the Prisma adapter as a singleton', () => {
         const firstBinding: StorePersistenceOutputPort = container.get(
           storePersistenceOutputPortIdentifier,
@@ -91,9 +119,11 @@ describe(StoreContainerModule, () => {
   describe('having a sync command bus', () => {
     describe('when a CreateStoreCommand is sent', () => {
       let createMock: ReturnType<typeof vitest.fn>;
+      let transportProvider: RecordingAmqpTransportProvider;
 
       beforeAll(async () => {
         createMock = vitest.fn(async () => ({}));
+        transportProvider = new RecordingAmqpTransportProvider();
 
         const container: Container = new Container();
 
@@ -104,11 +134,16 @@ describe(StoreContainerModule, () => {
         });
         container.load(new StoreContainerModule());
 
-        const provider: CqrsProvider = new CqrsProvider([], {
+        const provider: CqrsProvider = new CqrsProvider([transportProvider], {
           logger: false,
         });
 
         await provider.provide(container);
+
+        container
+          .bind(eventBusIdentifier)
+          .toConstantValue(provider.getEventBus());
+
         await provider
           .getCommandBus()
           .send(
@@ -126,6 +161,18 @@ describe(StoreContainerModule, () => {
             name: StoreFixtures.any.name,
           },
         });
+      });
+
+      it('should send one StoresCreatedEvent through the AMQP transport', () => {
+        expect(transportProvider.sends).toStrictEqual<RecordedSend[]>([
+          {
+            message: new StoresCreatedEvent([StoreFixtures.any.id]),
+            params: {
+              address: '/exchanges/stores.events/store.stores.created',
+              connectionIdentifier: amqpConnectionIdentifier,
+            },
+          },
+        ]);
       });
     });
   });

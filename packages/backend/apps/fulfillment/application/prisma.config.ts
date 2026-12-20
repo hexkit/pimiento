@@ -8,14 +8,14 @@ import { defineConfig, env, type PrismaConfig } from '@prisma/config';
 
 function buildDatasource(): NonNullable<PrismaConfig['datasource']> {
   const datasource: NonNullable<PrismaConfig['datasource']> = {
-    url: env('PIMIENTO_FULFULLMENT_DATABASE_URL'),
+    url: env('PIMIENTO_FULFILLMENT_DATABASE_URL'),
   };
 
   let shadowDatabaseConnectionString: string | undefined;
 
   try {
     shadowDatabaseConnectionString = env(
-      'PIMIENTO_FULFULLMENT_SHADOW_DATABASE_URL',
+      'PIMIENTO_FULFILLMENT_SHADOW_DATABASE_URL',
     ) as string | undefined;
   } catch (_error: unknown) {
     shadowDatabaseConnectionString = undefined;

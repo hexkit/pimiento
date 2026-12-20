@@ -2,6 +2,14 @@
   "bindings": [
     {
       "arguments": {},
+      "destination": "dev.stores.events",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "source": "stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
       "destination": "dev.users.events",
       "destination_type": "queue",
       "routing_key": "#",
@@ -26,6 +34,15 @@
     }
   ],
   "exchanges": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "stores.events",
+      "type": "topic",
+      "vhost": "pimiento"
+    },
     {
       "arguments": {},
       "auto_delete": false,
@@ -60,6 +77,17 @@
     }
   ],
   "queues": [
+    {
+      "arguments": {
+        "x-max-length": 1000,
+        "x-overflow": "drop-head",
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "dev.stores.events",
+      "vhost": "pimiento"
+    },
     {
       "arguments": {
         "x-max-length": 1000,
