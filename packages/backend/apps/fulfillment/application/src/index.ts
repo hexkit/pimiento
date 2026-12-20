@@ -27,3 +27,10 @@ export type { ZipGeoZoneToCreate } from './serviceZones/application/models/ZipGe
 export { ServiceZoneFindQuery } from './serviceZones/application/models/ServiceZoneFindQuery.js';
 export { ServiceZoneManagementInputPort } from './serviceZones/application/ports/ServiceZoneManagementInputPort.js';
 export { ServiceZoneContainerModule } from './serviceZones/adapter/inversify/modules/ServiceZoneContainerModule.js';
+export { StoreDirectoryUnavailableError } from './storeDirectory/application/models/StoreDirectoryUnavailableError.js';
+export { StoreDirectoryContainerModule } from './storeDirectory/adapter/inversify/modules/StoreDirectoryContainerModule.js';
+export { AddStoreEntityRefsCommand } from './storeEntityRefs/application/models/AddStoreEntityRefsCommand.js';
+export { RemoveStoreEntityRefsCommand } from './storeEntityRefs/application/models/RemoveStoreEntityRefsCommand.js';
+export { StoreEntityRefPersistenceUnavailableError } from './storeEntityRefs/application/models/StoreEntityRefPersistenceUnavailableError.js';
+export { StoreEntityRefInputPort } from './storeEntityRefs/application/ports/StoreEntityRefInputPort.js';
+export { StoreEntityRefContainerModule } from './storeEntityRefs/adapter/inversify/modules/StoreEntityRefContainerModule.js';
