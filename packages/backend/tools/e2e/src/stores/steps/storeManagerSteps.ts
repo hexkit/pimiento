@@ -11,8 +11,8 @@ import {
   listStoreManagersOperation,
   removeStoreManagerOperation,
 } from '../data/storeHttpOperations.js';
+import { UNKNOWN_STORE_ID } from '../data/unknownStoreId.js';
 
-const UNKNOWN_STORE_ID: string = '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const STORE_MANAGER_ADDED_STATUS: number = 204;
 
 function requireStoreId(world: E2eWorld, storeAlias: string): string {

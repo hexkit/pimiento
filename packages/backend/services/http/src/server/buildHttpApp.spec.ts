@@ -60,6 +60,8 @@ import {
   type AddStoreManagerResponse,
   type CreateStoreRequest,
   type CreateStoreResponse,
+  type DeleteStoreRequest,
+  type DeleteStoreResponse,
   type ListStoreManagersRequest,
   type ListStoreManagersResponse,
   type RemoveStoreManagerRequest,
@@ -83,6 +85,7 @@ import { buildHttpStore } from '../stores/adapter/http/calculations/buildHttpSto
 import { StoreHttpController } from '../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../stores/adapter/http/controllers/StoreManagerHttpController.js';
 import { StoreFixtures } from '../stores/adapter/http/fixtures/StoreFixtures.js';
+import { StoreManagerOrAdminUserGuard } from '../stores/adapter/http/guards/StoreManagerOrAdminUserGuard.js';
 import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
 import { UserHttpContainerModule } from '../users/adapter/inversify/modules/UserHttpContainerModule.js';
@@ -159,6 +162,7 @@ interface AccessTokenServiceClientMock {
 
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
+  delete: Mock<GrpcUnaryMethod<DeleteStoreRequest, DeleteStoreResponse>>;
 }
 
 interface StoreManagerServiceClientMock {
@@ -342,6 +346,7 @@ async function buildApp(
       .bind(StoreServiceClient)
       .toConstantValue(storeServiceClient as unknown as StoreServiceClient);
     container.bind(StoreHttpController).toSelf().inSingletonScope();
+    container.bind(StoreManagerOrAdminUserGuard).toSelf().inSingletonScope();
   }
 
   if (storeManagerServiceClient !== undefined) {
@@ -412,6 +417,7 @@ describe(buildHttpApp, () => {
     };
     storeServiceClientMock = {
       create: vitest.fn(),
+      delete: vitest.fn(),
     };
     userSelfServiceClientMock = {
       requestEmailVerification: vitest.fn(),
@@ -2126,6 +2132,101 @@ describe(buildHttpApp, () => {
       });
     });
 
+    describe('when called, and a manager of the store deletes it', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+        );
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
+        );
+        storeManagerServiceClientMock.list.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [StoreFixtures.anyManager] }),
+        );
+        storeServiceClientMock.delete.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/stores/${StoreFixtures.any.id}`,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeManagerServiceClient.list() with the store identifier from the path', () => {
+        expect(
+          storeManagerServiceClientMock.list,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { storeId: StoreFixtures.any.id },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should call storeServiceClient.delete() with the store identifier', () => {
+        expect(storeServiceClientMock.delete).toHaveBeenCalledExactlyOnceWith(
+          { id: StoreFixtures.any.id },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 204 without a body', () => {
+        expect(response).toStrictEqual({
+          body: undefined,
+          headers: expect.any(Headers),
+          status: 204,
+        });
+      });
+    });
+
+    describe('when called, and a member who does not manage the store deletes it', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+        );
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
+        );
+        storeManagerServiceClientMock.list.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [StoreFixtures.anotherManager] }),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/stores/${StoreFixtures.any.id}`,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call storeServiceClient.delete()', () => {
+        expect(storeServiceClientMock.delete).not.toHaveBeenCalled();
+      });
+
+      it('should answer 403 with forbidden', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('forbidden', 403, 'Forbidden'),
+          headers: expect.any(Headers),
+          status: 403,
+        });
+      });
+    });
+
     describe('when called, and an admin adds the same manager twice', () => {
       let firstResponse: AppResponse;
       let secondResponse: AppResponse;
@@ -2418,10 +2519,10 @@ describe(buildHttpApp, () => {
     describe.each<[string, string, string, string]>([
       ['a bulk addition', 'POST', storeManagersPath, 'GET'],
       [
-        'a store deletion',
-        'DELETE',
+        'a store replacement',
+        'PUT',
         `/v1/stores/${StoreFixtures.any.id}`,
-        'GET, PATCH',
+        'GET, PATCH, DELETE',
       ],
       ['a store listing', 'GET', '/v1/stores', 'POST'],
     ])(
@@ -2471,7 +2572,7 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should describe the six store operations under the stores tag with the bearer scheme', () => {
+      it('should describe the seven store operations under the stores tag with the bearer scheme', () => {
         expect(response.body).toStrictEqual(
           expect.objectContaining({
             paths: expect.objectContaining({
@@ -2479,6 +2580,7 @@ describe(buildHttpApp, () => {
                 post: buildStoreOperationMatcher('createStore'),
               },
               '/v1/stores/{storeId}': {
+                delete: buildStoreOperationMatcher('deleteStore'),
                 get: buildStoreOperationMatcher('findStore'),
                 patch: buildStoreOperationMatcher('updateStore'),
               },

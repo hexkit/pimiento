@@ -53,6 +53,12 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId',
+    refusesBody: true,
+  },
+  {
+    body: false,
     method: 'GET',
     path: '/v1/stores/:storeId/managers',
     refusesBody: true,

@@ -4,7 +4,7 @@ package store.store.v1;
 
 // Failures follow StoreService: a google.rpc.ErrorInfo with the domain
 // store.store.v1 and one StoreErrorReason name as its reason. The service
-// checks no caller: the caller lets only an admin reach it.
+// checks no caller: the caller decides who reaches it.
 service StoreManagerService {
   // Answers the manager, with both identifiers in lowercase. NOT_FOUND with
   // STORE_NOT_FOUND or USER_NOT_FOUND, UNAVAILABLE with

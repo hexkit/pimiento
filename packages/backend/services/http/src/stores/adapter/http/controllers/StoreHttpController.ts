@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import {
   Controller,
+  Delete,
   Get,
   HttpStatusCode,
   Params,
@@ -43,7 +44,9 @@ import {
   badRequestResponseObject,
   contentTooLargeResponseObject,
   internalServerErrorResponseObject,
+  noBodyBadRequestResponseObject,
   roleForbiddenResponseObject,
+  storeDeletionForbiddenResponseObject,
   storeConflictResponseObject,
   storeNotFoundResponseObject,
   storeServiceUnavailableResponseObject,
@@ -56,10 +59,12 @@ import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeou
 import { storeIdParameterObject } from '../../open-api/data/storeParameterObjects.js';
 import {
   createdStoreResponseObject,
+  deletedStoreResponseObject,
   renamedStoreResponseObject,
   storeResponseObject,
 } from '../../open-api/data/storeResponseObjects.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
+import { StoreManagerOrAdminUserGuard } from '../guards/StoreManagerOrAdminUserGuard.js';
 
 const STORE_ID_PARAMETER: string = 'storeId';
 const STORES_TAG: string = 'stores';
@@ -120,6 +125,44 @@ export class StoreHttpController {
     );
 
     return buildHttpStore(response);
+  }
+
+  @OasOperationId('deleteStore')
+  @OasSummary(
+    'Delete a store and its managers, as an admin or a manager of the store',
+  )
+  @OasTag(STORES_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(storeIdParameterObject)
+  @OasResponse(HttpStatusCode.NO_CONTENT, deletedStoreResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, noBodyBadRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeDeletionForbiddenResponseObject)
+  @OasResponse(HttpStatusCode.NOT_FOUND, storeNotFoundResponseObject)
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    storeServiceUnavailableResponseObject,
+  )
+  @Delete('/:storeId')
+  @UseGuard(StoreManagerOrAdminUserGuard)
+  @StatusCode(HttpStatusCode.NO_CONTENT)
+  public async deleteStore(
+    @Params({ name: STORE_ID_PARAMETER }) storeId: string,
+  ): Promise<void> {
+    await callGrpcUnary(
+      this.#storeServiceClient.delete.bind(this.#storeServiceClient),
+      { id: storeId },
+      STORE_GRPC_TIMEOUT_MILLISECONDS,
+    );
   }
 
   @OasOperationId('findStore')

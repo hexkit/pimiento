@@ -786,10 +786,16 @@ describe(buildHttpHonoApp, () => {
 
         return context.json({});
       });
+
+      app.delete(STORE_PATH_PATTERN, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.body(null, 204);
+      });
     });
 
     describe.each<[string, string, string, string]>([
-      ['a DELETE to a store path', STORE_PATH, 'DELETE', 'GET, PATCH'],
+      ['a PUT to a store path', STORE_PATH, 'PUT', 'GET, PATCH, DELETE'],
       ['a GET to the stores path', STORES_PATH, 'GET', 'POST'],
     ])(
       'when called, and %s is sent',
@@ -839,12 +845,12 @@ describe(buildHttpHonoApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should answer the GET and PATCH methods', () => {
+      it('should answer the GET, PATCH, and DELETE methods', () => {
         expect({
           allowMethods: response.headers.get('access-control-allow-methods'),
           status: response.status,
         }).toStrictEqual({
-          allowMethods: 'GET,PATCH',
+          allowMethods: 'GET,PATCH,DELETE',
           status: 204,
         });
       });
@@ -874,6 +880,67 @@ describe(buildHttpHonoApp, () => {
           body: buildProblem('invalid-request', 400, 'Bad Request'),
           status: 400,
         });
+      });
+    });
+
+    describe.each<[string, string, RequestInit]>([
+      [
+        'a JSON body',
+        STORE_PATH,
+        {
+          body: '{}',
+          headers: {
+            'content-length': '2',
+            'content-type': 'application/json',
+          },
+          method: 'DELETE',
+        },
+      ],
+      ['a query string', `${STORE_PATH}?force=true`, { method: 'DELETE' }],
+    ])(
+      'when called, and a store deletion with %s is sent',
+      (_: string, path: string, requestInit: RequestInit) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(await request(app, path, requestInit));
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer an invalid-request problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            status: 400,
+          });
+        });
+      },
+    );
+
+    describe('when called, and a store deletion without a body is sent', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, STORE_PATH, {
+            method: 'DELETE',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route', () => {
+        expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+        expect(result.status).toBe(204);
       });
     });
 
@@ -927,7 +994,7 @@ describe(buildHttpHonoApp, () => {
         'GET',
         'PUT, DELETE',
       ],
-      ['a DELETE to a store path', STORE_PATH, 'DELETE', 'GET, PATCH'],
+      ['a PUT to a store path', STORE_PATH, 'PUT', 'GET, PATCH, DELETE'],
     ])(
       'when called, and %s is sent',
       (_: string, path: string, method: string, allow: string) => {

@@ -13,6 +13,8 @@ import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
   type CreateStoreRequest,
   type CreateStoreResponse,
+  type DeleteStoreRequest,
+  type DeleteStoreResponse,
   type GetStoreRequest,
   type GetStoreResponse,
   type StoreServiceClient,
@@ -34,6 +36,7 @@ const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
+  delete: Mock<GrpcUnaryMethod<DeleteStoreRequest, DeleteStoreResponse>>;
   get: Mock<GrpcUnaryMethod<GetStoreRequest, GetStoreResponse>>;
   update: Mock<GrpcUnaryMethod<UpdateStoreRequest, UpdateStoreResponse>>;
 }
@@ -47,6 +50,7 @@ describe(StoreHttpController, () => {
 
     storeServiceClientMock = {
       create: vitest.fn(),
+      delete: vitest.fn(),
       get: vitest.fn(),
       update: vitest.fn(),
     };
@@ -109,6 +113,64 @@ describe(StoreHttpController, () => {
           await storeHttpController.createStore({
             name: StoreFixtures.any.name,
           });
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the gRPC error', () => {
+        expect(result).toBe(errorFixture);
+      });
+    });
+  });
+
+  describe('.deleteStore', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        storeServiceClientMock.delete.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        result = await storeHttpController.deleteStore(StoreFixtures.any.id);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeServiceClient.delete() with the deadline', () => {
+        expect(storeServiceClientMock.delete).toHaveBeenCalledExactlyOnceWith(
+          { id: StoreFixtures.any.id },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
+      });
+
+      it('should return undefined', () => {
+        expect(result).toBeUndefined();
+      });
+    });
+
+    describe('when called, and storeServiceClient.delete() fails', () => {
+      let errorFixture: ServiceError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withStoreNotFound;
+
+        storeServiceClientMock.delete.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await storeHttpController.deleteStore('not-a-uuid');
         } catch (error: unknown) {
           result = error;
         }

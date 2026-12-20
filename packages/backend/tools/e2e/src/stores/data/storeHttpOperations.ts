@@ -10,6 +10,16 @@ export const createStoreOperation: HttpOperation = {
   path: '/v1/stores',
 };
 
+export const deleteStoreOperation: HttpOperation = {
+  method: 'DELETE',
+  path: '/v1/stores/{storeId}',
+};
+
+export const findStoreOperation: HttpOperation = {
+  method: 'GET',
+  path: '/v1/stores/{storeId}',
+};
+
 export const listStoreManagersOperation: HttpOperation = {
   method: 'GET',
   path: '/v1/stores/{storeId}/managers',

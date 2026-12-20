@@ -34,6 +34,7 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Refuse user search to members and anonymous shoppers | `features/users/search-users.feature` |
 | Delete a user as an admin, never your own account; refuse it to members and anonymous shoppers | `features/users/delete-user.feature` |
 | Add, list, and remove store managers as an admin, drop a deleted user from the managers; refuse it to members and anonymous shoppers | `features/stores/store-managers.feature` |
+| Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 
 ## Running the suite
 

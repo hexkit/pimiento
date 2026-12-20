@@ -8,6 +8,8 @@ package store.store.v1;
 // INTERNAL or comes from the transport.
 service StoreService {
   rpc Create(CreateStoreRequest) returns (CreateStoreResponse);
+  // Deletes the store and every manager of it. NOT_FOUND with
+  // STORE_NOT_FOUND, UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
   rpc Delete(DeleteStoreRequest) returns (DeleteStoreResponse);
   rpc Find(FindStoreRequest) returns (FindStoreResponse);
   rpc Get(GetStoreRequest) returns (GetStoreResponse);

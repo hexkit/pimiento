@@ -44,3 +44,8 @@ export const storeManagerRemovedResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'The user no longer manages the store. Removing a user who does not manage it changes nothing. No body is returned.',
 };
+
+export const deletedStoreResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The store and every manager of it are deleted. No body is returned.',
+};

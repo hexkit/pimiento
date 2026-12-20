@@ -100,6 +100,13 @@ export const roleForbiddenResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `forbidden`: the signed-in user does not have the role the operation needs.',
 };
 
+export const storeDeletionForbiddenResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `forbidden`: the signed-in user is neither an admin nor a manager of the store.',
+  };
+
 export const serviceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
