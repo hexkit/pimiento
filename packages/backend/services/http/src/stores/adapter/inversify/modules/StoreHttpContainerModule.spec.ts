@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import 'reflect-metadata';
 
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
+import { AccessTokenServiceClient } from '@pimiento/backend-auth-user-grpc';
 import {
   StoreManagerServiceClient,
   StoreServiceClient,
@@ -14,6 +15,7 @@ import { type HttpEnvironment } from '../../../../env/application/models/HttpEnv
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { StoreHttpController } from '../../http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../http/controllers/StoreManagerHttpController.js';
+import { StoreManagerOrAdminUserGuard } from '../../http/guards/StoreManagerOrAdminUserGuard.js';
 import { StoreHttpContainerModule } from './StoreHttpContainerModule.js';
 
 const {
@@ -64,6 +66,8 @@ describe(StoreHttpContainerModule, () => {
       let secondStoreManagerServiceClient: StoreManagerServiceClient;
       let firstStoreManagerHttpController: StoreManagerHttpController;
       let secondStoreManagerHttpController: StoreManagerHttpController;
+      let firstStoreManagerOrAdminUserGuard: StoreManagerOrAdminUserGuard;
+      let secondStoreManagerOrAdminUserGuard: StoreManagerOrAdminUserGuard;
 
       beforeAll(() => {
         container = new Container();
@@ -71,6 +75,9 @@ describe(StoreHttpContainerModule, () => {
         container.bind(HttpEnvironmentService).toConstantValue({
           get: (): HttpEnvironment => HttpEnvironmentFixtures.any,
         } as HttpEnvironmentService);
+        container
+          .bind(AccessTokenServiceClient)
+          .toConstantValue(Symbol() as unknown as AccessTokenServiceClient);
         container.load(new StoreHttpContainerModule());
 
         firstStoreServiceClient = container.get(StoreServiceClient);
@@ -88,6 +95,12 @@ describe(StoreHttpContainerModule, () => {
         );
         secondStoreManagerHttpController = container.get(
           StoreManagerHttpController,
+        );
+        firstStoreManagerOrAdminUserGuard = container.get(
+          StoreManagerOrAdminUserGuard,
+        );
+        secondStoreManagerOrAdminUserGuard = container.get(
+          StoreManagerOrAdminUserGuard,
         );
       });
 
@@ -132,6 +145,15 @@ describe(StoreHttpContainerModule, () => {
         );
         expect(secondStoreManagerHttpController).toBe(
           firstStoreManagerHttpController,
+        );
+      });
+
+      it('should bind StoreManagerOrAdminUserGuard as a singleton', () => {
+        expect(firstStoreManagerOrAdminUserGuard).toBeInstanceOf(
+          StoreManagerOrAdminUserGuard,
+        );
+        expect(secondStoreManagerOrAdminUserGuard).toBe(
+          firstStoreManagerOrAdminUserGuard,
         );
       });
 

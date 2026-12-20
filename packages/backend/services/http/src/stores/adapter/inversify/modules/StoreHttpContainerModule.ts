@@ -8,6 +8,7 @@ import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { StoreHttpController } from '../../http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../http/controllers/StoreManagerHttpController.js';
+import { StoreManagerOrAdminUserGuard } from '../../http/guards/StoreManagerOrAdminUserGuard.js';
 
 export class StoreHttpContainerModule extends ContainerModule {
   constructor() {
@@ -42,6 +43,7 @@ export class StoreHttpContainerModule extends ContainerModule {
 
       options.bind(StoreHttpController).toSelf().inSingletonScope();
       options.bind(StoreManagerHttpController).toSelf().inSingletonScope();
+      options.bind(StoreManagerOrAdminUserGuard).toSelf().inSingletonScope();
     });
   }
 }
