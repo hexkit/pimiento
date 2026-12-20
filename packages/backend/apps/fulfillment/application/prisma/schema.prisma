@@ -39,3 +39,13 @@ model GeoZone {
 
   @@index([service_zone_id])
 }
+
+model StoreEntityRef {
+  id         String   @id @db.Uuid
+  created_at DateTime @default(now())
+}
+
+model StoreEntityRefTombstone {
+  id         String   @id @db.Uuid
+  deleted_at DateTime @default(now())
+}

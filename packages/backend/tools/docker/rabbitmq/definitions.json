@@ -10,6 +10,22 @@
     },
     {
       "arguments": {},
+      "destination": "fulfillment.stores.events",
+      "destination_type": "queue",
+      "routing_key": "store.stores.created",
+      "source": "stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "fulfillment.stores.events",
+      "destination_type": "queue",
+      "routing_key": "store.stores.deleted",
+      "source": "stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
       "destination": "dev.users.events",
       "destination_type": "queue",
       "routing_key": "#",
@@ -97,6 +113,26 @@
       "auto_delete": false,
       "durable": true,
       "name": "dev.users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "fulfillment.stores.events.dead",
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "fulfillment.stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "fulfillment.stores.events.dead",
       "vhost": "pimiento"
     },
     {
