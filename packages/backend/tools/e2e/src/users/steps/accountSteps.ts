@@ -1,9 +1,11 @@
 import { defineParameterType, Given, Then } from '@cucumber/cucumber';
 
 import { assertProblem } from '../../http/assertions/assertProblem.js';
+import { assertStatus } from '../../http/assertions/assertStatus.js';
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { storeHttpOperationByName } from '../../stores/data/storeHttpOperationByName.js';
+import { createVerifiedAdmin } from '../actions/createVerifiedAdmin.js';
 import { recordShopperWithoutAccount } from '../actions/recordShopperWithoutAccount.js';
 import { signUpVerifiedShopper } from '../actions/signUpVerifiedShopper.js';
 import { userHttpOperationByName } from '../data/userHttpOperationByName.js';
@@ -45,6 +47,29 @@ Given(
     password: string,
   ): Promise<void> {
     await signUpVerifiedShopper(this, name, password);
+  },
+);
+
+Given(
+  '{string} is a verified admin with password {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    password: string,
+  ): Promise<void> {
+    await createVerifiedAdmin(this, name, password);
+  },
+);
+
+Then(
+  'the {operation} of {string} succeeds with {int}',
+  function (
+    this: E2eWorld,
+    operation: HttpOperation,
+    name: string,
+    status: number,
+  ): void {
+    assertStatus(this.requireResponse(operation, name), status);
   },
 );
 

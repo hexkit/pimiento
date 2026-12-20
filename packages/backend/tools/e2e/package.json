@@ -6,7 +6,10 @@
   "description": "End-to-end suite that drives the backend through its public HTTP API",
   "dependencies": {
     "@cucumber/cucumber": "13.3.0",
+    "@grpc/grpc-js": "1.14.7",
+    "@pimiento/backend-auth-user-grpc": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
+    "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-http": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

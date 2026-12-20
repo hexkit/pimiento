@@ -12,6 +12,10 @@ describe(readEnvironment, () => {
       environmentFixture = EnvironmentFixtures.any;
 
       vitest.stubEnv(
+        'PIMIENTO_E2E_AUTH_GRPC_ADDRESS',
+        environmentFixture.authGrpcAddress,
+      );
+      vitest.stubEnv(
         'PIMIENTO_E2E_HTTP_API_URL',
         environmentFixture.httpApiUrl,
       );

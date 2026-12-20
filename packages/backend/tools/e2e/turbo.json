@@ -1,10 +1,16 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "test:e2e": {
-      "dependsOn": ["$TURBO_EXTENDS$", "build"],
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "build"
+      ],
       "env": [
+        "PIMIENTO_E2E_AUTH_GRPC_ADDRESS",
         "PIMIENTO_E2E_HTTP_API_URL",
         "PIMIENTO_E2E_HTTP_FORWARDING_SECRET",
         "PIMIENTO_E2E_MAILDEV_URL"

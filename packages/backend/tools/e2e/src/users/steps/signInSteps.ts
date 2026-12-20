@@ -11,8 +11,12 @@ import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { readAccount } from '../actions/readAccount.js';
 import { signInWithPassword } from '../actions/signInWithPassword.js';
 import { signOut } from '../actions/signOut.js';
+import { assertAdminAccount } from '../assertions/assertAdminAccount.js';
 import { assertMemberAccount } from '../assertions/assertMemberAccount.js';
-import { assertSignedIn } from '../assertions/assertSignedIn.js';
+import {
+  assertSignedIn,
+  assertSignedInAsAdmin,
+} from '../assertions/assertSignedIn.js';
 import {
   currentUserOperation,
   signOutOperation,
@@ -48,6 +52,19 @@ Given(
   },
 );
 
+Given(
+  '{string} signed in as an admin with password {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    password: string,
+  ): Promise<void> {
+    await signInWithPassword(this, name, password);
+
+    assertSignedInAsAdmin(this, name);
+  },
+);
+
 Then(
   '{string} is signed in as a verified member',
   function (this: E2eWorld, name: string): void {
@@ -59,6 +76,26 @@ When(
   '{string} reads the account',
   async function (this: E2eWorld, name: string): Promise<void> {
     await readAccount(this, name);
+  },
+);
+
+Then(
+  'the admin account of {string} is returned',
+  function (this: E2eWorld, name: string): void {
+    const response: RecordedHttpResponse = this.requireResponse(
+      currentUserOperation,
+      name,
+    );
+
+    assertStatus(response, ACCOUNT_READ_STATUS);
+
+    const user: User = requireContractBody(response, 'User');
+
+    assert.equal(
+      user.id,
+      this.resources.require('authentication', name).userId,
+    );
+    assertAdminAccount(user, this.requireShopper(name));
   },
 );
 

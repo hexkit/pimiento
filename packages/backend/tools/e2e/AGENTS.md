@@ -21,7 +21,7 @@ Read these before changing the suite:
 
 ## Rules
 
-- The HTTP API is the system under test. Never call a gRPC service, a database, or Redis to set up or check a scenario. The only planned exception is a driver for the internal auth gRPC service that creates admin users in a `Given`, because the public API never creates one.
+- The HTTP API is the system under test. Never call a gRPC service, a database, or Redis to set up or check a scenario. The one exception is `AuthUserGrpcDriver`, which creates admin users through the internal auth gRPC service in a `Given`, because the public API never creates one. It never checks an outcome, and it calls no RPC other than `CreateWithPassword` with the admin and member roles.
 - Never import an application package or a service package. Import contract types from `@pimiento/backend-http`, and read response bodies with `requireContractBody`, which validates them against the OpenAPI document. Never cast a body.
 - `Given` acts and asserts that the precondition holds. `When` acts and records, without asserting. `Then` asserts on recorded responses.
 - Steps talk to the world, never to a driver.
