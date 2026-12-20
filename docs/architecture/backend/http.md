@@ -60,6 +60,8 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `store.store.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
 | `store.store.v1` | `STORE_NAME_ALREADY_USED` | `store-name-already-used` | 409 |
 | `store.store.v1` | `STORE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `store.store.v1` | `USER_NOT_FOUND` | `user-not-found` | 404 |
+| `store.store.v1` | `USER_DIRECTORY_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -111,7 +113,7 @@ An operation that needs a signed-in caller declares `@UseGuard(AuthenticatedUser
 - A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth service (`AuthenticateAdmin`), so the HTTP service never reads or compares roles itself.
 - An unreachable token store answers 503 `service-unavailable`. Tokens are never checked from process memory.
 
-The CORS preflight allows `authorization` and `content-type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body. An operation that reads query parameters lists their names in `httpOperations`, and the service refuses any other name, or a name sent twice, with 400 `invalid-request` before the guard runs; `@ValidatedQuery()` then validates each value against its OpenAPI parameter.
+The CORS preflight allows `authorization` and `content-type`, and each path allows only the methods it serves. An operation without a body, such as `GET /v1/users/me`, refuses a query string with 400 `invalid-request` and never reads the body. An operation marked `refusesBody` in `httpOperations`, such as `DELETE /v1/users/{userId}` and the store manager operations, also answers 400 `invalid-request` to a request with `transfer-encoding` or a non-zero `content-length`, checking the headers before the guard runs. An operation that reads query parameters lists their names in `httpOperations`, and the service refuses any other name, or a name sent twice, with 400 `invalid-request` before the guard runs; `@ValidatedQuery()` then validates each value against its OpenAPI parameter.
 
 ## Pagination
 
@@ -119,9 +121,15 @@ An operation that lists a resource always answers one page. `@pimiento/backend-c
 
 `GET /v1/users` is the first such operation. Only an admin calls it (`AdminUserGuard`), and it reaches `UserService.Search`. Its `emailLike` parameter matches users whose email contains the text, ignoring case. The auth application refuses a substring of fewer than 3 characters once trimmed (`INVALID_USER_QUERY`), because a `pg_trgm` index (`User_email_trgm_idx`) serves `LIKE '%…%'` only from 3 characters, the length of a trigram. The Prisma adapter escapes `%`, `_`, and `\` before matching, since Prisma's `contains` does not.
 
+## Admin operations
+
+`DELETE /v1/users/{userId}` lets an admin delete another user. The controller authenticates the caller with `Authenticate` and answers 409 `cannot-delete-current-user` when the lowercased identifier is the caller's, searches auth by the identifier and answers 404 `user-not-found` when it finds none, then calls `DeleteMany` and answers 204. A failure the controller decides itself, such as these two, is a `ProblemError` carrying its problem code, which the problem filter maps like a gRPC reason. `INVALID_USER_IDS` maps to no code: the controller always sends one identifier, so an HTTP request cannot cause it, and it answers 500.
+
+`GET /v1/stores/{storeId}/managers`, `PUT /v1/stores/{storeId}/managers/{userId}`, and `DELETE /v1/stores/{storeId}/managers/{userId}` list, add, and remove the managers of a store through `StoreManagerService`. Only an admin calls them. The list answers `{"managers":[{"userId":"…"}]}`, and the add and the remove answer 204. Identifiers reach the store service unchanged, and the store application validates and lowercases them: a malformed user identifier on an add answers 404 `user-not-found`.
+
 ## Roles
 
-The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `Search`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
+The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `Search` and `DeleteMany`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
 The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS` and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 

@@ -8,6 +8,7 @@ import {
   type PrismaClient,
   type Store as PrismaStore,
 } from '../../../../generated/prisma/client.js';
+import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { StoreNameAlreadyUsedError } from '../../../application/models/StoreNameAlreadyUsedError.js';
 import { StoreNotFoundError } from '../../../application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../application/models/StorePersistenceUnavailableError.js';
@@ -15,13 +16,6 @@ import { type StorePersistenceOutputPort } from '../../../application/ports/Stor
 import { type Store } from '../../../domain/models/Store.js';
 
 const NOT_FOUND_ERROR_CODE: string = 'P2025';
-const UNAVAILABLE_ERROR_CODES: ReadonlySet<string> = new Set([
-  'P1001',
-  'P1002',
-  'P1008',
-  'P1017',
-  'P2024',
-]);
 const UNIQUE_CONSTRAINT_ERROR_CODE: string = 'P2002';
 
 interface PersistenceErrorMapping {
@@ -110,19 +104,11 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
     }
   }
 
-  #isUnavailable(error: unknown): boolean {
-    return (
-      error instanceof Prisma.PrismaClientInitializationError ||
-      (error instanceof Prisma.PrismaClientKnownRequestError &&
-        UNAVAILABLE_ERROR_CODES.has(error.code))
-    );
-  }
-
   #toPersistenceError(
     error: unknown,
     mapping: PersistenceErrorMapping,
   ): unknown {
-    if (this.#isUnavailable(error)) {
+    if (isPrismaUnavailableError(error)) {
       return new StorePersistenceUnavailableError(error);
     }
 

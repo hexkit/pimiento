@@ -46,3 +46,14 @@ export const pageSizeParameterObject: OpenApi3Dot1ParameterObject = {
     type: 'integer',
   },
 };
+
+export const userIdParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'The user identifier, in any letter case. One that is not a UUID answers 404 `user-not-found`.',
+  in: 'path',
+  name: 'userId',
+  required: true,
+  schema: {
+    type: 'string',
+  },
+};

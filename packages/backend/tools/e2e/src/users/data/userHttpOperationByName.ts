@@ -1,6 +1,7 @@
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
 import {
   currentUserOperation,
+  deleteUserOperation,
   emailVerificationOperation,
   passwordResetOperation,
   passwordResetRequestOperation,
@@ -19,5 +20,6 @@ export const userHttpOperationByName: Readonly<Record<string, HttpOperation>> =
     'sign-in': signInWithPasswordOperation,
     'sign-out': signOutOperation,
     'sign-up': signUpWithPasswordOperation,
+    'user deletion': deleteUserOperation,
     'user search': searchUsersOperation,
   };

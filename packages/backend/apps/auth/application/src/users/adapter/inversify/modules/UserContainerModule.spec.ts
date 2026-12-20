@@ -30,6 +30,7 @@ import { ConsumeOAuthNonceCommandHandler } from '../../../application/handlers/C
 import { ConsumeSelfServiceAttemptCommandHandler } from '../../../application/handlers/ConsumeSelfServiceAttemptCommandHandler.js';
 import { CreateUserWithOAuthIdentityCommandHandler } from '../../../application/handlers/CreateUserWithOAuthIdentityCommandHandler.js';
 import { CreateUserWithPasswordCommandHandler } from '../../../application/handlers/CreateUserWithPasswordCommandHandler.js';
+import { DeleteManyUsersCommandHandler } from '../../../application/handlers/DeleteManyUsersCommandHandler.js';
 import { IssueEmailVerificationCommandHandler } from '../../../application/handlers/IssueEmailVerificationCommandHandler.js';
 import { IssuePasswordResetCommandHandler } from '../../../application/handlers/IssuePasswordResetCommandHandler.js';
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
@@ -191,6 +192,18 @@ describe(UserContainerModule, () => {
         );
 
         expect(firstBinding).toBeInstanceOf(LinkOAuthIdentityCommandHandler);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind DeleteManyUsersCommandHandler as a singleton', () => {
+        const firstBinding: DeleteManyUsersCommandHandler = container.get(
+          DeleteManyUsersCommandHandler,
+        );
+        const secondBinding: DeleteManyUsersCommandHandler = container.get(
+          DeleteManyUsersCommandHandler,
+        );
+
+        expect(firstBinding).toBeInstanceOf(DeleteManyUsersCommandHandler);
         expect(secondBinding).toBe(firstBinding);
       });
 
@@ -484,7 +497,7 @@ describe(UserContainerModule, () => {
           {
             message: new UsersCreatedEvent([UserFixtures.any.id]),
             params: {
-              address: '/exchanges/users.created',
+              address: '/exchanges/users.events/auth.users.created',
               connectionIdentifier: amqpConnectionIdentifier,
             },
           },

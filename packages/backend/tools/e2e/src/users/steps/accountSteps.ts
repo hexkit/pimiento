@@ -3,21 +3,27 @@ import { defineParameterType, Given, Then } from '@cucumber/cucumber';
 import { assertProblem } from '../../http/assertions/assertProblem.js';
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
+import { storeHttpOperationByName } from '../../stores/data/storeHttpOperationByName.js';
 import { recordShopperWithoutAccount } from '../actions/recordShopperWithoutAccount.js';
 import { signUpVerifiedShopper } from '../actions/signUpVerifiedShopper.js';
 import { userHttpOperationByName } from '../data/userHttpOperationByName.js';
 
+const httpOperationByName: Readonly<Record<string, HttpOperation>> = {
+  ...storeHttpOperationByName,
+  ...userHttpOperationByName,
+};
+
 defineParameterType({
   name: 'operation',
   regexp: new RegExp(
-    [...Object.keys(userHttpOperationByName)]
+    [...Object.keys(httpOperationByName)]
       .sort(
         (first: string, second: string): number => second.length - first.length,
       )
       .join('|'),
   ),
   transformer: (name: string): HttpOperation => {
-    const operation: HttpOperation | undefined = userHttpOperationByName[name];
+    const operation: HttpOperation | undefined = httpOperationByName[name];
 
     if (operation === undefined) {
       throw new Error(`Unknown operation "${name}"`);

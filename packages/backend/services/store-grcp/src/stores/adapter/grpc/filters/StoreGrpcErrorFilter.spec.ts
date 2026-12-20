@@ -20,6 +20,8 @@ import {
   StoreNameAlreadyUsedError,
   StoreNotFoundError,
   StorePersistenceUnavailableError,
+  UserDirectoryUnavailableError,
+  UserNotFoundError,
 } from '@pimiento/backend-store-application';
 import { StoreErrorReason } from '@pimiento/backend-store-store-grpc';
 
@@ -76,6 +78,20 @@ describe(StoreGrpcErrorFilter, () => {
         GrpcStatusCode.UNAVAILABLE,
         'store database unavailable',
         StoreErrorReason.STORE_DATABASE_UNAVAILABLE,
+      ],
+      [
+        'a UserNotFoundError',
+        new UserNotFoundError(),
+        GrpcStatusCode.NOT_FOUND,
+        'user not found',
+        StoreErrorReason.USER_NOT_FOUND,
+      ],
+      [
+        'a UserDirectoryUnavailableError',
+        new UserDirectoryUnavailableError(new Error('connection refused')),
+        GrpcStatusCode.UNAVAILABLE,
+        'user directory unavailable',
+        StoreErrorReason.USER_DIRECTORY_UNAVAILABLE,
       ],
     ])(
       'having %s',

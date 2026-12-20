@@ -23,6 +23,8 @@ describe(UserFindQueryValidator, () => {
       ['page 1 and page size 1', { page: 1, pageSize: 1 }],
       ['page size 50', { pageSize: 50 }],
       ['page 1000', { page: 1000 }],
+      ['no ids', { ids: [] }],
+      ['50 ids', { ids: Array.from({ length: 50 }, (): string => 'id') }],
     ])('having %s', (_: string, propertiesFixture: Partial<UserFindQuery>) => {
       describe('when called', () => {
         let result: unknown;
@@ -54,6 +56,7 @@ describe(UserFindQueryValidator, () => {
       ['page size 0', { pageSize: 0 }],
       ['page size 51', { pageSize: 51 }],
       ['a fractional page size', { pageSize: 2.5 }],
+      ['51 ids', { ids: Array.from({ length: 51 }, (): string => 'id') }],
     ])('having %s', (_: string, propertiesFixture: Partial<UserFindQuery>) => {
       describe('when called', () => {
         let result: unknown;

@@ -19,6 +19,8 @@ export {
   CreateWithOAuthIdentityResponse,
   CreateWithPasswordRequest,
   CreateWithPasswordResponse,
+  DeleteManyUsersRequest,
+  DeleteManyUsersResponse,
   FindUserRequest,
   FindUserResponse,
   LinkOAuthIdentityRequest,

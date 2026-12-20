@@ -19,6 +19,7 @@ import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswor
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
 import { CreateUserWithOAuthIdentityCommand } from '../models/CreateUserWithOAuthIdentityCommand.js';
 import { CreateUserWithPasswordCommand } from '../models/CreateUserWithPasswordCommand.js';
+import { DeleteManyUsersCommand } from '../models/DeleteManyUsersCommand.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { type OAuthIssuerSubject } from '../models/OAuthIssuerSubject.js';
@@ -135,6 +136,10 @@ export class UserManagementInputPort {
     await this.#startEmailVerification(createdUser);
 
     return createdUser;
+  }
+
+  public async deleteMany(ids: readonly string[]): Promise<void> {
+    await this.#commandBus.send(new DeleteManyUsersCommand(ids));
   }
 
   public async find(

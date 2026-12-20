@@ -8,12 +8,10 @@ import {
   meterProviderIdentifier,
   PrometheusExporter,
 } from '@pimiento/backend-metrics';
-import {
-  type Environment,
-  EnvironmentService,
-} from '@pimiento/backend-store-application';
 import { type Container } from 'inversify';
 
+import { type StoreGrpcEnvironment as Environment } from '../env/application/models/StoreGrpcEnvironment.js';
+import { StoreGrpcEnvironmentService as EnvironmentService } from '../env/application/services/StoreGrpcEnvironmentService.js';
 import {
   type StartedStoreGrpcServer,
   startStoreGrpcServer,
@@ -150,8 +148,6 @@ describe(startStoreGrpcServer, () => {
       insecure: true,
     };
     const environment: Environment = {
-      databaseUrl:
-        'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_store',
       grpcHost: '127.0.0.1',
       grpcPort: '0',
     };

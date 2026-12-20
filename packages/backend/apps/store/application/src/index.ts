@@ -15,3 +15,16 @@ export type { StoreToUpdate } from './stores/application/models/StoreToUpdate.js
 export { UpdateStoreCommand } from './stores/application/models/UpdateStoreCommand.js';
 export { StoreManagementInputPort } from './stores/application/ports/StoreManagementInputPort.js';
 export { StoreContainerModule } from './stores/adapter/inversify/modules/StoreContainerModule.js';
+export type { StoreManager } from './storeManagers/domain/models/StoreManager.js';
+export { AddStoreManagerCommand } from './storeManagers/application/models/AddStoreManagerCommand.js';
+export { RemoveStoreManagerCommand } from './storeManagers/application/models/RemoveStoreManagerCommand.js';
+export { StoreManagerListQuery } from './storeManagers/application/models/StoreManagerListQuery.js';
+export { UserNotFoundError } from './storeManagers/application/models/UserNotFoundError.js';
+export { StoreManagerManagementInputPort } from './storeManagers/application/ports/StoreManagerManagementInputPort.js';
+export { StoreManagerContainerModule } from './storeManagers/adapter/inversify/modules/StoreManagerContainerModule.js';
+export { UserDirectoryUnavailableError } from './userDirectory/application/models/UserDirectoryUnavailableError.js';
+export { UserDirectoryContainerModule } from './userDirectory/adapter/inversify/modules/UserDirectoryContainerModule.js';
+export { AddUserEntityRefsCommand } from './userEntityRefs/application/models/AddUserEntityRefsCommand.js';
+export { RemoveUserEntityRefsCommand } from './userEntityRefs/application/models/RemoveUserEntityRefsCommand.js';
+export { UserEntityRefInputPort } from './userEntityRefs/application/ports/UserEntityRefInputPort.js';
+export { UserEntityRefContainerModule } from './userEntityRefs/adapter/inversify/modules/UserEntityRefContainerModule.js';

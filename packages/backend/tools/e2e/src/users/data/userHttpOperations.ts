@@ -39,3 +39,8 @@ export const signUpWithPasswordOperation: HttpOperation = {
   method: 'POST',
   path: '/v1/users/password',
 };
+
+export const deleteUserOperation: HttpOperation = {
+  method: 'DELETE',
+  path: '/v1/users/{userId}',
+};

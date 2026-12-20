@@ -54,6 +54,24 @@ export const httpOperations: readonly HttpOperation[] = [
   {
     body: false,
     method: 'GET',
+    path: '/v1/stores/:storeId/managers',
+    refusesBody: true,
+  },
+  {
+    body: false,
+    method: 'PUT',
+    path: '/v1/stores/:storeId/managers/:userId',
+    refusesBody: true,
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/managers/:userId',
+    refusesBody: true,
+  },
+  {
+    body: false,
+    method: 'GET',
     path: '/v1/users',
     queryParameters: ['emailLike', 'page', 'pageSize'],
   },
@@ -61,6 +79,12 @@ export const httpOperations: readonly HttpOperation[] = [
     body: false,
     method: 'GET',
     path: '/v1/users/me',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/users/:userId',
+    refusesBody: true,
   },
   {
     body: true,

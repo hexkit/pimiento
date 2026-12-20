@@ -31,7 +31,7 @@ describe(UsersCreatedEvent, () => {
       );
     });
 
-    it('should route it to the users.created exchange', () => {
+    it('should route it to the users.events exchange with its routing key', () => {
       expect(result).toStrictEqual<MessageRouteConfig[]>([
         {
           message: {
@@ -39,7 +39,7 @@ describe(UsersCreatedEvent, () => {
             type: UsersCreatedEvent,
           },
           transport: new Amqp1Dot0TransportDeclaration({
-            address: '/exchanges/users.created',
+            address: '/exchanges/users.events/auth.users.created',
             connectionIdentifier: amqpConnectionIdentifier,
           }),
         },

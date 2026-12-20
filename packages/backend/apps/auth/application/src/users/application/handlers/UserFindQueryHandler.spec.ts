@@ -30,6 +30,7 @@ describe(UserFindQueryHandler, () => {
     userPersistenceOutputPortMock = {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
+      deleteMany: vitest.fn(),
       find: vitest.fn(),
       findByEmail: vitest.fn(),
       findById: vitest.fn(),
@@ -64,6 +65,7 @@ describe(UserFindQueryHandler, () => {
           email: undefined,
           emailLike: undefined,
           id: UserFixtures.any.id,
+          ids: undefined,
           limit: 10,
           offset: 0,
         },
@@ -75,6 +77,7 @@ describe(UserFindQueryHandler, () => {
           email: UserFixtures.any.email,
           emailLike: undefined,
           id: undefined,
+          ids: undefined,
           limit: 10,
           offset: 0,
         },
@@ -86,6 +89,7 @@ describe(UserFindQueryHandler, () => {
           email: undefined,
           emailLike: NORMALIZED_EMAIL_LIKE_FIXTURE,
           id: undefined,
+          ids: undefined,
           limit: 10,
           offset: 0,
         },
@@ -97,8 +101,35 @@ describe(UserFindQueryHandler, () => {
           email: undefined,
           emailLike: undefined,
           id: undefined,
+          ids: undefined,
           limit: 20,
           offset: 40,
+        },
+      ],
+      [
+        'ids in another case, with a malformed one',
+        {
+          ids: [UserFixtures.withIdUppercase, UserFixtures.withIdMalformed],
+        },
+        {
+          email: undefined,
+          emailLike: undefined,
+          id: undefined,
+          ids: [UserFixtures.any.id],
+          limit: 10,
+          offset: 0,
+        },
+      ],
+      [
+        'an empty ids list',
+        { ids: [] },
+        {
+          email: undefined,
+          emailLike: undefined,
+          id: undefined,
+          ids: undefined,
+          limit: 10,
+          offset: 0,
         },
       ],
       [
@@ -108,6 +139,7 @@ describe(UserFindQueryHandler, () => {
           email: undefined,
           emailLike: undefined,
           id: undefined,
+          ids: undefined,
           limit: 10,
           offset: 0,
         },
@@ -162,14 +194,17 @@ describe(UserFindQueryHandler, () => {
       },
     );
 
-    describe('having a malformed id', () => {
+    describe.each<[string, Partial<UserFindQuery>]>([
+      [
+        'a malformed id',
+        { email: UserFixtures.any.email, id: UserFixtures.withIdMalformed },
+      ],
+      ['only malformed ids', { ids: [UserFixtures.withIdMalformed] }],
+    ])('having %s', (_: string, propertiesFixture: Partial<UserFindQuery>) => {
       let queryFixture: UserFindQuery;
 
       beforeAll(() => {
-        queryFixture = new UserFindQuery({
-          email: UserFixtures.any.email,
-          id: UserFixtures.withIdMalformed,
-        });
+        queryFixture = new UserFindQuery(propertiesFixture);
       });
 
       describe('when called', () => {

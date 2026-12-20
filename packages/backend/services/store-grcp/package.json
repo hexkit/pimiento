@@ -1,5 +1,5 @@
 {
-  "author": "Roberto Pintos L\u00f3pez",
+  "author": "Roberto Pintos López",
   "bugs": {
     "url": "https://github.com/hexkit/pimiento/issues"
   },
@@ -13,13 +13,16 @@
     "@inversifyjs/grpc-js": "1.0.4",
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-common": "workspace:*",
+    "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-metrics": "workspace:*",
+    "@pimiento/backend-patterns": "workspace:*",
     "@pimiento/backend-store-application": "workspace:*",
     "@pimiento/backend-store-store-grpc": "workspace:*",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
-    "winston": "3.19.0"
+    "winston": "3.19.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",

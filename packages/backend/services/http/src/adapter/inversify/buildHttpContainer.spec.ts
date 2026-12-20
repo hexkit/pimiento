@@ -13,13 +13,17 @@ import {
   AccessTokenServiceClient,
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
-import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
+import {
+  StoreManagerServiceClient,
+  StoreServiceClient,
+} from '@pimiento/backend-store-store-grpc';
 import { type Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentService } from '../../env/application/services/HttpEnvironmentService.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
+import { StoreManagerHttpController } from '../../stores/adapter/http/controllers/StoreManagerHttpController.js';
 import { AuthenticationHttpController } from '../../users/adapter/http/controllers/AuthenticationHttpController.js';
 import { EmailVerificationHttpController } from '../../users/adapter/http/controllers/EmailVerificationHttpController.js';
 import { EmailVerificationRequestHttpController } from '../../users/adapter/http/controllers/EmailVerificationRequestHttpController.js';
@@ -113,6 +117,8 @@ describe(buildHttpContainer, () => {
       ],
       ['ProblemHttpErrorFilter', ProblemHttpErrorFilter],
       ['StoreHttpController', StoreHttpController],
+      ['StoreManagerHttpController', StoreManagerHttpController],
+      ['StoreManagerServiceClient', StoreManagerServiceClient],
       ['StoreServiceClient', StoreServiceClient],
       ['UserHttpController', UserHttpController],
       ['UserSelfServiceClient', UserSelfServiceClient],

@@ -13,6 +13,8 @@ import {
   type AccessTokenServiceClient,
   type AuthenticateRequest,
   type AuthenticateResponse,
+  type DeleteManyUsersRequest,
+  type DeleteManyUsersResponse,
   type SearchUsersRequest,
   type SearchUsersResponse,
   type SignUpWithOAuthIdentityRequest,
@@ -34,6 +36,7 @@ import {
   failGrpcUnaryWith,
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
 import { AccessTokenFixtures } from '../fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
@@ -53,11 +56,15 @@ interface AccessTokenServiceClientMock {
 
 interface PaginatedSearchUsersRequest {
   emailLike: string | undefined;
+  ids: string[];
   page: number;
   pageSize: number;
 }
 
 interface UserServiceClientMock {
+  deleteMany: Mock<
+    GrpcUnaryMethod<DeleteManyUsersRequest, DeleteManyUsersResponse>
+  >;
   search: Mock<GrpcUnaryMethod<SearchUsersRequest, SearchUsersResponse>>;
 }
 
@@ -86,6 +93,7 @@ describe(UserHttpController, () => {
       authenticate: vitest.fn(),
     };
     userServiceClientMock = {
+      deleteMany: vitest.fn(),
       search: vitest.fn(),
     };
     userSelfServiceClientMock = {
@@ -102,6 +110,306 @@ describe(UserHttpController, () => {
 
   afterAll(() => {
     vitest.useRealTimers();
+  });
+
+  describe('.deleteUser', () => {
+    describe.each<[string, string]>([
+      ['a lowercase identifier', UserFixtures.withAnotherId.id],
+      ['an uppercase identifier', UserFixtures.withAnotherId.id.toUpperCase()],
+    ])('having %s of another user', (_: string, userIdFixture: string) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          userServiceClientMock.search.mockImplementationOnce(
+            answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+          );
+          userServiceClientMock.deleteMany.mockImplementationOnce(
+            answerGrpcUnaryWith({}),
+          );
+
+          result = await userHttpController.deleteUser(
+            userIdFixture,
+            AccessTokenFixtures.any,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call accessTokenServiceClient.authenticate() with the deadline', () => {
+          expect(
+            accessTokenServiceClientMock.authenticate,
+          ).toHaveBeenCalledExactlyOnceWith(
+            { accessToken: AccessTokenFixtures.any },
+            new Metadata(),
+            { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+            expect.any(Function),
+          );
+        });
+
+        it('should call userServiceClient.search() with the lowercase identifier and the deadline', () => {
+          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+            { ids: [UserFixtures.withAnotherId.id], pageSize: 1 },
+            new Metadata(),
+            { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+            expect.any(Function),
+          );
+        });
+
+        it('should call userServiceClient.deleteMany() with the lowercase identifier and the deadline', () => {
+          expect(
+            userServiceClientMock.deleteMany,
+          ).toHaveBeenCalledExactlyOnceWith(
+            { ids: [UserFixtures.withAnotherId.id] },
+            new Metadata(),
+            { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+            expect.any(Function),
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['a lowercase identifier', UserFixtures.withRolesAdminAndMember.id],
+      [
+        'an uppercase identifier',
+        UserFixtures.withRolesAdminAndMember.id.toUpperCase(),
+      ],
+    ])('having %s of the caller', (_: string, userIdFixture: string) => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+
+          try {
+            await userHttpController.deleteUser(
+              userIdFixture,
+              AccessTokenFixtures.any,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userServiceClient.search()', () => {
+          expect(userServiceClientMock.search).not.toHaveBeenCalled();
+        });
+
+        it('should not call userServiceClient.deleteMany()', () => {
+          expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+        });
+
+        it('should throw a cannot-delete-current-user ProblemError', () => {
+          expect(thrown).toStrictEqual(
+            new ProblemError('cannot-delete-current-user'),
+          );
+        });
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['an unknown identifier', UserFixtures.withAnotherId.id],
+      ['a malformed identifier', 'not-a-uuid'],
+    ])('having %s', (_: string, userIdFixture: string) => {
+      describe('when called, and userServiceClient.search() finds no user', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          userServiceClientMock.search.mockImplementationOnce(
+            answerGrpcUnaryWith({ users: [] }),
+          );
+
+          try {
+            await userHttpController.deleteUser(
+              userIdFixture,
+              AccessTokenFixtures.any,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userServiceClient.search() with the identifier', () => {
+          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+            { ids: [userIdFixture], pageSize: 1 },
+            new Metadata(),
+            { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
+            expect.any(Function),
+          );
+        });
+
+        it('should not call userServiceClient.deleteMany()', () => {
+          expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+        });
+
+        it('should throw a user-not-found ProblemError', () => {
+          expect(thrown).toStrictEqual(new ProblemError('user-not-found'));
+        });
+      });
+    });
+
+    describe('when called, and accessTokenServiceClient.authenticate() answers without a user', () => {
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: undefined }),
+        );
+
+        try {
+          await userHttpController.deleteUser(
+            UserFixtures.withAnotherId.id,
+            AccessTokenFixtures.any,
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call userServiceClient.deleteMany()', () => {
+        expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it('should throw an Error', () => {
+        expect(thrown).toStrictEqual(
+          new Error('The auth service answered without a user'),
+        );
+      });
+    });
+
+    describe('when called, and accessTokenServiceClient.authenticate() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withInvalidAccessToken;
+
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await userHttpController.deleteUser(
+            UserFixtures.withAnotherId.id,
+            AccessTokenFixtures.any,
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call userServiceClient.deleteMany()', () => {
+        expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
+      });
+    });
+
+    describe('when called, and userServiceClient.search() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withDeadlineExceeded;
+
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        userServiceClientMock.search.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await userHttpController.deleteUser(
+            UserFixtures.withAnotherId.id,
+            AccessTokenFixtures.any,
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call userServiceClient.deleteMany()', () => {
+        expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
+      });
+    });
+
+    describe('when called, and userServiceClient.deleteMany() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withDeadlineExceeded;
+
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        userServiceClientMock.search.mockImplementationOnce(
+          answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+        );
+        userServiceClientMock.deleteMany.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await userHttpController.deleteUser(
+            UserFixtures.withAnotherId.id,
+            AccessTokenFixtures.any,
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
+      });
+    });
   });
 
   describe('.findCurrentUser', () => {
@@ -168,11 +476,15 @@ describe(UserHttpController, () => {
 
   describe('.searchUsers', () => {
     describe.each<[string, UserSearchParameters, PaginatedSearchUsersRequest]>([
-      ['no parameters', {}, { emailLike: undefined, page: 1, pageSize: 10 }],
+      [
+        'no parameters',
+        {},
+        { emailLike: undefined, ids: [], page: 1, pageSize: 10 },
+      ],
       [
         'an emailLike, a page and a page size',
         { emailLike: 'smith', page: 3, pageSize: 50 },
-        { emailLike: 'smith', page: 3, pageSize: 50 },
+        { emailLike: 'smith', ids: [], page: 3, pageSize: 50 },
       ],
     ])(
       'having %s',

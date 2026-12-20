@@ -2,10 +2,26 @@
   "bindings": [
     {
       "arguments": {},
-      "destination": "dev.users.created",
+      "destination": "dev.users.events",
       "destination_type": "queue",
-      "routing_key": "",
-      "source": "users.created",
+      "routing_key": "#",
+      "source": "users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "store.users.events",
+      "destination_type": "queue",
+      "routing_key": "auth.users.created",
+      "source": "users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "store.users.events",
+      "destination_type": "queue",
+      "routing_key": "auth.users.deleted",
+      "source": "users.events",
       "vhost": "pimiento"
     }
   ],
@@ -15,8 +31,8 @@
       "auto_delete": false,
       "durable": true,
       "internal": false,
-      "name": "users.created",
-      "type": "fanout",
+      "name": "users.events",
+      "type": "topic",
       "vhost": "pimiento"
     }
   ],
@@ -52,7 +68,27 @@
       },
       "auto_delete": false,
       "durable": true,
-      "name": "dev.users.created",
+      "name": "dev.users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "store.users.events.dead",
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "store.users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "store.users.events.dead",
       "vhost": "pimiento"
     }
   ],

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   storeErrorDomain,
   StoreErrorReason,
+  StoreManagerServiceClient,
+  StoreManagerServiceService,
   StoreServiceClient,
   StoreServiceService,
 } from './index.js';
@@ -37,6 +39,36 @@ describe(StoreServiceClient, () => {
   });
 });
 
+describe(StoreManagerServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the StoreManagerService definition', () => {
+        expect(StoreManagerServiceClient.service).toBe(
+          StoreManagerServiceService,
+        );
+      });
+
+      it.each<[keyof typeof StoreManagerServiceService, string]>([
+        ['add', '/store.store.v1.StoreManagerService/Add'],
+        ['list', '/store.store.v1.StoreManagerService/List'],
+        ['remove', '/store.store.v1.StoreManagerService/Remove'],
+      ])('should expose %s', (method, path: string) => {
+        expect(StoreManagerServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the store manager service', () => {
+        expect(StoreManagerServiceClient.serviceName).toBe(
+          'store.store.v1.StoreManagerService',
+        );
+      });
+    });
+  });
+});
+
 describe('the store error domain', () => {
   describe('when read', () => {
     it('should be the store protobuf package', () => {
@@ -55,6 +87,11 @@ describe('the store error reasons', () => {
       ],
       [StoreErrorReason.STORE_NAME_ALREADY_USED, 'STORE_NAME_ALREADY_USED'],
       [StoreErrorReason.STORE_NOT_FOUND, 'STORE_NOT_FOUND'],
+      [
+        StoreErrorReason.USER_DIRECTORY_UNAVAILABLE,
+        'USER_DIRECTORY_UNAVAILABLE',
+      ],
+      [StoreErrorReason.USER_NOT_FOUND, 'USER_NOT_FOUND'],
     ])('should name %s by its proto value name', (reason, name: string) => {
       expect(reason).toBe(name);
     });

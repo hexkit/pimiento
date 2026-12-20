@@ -3,18 +3,23 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import 'reflect-metadata';
 
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
-import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
+import {
+  StoreManagerServiceClient,
+  StoreServiceClient,
+} from '@pimiento/backend-store-store-grpc';
 import { Container } from 'inversify';
 
 import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
 import { type HttpEnvironment } from '../../../../env/application/models/HttpEnvironment.js';
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { StoreHttpController } from '../../http/controllers/StoreHttpController.js';
+import { StoreManagerHttpController } from '../../http/controllers/StoreManagerHttpController.js';
 import { StoreHttpContainerModule } from './StoreHttpContainerModule.js';
 
 const {
   createInsecureMock,
   insecureCredentialsFixture,
+  storeManagerServiceClientMock,
   storeServiceClientMock,
 } = vitest.hoisted(() => {
   const insecureCredentials: symbol = Symbol();
@@ -22,6 +27,9 @@ const {
   return {
     createInsecureMock: vitest.fn(() => insecureCredentials),
     insecureCredentialsFixture: insecureCredentials,
+    storeManagerServiceClientMock: vitest.fn(
+      function StoreManagerServiceClient(): void {},
+    ),
     storeServiceClientMock: vitest.fn(function StoreServiceClient(): void {}),
   };
 });
@@ -37,6 +45,8 @@ vitest.mock(
   import('@pimiento/backend-store-store-grpc'),
   async (importOriginal) => ({
     ...(await importOriginal()),
+    StoreManagerServiceClient:
+      storeManagerServiceClientMock as unknown as typeof StoreManagerServiceClient,
     StoreServiceClient:
       storeServiceClientMock as unknown as typeof StoreServiceClient,
   }),
@@ -50,6 +60,10 @@ describe(StoreHttpContainerModule, () => {
       let secondStoreServiceClient: StoreServiceClient;
       let firstStoreHttpController: StoreHttpController;
       let secondStoreHttpController: StoreHttpController;
+      let firstStoreManagerServiceClient: StoreManagerServiceClient;
+      let secondStoreManagerServiceClient: StoreManagerServiceClient;
+      let firstStoreManagerHttpController: StoreManagerHttpController;
+      let secondStoreManagerHttpController: StoreManagerHttpController;
 
       beforeAll(() => {
         container = new Container();
@@ -63,6 +77,18 @@ describe(StoreHttpContainerModule, () => {
         secondStoreServiceClient = container.get(StoreServiceClient);
         firstStoreHttpController = container.get(StoreHttpController);
         secondStoreHttpController = container.get(StoreHttpController);
+        firstStoreManagerServiceClient = container.get(
+          StoreManagerServiceClient,
+        );
+        secondStoreManagerServiceClient = container.get(
+          StoreManagerServiceClient,
+        );
+        firstStoreManagerHttpController = container.get(
+          StoreManagerHttpController,
+        );
+        secondStoreManagerHttpController = container.get(
+          StoreManagerHttpController,
+        );
       });
 
       afterAll(() => {
@@ -82,6 +108,31 @@ describe(StoreHttpContainerModule, () => {
           storeServiceClientMock.mock.instances[0],
         );
         expect(secondStoreServiceClient).toBe(firstStoreServiceClient);
+      });
+
+      it('should build one store manager client for the store gRPC address with insecure credentials', () => {
+        expect(storeManagerServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.storeGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
+      it('should bind the store manager client as a singleton', () => {
+        expect(firstStoreManagerServiceClient).toBe(
+          storeManagerServiceClientMock.mock.instances[0],
+        );
+        expect(secondStoreManagerServiceClient).toBe(
+          firstStoreManagerServiceClient,
+        );
+      });
+
+      it('should bind StoreManagerHttpController as a singleton', () => {
+        expect(firstStoreManagerHttpController).toBeInstanceOf(
+          StoreManagerHttpController,
+        );
+        expect(secondStoreManagerHttpController).toBe(
+          firstStoreManagerHttpController,
+        );
       });
 
       it('should bind StoreHttpController as a singleton', () => {

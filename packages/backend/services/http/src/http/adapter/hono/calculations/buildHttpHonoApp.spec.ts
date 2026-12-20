@@ -29,11 +29,17 @@ const REACHABLE_PATH: string = '/v1/users/password';
 const CURRENT_AUTHENTICATION_PATH: string = '/v1/authentications/current';
 const CURRENT_USER_PATH: string = '/v1/users/me';
 const USERS_PATH: string = '/v1/users';
+const USER_PATH: string = '/v1/users/1B4E28BA-2FA1-41D2-883F-0016D3CCA427';
+const USER_PATH_PATTERN: string = '/v1/users/:userId';
 const FAILURE_MESSAGE: string = 'boom';
 const STACKLESS_FAILING_PATH: string = '/v1/authentications/oauth';
 const STORES_PATH: string = '/v1/stores';
 const STORE_PATH: string = '/v1/stores/2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const STORE_PATH_PATTERN: string = '/v1/stores/:storeId';
+const STORE_MANAGERS_PATH: string = `${STORE_PATH}/managers`;
+const STORE_MANAGER_PATH: string = `${STORE_MANAGERS_PATH}/1b4e28ba-2fa1-41d2-883f-0016d3cca427`;
+const STORE_MANAGER_PATH_PATTERN: string =
+  '/v1/stores/:storeId/managers/:userId';
 const STACKLESS_FAILURE_MESSAGE: string = 'stackless boom';
 const JSON_BODY: string = JSON.stringify({
   email: 'jsmith@example.com',
@@ -893,6 +899,167 @@ describe(buildHttpHonoApp, () => {
     });
   });
 
+  describe('having an allowed origin, with the store manager operations', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+
+      app.put(STORE_MANAGER_PATH_PATTERN, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.body(null, 204);
+      });
+    });
+
+    describe.each<[string, string, string, string]>([
+      ['a POST to a store managers path', STORE_MANAGERS_PATH, 'POST', 'GET'],
+      [
+        'a GET to a store manager path',
+        STORE_MANAGER_PATH,
+        'GET',
+        'PUT, DELETE',
+      ],
+      ['a DELETE to a store path', STORE_PATH, 'DELETE', 'GET, PATCH'],
+    ])(
+      'when called, and %s is sent',
+      (_: string, path: string, method: string, allow: string) => {
+        let response: Response;
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          response = await request(app, path, {
+            method,
+          });
+          result = await readAppResponse(response);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should answer a method-not-allowed problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+            status: 405,
+          });
+        });
+
+        it(`should answer Allow ${allow}`, () => {
+          expect(response.headers.get('allow')).toBe(allow);
+        });
+      },
+    );
+
+    describe.each<[string, string, string, string]>([
+      ['a store managers path', STORE_MANAGERS_PATH, 'GET', 'GET'],
+      ['a store manager path', STORE_MANAGER_PATH, 'PUT', 'PUT,DELETE'],
+    ])(
+      'when called, and a preflight from the allowed origin is sent to %s',
+      (
+        _: string,
+        path: string,
+        requestMethod: string,
+        allowMethods: string,
+      ) => {
+        let response: Response;
+
+        beforeAll(async () => {
+          response = await request(app, path, {
+            headers: {
+              'access-control-request-headers': 'authorization',
+              'access-control-request-method': requestMethod,
+              origin: ALLOWED_ORIGIN,
+            },
+            method: 'OPTIONS',
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it(`should answer the methods ${allowMethods}`, () => {
+          expect({
+            allowMethods: response.headers.get('access-control-allow-methods'),
+            status: response.status,
+          }).toStrictEqual({
+            allowMethods,
+            status: 204,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string, RequestInit]>([
+      [
+        'a JSON body',
+        STORE_MANAGER_PATH,
+        {
+          body: '{}',
+          headers: {
+            'content-length': '2',
+            'content-type': 'application/json',
+          },
+          method: 'PUT',
+        },
+      ],
+      ['a query string', `${STORE_MANAGER_PATH}?force=true`, { method: 'PUT' }],
+    ])(
+      'when called, and a store manager addition with %s is sent',
+      (_: string, path: string, requestInit: RequestInit) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(await request(app, path, requestInit));
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer an invalid-request problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            status: 400,
+          });
+        });
+      },
+    );
+
+    describe('when called, and a store manager addition without a body is sent', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, STORE_MANAGER_PATH, {
+            method: 'PUT',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route', () => {
+        expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+        expect(result.status).toBe(204);
+      });
+    });
+  });
+
   describe('having an allowed origin, with the user search operation', () => {
     let app: Hono;
     let routeHandlerMock: Mocked<() => void>;
@@ -972,6 +1139,162 @@ describe(buildHttpHonoApp, () => {
         });
       },
     );
+  });
+
+  describe('having an allowed origin, with the user deletion operation', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+
+      app.delete(USER_PATH_PATTERN, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.body(null, 204);
+      });
+    });
+
+    describe.each<[string, string, string, string]>([
+      ['a GET to a user path', USER_PATH, 'GET', 'DELETE'],
+      ['a POST to the users path', USERS_PATH, 'POST', 'GET'],
+      ['a GET to the password sign-up path', REACHABLE_PATH, 'GET', 'POST'],
+      ['a POST to the current user path', CURRENT_USER_PATH, 'POST', 'GET'],
+    ])(
+      'when called, and %s is sent',
+      (_: string, path: string, method: string, allow: string) => {
+        let response: Response;
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          response = await request(app, path, {
+            method,
+          });
+          result = await readAppResponse(response);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer a method-not-allowed problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+            status: 405,
+          });
+        });
+
+        it(`should answer Allow ${allow}`, () => {
+          expect(response.headers.get('allow')).toBe(allow);
+        });
+      },
+    );
+
+    describe.each<[string, string, string]>([
+      ['a user path', USER_PATH, 'DELETE'],
+      ['the current user path', CURRENT_USER_PATH, 'GET'],
+    ])(
+      'when called, and a preflight from the allowed origin is sent to %s',
+      (_: string, path: string, allowMethods: string) => {
+        let response: Response;
+
+        beforeAll(async () => {
+          response = await request(app, path, {
+            headers: {
+              'access-control-request-headers': 'authorization',
+              'access-control-request-method': allowMethods,
+              origin: ALLOWED_ORIGIN,
+            },
+            method: 'OPTIONS',
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it(`should answer the ${allowMethods} method`, () => {
+          expect({
+            allowMethods: response.headers.get('access-control-allow-methods'),
+            status: response.status,
+          }).toStrictEqual({
+            allowMethods,
+            status: 204,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string, RequestInit]>([
+      [
+        'a JSON body',
+        USER_PATH,
+        {
+          body: '{}',
+          headers: {
+            'content-length': '2',
+            'content-type': 'application/json',
+          },
+          method: 'DELETE',
+        },
+      ],
+      ['a query string', `${USER_PATH}?force=true`, { method: 'DELETE' }],
+    ])(
+      'when called, and a user deletion with %s is sent',
+      (_: string, path: string, requestInit: RequestInit) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(await request(app, path, requestInit));
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer an invalid-request problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            status: 400,
+          });
+        });
+      },
+    );
+
+    describe('when called, and a user deletion without a body is sent', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, USER_PATH, {
+            method: 'DELETE',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route', () => {
+        expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+        expect(result.status).toBe(204);
+      });
+    });
   });
 
   describe('having a meter provider', () => {

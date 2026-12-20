@@ -6,6 +6,7 @@ import { injectable } from 'inversify';
 import { type UserFindQuery } from '../models/UserFindQuery.js';
 import { UserFindQueryInvalidError } from '../models/UserFindQueryInvalidError.js';
 
+const MAXIMUM_IDS: number = 50;
 const MINIMUM_LIKE_CODE_POINTS: number = 3;
 const MINIMUM_NATURAL_NUMBER: number = 1;
 
@@ -13,6 +14,7 @@ const MINIMUM_NATURAL_NUMBER: number = 1;
 export class UserFindQueryValidator {
   public validate(query: UserFindQuery): void {
     if (
+      !this.#isValidIds(query.ids) ||
       !this.#isValidLike(query.emailLike) ||
       !this.#isValidPage(query.page) ||
       !this.#isValidPageSize(query.pageSize)
@@ -23,6 +25,10 @@ export class UserFindQueryValidator {
 
   #isNaturalNumber(value: number): boolean {
     return Number.isSafeInteger(value) && value >= MINIMUM_NATURAL_NUMBER;
+  }
+
+  #isValidIds(ids: readonly string[] | undefined): boolean {
+    return ids === undefined || ids.length <= MAXIMUM_IDS;
   }
 
   #isValidLike(like: string | undefined): boolean {

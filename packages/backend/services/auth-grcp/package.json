@@ -14,6 +14,7 @@
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-amqp": "workspace:*",
     "@pimiento/backend-auth-application": "workspace:*",
+    "@pimiento/backend-auth-user-events": "workspace:*",
     "@pimiento/backend-auth-user-grpc": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",

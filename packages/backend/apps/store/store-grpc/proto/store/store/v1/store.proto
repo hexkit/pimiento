@@ -68,4 +68,10 @@ enum StoreErrorReason {
   STORE_NAME_ALREADY_USED = 3;
   // UNAVAILABLE: the store database cannot be reached. Retry later.
   STORE_DATABASE_UNAVAILABLE = 4;
+  // NOT_FOUND: no user has the identifier, it is not a UUID, or the user was
+  // deleted.
+  USER_NOT_FOUND = 5;
+  // UNAVAILABLE: the user is not known to the store and auth cannot be
+  // reached to resolve it. Retry later.
+  USER_DIRECTORY_UNAVAILABLE = 6;
 }

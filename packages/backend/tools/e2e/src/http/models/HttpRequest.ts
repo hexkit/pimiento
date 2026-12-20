@@ -4,5 +4,6 @@ export interface HttpRequest {
   accessToken?: string;
   body?: unknown;
   operation: HttpOperation;
+  pathParameters?: Readonly<Record<string, string>>;
   query?: Readonly<Record<string, string>>;
 }

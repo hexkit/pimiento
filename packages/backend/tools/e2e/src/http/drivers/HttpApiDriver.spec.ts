@@ -281,6 +281,49 @@ describe(HttpApiDriver, () => {
       });
     });
 
+    describe('having a request with path parameters', () => {
+      let requestFixture: HttpRequest;
+
+      beforeAll(() => {
+        requestFixture = {
+          operation: HttpOperationFixtures.withPathParameters,
+          pathParameters: {
+            storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            userId: 'not a/uuid',
+          },
+        };
+      });
+
+      describe('when called, and fetch() resolves an empty response', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+          result = await httpApiDriver.send(requestFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fetch() with the encoded parameters in the path', () => {
+          expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+            new URL(
+              'http://127.0.0.1:20021/v1/stores/2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b/managers/not%20a%2Fuuid',
+            ),
+            expect.objectContaining({ method: 'PUT' }),
+          );
+        });
+
+        it('should record the response under the operation template', () => {
+          expect(result).toMatchObject({
+            operation: HttpOperationFixtures.withPathParameters,
+          });
+        });
+      });
+    });
+
     describe('having a driver without forwarding', () => {
       let requestFixture: HttpRequest;
       let httpApiDriverWithoutForwarding: HttpApiDriver;

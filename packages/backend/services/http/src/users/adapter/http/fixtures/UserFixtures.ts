@@ -14,6 +14,16 @@ export class UserFixtures {
     return fixture;
   }
 
+  public static get withAnotherId(): User {
+    const fixture: User = {
+      ...UserFixtures.any,
+      email: 'mjones@example.com',
+      id: '6f9619ff-8b86-4d01-b42d-00cf4fc964ff',
+    };
+
+    return fixture;
+  }
+
   public static get withOAuthIdentity(): User {
     const fixture: User = {
       ...UserFixtures.any,

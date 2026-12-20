@@ -32,7 +32,7 @@ Process memory holds only things that keep each instance correct on its own:
 - connections to other services, such as the gRPC client channels of the HTTP service;
 - configuration read at start-up;
 - metrics, which Prometheus scrapes from every instance and adds up, as [metrics](backend/metrics.md#many-instances) describes;
-- messages waiting to be published, such as a `users.created` send waiting between retry attempts.
+- messages waiting to be published, such as an `auth.users.created` send waiting between retry attempts.
 
 With N instances these cost up to N times the work of one instance. They never change an answer. The test is this: if losing the value, or having N different copies of it, could let through a request that a single instance would refuse, the value is shared state and belongs in a shared store.
 
@@ -42,4 +42,9 @@ With N instances these cost up to N times the work of one instance. They never c
 - `OAuthNonceRedisAdapter` records each used nonce in Redis with `SET NX`. When Redis fails it throws `OAuthNonceStoreUnavailableError`, and the HTTP service answers 503.
 - `OAuthIdTokenJoseAdapter` caches provider key sets in Redis and keeps the last one it fetched in memory. That is allowed: a key set is public data that any instance can fetch again.
 - The 30 second wait between key set refetches is a claim in Redis (`SET NX PX`), not a timestamp in memory. A timestamp per instance would let a token fail on one instance and pass on another. When Redis cannot answer the claim, the refetch is refused with `OAuthKeySetRefreshStoreUnavailableError`, and the HTTP service answers 503.
-- Publishing `users.created` does not fail closed. A published event is a notification, not state a rule depends on: refusing a sign-up because the broker is down would make the broker an availability dependency. Each instance publishes the users it creates on its own connection, and a send waiting for a retry stays in that instance's memory, where a hard kill loses it.
+- Publishing `auth.users.created` and `auth.users.deleted` does not fail closed. A published event is a notification, not state a rule depends on: refusing a sign-up because the broker is down would make the broker an availability dependency. Each instance publishes the users it creates on its own connection, and a send waiting for a retry stays in that instance's memory, where a hard kill loses it.
+
+## In store
+
+- Store user references are written under a PostgreSQL transaction-level advisory lock per user identifier, `pg_advisory_xact_lock(hashtextextended('user-entity-ref:' || id, 0))`, taken in sorted order. A removal writes a tombstone before it deletes the reference, and an add inserts only when no tombstone exists, so a resolve racing a deleted event on another instance never leaves a reference to a deleted user. [Entity references](backend/entity-references.md#order-does-not-matter) describes the rules.
+- Every store listener instance consumes the same queue, `store.users.events`. The broker hands each message to one instance. Nothing about order or deduplication lives in memory: the tombstones and the lock in PostgreSQL make the handlers safe in any order and when repeated. When PostgreSQL fails, the handler throws and the message is released for redelivery.

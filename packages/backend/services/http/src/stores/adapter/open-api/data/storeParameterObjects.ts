@@ -10,3 +10,14 @@ export const storeIdParameterObject: OpenApi3Dot1ParameterObject = {
     type: 'string',
   },
 };
+
+export const managerUserIdParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'The identifier of the user who manages the store. When adding, one that no user has, or that is not a UUID, answers 404 `user-not-found`.',
+  in: 'path',
+  name: 'userId',
+  required: true,
+  schema: {
+    type: 'string',
+  },
+};

@@ -627,6 +627,49 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('StoreManagerList schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('StoreManagerList');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'one manager',
+        { managers: [{ userId: '1b4e28ba-2fa1-41d2-883f-0016d3cca427' }] },
+        true,
+      ],
+      ['no managers', { managers: [] }, true],
+      ['no managers property', {}, false],
+      [
+        'a manager with a store identifier',
+        {
+          managers: [
+            {
+              storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+              userId: '1b4e28ba-2fa1-41d2-883f-0016d3cca427',
+            },
+          ],
+        },
+        false,
+      ],
+      ['a manager without a user identifier', { managers: [{}] }, false],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('Problem schema', () => {
     let validate: ValidateFunction;
 
@@ -640,6 +683,8 @@ describe('HTTP OpenAPI document', () => {
       ['invalid-store'],
       ['store-name-already-used'],
       ['store-not-found'],
+      ['user-not-found'],
+      ['cannot-delete-current-user'],
     ])('having the code %s', (codeFixture: string) => {
       describe('when validated', () => {
         let result: unknown;
@@ -680,7 +725,13 @@ describe('HTTP OpenAPI document', () => {
 
     it('should state the store access rules', () => {
       expect(httpOpenApiObject.info.description).toContain(
-        'only an admin creates or renames one',
+        'only an admin creates or renames one, or lists, adds, or removes its managers',
+      );
+    });
+
+    it('should state that an admin cannot delete themselves', () => {
+      expect(httpOpenApiObject.info.description).toContain(
+        'An admin deletes any user but themselves.',
       );
     });
 

@@ -5,4 +5,5 @@ export const userEventOutputPortIdentifier: ServiceIdentifier<UserEventOutputPor
 
 export interface UserEventOutputPort {
   publishCreated(userIds: readonly string[]): Promise<void>;
+  publishDeleted(userIds: readonly string[]): Promise<void>;
 }

@@ -45,6 +45,12 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
       return [];
     }
 
+    const ids: readonly string[] | undefined = this.#normalizeIds(query.ids);
+
+    if (ids !== undefined && ids.length === 0) {
+      return [];
+    }
+
     const page: number = query.page ?? DEFAULT_PAGE;
     const pageSize: number = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
@@ -52,9 +58,22 @@ export class UserFindQueryHandler implements CqrsQueryHandler<
       email: this.#normalizeEmail(query.email),
       emailLike: this.#normalizeEmail(query.emailLike),
       id: query.id,
+      ids,
       limit: pageSize,
       offset: (page - 1) * pageSize,
     });
+  }
+
+  #normalizeIds(
+    ids: readonly string[] | undefined,
+  ): readonly string[] | undefined {
+    if (ids === undefined || ids.length === 0) {
+      return undefined;
+    }
+
+    return ids
+      .filter((id: string): boolean => this.#userService.isValidId(id))
+      .map((id: string): string => id.toLowerCase());
   }
 
   #normalizeEmail(email: string | undefined): string | undefined {

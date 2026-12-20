@@ -23,11 +23,16 @@ import {
 import {
   EnvContainerModule,
   StoreContainerModule,
+  StoreManagerContainerModule,
   StorePrismaContainerModule,
+  UserDirectoryContainerModule,
+  UserEntityRefContainerModule,
 } from '@pimiento/backend-store-application';
 import { Container } from 'inversify';
 
+import { StoreGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/StoreGrpcEnvContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { StoreManagerGrpcContainerModule } from '../../storeManagers/adapter/inversify/modules/StoreManagerGrpcContainerModule.js';
 import { StoreGrpcContainerModule } from '../../stores/adapter/inversify/modules/StoreGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'store-grpc';
@@ -35,6 +40,7 @@ const METRICS_SERVICE_NAME: string = 'store-grpc';
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
+  'PIMIENTO_STORE_AUTH_GRPC_ADDRESS',
   'PIMIENTO_STORE_DATABASE_URL',
   'PIMIENTO_STORE_GRPC_HOST',
   'PIMIENTO_STORE_GRPC_PORT',
@@ -68,8 +74,12 @@ export async function buildStoreGrpcContainer(
       },
     }),
     new EnvContainerModule(),
+    new StoreGrpcEnvContainerModule(),
     new StorePrismaContainerModule(),
     new StoreContainerModule(),
+    new UserDirectoryContainerModule(),
+    new UserEntityRefContainerModule(),
+    new StoreManagerContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
@@ -90,7 +100,10 @@ export async function buildStoreGrpcContainer(
   container.bind(eventBusIdentifier).toConstantValue(eventBus);
   container.bind(queryBusIdentifier).toConstantValue(queryBus);
 
-  await container.loadAsync(new StoreGrpcContainerModule());
+  await container.loadAsync(
+    new StoreGrpcContainerModule(),
+    new StoreManagerGrpcContainerModule(),
+  );
 
   return container;
 }

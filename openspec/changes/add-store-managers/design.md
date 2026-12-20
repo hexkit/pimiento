@@ -184,19 +184,16 @@ On `SIGTERM` or `SIGINT` the listener calls `close({ drainTimeout: 10000 })` and
 rpc DeleteMany(DeleteManyUsersRequest) returns (DeleteManyUsersResponse);
 
 message DeleteManyUsersRequest {
-  // 1 to 50 identifiers. Unknown and malformed ones are left out of the result.
+  // 1 to 50 identifiers. Unknown and malformed ones change nothing.
   repeated string ids = 1;
 }
 
-message DeleteManyUsersResponse {
-  // The identifiers removed, in lowercase.
-  repeated string ids = 1;
-}
+message DeleteManyUsersResponse {}
 ```
 
-`UserManagementInputPort.deleteMany(ids)` sends `DeleteManyUsersCommand`. Its handler refuses an empty list or more than 50 entries with `InvalidUserIdsError` (`INVALID_ARGUMENT`, `INVALID_USER_IDS`), drops malformed identifiers, lowercases the rest, and calls `UserPersistenceOutputPort.deleteMany(ids)`. The Prisma adapter runs `DELETE FROM "User" WHERE id = ANY($1) RETURNING id`, so the result is exactly what this call removed: two concurrent deletes of one user never both report it, and never both announce it. When the result is not empty, the handler calls `UserEventOutputPort.publishDeleted(removedIds)`, one message per call.
+`UserManagementInputPort.deleteMany(ids)` sends `DeleteManyUsersCommand`. Its handler refuses an empty list or more than 50 entries with `InvalidUserIdsError` (`INVALID_ARGUMENT`, `INVALID_USER_IDS`), drops malformed identifiers, lowercases the rest, and calls `UserPersistenceOutputPort.deleteMany(ids)`. The Prisma adapter runs `DELETE FROM "User" WHERE id = ANY($1) RETURNING id` and returns the removed identifiers to the handler, exactly what this call removed: two concurrent deletes of one user never both announce it. When that list is not empty, the handler calls `UserEventOutputPort.publishDeleted(removedIds)`, one message per call.
 
-A delete is not a failure when nothing matched: a list operation reports what it did. The HTTP operation turns an empty result into 404 `user-not-found`.
+`DeleteMany` answers an empty response: whether a call removed anything tells the caller nothing it can act on. A delete is not a failure when nothing matched. A caller that needs to know whether a user existed searches first, as the HTTP operation does.
 
 The Prisma relations of `PasswordCredential`, `OAuthIdentity`, `EmailVerificationToken`, and `PasswordResetToken` gain `onDelete: Cascade` in one migration. Access tokens in Redis need no change: `authenticate` reads the user again and fails when it is gone, and the token expires on its own.
 
@@ -205,8 +202,8 @@ The Prisma relations of `PasswordCredential`, `OAuthIdentity`, `EmailVerificatio
 `DELETE /v1/users/{userId}` in `UserHttpController` declares `@UseGuard(AdminUserGuard)` and reads the caller with `@BearerToken()` through `Authenticate`, so it can compare identifiers. The guard runs first: a member gets 403 even when naming themselves. Then:
 
 1. The path identifier, lowercased, equals the caller's: 409 `cannot-delete-current-user`, with no delete. This keeps an admin from locking themselves out, and the last admin from removing the only admin.
-2. Otherwise `UserServiceClient.deleteMany({ ids: [userId] })` through `callGrpcUnary` with the auth deadline. A malformed identifier goes through too, and comes back as an empty result.
-3. An empty result is 404 `user-not-found`. Otherwise 204.
+2. `UserServiceClient.search({ ids: [userId], pageSize: 1 })` through `callGrpcUnary` with the auth deadline. No user, including for a malformed identifier, is 404 `user-not-found`, with no delete.
+3. Otherwise `UserServiceClient.deleteMany({ ids: [userId] })` the same way, then 204. Two admins deleting one user at once both get 204, and auth announces the deletion once.
 
 The events go out from the auth gRPC service, as for any delete: the HTTP service publishes nothing. `AGENTS.md` and the HTTP lint forbid `createWithPassword` and `createWithOAuthIdentity` on `UserServiceClient`. `deleteMany` is allowed, as `search` already is, because neither grants a role. The `user-http-api` operations requirement also lists `GET /v1/users`, which shipped in an earlier change without a spec update.
 

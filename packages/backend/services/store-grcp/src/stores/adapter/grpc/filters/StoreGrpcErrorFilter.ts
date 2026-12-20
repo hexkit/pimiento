@@ -14,6 +14,8 @@ import {
   StoreNameAlreadyUsedError,
   StoreNotFoundError,
   StorePersistenceUnavailableError,
+  UserDirectoryUnavailableError,
+  UserNotFoundError,
 } from '@pimiento/backend-store-application';
 import {
   storeErrorDomain,
@@ -90,6 +92,22 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
         GrpcStatusCode.UNAVAILABLE,
         'store database unavailable',
         StoreErrorReason.STORE_DATABASE_UNAVAILABLE,
+      );
+    }
+
+    if (UserNotFoundError.is(error)) {
+      return this.#buildReasonedGrpcError(
+        GrpcStatusCode.NOT_FOUND,
+        'user not found',
+        StoreErrorReason.USER_NOT_FOUND,
+      );
+    }
+
+    if (UserDirectoryUnavailableError.is(error)) {
+      return this.#buildReasonedGrpcError(
+        GrpcStatusCode.UNAVAILABLE,
+        'user directory unavailable',
+        StoreErrorReason.USER_DIRECTORY_UNAVAILABLE,
       );
     }
 

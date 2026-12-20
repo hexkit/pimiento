@@ -13,6 +13,7 @@ import { type Context, type HonoRequest } from 'hono';
 import { inject } from 'inversify';
 
 import { loggerServiceIdentifier } from '../../../../logger/application/ports/loggerServiceIdentifier.js';
+import { ProblemError } from '../../../application/models/ProblemError.js';
 import { findGrpcProblemCode } from '../../grpc/calculations/findGrpcProblemCode.js';
 import { buildProblemResponse } from '../../hono/calculations/buildProblemResponse.js';
 
@@ -41,6 +42,10 @@ export class ProblemHttpErrorFilter implements HonoErrorFilter {
     _request: HonoRequest,
     context: Context,
   ): Response {
+    if (ProblemError.is(error)) {
+      return buildProblemResponse(context, error.code);
+    }
+
     if (isGrpcServiceError(error)) {
       return this.#catchGrpcServiceError(error, context);
     }

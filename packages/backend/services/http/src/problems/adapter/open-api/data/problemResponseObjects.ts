@@ -35,11 +35,24 @@ export const userSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `invalid-request`: a query parameter is unknown or repeated, `emailLike` has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
 };
 
+export const noBodyBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the request has a body, or the URL has a query string.',
+};
+
 export const conflictResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
     'Code `email-already-used` or `oauth-identity-already-used`: the email or the OpenID identity belongs to another user.',
 };
+
+export const currentUserDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      "Code `cannot-delete-current-user`: the identifier is the signed-in admin's own, in any letter case. Nothing is deleted.",
+  };
 
 export const contentTooLargeResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
@@ -64,6 +77,18 @@ export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID.',
 };
 
+export const userNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `user-not-found`: no user has this identifier, or the identifier is not a UUID.',
+};
+
+export const storeManagerNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID. Code `user-not-found`: no user has this identifier, or the identifier is not a UUID.',
+};
+
 export const internalServerErrorResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description: 'Code `internal-error`: an unexpected failure.',
@@ -86,6 +111,13 @@ export const storeServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
     content: PROBLEM_CONTENT,
     description:
       'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, or the store database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const storeManagerServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the store database, or the user directory the store service checks users with is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
 
 export const tooManyRequestsResponseObject: OpenApi3Dot1ResponseObject = {

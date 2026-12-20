@@ -30,8 +30,8 @@ A `Given` and a `When` for the same action share one action function. Use the pa
 
 ## Adding an operation
 
-1. Add its `HttpOperation` constant to `src/<feature>/data/<feature>HttpOperations.ts`.
-2. If a generic step names it, add its phrase to the operation map, such as `userHttpOperationByName`, which feeds the `{operation}` parameter type.
+1. Add its `HttpOperation` constant to `src/<feature>/data/<feature>HttpOperations.ts`. A path with parameters keeps them as `{name}`, such as `/v1/users/{userId}`, and the action passes `pathParameters`. Responses are recorded under the template, so a `Then` names the operation, not the identifier.
+2. If a generic step names it, add its phrase to the operation map of its feature, such as `userHttpOperationByName` or `storeHttpOperationByName`. Both feed the `{operation}` parameter type.
 3. Add the component schemas a step reads to `ContractBodyBySchemaName`.
 
 ## Adding a resource
