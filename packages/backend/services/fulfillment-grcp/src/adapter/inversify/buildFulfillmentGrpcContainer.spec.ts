@@ -12,6 +12,7 @@ import {
 } from '@pimiento/backend-common';
 import { type Container } from 'inversify';
 
+import { FulfillmentGrpcEnvironmentService } from '../../env/application/services/FulfillmentGrpcEnvironmentService.js';
 import { ServiceZoneGrpcService } from '../../serviceZones/adapter/grpc/services/ServiceZoneGrpcService.js';
 import { buildFulfillmentGrpcContainer } from './buildFulfillmentGrpcContainer.js';
 
@@ -25,6 +26,17 @@ describe(buildFulfillmentGrpcContainer, () => {
 
     afterAll(() => {
       container.unbindAll();
+    });
+
+    it('should bind FulfillmentGrpcEnvironmentService as a singleton', () => {
+      const firstBinding: FulfillmentGrpcEnvironmentService = container.get(
+        FulfillmentGrpcEnvironmentService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(FulfillmentGrpcEnvironmentService);
+      expect(container.get(FulfillmentGrpcEnvironmentService)).toBe(
+        firstBinding,
+      );
     });
 
     it('should bind ServiceZoneGrpcService as a singleton', () => {

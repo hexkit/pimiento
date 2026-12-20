@@ -26,14 +26,15 @@ import {
 } from '@pimiento/backend-metrics';
 import { Container } from 'inversify';
 
+import { FulfillmentGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/FulfillmentGrpcEnvContainerModule.js';
 import { ServiceZoneGrpcContainerModule } from '../../serviceZones/adapter/inversify/modules/ServiceZoneGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
-  'PIMIENTO_FULFULLMENT_DATABASE_URL',
-  'PIMIENTO_FULFULLMENT_GRPC_HOST',
-  'PIMIENTO_FULFULLMENT_GRPC_PORT',
+  'PIMIENTO_FULFILLMENT_DATABASE_URL',
+  'PIMIENTO_FULFILLMENT_GRPC_HOST',
+  'PIMIENTO_FULFILLMENT_GRPC_PORT',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
 ];
@@ -62,6 +63,7 @@ export async function buildFulfillmentGrpcContainer(): Promise<Container> {
       },
     }),
     new EnvContainerModule(),
+    new FulfillmentGrpcEnvContainerModule(),
     new FulfillmentPrismaContainerModule(),
     new ServiceZoneContainerModule(),
     new MetricsEnvContainerModule(),

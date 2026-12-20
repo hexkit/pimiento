@@ -8,6 +8,10 @@ import { StoreService } from '../../domain/services/StoreService.js';
 import { DeleteStoreCommand } from '../models/DeleteStoreCommand.js';
 import { StoreNotFoundError } from '../models/StoreNotFoundError.js';
 import {
+  type StoreEventOutputPort,
+  storeEventOutputPortIdentifier,
+} from '../ports/StoreEventOutputPort.js';
+import {
   type StorePersistenceOutputPort,
   storePersistenceOutputPortIdentifier,
 } from '../ports/StorePersistenceOutputPort.js';
@@ -19,12 +23,16 @@ import {
 @injectable()
 export class DeleteStoreCommandHandler {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storeEventOutputPort: StoreEventOutputPort;
   readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
+    @inject(storeEventOutputPortIdentifier)
+    storeEventOutputPort: StoreEventOutputPort,
     @inject(storePersistenceOutputPortIdentifier)
     storePersistenceOutputPort: StorePersistenceOutputPort,
   ) {
+    this.#storeEventOutputPort = storeEventOutputPort;
     this.#storePersistenceOutputPort = storePersistenceOutputPort;
   }
 
@@ -36,5 +44,7 @@ export class DeleteStoreCommandHandler {
     }
 
     await this.#storePersistenceOutputPort.delete(id);
+
+    await this.#storeEventOutputPort.publishDeleted([id]);
   }
 }

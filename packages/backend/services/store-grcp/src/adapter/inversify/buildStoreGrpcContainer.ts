@@ -12,6 +12,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AmqpContainerModule,
+  EnvContainerModule as AmqpEnvContainerModule,
+  amqpTransportProviderIdentifier,
+} from '@pimiento/backend-amqp';
+import {
   commandBusIdentifier,
   eventBusIdentifier,
   queryBusIdentifier,
@@ -28,6 +33,7 @@ import {
   UserDirectoryContainerModule,
   UserEntityRefContainerModule,
 } from '@pimiento/backend-store-application';
+import { storesEventsSerializers } from '@pimiento/backend-store-store-events';
 import { Container } from 'inversify';
 
 import { StoreGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/StoreGrpcEnvContainerModule.js';
@@ -38,6 +44,7 @@ import { StoreGrpcContainerModule } from '../../stores/adapter/inversify/modules
 const METRICS_SERVICE_NAME: string = 'store-grpc';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_AMQP_URL',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
   'PIMIENTO_STORE_AUTH_GRPC_ADDRESS',
@@ -84,11 +91,16 @@ export async function buildStoreGrpcContainer(
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
     }),
+    new AmqpEnvContainerModule(),
+    new AmqpContainerModule(logger, { serializers: storesEventsSerializers }),
   );
 
-  const provider: CqrsProvider = new CqrsProvider([], {
-    logger: false,
-  });
+  const provider: CqrsProvider = new CqrsProvider(
+    [container.get(amqpTransportProviderIdentifier)],
+    {
+      logger: false,
+    },
+  );
 
   await provider.provide(container);
 

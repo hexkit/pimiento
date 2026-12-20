@@ -13,13 +13,16 @@
     "@inversifyjs/grpc-js": "1.0.4",
     "@inversifyjs/logger": "2.0.2",
     "@pimiento/backend-common": "workspace:*",
+    "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-fulfillment-application": "workspace:*",
     "@pimiento/backend-fulfillment-service-zone-grpc": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-metrics": "workspace:*",
+    "@pimiento/backend-patterns": "workspace:*",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
-    "winston": "3.19.0"
+    "winston": "3.19.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@inversifyjs/foundation-oxfmt-config": "0.2.1",

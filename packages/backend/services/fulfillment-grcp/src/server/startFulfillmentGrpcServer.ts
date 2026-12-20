@@ -1,10 +1,6 @@
 import { type Server, ServerCredentials } from '@grpc/grpc-js';
 import { InversifyGrpcJsAdapter } from '@inversifyjs/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
-import {
-  type Environment,
-  EnvironmentService,
-} from '@pimiento/backend-fulfillment-application';
 import { buildServerCallDurationInterceptor } from '@pimiento/backend-grpc';
 import {
   type Environment as MetricsEnvironment,
@@ -15,6 +11,8 @@ import {
 import { type Container } from 'inversify';
 
 import { buildFulfillmentGrpcContainer } from '../adapter/inversify/buildFulfillmentGrpcContainer.js';
+import { type FulfillmentGrpcEnvironment } from '../env/application/models/FulfillmentGrpcEnvironment.js';
+import { FulfillmentGrpcEnvironmentService } from '../env/application/services/FulfillmentGrpcEnvironmentService.js';
 
 export interface StartedFulfillmentGrpcServer {
   host: string;
@@ -28,7 +26,9 @@ export async function startFulfillmentGrpcServer(
   logger?: Logger,
 ): Promise<StartedFulfillmentGrpcServer> {
   const container: Container = await buildFulfillmentGrpcContainer();
-  const environment: Environment = container.get(EnvironmentService).get();
+  const environment: FulfillmentGrpcEnvironment = container
+    .get(FulfillmentGrpcEnvironmentService)
+    .get();
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)
     .get();

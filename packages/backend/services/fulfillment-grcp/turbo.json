@@ -4,9 +4,9 @@
   "tasks": {
     "start": {
       "env": [
-        "PIMIENTO_FULFULLMENT_DATABASE_URL",
-        "PIMIENTO_FULFULLMENT_GRPC_HOST",
-        "PIMIENTO_FULFULLMENT_GRPC_PORT",
+        "PIMIENTO_FULFILLMENT_DATABASE_URL",
+        "PIMIENTO_FULFILLMENT_GRPC_HOST",
+        "PIMIENTO_FULFILLMENT_GRPC_PORT",
         "PIMIENTO_METRICS_HOST",
         "PIMIENTO_METRICS_PORT"
       ]
@@ -14,9 +14,9 @@
     "start:dev": {
       "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
       "env": [
-        "PIMIENTO_FULFULLMENT_DATABASE_URL",
-        "PIMIENTO_FULFULLMENT_GRPC_HOST",
-        "PIMIENTO_FULFULLMENT_GRPC_PORT",
+        "PIMIENTO_FULFILLMENT_DATABASE_URL",
+        "PIMIENTO_FULFILLMENT_GRPC_HOST",
+        "PIMIENTO_FULFILLMENT_GRPC_PORT",
         "PIMIENTO_METRICS_HOST",
         "PIMIENTO_METRICS_PORT"
       ]

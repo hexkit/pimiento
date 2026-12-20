@@ -4,9 +4,11 @@ import { CreateStoreCommandHandler } from '../../../application/handlers/CreateS
 import { DeleteStoreCommandHandler } from '../../../application/handlers/DeleteStoreCommandHandler.js';
 import { StoreFindQueryHandler } from '../../../application/handlers/StoreFindQueryHandler.js';
 import { UpdateStoreCommandHandler } from '../../../application/handlers/UpdateStoreCommandHandler.js';
+import { storeEventOutputPortIdentifier } from '../../../application/ports/StoreEventOutputPort.js';
 import { StoreManagementInputPort } from '../../../application/ports/StoreManagementInputPort.js';
 import { storePersistenceOutputPortIdentifier } from '../../../application/ports/StorePersistenceOutputPort.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
+import { StoreEventCqrsAdapter } from '../../cqrs/adapters/StoreEventCqrsAdapter.js';
 import { StorePersistencePrismaAdapter } from '../../prisma/adapters/StorePersistencePrismaAdapter.js';
 
 export class StoreContainerModule extends ContainerModule {
@@ -23,6 +25,11 @@ export class StoreContainerModule extends ContainerModule {
       options.bind(StoreManagementInputPort).toSelf().inSingletonScope();
 
       options.bind(UuidV4Generator).toSelf().inSingletonScope();
+
+      options
+        .bind(storeEventOutputPortIdentifier)
+        .to(StoreEventCqrsAdapter)
+        .inSingletonScope();
 
       options
         .bind(storePersistenceOutputPortIdentifier)

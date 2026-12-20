@@ -8,6 +8,10 @@ import { StoreService } from '../../domain/services/StoreService.js';
 import { CreateStoreCommand } from '../models/CreateStoreCommand.js';
 import { StoreInvalidError } from '../models/StoreInvalidError.js';
 import {
+  type StoreEventOutputPort,
+  storeEventOutputPortIdentifier,
+} from '../ports/StoreEventOutputPort.js';
+import {
   type StorePersistenceOutputPort,
   storePersistenceOutputPortIdentifier,
 } from '../ports/StorePersistenceOutputPort.js';
@@ -19,12 +23,16 @@ import {
 @injectable()
 export class CreateStoreCommandHandler {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storeEventOutputPort: StoreEventOutputPort;
   readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
+    @inject(storeEventOutputPortIdentifier)
+    storeEventOutputPort: StoreEventOutputPort,
     @inject(storePersistenceOutputPortIdentifier)
     storePersistenceOutputPort: StorePersistenceOutputPort,
   ) {
+    this.#storeEventOutputPort = storeEventOutputPort;
     this.#storePersistenceOutputPort = storePersistenceOutputPort;
   }
 
@@ -37,5 +45,7 @@ export class CreateStoreCommandHandler {
       id: command.id,
       name: command.name,
     });
+
+    await this.#storeEventOutputPort.publishCreated([command.id]);
   }
 }
