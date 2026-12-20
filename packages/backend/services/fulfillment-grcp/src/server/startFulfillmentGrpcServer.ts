@@ -23,9 +23,9 @@ export interface StartedFulfillmentGrpcServer {
 }
 
 export async function startFulfillmentGrpcServer(
-  logger?: Logger,
+  logger: Logger,
 ): Promise<StartedFulfillmentGrpcServer> {
-  const container: Container = await buildFulfillmentGrpcContainer();
+  const container: Container = await buildFulfillmentGrpcContainer(logger);
   const environment: FulfillmentGrpcEnvironment = container
     .get(FulfillmentGrpcEnvironmentService)
     .get();
@@ -35,7 +35,7 @@ export async function startFulfillmentGrpcServer(
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
-      logger: logger ?? false,
+      logger,
       serverOptions: {
         interceptors: [
           buildServerCallDurationInterceptor(

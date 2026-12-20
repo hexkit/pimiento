@@ -50,16 +50,19 @@ describe(ServiceZoneGrpcService, () => {
 
       beforeAll(async () => {
         const iberia: ServiceZone = {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: '10000000-0000-4000-8000-000000000001',
           name: 'Iberia',
         };
         const portugal: ServiceZone = {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: '10000000-0000-4000-8000-000000000002',
           name: 'Portugal',
         };
 
         serviceZonesToCreateFixture = [
           {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             geoZones: [
               {
                 country_code: 'ES',
@@ -87,6 +90,7 @@ describe(ServiceZoneGrpcService, () => {
             name: 'Iberia',
           },
           {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             geoZones: [
               {
                 country_code: 'PT',
@@ -99,6 +103,7 @@ describe(ServiceZoneGrpcService, () => {
         requestFixture = {
           serviceZones: [
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [
                 {
                   zone: {
@@ -142,6 +147,7 @@ describe(ServiceZoneGrpcService, () => {
               name: 'Iberia',
             },
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [
                 {
                   zone: {
@@ -192,12 +198,14 @@ describe(ServiceZoneGrpcService, () => {
         requestFixture = {
           serviceZones: [
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [],
               name: 'Iberia',
             },
           ],
         };
         serviceZoneFixture = {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: '10000000-0000-4000-8000-000000000001',
           name: 'Iberia',
         };
@@ -219,6 +227,7 @@ describe(ServiceZoneGrpcService, () => {
           serviceZoneManagementInputPortMock.createMany,
         ).toHaveBeenCalledExactlyOnceWith([
           {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             geoZones: [],
             name: 'Iberia',
           },
@@ -273,6 +282,7 @@ describe(ServiceZoneGrpcService, () => {
             request: {
               serviceZones: [
                 {
+                  fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
                   geoZones: [{}],
                   name: 'Iberia',
                 },
@@ -367,6 +377,7 @@ describe(ServiceZoneGrpcService, () => {
     beforeAll(() => {
       serviceZonesFixture = [
         {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: '10000000-0000-4000-8000-000000000001',
           name: 'Iberia',
         },

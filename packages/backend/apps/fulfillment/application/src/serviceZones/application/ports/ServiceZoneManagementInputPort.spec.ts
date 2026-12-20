@@ -10,6 +10,7 @@ import {
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
+import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
 import { type CountryGeoZoneInclusionFilter } from '../../domain/models/CountryGeoZoneInclusionFilter.js';
@@ -21,7 +22,6 @@ import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCom
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
-import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { ServiceZoneManagementInputPort } from './ServiceZoneManagementInputPort.js';
 
 describe(ServiceZoneManagementInputPort, () => {
@@ -68,10 +68,12 @@ describe(ServiceZoneManagementInputPort, () => {
           const portugalGeoZoneId: string =
             '20000000-0000-4000-8000-000000000005';
           const iberia: ServiceZone = {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             id: iberiaId,
             name: 'Iberia',
           };
           const portugal: ServiceZone = {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             id: portugalId,
             name: 'Portugal',
           };
@@ -115,6 +117,7 @@ describe(ServiceZoneManagementInputPort, () => {
           serviceZonesFixture = [iberia, portugal];
           serviceZonesToCreateFixture = [
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [
                 {
                   country_code: 'ES',
@@ -142,6 +145,7 @@ describe(ServiceZoneManagementInputPort, () => {
               name: 'Iberia',
             },
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [
                 {
                   country_code: 'PT',
@@ -153,6 +157,7 @@ describe(ServiceZoneManagementInputPort, () => {
           ];
           commandFixture = new CreateManyServiceZoneCommand([
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [
                 countryGeoZone,
                 provinceGeoZone,
@@ -163,6 +168,7 @@ describe(ServiceZoneManagementInputPort, () => {
               name: iberia.name,
             },
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [portugalGeoZone],
               id: portugal.id,
               name: portugal.name,
@@ -222,6 +228,7 @@ describe(ServiceZoneManagementInputPort, () => {
         beforeAll(async () => {
           const serviceZoneId: string = '10000000-0000-4000-8000-000000000001';
           const serviceZone: ServiceZone = {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             id: serviceZoneId,
             name: 'Iberia',
           };
@@ -229,6 +236,7 @@ describe(ServiceZoneManagementInputPort, () => {
           serviceZonesFixture = [serviceZone];
           commandFixture = new CreateManyServiceZoneCommand([
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [],
               id: serviceZoneId,
               name: 'Iberia',
@@ -240,6 +248,7 @@ describe(ServiceZoneManagementInputPort, () => {
 
           result = await serviceZoneManagementInputPort.createMany([
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [],
               name: 'Iberia',
             },
@@ -327,6 +336,7 @@ describe(ServiceZoneManagementInputPort, () => {
           try {
             await serviceZoneManagementInputPort.createMany([
               {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
                 geoZones: [],
                 name: 'Iberia',
               },
@@ -365,6 +375,7 @@ describe(ServiceZoneManagementInputPort, () => {
           try {
             await serviceZoneManagementInputPort.createMany([
               {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
                 geoZones: [],
                 name: 'Iberia',
               },
@@ -463,6 +474,7 @@ describe(ServiceZoneManagementInputPort, () => {
           };
           serviceZonesFixture = [
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               id: '10000000-0000-4000-8000-000000000001',
               name: 'Iberia',
             },

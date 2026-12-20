@@ -1,0 +1,69 @@
+import 'reflect-metadata';
+
+import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
+import {
+  type FulfillmentSet,
+  FulfillmentSetManagementInputPort,
+  type FulfillmentSetToCreate,
+} from '@pimiento/backend-fulfillment-application';
+import {
+  type CreateFulfillmentSet,
+  type CreateManyFulfillmentSetRequest,
+  type CreateManyFulfillmentSetResponse,
+  type DeleteManyFulfillmentSetRequest,
+  type DeleteManyFulfillmentSetResponse,
+  type FulfillmentSet as FulfillmentSetMessage,
+  FulfillmentSetServiceService,
+} from '@pimiento/backend-fulfillment-fulfillment-set-grpc';
+import { inject } from 'inversify';
+
+import { FulfillmentSetGrpcErrorFilter } from '../filters/FulfillmentSetGrpcErrorFilter.js';
+
+@Service(FulfillmentSetServiceService)
+@UseErrorFilter(FulfillmentSetGrpcErrorFilter)
+export class FulfillmentSetGrpcService {
+  readonly #fulfillmentSetManagementInputPort: FulfillmentSetManagementInputPort;
+
+  constructor(
+    @inject(FulfillmentSetManagementInputPort)
+    fulfillmentSetManagementInputPort: FulfillmentSetManagementInputPort,
+  ) {
+    this.#fulfillmentSetManagementInputPort = fulfillmentSetManagementInputPort;
+  }
+
+  @RPC('createMany')
+  public async createMany(call: {
+    request: CreateManyFulfillmentSetRequest;
+  }): Promise<CreateManyFulfillmentSetResponse> {
+    const fulfillmentSets: FulfillmentSet[] =
+      await this.#fulfillmentSetManagementInputPort.createMany(
+        call.request.fulfillmentSets.map(
+          (fulfillmentSet: CreateFulfillmentSet): FulfillmentSetToCreate => ({
+            name: fulfillmentSet.name,
+            storeId: fulfillmentSet.storeId,
+          }),
+        ),
+      );
+
+    return {
+      fulfillmentSets: fulfillmentSets.map(
+        (fulfillmentSet: FulfillmentSet): FulfillmentSetMessage => ({
+          createdAt: fulfillmentSet.createdAt,
+          id: fulfillmentSet.id,
+          name: fulfillmentSet.name,
+          storeId: fulfillmentSet.storeId,
+          updatedAt: fulfillmentSet.updatedAt,
+        }),
+      ),
+    };
+  }
+
+  @RPC('deleteMany')
+  public async deleteMany(call: {
+    request: DeleteManyFulfillmentSetRequest;
+  }): Promise<DeleteManyFulfillmentSetResponse> {
+    await this.#fulfillmentSetManagementInputPort.deleteMany(call.request.ids);
+
+    return {};
+  }
+}

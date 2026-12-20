@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { type Server } from '@grpc/grpc-js';
+import { type Logger } from '@inversifyjs/logger';
 import {
   type Environment as MetricsEnvironment,
   EnvironmentService as MetricsEnvironmentService,
@@ -98,6 +99,7 @@ const METRICS_ENVIRONMENT: MetricsEnvironment = {
   host: '0.0.0.0',
   port: 9464,
 };
+const LOGGER_FIXTURE: Logger = Symbol() as unknown as Logger;
 const METER_PROVIDER_FIXTURE: symbol = Symbol();
 const SERVER_CALL_DURATION_INTERCEPTOR_FIXTURE: symbol = Symbol();
 
@@ -180,11 +182,17 @@ describe(startFulfillmentGrpcServer, () => {
         );
         adapterBuildMock.mockResolvedValue(builtServer);
 
-        result = await startFulfillmentGrpcServer();
+        result = await startFulfillmentGrpcServer(LOGGER_FIXTURE);
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
+      });
+
+      it('should build the container with the logger', () => {
+        expect(
+          buildFulfillmentGrpcContainerMock,
+        ).toHaveBeenCalledExactlyOnceWith(LOGGER_FIXTURE);
       });
 
       it('should bind the environment address', () => {
@@ -213,7 +221,7 @@ describe(startFulfillmentGrpcServer, () => {
         expect(adapterConstructorMock).toHaveBeenCalledExactlyOnceWith(
           expect.anything(),
           {
-            logger: false,
+            logger: LOGGER_FIXTURE,
             serverOptions: {
               interceptors: [SERVER_CALL_DURATION_INTERCEPTOR_FIXTURE],
             },
@@ -267,7 +275,7 @@ describe(startFulfillmentGrpcServer, () => {
         );
 
         try {
-          await startFulfillmentGrpcServer();
+          await startFulfillmentGrpcServer(LOGGER_FIXTURE);
         } catch (error: unknown) {
           thrown = error;
         }
@@ -314,7 +322,7 @@ describe(startFulfillmentGrpcServer, () => {
         );
 
         try {
-          await startFulfillmentGrpcServer();
+          await startFulfillmentGrpcServer(LOGGER_FIXTURE);
         } catch (error: unknown) {
           thrown = error;
         }

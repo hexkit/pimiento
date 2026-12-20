@@ -3,8 +3,9 @@ import 'reflect-metadata';
 import { injectPrismaClient } from '@inversifyjs/prisma';
 import { injectable } from 'inversify';
 
+import { FulfillmentSetNotFoundError } from '../../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
 import {
-  type Prisma,
+  Prisma,
   type PrismaClient,
   type ServiceZone as PrismaServiceZone,
 } from '../../../../generated/prisma/client.js';
@@ -17,6 +18,8 @@ import { type ServiceZonePersistenceOutputPort } from '../../../application/port
 import { type GeoZoneInclusionFilter } from '../../../domain/models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
 import { type ServiceZone } from '../../../domain/models/ServiceZone.js';
+
+const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
 
 @injectable()
 export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersistenceOutputPort {
@@ -37,21 +40,29 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     const geoZones: Prisma.GeoZoneCreateManyInput[] =
       this.#toGeoZoneCreateManyInputs(command.serviceZones);
 
-    await this.#prismaClient.$transaction(
-      async (transactionClient): Promise<void> => {
-        if (serviceZones.length > 0) {
-          await transactionClient.serviceZone.createMany({
-            data: serviceZones,
-          });
-        }
+    try {
+      await this.#prismaClient.$transaction(
+        async (transactionClient): Promise<void> => {
+          if (serviceZones.length > 0) {
+            await transactionClient.serviceZone.createMany({
+              data: serviceZones,
+            });
+          }
 
-        if (geoZones.length > 0) {
-          await transactionClient.geoZone.createMany({
-            data: geoZones,
-          });
-        }
-      },
-    );
+          if (geoZones.length > 0) {
+            await transactionClient.geoZone.createMany({
+              data: geoZones,
+            });
+          }
+        },
+      );
+    } catch (error: unknown) {
+      if (this.#isForeignKeyError(error)) {
+        throw new FulfillmentSetNotFoundError(error);
+      }
+
+      throw error;
+    }
   }
 
   public async deleteMany(
@@ -91,9 +102,17 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
       });
 
     return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone => ({
+      fulfillmentSetId: serviceZone.fulfillment_set_id,
       id: serviceZone.id,
       name: serviceZone.name,
     }));
+  }
+
+  #isForeignKeyError(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === FOREIGN_KEY_ERROR_CODE
+    );
   }
 
   #toGeoZoneCreateManyInput(
@@ -159,6 +178,7 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
       (
         serviceZone: CreateServiceZoneCommand,
       ): Prisma.ServiceZoneCreateManyInput => ({
+        fulfillment_set_id: serviceZone.fulfillmentSetId,
         id: serviceZone.id,
         name: serviceZone.name,
       }),

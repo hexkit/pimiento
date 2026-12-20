@@ -5,6 +5,7 @@ import {
   type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import { type Logger } from '@inversifyjs/logger';
 import {
   commandBusIdentifier,
   eventBusIdentifier,
@@ -13,15 +14,20 @@ import {
 import { type Container } from 'inversify';
 
 import { FulfillmentGrpcEnvironmentService } from '../../env/application/services/FulfillmentGrpcEnvironmentService.js';
+import { FulfillmentSetGrpcService } from '../../fulfillmentSets/adapter/grpc/services/FulfillmentSetGrpcService.js';
+import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ServiceZoneGrpcService } from '../../serviceZones/adapter/grpc/services/ServiceZoneGrpcService.js';
 import { buildFulfillmentGrpcContainer } from './buildFulfillmentGrpcContainer.js';
 
 describe(buildFulfillmentGrpcContainer, () => {
   describe('when called', () => {
     let container: Container;
+    let loggerFixture: Logger;
 
     beforeAll(async () => {
-      container = await buildFulfillmentGrpcContainer();
+      loggerFixture = Symbol() as unknown as Logger;
+
+      container = await buildFulfillmentGrpcContainer(loggerFixture);
     });
 
     afterAll(() => {
@@ -37,6 +43,19 @@ describe(buildFulfillmentGrpcContainer, () => {
       expect(container.get(FulfillmentGrpcEnvironmentService)).toBe(
         firstBinding,
       );
+    });
+
+    it('should bind the logger', () => {
+      expect(container.get(loggerServiceIdentifier)).toBe(loggerFixture);
+    });
+
+    it('should bind FulfillmentSetGrpcService as a singleton', () => {
+      const firstBinding: FulfillmentSetGrpcService = container.get(
+        FulfillmentSetGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(FulfillmentSetGrpcService);
+      expect(container.get(FulfillmentSetGrpcService)).toBe(firstBinding);
     });
 
     it('should bind ServiceZoneGrpcService as a singleton', () => {

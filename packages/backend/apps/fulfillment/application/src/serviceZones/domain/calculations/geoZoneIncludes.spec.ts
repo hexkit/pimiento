@@ -32,6 +32,7 @@ describe(geoZoneIncludes, () => {
 
   beforeAll(() => {
     const serviceZone: ServiceZone = {
+      fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
       id: 'iberia',
       name: 'Iberia',
     };

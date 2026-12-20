@@ -13,6 +13,7 @@ import {
 } from '@pimiento/backend-common';
 import { Container } from 'inversify';
 
+import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { CreateManyServiceZoneCommandHandler } from '../../../application/handlers/CreateManyServiceZoneCommandHandler.js';
 import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
@@ -22,7 +23,6 @@ import {
   type ServiceZonePersistenceOutputPort,
   serviceZonePersistenceOutputPortIdentifier,
 } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
-import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { ServiceZonePersistencePrismaAdapter } from '../../prisma/adapters/ServiceZonePersistencePrismaAdapter.js';
 import { ServiceZoneContainerModule } from './ServiceZoneContainerModule.js';
 
@@ -49,7 +49,10 @@ describe(ServiceZoneContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
-        container.load(new ServiceZoneContainerModule());
+        container.load(
+          new UuidContainerModule(),
+          new ServiceZoneContainerModule(),
+        );
       });
 
       afterAll(() => {
@@ -106,14 +109,6 @@ describe(ServiceZoneContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should bind UuidV4Generator as a singleton', () => {
-        const firstBinding: UuidV4Generator = container.get(UuidV4Generator);
-        const secondBinding: UuidV4Generator = container.get(UuidV4Generator);
-
-        expect(firstBinding).toBeInstanceOf(UuidV4Generator);
-        expect(secondBinding).toBe(firstBinding);
-      });
-
       it('should bind serviceZonePersistenceOutputPortIdentifier as a singleton', () => {
         const firstBinding: ServiceZonePersistenceOutputPort = container.get(
           serviceZonePersistenceOutputPortIdentifier,
@@ -142,7 +137,10 @@ describe(ServiceZoneContainerModule, () => {
         container.bind(prismaClientServiceIdentifier).toConstantValue({
           $transaction: transactionMock,
         });
-        container.load(new ServiceZoneContainerModule());
+        container.load(
+          new UuidContainerModule(),
+          new ServiceZoneContainerModule(),
+        );
 
         const provider: CqrsProvider = new CqrsProvider([], {
           logger: false,

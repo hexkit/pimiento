@@ -7,6 +7,7 @@ import {
 } from '@pimiento/backend-common';
 import { inject, injectable } from 'inversify';
 
+import { UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
 import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
@@ -24,7 +25,6 @@ import { type ProvinceGeoCodeToCreate } from '../models/ProvinceGeoCodeToCreate.
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { type ZipGeoZoneToCreate } from '../models/ZipGeoZoneToCreate.js';
-import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
 @injectable()
 export class ServiceZoneManagementInputPort {
@@ -135,11 +135,13 @@ export class ServiceZoneManagementInputPort {
     serviceZone: ServiceZoneToCreate,
   ): CreateServiceZoneCommand {
     const serviceZoneModel: ServiceZone = {
+      fulfillmentSetId: serviceZone.fulfillmentSetId,
       id: this.#uuidV4Generator.generate(),
       name: serviceZone.name,
     };
 
     return {
+      fulfillmentSetId: serviceZoneModel.fulfillmentSetId,
       geoZones: serviceZone.geoZones.map(
         (geoZone: GeoZoneToCreate): CreateGeoZoneCommand =>
           this.#toCreateGeoZoneCommand(serviceZoneModel, geoZone),

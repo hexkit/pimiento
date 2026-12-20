@@ -5,7 +5,6 @@ import { DeleteManyServiceZoneCommandHandler } from '../../../application/handle
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { ServiceZoneManagementInputPort } from '../../../application/ports/ServiceZoneManagementInputPort.js';
 import { serviceZonePersistenceOutputPortIdentifier } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
-import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { ServiceZonePersistencePrismaAdapter } from '../../prisma/adapters/ServiceZonePersistencePrismaAdapter.js';
 
 export class ServiceZoneContainerModule extends ContainerModule {
@@ -24,8 +23,6 @@ export class ServiceZoneContainerModule extends ContainerModule {
       options.bind(ServiceZoneFindQueryHandler).toSelf().inSingletonScope();
 
       options.bind(ServiceZoneManagementInputPort).toSelf().inSingletonScope();
-
-      options.bind(UuidV4Generator).toSelf().inSingletonScope();
 
       options
         .bind(serviceZonePersistenceOutputPortIdentifier)

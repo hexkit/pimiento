@@ -17,12 +17,28 @@ enum GeoZoneType {
   zip
 }
 
+model FulfillmentSet {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String
+  store_id     String         @db.Uuid
+  store        StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  serviceZones ServiceZone[]
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+
+  @@index([store_id])
+}
+
 model ServiceZone {
-  id         String    @id @default(uuid()) @db.Uuid
-  name       String
-  geoZones   GeoZone[]
-  created_at DateTime  @default(now())
-  updated_at DateTime  @updatedAt
+  id                 String         @id @default(uuid()) @db.Uuid
+  name               String
+  fulfillment_set_id String         @db.Uuid
+  fulfillmentSet     FulfillmentSet @relation(fields: [fulfillment_set_id], references: [id], onDelete: Cascade)
+  geoZones           GeoZone[]
+  created_at         DateTime       @default(now())
+  updated_at         DateTime       @updatedAt
+
+  @@index([fulfillment_set_id])
 }
 
 model GeoZone {
@@ -33,7 +49,7 @@ model GeoZone {
   city            String?
   zip             String?
   service_zone_id String      @db.Uuid
-  serviceZone     ServiceZone @relation(fields: [service_zone_id], references: [id])
+  serviceZone     ServiceZone @relation(fields: [service_zone_id], references: [id], onDelete: Cascade)
   created_at      DateTime    @default(now())
   updated_at      DateTime    @updatedAt
 
@@ -41,8 +57,9 @@ model GeoZone {
 }
 
 model StoreEntityRef {
-  id         String   @id @db.Uuid
-  created_at DateTime @default(now())
+  id              String           @id @db.Uuid
+  created_at      DateTime         @default(now())
+  fulfillmentSets FulfillmentSet[]
 }
 
 model StoreEntityRefTombstone {

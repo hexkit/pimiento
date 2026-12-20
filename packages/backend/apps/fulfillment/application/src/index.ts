@@ -1,6 +1,16 @@
 export type { Environment } from './env/application/models/Environment.js';
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';
+export type { FulfillmentSet } from './fulfillmentSets/domain/models/FulfillmentSet.js';
+export type { CreateFulfillmentSetCommand } from './fulfillmentSets/application/models/CreateFulfillmentSetCommand.js';
+export { CreateManyFulfillmentSetCommand } from './fulfillmentSets/application/models/CreateManyFulfillmentSetCommand.js';
+export { DeleteManyFulfillmentSetCommand } from './fulfillmentSets/application/models/DeleteManyFulfillmentSetCommand.js';
+export { FulfillmentSetFindQuery } from './fulfillmentSets/application/models/FulfillmentSetFindQuery.js';
+export { FulfillmentSetNotFoundError } from './fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
+export { FulfillmentSetPersistenceUnavailableError } from './fulfillmentSets/application/models/FulfillmentSetPersistenceUnavailableError.js';
+export type { FulfillmentSetToCreate } from './fulfillmentSets/application/models/FulfillmentSetToCreate.js';
+export { FulfillmentSetManagementInputPort } from './fulfillmentSets/application/ports/FulfillmentSetManagementInputPort.js';
+export { FulfillmentSetContainerModule } from './fulfillmentSets/adapter/inversify/modules/FulfillmentSetContainerModule.js';
 export { FulfillmentPrismaContainerModule } from './prisma/adapter/inversify/modules/FulfillmentPrismaContainerModule.js';
 export type { GeoZone } from './serviceZones/domain/models/GeoZone.js';
 export type { CityGeoZone } from './serviceZones/domain/models/CityGeoZone.js';
@@ -33,4 +43,6 @@ export { AddStoreEntityRefsCommand } from './storeEntityRefs/application/models/
 export { RemoveStoreEntityRefsCommand } from './storeEntityRefs/application/models/RemoveStoreEntityRefsCommand.js';
 export { StoreEntityRefPersistenceUnavailableError } from './storeEntityRefs/application/models/StoreEntityRefPersistenceUnavailableError.js';
 export { StoreEntityRefInputPort } from './storeEntityRefs/application/ports/StoreEntityRefInputPort.js';
+export { StoreNotFoundError } from './storeEntityRefs/application/models/StoreNotFoundError.js';
 export { StoreEntityRefContainerModule } from './storeEntityRefs/adapter/inversify/modules/StoreEntityRefContainerModule.js';
+export { UuidContainerModule } from './uuid/adapter/inversify/modules/UuidContainerModule.js';
