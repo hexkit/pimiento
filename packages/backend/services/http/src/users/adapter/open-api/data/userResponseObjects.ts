@@ -57,6 +57,11 @@ export const createdMemberResponseObject: OpenApi3Dot1ResponseObject = {
   description: 'The created user. Its only role is member.',
 };
 
+export const userDeletedResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The user is deleted, and every access token of the user stops authenticating. No body is returned.',
+};
+
 export const userPageResponseObject: OpenApi3Dot1ResponseObject = {
   content: {
     'application/json': {

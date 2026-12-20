@@ -23,3 +23,7 @@ scrape_configs:
     static_configs:
       - targets:
           - host.docker.internal:9468
+  - job_name: store-amqp
+    static_configs:
+      - targets:
+          - host.docker.internal:9469

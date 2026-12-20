@@ -52,6 +52,7 @@ import {
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import { AdminUserGuard } from '../../../../users/adapter/http/guards/AdminUserGuard.js';
 import { AuthenticatedUserGuard } from '../../../../users/adapter/http/guards/AuthenticatedUserGuard.js';
+import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeoutMilliseconds.js';
 import { storeIdParameterObject } from '../../open-api/data/storeParameterObjects.js';
 import {
   createdStoreResponseObject,
@@ -62,7 +63,6 @@ import { buildHttpStore } from '../calculations/buildHttpStore.js';
 
 const STORE_ID_PARAMETER: string = 'storeId';
 const STORES_TAG: string = 'stores';
-const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 @Controller('/v1/stores')
 export class StoreHttpController {

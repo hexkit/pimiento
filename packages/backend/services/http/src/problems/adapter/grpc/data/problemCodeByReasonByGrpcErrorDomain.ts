@@ -30,6 +30,8 @@ const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
   [StoreErrorReason.STORE_DATABASE_UNAVAILABLE]: 'service-unavailable',
   [StoreErrorReason.STORE_NAME_ALREADY_USED]: 'store-name-already-used',
   [StoreErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+  [StoreErrorReason.USER_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [StoreErrorReason.USER_NOT_FOUND]: 'user-not-found',
 };
 
 const PROBLEM_CODE_BY_USER_ERROR_REASON: Readonly<
@@ -48,6 +50,7 @@ const PROBLEM_CODE_BY_USER_ERROR_REASON: Readonly<
   [UserErrorReason.INVALID_PASSWORD_RESET_TOKEN]:
     'invalid-password-reset-token',
   [UserErrorReason.INVALID_USER]: 'invalid-user',
+  [UserErrorReason.INVALID_USER_IDS]: NO_HTTP_OPERATION_CAUSES_IT,
   [UserErrorReason.INVALID_USER_QUERY]: 'invalid-request',
   [UserErrorReason.OAUTH_IDENTITY_ALREADY_USED]: 'oauth-identity-already-used',
   [UserErrorReason.OAUTH_ISSUER_ALREADY_LINKED]: NO_HTTP_OPERATION_CAUSES_IT,

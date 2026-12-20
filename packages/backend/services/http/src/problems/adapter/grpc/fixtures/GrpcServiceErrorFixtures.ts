@@ -234,6 +234,20 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withStoreUserDirectoryUnavailable(): ServiceError {
+    return buildServiceError(status.UNAVAILABLE, 'user directory unavailable', {
+      domain: 'store.store.v1',
+      reason: 'USER_DIRECTORY_UNAVAILABLE',
+    });
+  }
+
+  public static get withStoreUserNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'user not found', {
+      domain: 'store.store.v1',
+      reason: 'USER_NOT_FOUND',
+    });
+  }
+
   public static get withUserNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'user not found', {
       domain: 'auth.user.v1',

@@ -16,3 +16,15 @@ export {
   UpdateStoreRequest,
   UpdateStoreResponse,
 } from './generated/store/store/v1/store.js';
+export {
+  AddStoreManagerRequest,
+  AddStoreManagerResponse,
+  ListStoreManagersRequest,
+  ListStoreManagersResponse,
+  RemoveStoreManagerRequest,
+  RemoveStoreManagerResponse,
+  StoreManager,
+  StoreManagerServiceClient,
+  type StoreManagerServiceServer,
+  StoreManagerServiceService,
+} from './generated/store/store/v1/store_manager.js';

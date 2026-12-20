@@ -41,6 +41,11 @@ describe(describeHttpApiFailure, () => {
     ],
     ['store-name-already-used', 'A store with that name already exists.'],
     ['store-not-found', 'We could not find that store.'],
+    ['user-not-found', 'We could not find that user.'],
+    [
+      'cannot-delete-current-user',
+      'Something went wrong on our side. Please try again in a moment.',
+    ],
   ])('having code "%s"', (code: string, message: string) => {
     describe('when called', () => {
       let result: unknown;

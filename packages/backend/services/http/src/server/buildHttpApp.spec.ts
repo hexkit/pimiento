@@ -20,6 +20,8 @@ import {
   type AuthenticateAdminResponse,
   type AuthenticateRequest,
   type AuthenticateResponse,
+  type DeleteManyUsersRequest,
+  type DeleteManyUsersResponse,
   type RequestEmailVerificationRequest,
   type RequestEmailVerificationResponse,
   type RequestPasswordResetRequest,
@@ -54,8 +56,15 @@ import {
 } from '@pimiento/backend-http';
 import { meterProviderIdentifier } from '@pimiento/backend-metrics';
 import {
+  type AddStoreManagerRequest,
+  type AddStoreManagerResponse,
   type CreateStoreRequest,
   type CreateStoreResponse,
+  type ListStoreManagersRequest,
+  type ListStoreManagersResponse,
+  type RemoveStoreManagerRequest,
+  type RemoveStoreManagerResponse,
+  StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 import { type Hono } from 'hono';
@@ -72,6 +81,7 @@ import { GrpcServiceErrorFixtures } from '../problems/adapter/grpc/fixtures/Grpc
 import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
 import { buildHttpStore } from '../stores/adapter/http/calculations/buildHttpStore.js';
 import { StoreHttpController } from '../stores/adapter/http/controllers/StoreHttpController.js';
+import { StoreManagerHttpController } from '../stores/adapter/http/controllers/StoreManagerHttpController.js';
 import { StoreFixtures } from '../stores/adapter/http/fixtures/StoreFixtures.js';
 import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
@@ -105,6 +115,7 @@ const OPERATIONS: readonly Operation[] = [
   { method: 'POST', path: '/v1/password-resets' },
   { method: 'GET', path: '/v1/users' },
   { method: 'GET', path: '/v1/users/me' },
+  { method: 'DELETE', path: '/v1/users/{userId}' },
   { method: 'POST', path: '/v1/users/oauth' },
   { method: 'POST', path: '/v1/users/password' },
 ];
@@ -150,13 +161,54 @@ interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
 }
 
+interface StoreManagerServiceClientMock {
+  add: Mock<GrpcUnaryMethod<AddStoreManagerRequest, AddStoreManagerResponse>>;
+  list: Mock<
+    GrpcUnaryMethod<ListStoreManagersRequest, ListStoreManagersResponse>
+  >;
+  remove: Mock<
+    GrpcUnaryMethod<RemoveStoreManagerRequest, RemoveStoreManagerResponse>
+  >;
+}
+
+function failStoreManagerMethodOnce(
+  storeManagerServiceClientMock: StoreManagerServiceClientMock,
+  method: keyof StoreManagerServiceClientMock,
+  error: ServiceError,
+): void {
+  const failByMethod: Record<keyof StoreManagerServiceClientMock, () => void> =
+    {
+      add: (): void => {
+        storeManagerServiceClientMock.add.mockImplementationOnce(
+          failGrpcUnaryWith(error),
+        );
+      },
+      list: (): void => {
+        storeManagerServiceClientMock.list.mockImplementationOnce(
+          failGrpcUnaryWith(error),
+        );
+      },
+      remove: (): void => {
+        storeManagerServiceClientMock.remove.mockImplementationOnce(
+          failGrpcUnaryWith(error),
+        );
+      },
+    };
+
+  failByMethod[method]();
+}
+
 interface PaginatedSearchUsersRequest {
   emailLike: string | undefined;
+  ids: string[];
   page: number;
   pageSize: number;
 }
 
 interface UserServiceClientMock {
+  deleteMany: Mock<
+    GrpcUnaryMethod<DeleteManyUsersRequest, DeleteManyUsersResponse>
+  >;
   search: Mock<GrpcUnaryMethod<SearchUsersRequest, SearchUsersResponse>>;
 }
 
@@ -262,8 +314,10 @@ async function buildApp(
   accessTokenServiceClient: AccessTokenServiceClientMock,
   storeServiceClient?: StoreServiceClientMock,
   userServiceClient: UserServiceClientMock = {
+    deleteMany: vitest.fn(),
     search: vitest.fn(),
   },
+  storeManagerServiceClient?: StoreManagerServiceClientMock,
 ): Promise<Hono> {
   const container: Container = new Container();
 
@@ -290,12 +344,29 @@ async function buildApp(
     container.bind(StoreHttpController).toSelf().inSingletonScope();
   }
 
+  if (storeManagerServiceClient !== undefined) {
+    container
+      .bind(StoreManagerServiceClient)
+      .toConstantValue(
+        storeManagerServiceClient as unknown as StoreManagerServiceClient,
+      );
+    container.bind(StoreManagerHttpController).toSelf().inSingletonScope();
+  }
+
   container.load(
     new ProblemHttpContainerModule(),
     new UserHttpContainerModule(),
   );
 
   return buildHttpApp(container, httpEnvironment, logger);
+}
+
+function buildStoreOperationMatcher(operationId: string): unknown {
+  return expect.objectContaining({
+    operationId,
+    security: [{ bearerAuth: [] }],
+    tags: ['stores'],
+  });
 }
 
 function buildHttpUser(user: User): HttpUser {
@@ -1543,7 +1614,7 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should answer an OpenAPI 3.1 document with the eleven operations', () => {
+      it('should answer an OpenAPI 3.1 document with the twelve operations', () => {
         expect(response).toStrictEqual({
           body: expect.objectContaining({
             openapi: '3.1.1',
@@ -1591,6 +1662,16 @@ describe(buildHttpApp, () => {
               '/v1/users': {
                 get: expect.objectContaining({
                   operationId: 'searchUsers',
+                  security: [
+                    {
+                      bearerAuth: [],
+                    },
+                  ],
+                }),
+              },
+              '/v1/users/{userId}': {
+                delete: expect.objectContaining({
+                  operationId: 'deleteUser',
                   security: [
                     {
                       bearerAuth: [],
@@ -1972,12 +2053,456 @@ describe(buildHttpApp, () => {
       },
     );
   });
+  describe('having an allowed origin and the store manager controller', () => {
+    const storeManagersPath: string = `/v1/stores/${StoreFixtures.any.id}/managers`;
+    const storeManagerPath: string = `${storeManagersPath}/${StoreFixtures.anyManager.userId}`;
+
+    let app: Hono;
+    let storeManagerServiceClientMock: StoreManagerServiceClientMock;
+
+    beforeAll(async () => {
+      storeManagerServiceClientMock = {
+        add: vitest.fn(),
+        list: vitest.fn(),
+        remove: vitest.fn(),
+      };
+
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
+        storeServiceClientMock,
+        undefined,
+        storeManagerServiceClientMock,
+      );
+    });
+
+    describe('when called, and an admin lists the managers of a store', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeManagerServiceClientMock.list.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [StoreFixtures.anyManager] }),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: storeManagersPath,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeManagerServiceClient.list() with the store identifier', () => {
+        expect(
+          storeManagerServiceClientMock.list,
+        ).toHaveBeenCalledExactlyOnceWith(
+          { storeId: StoreFixtures.any.id },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 200 with exactly the manager user identifiers', () => {
+        expect(response).toStrictEqual({
+          body: { managers: [{ userId: StoreFixtures.anyManager.userId }] },
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+
+      it('should answer application/json', () => {
+        expect(response.headers.get('content-type')).toMatch(
+          /^application\/json/,
+        );
+      });
+    });
+
+    describe('when called, and an admin adds the same manager twice', () => {
+      let firstResponse: AppResponse;
+      let secondResponse: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementation(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeManagerServiceClientMock.add.mockImplementation(
+          answerGrpcUnaryWith({}),
+        );
+
+        firstResponse = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'PUT',
+          path: storeManagerPath,
+        });
+        secondResponse = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'PUT',
+          path: storeManagerPath,
+        });
+      });
+
+      afterAll(() => {
+        vitest.resetAllMocks();
+      });
+
+      it('should call storeManagerServiceClient.add() with the store and the user', () => {
+        expect(storeManagerServiceClientMock.add).toHaveBeenNthCalledWith(
+          1,
+          {
+            storeId: StoreFixtures.any.id,
+            userId: StoreFixtures.anyManager.userId,
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 204 with no body both times', () => {
+        expect([firstResponse, secondResponse]).toStrictEqual([
+          { body: undefined, headers: expect.any(Headers), status: 204 },
+          { body: undefined, headers: expect.any(Headers), status: 204 },
+        ]);
+      });
+    });
+
+    describe('when called, and an admin removes a manager', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeManagerServiceClientMock.remove.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: storeManagerPath,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeManagerServiceClient.remove() with the store and the user', () => {
+        expect(
+          storeManagerServiceClientMock.remove,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            storeId: StoreFixtures.any.id,
+            userId: StoreFixtures.anyManager.userId,
+          },
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 204 with no body', () => {
+        expect(response).toStrictEqual({
+          body: undefined,
+          headers: expect.any(Headers),
+          status: 204,
+        });
+      });
+    });
+
+    describe.each<[string, AppRequest, ServiceError, Problem]>([
+      [
+        'an anonymous list',
+        { method: 'GET', path: storeManagersPath },
+        GrpcServiceErrorFixtures.withInvalidAccessToken,
+        buildProblem('authentication-required', 401, 'Unauthorized'),
+      ],
+      [
+        'a list by a member',
+        { headers: BEARER_HEADERS, method: 'GET', path: storeManagersPath },
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+      [
+        'an addition by a member naming themselves',
+        {
+          headers: BEARER_HEADERS,
+          method: 'PUT',
+          path: `${storeManagersPath}/${UserFixtures.any.id}`,
+        },
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+      [
+        'a removal by a member',
+        { headers: BEARER_HEADERS, method: 'DELETE', path: storeManagerPath },
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+    ])(
+      'when called, and %s is handled',
+      (
+        _: string,
+        appRequest: AppRequest,
+        errorFixture: ServiceError,
+        problem: Problem,
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            failGrpcUnaryWith(errorFixture),
+          );
+
+          response = await handle(app, appRequest);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the store manager service', () => {
+          expect([
+            storeManagerServiceClientMock.add.mock.calls,
+            storeManagerServiceClientMock.list.mock.calls,
+            storeManagerServiceClientMock.remove.mock.calls,
+          ]).toStrictEqual([[], [], []]);
+        });
+
+        it('should answer the problem', () => {
+          expect(response).toStrictEqual({
+            body: problem,
+            headers: expect.any(Headers),
+            status: problem.status,
+          });
+        });
+      },
+    );
+
+    describe.each<
+      [
+        string,
+        AppRequest,
+        keyof StoreManagerServiceClientMock,
+        ServiceError,
+        Problem,
+      ]
+    >([
+      [
+        'a list of an unknown store',
+        { headers: BEARER_HEADERS, method: 'GET', path: storeManagersPath },
+        'list',
+        GrpcServiceErrorFixtures.withStoreNotFound,
+        buildProblem('store-not-found', 404, 'Not Found'),
+      ],
+      [
+        'an addition of an unknown user',
+        { headers: BEARER_HEADERS, method: 'PUT', path: storeManagerPath },
+        'add',
+        GrpcServiceErrorFixtures.withStoreUserNotFound,
+        buildProblem('user-not-found', 404, 'Not Found'),
+      ],
+      [
+        'an addition of a malformed user identifier',
+        {
+          headers: BEARER_HEADERS,
+          method: 'PUT',
+          path: `${storeManagersPath}/not-a-uuid`,
+        },
+        'add',
+        GrpcServiceErrorFixtures.withStoreUserNotFound,
+        buildProblem('user-not-found', 404, 'Not Found'),
+      ],
+      [
+        'an addition while auth is unreachable',
+        { headers: BEARER_HEADERS, method: 'PUT', path: storeManagerPath },
+        'add',
+        GrpcServiceErrorFixtures.withStoreUserDirectoryUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a removal while the store database is unavailable',
+        { headers: BEARER_HEADERS, method: 'DELETE', path: storeManagerPath },
+        'remove',
+        GrpcServiceErrorFixtures.withStoreDatabaseUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+      [
+        'a list while the store service is unreachable',
+        { headers: BEARER_HEADERS, method: 'GET', path: storeManagersPath },
+        'list',
+        GrpcServiceErrorFixtures.withUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+    ])(
+      'when called, and %s is handled',
+      (
+        _: string,
+        appRequest: AppRequest,
+        method: keyof StoreManagerServiceClientMock,
+        errorFixture: ServiceError,
+        problem: Problem,
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          failStoreManagerMethodOnce(
+            storeManagerServiceClientMock,
+            method,
+            errorFixture,
+          );
+
+          response = await handle(app, appRequest);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should answer the problem', () => {
+          expect(response).toStrictEqual({
+            body: problem,
+            headers: expect.any(Headers),
+            status: problem.status,
+          });
+        });
+      },
+    );
+
+    describe('when called, and an addition with a JSON body is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          body: '{}',
+          headers: {
+            ...BEARER_HEADERS,
+            'content-length': '2',
+            'content-type': 'application/json',
+          },
+          method: 'PUT',
+          path: storeManagerPath,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call storeManagerServiceClient.add()', () => {
+        expect(storeManagerServiceClientMock.add).not.toHaveBeenCalled();
+      });
+
+      it('should answer 400 with invalid-request', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          headers: expect.any(Headers),
+          status: 400,
+        });
+      });
+    });
+
+    describe.each<[string, string, string, string]>([
+      ['a bulk addition', 'POST', storeManagersPath, 'GET'],
+      [
+        'a store deletion',
+        'DELETE',
+        `/v1/stores/${StoreFixtures.any.id}`,
+        'GET, PATCH',
+      ],
+      ['a store listing', 'GET', '/v1/stores', 'POST'],
+    ])(
+      'when called, and %s is handled',
+      (_: string, method: string, path: string, allow: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method,
+            path,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the auth service', () => {
+          expect(
+            accessTokenServiceClientMock.authenticateAdmin,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should answer 405 with method-not-allowed', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+            headers: expect.any(Headers),
+            status: 405,
+          });
+        });
+
+        it(`should answer Allow ${allow}`, () => {
+          expect(response.headers.get('allow')).toBe(allow);
+        });
+      },
+    );
+
+    describe('when called, and the OpenAPI document is requested', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          method: 'GET',
+          path: '/docs/spec',
+        });
+      });
+
+      it('should describe the six store operations under the stores tag with the bearer scheme', () => {
+        expect(response.body).toStrictEqual(
+          expect.objectContaining({
+            paths: expect.objectContaining({
+              '/v1/stores': {
+                post: buildStoreOperationMatcher('createStore'),
+              },
+              '/v1/stores/{storeId}': {
+                get: buildStoreOperationMatcher('findStore'),
+                patch: buildStoreOperationMatcher('updateStore'),
+              },
+              '/v1/stores/{storeId}/managers': {
+                get: buildStoreOperationMatcher('listStoreManagers'),
+              },
+              '/v1/stores/{storeId}/managers/{userId}': {
+                delete: buildStoreOperationMatcher('removeStoreManager'),
+                put: buildStoreOperationMatcher('addStoreManager'),
+              },
+            }),
+          }),
+        );
+      });
+    });
+  });
+
   describe('having an allowed origin and the user search', () => {
     let app: Hono;
     let userServiceClientMock: UserServiceClientMock;
 
     beforeAll(async () => {
       userServiceClientMock = {
+        deleteMany: vitest.fn(),
         search: vitest.fn(),
       };
 
@@ -1992,11 +2517,15 @@ describe(buildHttpApp, () => {
     });
 
     describe.each<[string, string, PaginatedSearchUsersRequest]>([
-      ['no query string', '', { emailLike: undefined, page: 1, pageSize: 10 }],
+      [
+        'no query string',
+        '',
+        { emailLike: undefined, ids: [], page: 1, pageSize: 10 },
+      ],
       [
         'every search parameter',
         '?emailLike=smith&page=2&pageSize=50',
-        { emailLike: 'smith', page: 2, pageSize: 50 },
+        { emailLike: 'smith', ids: [], page: 2, pageSize: 50 },
       ],
     ])(
       'when called, and a user search by an admin with %s is handled',
@@ -2156,5 +2685,433 @@ describe(buildHttpApp, () => {
         });
       });
     });
+  });
+
+  describe('having an allowed origin and the user deletion', () => {
+    let app: Hono;
+    let userServiceClientMock: UserServiceClientMock;
+
+    beforeAll(async () => {
+      userServiceClientMock = {
+        deleteMany: vitest.fn(),
+        search: vitest.fn(),
+      };
+
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
+        undefined,
+        userServiceClientMock,
+      );
+    });
+
+    describe.each<[string, User]>([
+      ['a member', UserFixtures.withAnotherId],
+      [
+        'another admin',
+        { ...UserFixtures.withAnotherId, roles: ['admin', 'member'] },
+      ],
+    ])(
+      'when called, and an admin deletes %s',
+      (_: string, deletedUserFixture: User) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          userServiceClientMock.search.mockImplementationOnce(
+            answerGrpcUnaryWith({ users: [deletedUserFixture] }),
+          );
+          userServiceClientMock.deleteMany.mockImplementationOnce(
+            answerGrpcUnaryWith({}),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'DELETE',
+            path: `/v1/users/${deletedUserFixture.id}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call accessTokenServiceClient.authenticateAdmin() with the token', () => {
+          expect(
+            accessTokenServiceClientMock.authenticateAdmin,
+          ).toHaveBeenCalledExactlyOnceWith(
+            { accessToken: AccessTokenFixtures.any },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should call userServiceClient.search() with the identifier', () => {
+          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+            { ids: [deletedUserFixture.id], pageSize: 1 },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should call userServiceClient.deleteMany() once with the identifier', () => {
+          expect(
+            userServiceClientMock.deleteMany,
+          ).toHaveBeenCalledExactlyOnceWith(
+            { ids: [deletedUserFixture.id] },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should answer 204 with no body', () => {
+          expect(response).toStrictEqual({
+            body: undefined,
+            headers: expect.any(Headers),
+            status: 204,
+          });
+        });
+      },
+    );
+
+    describe('when called, and an admin deletes the same user twice', () => {
+      let firstResponse: AppResponse;
+      let secondResponse: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementation(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        accessTokenServiceClientMock.authenticate.mockImplementation(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        userServiceClientMock.search
+          .mockImplementationOnce(
+            answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+          )
+          .mockImplementationOnce(answerGrpcUnaryWith({ users: [] }));
+        userServiceClientMock.deleteMany.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        firstResponse = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        });
+        secondResponse = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        });
+      });
+
+      afterAll(() => {
+        vitest.resetAllMocks();
+      });
+
+      it('should call userServiceClient.deleteMany() once', () => {
+        expect(userServiceClientMock.deleteMany).toHaveBeenCalledTimes(1);
+      });
+
+      it('should answer 204, then 404 with user-not-found', () => {
+        expect([firstResponse.status, secondResponse.body]).toStrictEqual([
+          204,
+          buildProblem('user-not-found', 404, 'Not Found'),
+        ]);
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['an unknown identifier', UserFixtures.withAnotherId.id],
+      ['a malformed identifier', 'not-a-uuid'],
+    ])(
+      'when called, and an admin deletes a user with %s',
+      (_: string, userIdFixture: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          userServiceClientMock.search.mockImplementationOnce(
+            answerGrpcUnaryWith({ users: [] }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'DELETE',
+            path: `/v1/users/${userIdFixture}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userServiceClient.deleteMany()', () => {
+          expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+        });
+
+        it('should answer 404 with user-not-found', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('user-not-found', 404, 'Not Found'),
+            headers: expect.any(Headers),
+            status: 404,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['in lowercase', UserFixtures.withRolesAdminAndMember.id],
+      ['in uppercase', UserFixtures.withRolesAdminAndMember.id.toUpperCase()],
+    ])(
+      'when called, and an admin deletes themselves %s',
+      (_: string, userIdFixture: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'DELETE',
+            path: `/v1/users/${userIdFixture}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userServiceClient.deleteMany()', () => {
+          expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+        });
+
+        it('should answer 409 with cannot-delete-current-user', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('cannot-delete-current-user', 409, 'Conflict'),
+            headers: expect.any(Headers),
+            status: 409,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, AppRequest, ServiceError, Problem]>([
+      [
+        'without a token',
+        {
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        },
+        GrpcServiceErrorFixtures.withInvalidAccessToken,
+        buildProblem('authentication-required', 401, 'Unauthorized'),
+      ],
+      [
+        'by a member for another user',
+        {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        },
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+      [
+        'by a member for themselves',
+        {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.any.id}`,
+        },
+        GrpcServiceErrorFixtures.withAccessForbidden,
+        buildProblem('forbidden', 403, 'Forbidden'),
+      ],
+      [
+        'while the auth service is unreachable',
+        {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        },
+        GrpcServiceErrorFixtures.withUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
+      ],
+    ])(
+      'when called, and a user deletion %s is handled',
+      (
+        _: string,
+        appRequest: AppRequest,
+        errorFixture: ServiceError,
+        problem: Problem,
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            failGrpcUnaryWith(errorFixture),
+          );
+
+          response = await handle(app, appRequest);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call userServiceClient.deleteMany()', () => {
+          expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+        });
+
+        it('should answer the problem', () => {
+          expect(response).toStrictEqual({
+            body: problem,
+            headers: expect.any(Headers),
+            status: problem.status,
+          });
+        });
+      },
+    );
+
+    describe('when called, and a user deletion with a JSON body is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        response = await handle(app, {
+          body: '{}',
+          headers: {
+            ...BEARER_HEADERS,
+            'content-length': '2',
+            'content-type': 'application/json',
+          },
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call accessTokenServiceClient.authenticateAdmin()', () => {
+        expect(
+          accessTokenServiceClientMock.authenticateAdmin,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('should not call userServiceClient.deleteMany()', () => {
+        expect(userServiceClientMock.deleteMany).not.toHaveBeenCalled();
+      });
+
+      it('should answer 400 with invalid-request', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          headers: expect.any(Headers),
+          status: 400,
+        });
+      });
+    });
+
+    describe('when called, and the auth service is unreachable at the deletion', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        userServiceClientMock.search.mockImplementationOnce(
+          answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+        );
+        userServiceClientMock.deleteMany.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withDeadlineExceeded),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'DELETE',
+          path: `/v1/users/${UserFixtures.withAnotherId.id}`,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer 503 with service-unavailable', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('service-unavailable', 503, 'Service Unavailable'),
+          headers: expect.any(Headers),
+          status: 503,
+        });
+      });
+    });
+
+    describe.each<[string, string, string, string]>([
+      [
+        'a GET by an admin to a user path',
+        'GET',
+        `/v1/users/${UserFixtures.withAnotherId.id}`,
+        'DELETE',
+      ],
+      ['a POST to the users path', 'POST', '/v1/users', 'GET'],
+    ])(
+      'when called, and %s is handled',
+      (_: string, method: string, path: string, allow: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method,
+            path,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the auth service', () => {
+          expect(
+            accessTokenServiceClientMock.authenticateAdmin,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should answer 405 with method-not-allowed', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+            headers: expect.any(Headers),
+            status: 405,
+          });
+        });
+
+        it(`should answer Allow ${allow}`, () => {
+          expect(response.headers.get('allow')).toBe(allow);
+        });
+      },
+    );
   });
 });

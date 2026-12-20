@@ -13,6 +13,8 @@ export type {
   Problem,
   Store,
   StoreCreation,
+  StoreManager,
+  StoreManagerList,
   StoreUpdate,
   User,
   UserPage,

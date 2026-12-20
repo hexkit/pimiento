@@ -40,8 +40,6 @@ describe(StorePrismaContainerModule, () => {
       beforeAll(async () => {
         const environment: Environment = {
           databaseUrl: DATABASE_URL,
-          grpcHost: '127.0.0.1',
-          grpcPort: '50054',
         };
 
         container = new Container();

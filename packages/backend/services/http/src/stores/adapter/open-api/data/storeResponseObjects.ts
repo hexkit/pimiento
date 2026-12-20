@@ -22,3 +22,25 @@ export const storeResponseObject: OpenApi3Dot1ResponseObject = {
   content: STORE_CONTENT,
   description: 'The store, as stored now.',
 };
+
+export const storeManagerAddedResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The user manages the store. Adding a manager again changes nothing. No body is returned.',
+};
+
+export const storeManagerListResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StoreManagerList',
+      },
+    },
+  },
+  description:
+    'The managers of the store, ordered by the time each was added, then by user identifier.',
+};
+
+export const storeManagerRemovedResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The user no longer manages the store. Removing a user who does not manage it changes nothing. No body is returned.',
+};

@@ -29,6 +29,10 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Sign in with email and password, read the account, and sign out | `features/users/sign-in.feature` |
 | Reset the password | `features/users/reset-password.feature` |
 | Refuse user search to members and anonymous shoppers | `features/users/search-users.feature` |
+| Refuse user deletion to members and anonymous shoppers | `features/users/delete-user.feature` |
+| Refuse store manager operations to members and anonymous shoppers | `features/stores/store-managers.feature` |
+
+Scenarios that need an admin, such as adding a store manager or deleting a user, wait for the planned admin driver: the public API never creates an admin.
 
 ## Running the suite
 

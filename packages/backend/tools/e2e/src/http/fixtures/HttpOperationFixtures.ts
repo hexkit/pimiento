@@ -10,6 +10,15 @@ export class HttpOperationFixtures {
     return fixture;
   }
 
+  public static get withPathParameters(): HttpOperation {
+    const fixture: HttpOperation = {
+      method: 'PUT',
+      path: '/v1/stores/{storeId}/managers/{userId}',
+    };
+
+    return fixture;
+  }
+
   public static get withMethodPost(): HttpOperation {
     const fixture: HttpOperation = {
       method: 'POST',

@@ -83,8 +83,21 @@ export class HttpApiDriver {
     return requestInit;
   }
 
+  #buildPath(request: HttpRequest): string {
+    let path: string = request.operation.path;
+
+    for (const [name, value] of Object.entries(request.pathParameters ?? {})) {
+      path = path.replace(`{${name}}`, encodeURIComponent(value));
+    }
+
+    return path;
+  }
+
   #buildUrl(request: HttpRequest): URL {
-    const url: URL = new URL(request.operation.path, this.#options.httpApiUrl);
+    const url: URL = new URL(
+      this.#buildPath(request),
+      this.#options.httpApiUrl,
+    );
 
     for (const [name, value] of Object.entries(request.query ?? {})) {
       url.searchParams.set(name, value);

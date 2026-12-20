@@ -76,7 +76,7 @@ Every operation of the HTTP API SHALL check a bearer token, sign a user up or in
 ## ADDED Requirements
 
 ### Requirement: Delete a user over HTTP
-`DELETE /v1/users/{userId}` without a body SHALL delete one user under the delete users rule of the user capability, naming it by the path identifier, and answer 204 with no body. When the auth service deletes no user, because no user has the identifier or it is not a UUID, the response SHALL be 404 with the code `user-not-found`. The deletion SHALL be announced as any other, under the user events rules. It counts no attempt.
+`DELETE /v1/users/{userId}` without a body SHALL delete one user under the delete users rule of the user capability, naming it by the path identifier, and answer 204 with no body. It SHALL first search the auth service for that identifier, and when no user has it, or it is not a UUID, answer 404 with the code `user-not-found` without sending a delete. Auth announces the deletion under the user events rules. It counts no attempt.
 
 #### Scenario: An admin deletes a user
 - **WHEN** an admin sends `DELETE /v1/users/{userId}` with a live access token for stored user U
@@ -101,7 +101,7 @@ Every operation of the HTTP API SHALL check a bearer token, sign a user up or in
 #### Scenario: A malformed identifier is not found
 - **WHEN** an admin sends `DELETE /v1/users/not-a-uuid`
 - **THEN** the response status is 404 with the code `user-not-found`
-- **AND** the auth service deletes no user
+- **AND** the auth service receives no `DeleteMany` call
 
 #### Scenario: A body is refused
 - **WHEN** an admin sends `DELETE /v1/users/{userId}` with a JSON body

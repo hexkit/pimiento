@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package store.store.v1;
+
+// Failures follow StoreService: a google.rpc.ErrorInfo with the domain
+// store.store.v1 and one StoreErrorReason name as its reason. The service
+// checks no caller: the caller lets only an admin reach it.
+service StoreManagerService {
+  // Answers the manager, with both identifiers in lowercase. NOT_FOUND with
+  // STORE_NOT_FOUND or USER_NOT_FOUND, UNAVAILABLE with
+  // USER_DIRECTORY_UNAVAILABLE or STORE_DATABASE_UNAVAILABLE. Adding a manager
+  // twice changes nothing.
+  rpc Add(AddStoreManagerRequest) returns (AddStoreManagerResponse);
+  // NOT_FOUND with STORE_NOT_FOUND, UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
+  rpc List(ListStoreManagersRequest) returns (ListStoreManagersResponse);
+  // NOT_FOUND with STORE_NOT_FOUND, UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
+  // Removing a user who does not manage the store changes nothing.
+  rpc Remove(RemoveStoreManagerRequest) returns (RemoveStoreManagerResponse);
+}
+
+message AddStoreManagerRequest {
+  string store_id = 1;
+  string user_id = 2;
+}
+
+message AddStoreManagerResponse {
+  StoreManager manager = 1;
+}
+
+message ListStoreManagersRequest {
+  string store_id = 1;
+}
+
+// Ordered by the time each manager was added, then by user identifier.
+message ListStoreManagersResponse {
+  repeated StoreManager managers = 1;
+}
+
+message RemoveStoreManagerRequest {
+  string store_id = 1;
+  string user_id = 2;
+}
+
+message RemoveStoreManagerResponse {}
+
+message StoreManager {
+  string store_id = 1;
+  string user_id = 2;
+}

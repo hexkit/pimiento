@@ -1,9 +1,13 @@
 import { credentials } from '@grpc/grpc-js';
-import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
+import {
+  StoreManagerServiceClient,
+  StoreServiceClient,
+} from '@pimiento/backend-store-store-grpc';
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { StoreHttpController } from '../../http/controllers/StoreHttpController.js';
+import { StoreManagerHttpController } from '../../http/controllers/StoreManagerHttpController.js';
 
 export class StoreHttpContainerModule extends ContainerModule {
   constructor() {
@@ -22,7 +26,22 @@ export class StoreHttpContainerModule extends ContainerModule {
         )
         .inSingletonScope();
 
+      options
+        .bind(StoreManagerServiceClient)
+        .toResolvedValue(
+          (
+            httpEnvironmentService: HttpEnvironmentService,
+          ): StoreManagerServiceClient =>
+            new StoreManagerServiceClient(
+              httpEnvironmentService.get().storeGrpcAddress,
+              credentials.createInsecure(),
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
       options.bind(StoreHttpController).toSelf().inSingletonScope();
+      options.bind(StoreManagerHttpController).toSelf().inSingletonScope();
     });
   }
 }

@@ -44,6 +44,7 @@ Prometheus reads it as `rpc_server_call_duration`.
 | `price-grpc`       | 9466         |
 | `auth-grpc`        | 9467         |
 | `store-grpc`       | 9468         |
+| `store-amqp`       | 9469         |
 
 Prometheus runs in Docker and reaches the services at `host.docker.internal`, so each `.env.example` sets `PIMIENTO_METRICS_HOST=0.0.0.0`. Each service's `.env` holds its own port: do not export `PIMIENTO_METRICS_PORT` in the shell that runs `pnpm start:dev`, because a process variable overrides the `.env` of every service.
 

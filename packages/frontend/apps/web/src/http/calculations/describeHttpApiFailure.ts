@@ -6,6 +6,7 @@ const GENERIC_FAILURE_MESSAGE: string =
 const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'authentication-failed': 'That email and password do not match.',
   'authentication-required': 'Your session has ended. Please sign in again.',
+  'cannot-delete-current-user': GENERIC_FAILURE_MESSAGE,
   'email-already-used': 'An account with that email already exists.',
   'email-not-verified':
     'Please confirm your email first. We can send you a new link.',
@@ -35,6 +36,7 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   unreachable:
     'We could not reach Pimiento. Check your connection and try again.',
   'unsupported-media-type': GENERIC_FAILURE_MESSAGE,
+  'user-not-found': 'We could not find that user.',
 };
 
 export function describeHttpApiFailure(code: HttpApiFailureCode): string {

@@ -10,6 +10,7 @@ import { buildProblemResponse } from '../../../../problems/adapter/hono/calculat
 import { httpOperations } from '../data/httpOperations.js';
 import { buildClientAddressMiddleware } from '../middlewares/buildClientAddressMiddleware.js';
 import { buildQueryParametersMiddleware } from '../middlewares/buildQueryParametersMiddleware.js';
+import { noBodyMiddleware } from '../middlewares/noBodyMiddleware.js';
 import { queryStringMiddleware } from '../middlewares/queryStringMiddleware.js';
 import { requestShapeMiddleware } from '../middlewares/requestShapeMiddleware.js';
 import { securityHeadersMiddleware } from '../middlewares/securityHeadersMiddleware.js';
@@ -19,6 +20,7 @@ import { matchesHttpPathPattern } from './matchesHttpPathPattern.js';
 const ALLOWED_REQUEST_HEADERS: string[] = ['authorization', 'content-type'];
 const ALLOW_HEADER_SEPARATOR: string = ', ';
 const MAX_BODY_BYTES: number = 16_384;
+const PATH_PARAMETER_SEGMENT_PREFIX: string = '/:';
 const PREFLIGHT_MAX_AGE_SECONDS: number = 600;
 
 type MiddlewareContext = Parameters<MiddlewareHandler>[0];
@@ -50,12 +52,12 @@ export function buildHttpHonoApp(
   );
   app.use(securityHeadersMiddleware);
 
-  for (const [path, methods] of methodsByPath) {
-    app.use(
-      path,
-      buildAllowedOriginCorsMiddleware(httpEnvironment.allowedOrigins, methods),
-    );
-  }
+  app.use(
+    buildOperationPathCorsMiddleware(
+      httpEnvironment.allowedOrigins,
+      methodsByPath,
+    ),
+  );
 
   for (const operation of httpOperations) {
     if (operation.body) {
@@ -73,13 +75,14 @@ export function buildHttpHonoApp(
         operation.queryParameters === undefined
           ? queryStringMiddleware
           : buildQueryParametersMiddleware(operation.queryParameters),
+        ...(operation.refusesBody === true ? [noBodyMiddleware] : []),
         clientAddressMiddleware,
       );
     }
   }
 
   app.notFound((context: Context): Response => {
-    const allowedMethods: readonly string[] | undefined = findAllowedMethods(
+    const allowedMethods: readonly string[] | undefined = findByPathPattern(
       methodsByPath,
       context.req.path,
     );
@@ -129,13 +132,45 @@ function buildAllowedOriginCorsMiddleware(
   };
 }
 
-function findAllowedMethods(
+function buildOperationPathCorsMiddleware(
+  allowedOrigins: readonly string[],
   methodsByPath: ReadonlyMap<string, readonly string[]>,
+): MiddlewareHandler {
+  const corsMiddlewareByPath: ReadonlyMap<string, MiddlewareHandler> = new Map(
+    [...methodsByPath].map(
+      ([path, methods]: [string, readonly string[]]): [
+        string,
+        MiddlewareHandler,
+      ] => [path, buildAllowedOriginCorsMiddleware(allowedOrigins, methods)],
+    ),
+  );
+
+  return async (
+    context: MiddlewareContext,
+    next: Next,
+  ): Promise<Response | undefined> => {
+    const corsMiddleware: MiddlewareHandler | undefined = findByPathPattern(
+      corsMiddlewareByPath,
+      context.req.path,
+    );
+
+    if (corsMiddleware === undefined) {
+      await next();
+
+      return undefined;
+    }
+
+    return corsMiddleware(context, next) as Promise<Response | undefined>;
+  };
+}
+
+function findByPathPattern<TValue>(
+  valueByPathPattern: ReadonlyMap<string, TValue>,
   requestPath: string,
-): readonly string[] | undefined {
-  for (const [path, methods] of methodsByPath) {
-    if (matchesHttpPathPattern(path, requestPath)) {
-      return methods;
+): TValue | undefined {
+  for (const [pathPattern, value] of valueByPathPattern) {
+    if (matchesHttpPathPattern(pathPattern, requestPath)) {
+      return value;
     }
   }
 
@@ -147,7 +182,7 @@ function groupMethodsByPath(
 ): ReadonlyMap<string, readonly string[]> {
   const methodsByPath: Map<string, string[]> = new Map();
 
-  for (const operation of operations) {
+  for (const operation of sortFixedPathsFirst(operations)) {
     methodsByPath.set(operation.path, [
       ...(methodsByPath.get(operation.path) ?? []),
       operation.method,
@@ -155,4 +190,18 @@ function groupMethodsByPath(
   }
 
   return methodsByPath;
+}
+
+function hasPathParameter(path: string): boolean {
+  return path.includes(PATH_PARAMETER_SEGMENT_PREFIX);
+}
+
+function sortFixedPathsFirst(
+  operations: readonly HttpOperation[],
+): HttpOperation[] {
+  return [...operations].sort(
+    (operation: HttpOperation, otherOperation: HttpOperation): number =>
+      Number(hasPathParameter(operation.path)) -
+      Number(hasPathParameter(otherOperation.path)),
+  );
 }

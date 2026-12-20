@@ -32,8 +32,6 @@ describe('the process environment schema', () => {
         it('should return an Environment', () => {
           const expected: Environment = {
             databaseUrl: 'postgres://localhost:5432/store',
-            grpcHost: '127.0.0.1',
-            grpcPort: '50054',
           };
 
           expect(result).toStrictEqual({ data: expected, success: true });
@@ -54,11 +52,7 @@ describe('the process environment schema', () => {
             result.error?.issues.map(
               (issue: z.core.$ZodIssue): PropertyKey[] => issue.path,
             ),
-          ).toStrictEqual([
-            ['PIMIENTO_STORE_DATABASE_URL'],
-            ['PIMIENTO_STORE_GRPC_HOST'],
-            ['PIMIENTO_STORE_GRPC_PORT'],
-          ]);
+          ).toStrictEqual([['PIMIENTO_STORE_DATABASE_URL']]);
         });
       });
     });
@@ -80,25 +74,6 @@ describe('the process environment schema', () => {
               ['PIMIENTO_STORE_DATABASE_URL'],
               'expected a postgres or postgresql URL',
             ],
-          ]);
-        });
-      });
-    });
-
-    describe('having a process environment with a blank gRPC host', () => {
-      describe('when called', () => {
-        let result: z.ZodSafeParseResult<Environment>;
-
-        beforeAll(() => {
-          result = processEnvironmentSchema.safeParse({
-            ...ProcessEnvironmentFixtures.any,
-            PIMIENTO_STORE_GRPC_HOST: '  ',
-          });
-        });
-
-        it('should fail on the gRPC host', () => {
-          expect(mapIssues(result)).toStrictEqual([
-            [['PIMIENTO_STORE_GRPC_HOST'], 'expected a non-empty value'],
           ]);
         });
       });

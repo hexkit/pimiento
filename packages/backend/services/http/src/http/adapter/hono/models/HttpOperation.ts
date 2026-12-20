@@ -3,4 +3,5 @@ export interface HttpOperation {
   method: string;
   path: string;
   queryParameters?: readonly string[];
+  refusesBody?: boolean;
 }

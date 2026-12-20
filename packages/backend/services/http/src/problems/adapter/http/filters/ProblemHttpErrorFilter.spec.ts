@@ -14,6 +14,7 @@ import { InversifyOpenApiValidationError } from '@inversifyjs/open-api-validatio
 import { type Problem } from '@pimiento/backend-http';
 import { type Context, Hono, type HonoRequest } from 'hono';
 
+import { ProblemError } from '../../../application/models/ProblemError.js';
 import { GrpcServiceErrorFixtures } from '../../grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { ProblemHttpErrorFilter } from './ProblemHttpErrorFilter.js';
 
@@ -95,6 +96,16 @@ describe(ProblemHttpErrorFilter, () => {
           'must NOT have additional properties',
         ),
         buildProblem('invalid-request', 400, 'Bad Request'),
+      ],
+      [
+        'a user-not-found ProblemError',
+        new ProblemError('user-not-found'),
+        buildProblem('user-not-found', 404, 'Not Found'),
+      ],
+      [
+        'a cannot-delete-current-user ProblemError',
+        new ProblemError('cannot-delete-current-user'),
+        buildProblem('cannot-delete-current-user', 409, 'Conflict'),
       ],
       [
         'a gRPC ACCESS_FORBIDDEN failure',
@@ -179,6 +190,16 @@ describe(ProblemHttpErrorFilter, () => {
         'a gRPC STORE_NOT_FOUND failure',
         GrpcServiceErrorFixtures.withStoreNotFound,
         buildProblem('store-not-found', 404, 'Not Found'),
+      ],
+      [
+        'a gRPC store USER_NOT_FOUND failure',
+        GrpcServiceErrorFixtures.withStoreUserNotFound,
+        buildProblem('user-not-found', 404, 'Not Found'),
+      ],
+      [
+        'a gRPC USER_DIRECTORY_UNAVAILABLE failure',
+        GrpcServiceErrorFixtures.withStoreUserDirectoryUnavailable,
+        buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
       [
         'a gRPC USER_EMAIL_ALREADY_USED failure',

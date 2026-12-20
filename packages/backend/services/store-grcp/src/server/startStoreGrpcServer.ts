@@ -8,13 +8,11 @@ import {
   meterProviderIdentifier,
   PrometheusExporter,
 } from '@pimiento/backend-metrics';
-import {
-  type Environment,
-  EnvironmentService,
-} from '@pimiento/backend-store-application';
 import { type Container } from 'inversify';
 
 import { buildStoreGrpcContainer } from '../adapter/inversify/buildStoreGrpcContainer.js';
+import { type StoreGrpcEnvironment } from '../env/application/models/StoreGrpcEnvironment.js';
+import { StoreGrpcEnvironmentService } from '../env/application/services/StoreGrpcEnvironmentService.js';
 
 export interface StartedStoreGrpcServer {
   host: string;
@@ -28,7 +26,9 @@ export async function startStoreGrpcServer(
   logger: Logger,
 ): Promise<StartedStoreGrpcServer> {
   const container: Container = await buildStoreGrpcContainer(logger);
-  const environment: Environment = container.get(EnvironmentService).get();
+  const environment: StoreGrpcEnvironment = container
+    .get(StoreGrpcEnvironmentService)
+    .get();
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)
     .get();

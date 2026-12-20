@@ -13,7 +13,9 @@ import {
 } from '@pimiento/backend-common';
 import { type Container } from 'inversify';
 
+import { StoreGrpcEnvironmentService } from '../../env/application/services/StoreGrpcEnvironmentService.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { StoreManagerGrpcService } from '../../storeManagers/adapter/grpc/services/StoreManagerGrpcService.js';
 import { StoreGrpcErrorFilter } from '../../stores/adapter/grpc/filters/StoreGrpcErrorFilter.js';
 import { StoreGrpcService } from '../../stores/adapter/grpc/services/StoreGrpcService.js';
 import { buildStoreGrpcContainer } from './buildStoreGrpcContainer.js';
@@ -42,6 +44,24 @@ describe(buildStoreGrpcContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(StoreGrpcService);
       expect(container.get(StoreGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind StoreManagerGrpcService as a singleton', () => {
+      const firstBinding: StoreManagerGrpcService = container.get(
+        StoreManagerGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(StoreManagerGrpcService);
+      expect(container.get(StoreManagerGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind StoreGrpcEnvironmentService as a singleton', () => {
+      const firstBinding: StoreGrpcEnvironmentService = container.get(
+        StoreGrpcEnvironmentService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(StoreGrpcEnvironmentService);
+      expect(container.get(StoreGrpcEnvironmentService)).toBe(firstBinding);
     });
 
     it('should bind StoreGrpcErrorFilter as a singleton', () => {

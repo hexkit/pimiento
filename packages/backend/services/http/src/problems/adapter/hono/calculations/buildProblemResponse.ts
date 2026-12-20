@@ -12,6 +12,7 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
 > = {
   'authentication-failed': 401,
   'authentication-required': 401,
+  'cannot-delete-current-user': 409,
   'email-already-used': 409,
   'email-not-verified': 403,
   forbidden: 403,
@@ -31,6 +32,7 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'store-not-found': 404,
   'too-many-attempts': 429,
   'unsupported-media-type': 415,
+  'user-not-found': 404,
 };
 
 export function buildProblemResponse(

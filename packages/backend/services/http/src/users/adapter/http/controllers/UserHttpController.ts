@@ -2,8 +2,10 @@ import 'reflect-metadata';
 
 import {
   Controller,
+  Delete,
   Get,
   HttpStatusCode,
+  Params,
   Post,
   StatusCode,
   UseGuard,
@@ -52,6 +54,7 @@ import {
   badRequestResponseObject,
   conflictResponseObject,
   contentTooLargeResponseObject,
+  currentUserDeletionConflictResponseObject,
   internalServerErrorResponseObject,
   roleForbiddenResponseObject,
   serviceUnavailableResponseObject,
@@ -59,8 +62,11 @@ import {
   unauthorizedResponseObject,
   unprocessableContentResponseObject,
   unsupportedMediaTypeResponseObject,
+  noBodyBadRequestResponseObject,
+  userNotFoundResponseObject,
   userSearchBadRequestResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import {
   AUTH_GRPC_TIMEOUT_MILLISECONDS,
   OAUTH_GRPC_TIMEOUT_MILLISECONDS,
@@ -69,16 +75,20 @@ import {
   emailLikeParameterObject,
   pageParameterObject,
   pageSizeParameterObject,
+  userIdParameterObject,
 } from '../../open-api/data/userParameterObjects.js';
 import {
   createdMemberResponseObject,
   currentUserResponseObject,
+  userDeletedResponseObject,
   userPageResponseObject,
 } from '../../open-api/data/userResponseObjects.js';
 import { buildHttpUser } from '../calculations/buildHttpUser.js';
 import { AdminUserGuard } from '../guards/AdminUserGuard.js';
 import { type UserSearchParameters } from '../models/UserSearchParameters.js';
 
+const SINGLE_USER_PAGE_SIZE: number = 1;
+const USER_ID_PARAMETER: string = 'userId';
 const USERS_TAG: string = 'users';
 
 @Controller('/v1/users')
@@ -98,6 +108,70 @@ export class UserHttpController {
     this.#userSelfServiceClient = userSelfServiceClient;
     this.#accessTokenServiceClient = accessTokenServiceClient;
     this.#userServiceClient = userServiceClient;
+  }
+
+  @OasOperationId('deleteUser')
+  @OasSummary('Delete another user, as an admin')
+  @OasTag(USERS_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(userIdParameterObject)
+  @OasResponse(HttpStatusCode.NO_CONTENT, userDeletedResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, noBodyBadRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, roleForbiddenResponseObject)
+  @OasResponse(HttpStatusCode.NOT_FOUND, userNotFoundResponseObject)
+  @OasResponse(
+    HttpStatusCode.CONFLICT,
+    currentUserDeletionConflictResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    serviceUnavailableResponseObject,
+  )
+  @Delete('/:userId')
+  @UseGuard(AdminUserGuard)
+  @StatusCode(HttpStatusCode.NO_CONTENT)
+  public async deleteUser(
+    @Params({ name: USER_ID_PARAMETER }) userId: string,
+    @BearerToken() accessToken: string,
+  ): Promise<void> {
+    const lowercaseUserId: string = userId.toLowerCase();
+    const authentication: AuthenticateResponse = await callGrpcUnary(
+      this.#accessTokenServiceClient.authenticate.bind(
+        this.#accessTokenServiceClient,
+      ),
+      { accessToken },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    if (buildHttpUser(authentication.user).id === lowercaseUserId) {
+      throw new ProblemError('cannot-delete-current-user');
+    }
+
+    const search: SearchUsersResponse = await callGrpcUnary(
+      this.#userServiceClient.search.bind(this.#userServiceClient),
+      { ids: [lowercaseUserId], pageSize: SINGLE_USER_PAGE_SIZE },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    if (search.users.length === 0) {
+      throw new ProblemError('user-not-found');
+    }
+
+    await callGrpcUnary(
+      this.#userServiceClient.deleteMany.bind(this.#userServiceClient),
+      { ids: [lowercaseUserId] },
+      AUTH_GRPC_TIMEOUT_MILLISECONDS,
+    );
   }
 
   @OasOperationId('findCurrentUser')
@@ -171,6 +245,7 @@ export class UserHttpController {
       this.#userServiceClient.search.bind(this.#userServiceClient),
       {
         emailLike: parameters.emailLike,
+        ids: [],
         page,
         pageSize,
       },

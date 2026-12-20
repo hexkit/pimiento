@@ -134,14 +134,31 @@ await this.commandBus.send(
 
 ## Events across processes
 
-An application announces a fact to other processes with an event. Auth announces every user it stores with a `users.created` message whose body is `{"ids":["<id>"]}`.
+An application announces a fact to other processes with an event. Auth announces every user it stores with an `auth.users.created` message and every user it deletes with an `auth.users.deleted` message. Both bodies are `{"ids":["<id>", ...]}`.
 
-The handler that stored the user calls an output port, `UserEventOutputPort.publishCreated`, after the persistence call resolves. A handler never sends on a bus, and a refused create publishes nothing. `UserEventCqrsAdapter` implements the port: it sends `UsersCreatedEvent`, an `@Event` class, on the process event bus. The event bus hands the event to its transport and returns without waiting, so a broker failure never fails the create.
+The handler that stored or deleted the users calls an output port, `UserEventOutputPort.publishCreated` or `publishDeleted`, after the persistence call resolves. The delete handler announces only the identifiers its own `DELETE ... RETURNING id` removed, and nothing when it removed none. A handler never sends on a bus, and a refused create publishes nothing. `UserEventCqrsAdapter` implements the port: it sends `UsersCreatedEvent`, an `@Event` class, on the process event bus. The event bus hands the event to its transport and returns without waiting, so a broker failure never fails the create.
 
-The event declares where it goes. The `transports` of an `@Event` or `@Command` are where the message is sent, and the `transports` of its handlers are where it is received from. `UsersCreatedEvent` declares one `Amqp1Dot0TransportDeclaration` for the address `/exchanges/users.created` and the connection `amqpConnectionIdentifier`, and auth declares no handler for it. A message declaration never makes a transport receive, and the publishing service runs the transport with listeners disabled anyway.
+The event declares where it goes. The `transports` of an `@Event` or `@Command` are where the message is sent, and the `transports` of its handlers are where it is received from. `UsersCreatedEvent` declares one `Amqp1Dot0TransportDeclaration` for the address `/exchanges/users.events/auth.users.created` and the connection `amqpConnectionIdentifier`, `UsersDeletedEvent` the same with `auth.users.deleted`, and auth declares no handler for them. A message declaration never makes a transport receive, and the publishing service runs the transport with listeners disabled anyway.
 
 The service owns the connection. It loads the container modules of `@pimiento/backend-amqp` and passes the transport provider bound to `amqpTransportProviderIdentifier` to its `CqrsProvider`. The application imports only `amqpConnectionIdentifier` from the library. With `@inversifyjs/framework-cqrs-amqp` 0.4.0, `CqrsProvider.provide` waits for the first connection: a service that cannot reach its broker at start-up fails to start. After the first connection opens, the transport reconnects on its own.
 
 Delivery is at most once. The transport retries a send that certainly did not reach the broker (a released message, a lost connection, or a timeout before the message left the process) for up to 10 attempts within one minute. It never retries a send that may have reached the broker, so no message is published twice. A message it gives up on is logged without its body. On `SIGTERM` or `SIGINT` the service stops accepting calls, finishes the calls in flight, and drains pending sends for up to 10 seconds before it closes the connection. A hard kill loses pending messages.
+
+### One topic exchange per owner
+
+Both events go to the durable topic exchange `users.events`, with the event identifier as the routing key. A consumer binds one queue per consuming application with the keys it reads, so new event types never need a new exchange. The routing key does not reach an AMQP 1.0 consumer reliably, so every message also carries its identifier as `properties.subject`. The framework's JSON serializer sets no subject, so the publishing service passes `AmqpContainerModule` a serializer per address, built with `buildSubjectJsonSerializer(subject)` from `@pimiento/backend-amqp`.
+
+The addresses, the subjects, the body type, its parser, and the serializers live in an events contract package, `@pimiento/backend-auth-user-events`, like a gRPC contract package: auth publishes with it, and consumers read with it, without importing each other's application.
+
+### Consuming events
+
+A consuming application has a listener service, such as `@pimiento/backend-store-amqp`, a driving service like a gRPC service. It loads the application's container modules and `AmqpContainerModule` with `listenersEnabled: true` and `handlerErrorOutcome: 'release'`, and declares its handlers in its own adapter layer. Each handler is an `@EventHandler` of the listener's own `@Event` class (not the publisher's), with an `Amqp1Dot0TransportDeclaration` on its queue, such as `/queues/store.users.events`, and implements `Amqp1Dot0MessageHandler`:
+
+- `deserialize` returns `undefined` for another subject or a body `parseUsersEventBody` refuses. Several handlers share one queue this way.
+- `handle` calls an input port of the application, such as `UserEntityRefInputPort.removeMany`.
+
+A message every handler declines is rejected and the queue dead-letters it, to `store.users.events.dead` for the store. A handler that throws, which only happens when the database fails, releases the message, and the broker redelivers it. Every listener instance competes on the same queue, so handlers must not depend on order, as [entity references](./entity-references.md#order-does-not-matter) describes. On `SIGTERM` or `SIGINT` the listener unbinds its container, which drains in-flight messages for up to 10 seconds; unsettled messages are redelivered.
+
+### Topology
 
 The exchange is not declared from code: AMQP 1.0 has no declare frame, and the topology belongs to the broker definitions. The dev broker loads its definitions from `packages/backend/tools/docker/rabbitmq/definitions.json`.

@@ -1,0 +1,16 @@
+import { type HttpOperation } from '../../http/models/HttpOperation.js';
+
+export const addStoreManagerOperation: HttpOperation = {
+  method: 'PUT',
+  path: '/v1/stores/{storeId}/managers/{userId}',
+};
+
+export const listStoreManagersOperation: HttpOperation = {
+  method: 'GET',
+  path: '/v1/stores/{storeId}/managers',
+};
+
+export const removeStoreManagerOperation: HttpOperation = {
+  method: 'DELETE',
+  path: '/v1/stores/{storeId}/managers/{userId}',
+};

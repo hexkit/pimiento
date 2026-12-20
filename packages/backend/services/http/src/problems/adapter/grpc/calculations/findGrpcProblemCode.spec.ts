@@ -28,6 +28,16 @@ describe(findGrpcProblemCode, () => {
       'store-not-found',
     ],
     [
+      'the USER_DIRECTORY_UNAVAILABLE store reason',
+      { domain: 'store.store.v1', reason: 'USER_DIRECTORY_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the USER_NOT_FOUND store reason',
+      { domain: 'store.store.v1', reason: 'USER_NOT_FOUND' },
+      'user-not-found',
+    ],
+    [
       'an unknown store reason',
       { domain: 'store.store.v1', reason: 'STORE_ARCHIVED' },
       undefined,
@@ -91,6 +101,11 @@ describe(findGrpcProblemCode, () => {
       'the INVALID_USER user reason',
       { domain: 'auth.user.v1', reason: 'INVALID_USER' },
       'invalid-user',
+    ],
+    [
+      'the INVALID_USER_IDS user reason',
+      { domain: 'auth.user.v1', reason: 'INVALID_USER_IDS' },
+      undefined,
     ],
     [
       'the INVALID_USER_QUERY user reason',
