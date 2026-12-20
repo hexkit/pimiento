@@ -99,6 +99,12 @@ describe(UserServiceClient, () => {
         expect(UserServiceClient.service).toBe(UserServiceService);
       });
 
+      it('should expose deleteMany', () => {
+        expect(UserServiceClient.service.deleteMany.path).toBe(
+          '/auth.user.v1.UserService/DeleteMany',
+        );
+      });
+
       it('should expose search', () => {
         expect(UserServiceClient.service.search.path).toBe(
           '/auth.user.v1.UserService/Search',

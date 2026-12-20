@@ -16,6 +16,7 @@ service UserService {
   rpc AuthenticateWithPassword(AuthenticateWithPasswordRequest) returns (AuthenticateWithPasswordResponse);
   rpc CreateWithOAuthIdentity(CreateWithOAuthIdentityRequest) returns (CreateWithOAuthIdentityResponse);
   rpc CreateWithPassword(CreateWithPasswordRequest) returns (CreateWithPasswordResponse);
+  rpc DeleteMany(DeleteManyUsersRequest) returns (DeleteManyUsersResponse);
   rpc Find(FindUserRequest) returns (FindUserResponse);
   rpc LinkOAuthIdentity(LinkOAuthIdentityRequest) returns (LinkOAuthIdentityResponse);
   // Users ordered by email, one page at a time. INVALID_USER_QUERY when
@@ -63,6 +64,13 @@ message CreateWithPasswordResponse {
   User user = 1;
 }
 
+message DeleteManyUsersRequest {
+  // 1 to 50 identifiers. Unknown and malformed ones change nothing.
+  repeated string ids = 1;
+}
+
+message DeleteManyUsersResponse {}
+
 message FindUserRequest {
   optional string id = 1;
   optional string email = 2;
@@ -86,6 +94,8 @@ message SearchUsersRequest {
   optional string email_like = 1;
   optional uint32 page = 2;
   optional uint32 page_size = 3;
+  // Matches only these user identifiers, at most 50. Entries that are not UUIDs match no user.
+  repeated string ids = 4;
 }
 
 message SearchUsersResponse {
@@ -161,4 +171,6 @@ enum UserErrorReason {
   OAUTH_KEY_SET_REFRESH_STORE_UNAVAILABLE = 18;
   // INVALID_ARGUMENT
   INVALID_USER_QUERY = 19;
+  // INVALID_ARGUMENT
+  INVALID_USER_IDS = 20;
 }
