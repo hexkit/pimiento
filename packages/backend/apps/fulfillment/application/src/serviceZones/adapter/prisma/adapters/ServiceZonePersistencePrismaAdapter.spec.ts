@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
+import { FulfillmentSetNotFoundError } from '../../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
 import {
-  type Prisma,
+  Prisma,
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
@@ -41,6 +42,8 @@ type TransactionCallback = (
 function isTransactionCallback(value: unknown): value is TransactionCallback {
   return typeof value === 'function';
 }
+
+const errorFixture: Error = new Error('transaction rejected');
 
 describe(ServiceZonePersistencePrismaAdapter, () => {
   let geoZoneCreateManyMock: ReturnType<
@@ -119,10 +122,12 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         const portugalGeoZoneId: string =
           '20000000-0000-4000-8000-000000000005';
         const iberia: ServiceZone = {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: iberiaId,
           name: 'Iberia',
         };
         const portugal: ServiceZone = {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: portugalId,
           name: 'Portugal',
         };
@@ -165,6 +170,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         commandFixture = new CreateManyServiceZoneCommand([
           {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             geoZones: [
               countryGeoZone,
               provinceGeoZone,
@@ -175,6 +181,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
             name: iberia.name,
           },
           {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             geoZones: [portugalGeoZone],
             id: portugal.id,
             name: portugal.name,
@@ -211,10 +218,12 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         const expectedServiceZones: Prisma.ServiceZoneCreateManyArgs = {
           data: [
             {
+              fulfillment_set_id: '30000000-0000-4000-8000-000000000001',
               id: '10000000-0000-4000-8000-000000000001',
               name: 'Iberia',
             },
             {
+              fulfillment_set_id: '30000000-0000-4000-8000-000000000001',
               id: '10000000-0000-4000-8000-000000000002',
               name: 'Portugal',
             },
@@ -278,6 +287,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         result = await serviceZonePersistencePrismaAdapter.createMany(
           new CreateManyServiceZoneCommand([
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               geoZones: [],
               id: '10000000-0000-4000-8000-000000000001',
               name: 'Iberia',
@@ -294,6 +304,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         const expectedServiceZones: Prisma.ServiceZoneCreateManyArgs = {
           data: [
             {
+              fulfillment_set_id: '30000000-0000-4000-8000-000000000001',
               id: '10000000-0000-4000-8000-000000000001',
               name: 'Iberia',
             },
@@ -310,6 +321,59 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         expect(geoZoneCreateManyMock).not.toHaveBeenCalled();
       });
     });
+
+    describe.each<[string, () => unknown, (thrown: unknown) => boolean]>([
+      [
+        'a foreign key violation',
+        () =>
+          new Prisma.PrismaClientKnownRequestError('foreign key violation', {
+            clientVersion: '7.10.1',
+            code: 'P2003',
+          }),
+        (thrown: unknown): boolean => FulfillmentSetNotFoundError.is(thrown),
+      ],
+      [
+        'another error',
+        () => errorFixture,
+        (thrown: unknown): boolean => thrown === errorFixture,
+      ],
+    ])(
+      'having a service zone, and the transaction rejects with %s',
+      (
+        _: string,
+        buildErrorFixture: () => unknown,
+        isExpectedError: (thrown: unknown) => boolean,
+      ) => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          transactionMock.mockRejectedValueOnce(buildErrorFixture());
+
+          try {
+            await serviceZonePersistencePrismaAdapter.createMany(
+              new CreateManyServiceZoneCommand([
+                {
+                  fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                  geoZones: [],
+                  id: '10000000-0000-4000-8000-000000000001',
+                  name: 'Iberia',
+                },
+              ]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the mapped error', () => {
+          expect(isExpectedError(thrown)).toBe(true);
+        });
+      },
+    );
 
     describe('having no service zones', () => {
       let result: unknown;
@@ -339,6 +403,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         const serviceZone: ServiceZone = {
+          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
           id: '10000000-0000-4000-8000-000000000001',
           name: 'Iberia',
         };
@@ -351,6 +416,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         commandFixture = new CreateManyServiceZoneCommand([
           {
+            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
             geoZones: [countryGeoZone],
             id: serviceZone.id,
             name: serviceZone.name,
@@ -554,6 +620,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
           findManyMock.mockResolvedValueOnce([
             {
               created_at: new Date('2026-01-01T00:00:00.000Z'),
+              fulfillment_set_id: '30000000-0000-4000-8000-000000000001',
               id: '10000000-0000-4000-8000-000000000001',
               name: 'Iberia',
               updated_at: new Date('2026-01-02T00:00:00.000Z'),
@@ -604,6 +671,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
         it('should return service zones', () => {
           const expected: ServiceZone[] = [
             {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
               id: '10000000-0000-4000-8000-000000000001',
               name: 'Iberia',
             },

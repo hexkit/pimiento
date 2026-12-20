@@ -15,6 +15,8 @@ export {
   ProvinceGeoCode,
   ProvinceGeoCodeInclusionFilter,
   ServiceZone,
+  protobufPackage as serviceZoneErrorDomain,
+  ServiceZoneErrorReason,
   ServiceZoneServiceClient,
   type ServiceZoneServiceServer,
   ServiceZoneServiceService,

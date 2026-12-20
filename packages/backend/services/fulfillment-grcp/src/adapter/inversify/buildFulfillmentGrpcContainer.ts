@@ -10,6 +10,7 @@ import {
   type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import { type Logger } from '@inversifyjs/logger';
 import {
   commandBusIdentifier,
   eventBusIdentifier,
@@ -18,7 +19,11 @@ import {
 import {
   EnvContainerModule,
   FulfillmentPrismaContainerModule,
+  FulfillmentSetContainerModule,
   ServiceZoneContainerModule,
+  StoreDirectoryContainerModule,
+  StoreEntityRefContainerModule,
+  UuidContainerModule,
 } from '@pimiento/backend-fulfillment-application';
 import {
   EnvContainerModule as MetricsEnvContainerModule,
@@ -27,6 +32,8 @@ import {
 import { Container } from 'inversify';
 
 import { FulfillmentGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/FulfillmentGrpcEnvContainerModule.js';
+import { FulfillmentSetGrpcContainerModule } from '../../fulfillmentSets/adapter/inversify/modules/FulfillmentSetGrpcContainerModule.js';
+import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ServiceZoneGrpcContainerModule } from '../../serviceZones/adapter/inversify/modules/ServiceZoneGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
@@ -35,12 +42,17 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_FULFILLMENT_DATABASE_URL',
   'PIMIENTO_FULFILLMENT_GRPC_HOST',
   'PIMIENTO_FULFILLMENT_GRPC_PORT',
+  'PIMIENTO_FULFILLMENT_STORE_GRPC_ADDRESS',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
 ];
 
-export async function buildFulfillmentGrpcContainer(): Promise<Container> {
+export async function buildFulfillmentGrpcContainer(
+  logger: Logger,
+): Promise<Container> {
   const container: Container = new Container();
+
+  container.bind(loggerServiceIdentifier).toConstantValue(logger);
 
   await container.loadAsync(
     ConfigContainerModule.fromOptions({
@@ -65,6 +77,10 @@ export async function buildFulfillmentGrpcContainer(): Promise<Container> {
     new EnvContainerModule(),
     new FulfillmentGrpcEnvContainerModule(),
     new FulfillmentPrismaContainerModule(),
+    new UuidContainerModule(),
+    new StoreDirectoryContainerModule(),
+    new StoreEntityRefContainerModule(),
+    new FulfillmentSetContainerModule(),
     new ServiceZoneContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
@@ -86,7 +102,10 @@ export async function buildFulfillmentGrpcContainer(): Promise<Container> {
   container.bind(eventBusIdentifier).toConstantValue(eventBus);
   container.bind(queryBusIdentifier).toConstantValue(queryBus);
 
-  await container.loadAsync(new ServiceZoneGrpcContainerModule());
+  await container.loadAsync(
+    new FulfillmentSetGrpcContainerModule(),
+    new ServiceZoneGrpcContainerModule(),
+  );
 
   return container;
 }

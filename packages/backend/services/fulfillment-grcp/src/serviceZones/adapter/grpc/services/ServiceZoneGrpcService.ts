@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 
-import { InvalidArgumentGrpcError, RPC, Service } from '@inversifyjs/grpc-core';
+import {
+  InvalidArgumentGrpcError,
+  RPC,
+  Service,
+  UseErrorFilter,
+} from '@inversifyjs/grpc-core';
 import {
   type CityGeoZoneInclusionFilter,
   type CityGeoZoneToCreate,
@@ -40,7 +45,10 @@ import {
 } from '@pimiento/backend-fulfillment-service-zone-grpc';
 import { inject } from 'inversify';
 
+import { ServiceZoneGrpcErrorFilter } from '../filters/ServiceZoneGrpcErrorFilter.js';
+
 @Service(ServiceZoneServiceService)
+@UseErrorFilter(ServiceZoneGrpcErrorFilter)
 export class ServiceZoneGrpcService {
   readonly #serviceZoneManagementInputPort: ServiceZoneManagementInputPort;
 
@@ -220,6 +228,7 @@ export class ServiceZoneGrpcService {
 
   #toServiceZoneMessage(serviceZone: ServiceZone): ServiceZoneMessage {
     return {
+      fulfillmentSetId: serviceZone.fulfillmentSetId,
       id: serviceZone.id,
       name: serviceZone.name,
     };
@@ -227,6 +236,7 @@ export class ServiceZoneGrpcService {
 
   #toServiceZoneToCreate(serviceZone: CreateServiceZone): ServiceZoneToCreate {
     return {
+      fulfillmentSetId: serviceZone.fulfillmentSetId,
       geoZones: serviceZone.geoZones.map(
         (geoZone: CreateGeoZone): GeoZoneToCreate =>
           this.#toGeoZoneToCreate(geoZone),

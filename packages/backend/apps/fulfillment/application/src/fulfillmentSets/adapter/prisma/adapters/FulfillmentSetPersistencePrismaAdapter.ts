@@ -1,0 +1,130 @@
+import 'reflect-metadata';
+
+import { injectPrismaClient } from '@inversifyjs/prisma';
+import { injectable } from 'inversify';
+
+import {
+  type FulfillmentSet as PrismaFulfillmentSet,
+  Prisma,
+  type PrismaClient,
+} from '../../../../generated/prisma/client.js';
+import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
+import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
+import { type CreateFulfillmentSetCommand } from '../../../application/models/CreateFulfillmentSetCommand.js';
+import { type CreateManyFulfillmentSetCommand } from '../../../application/models/CreateManyFulfillmentSetCommand.js';
+import { type DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
+import { type FulfillmentSetFindQuery } from '../../../application/models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetPersistenceUnavailableError } from '../../../application/models/FulfillmentSetPersistenceUnavailableError.js';
+import { type FulfillmentSetPersistenceOutputPort } from '../../../application/ports/FulfillmentSetPersistenceOutputPort.js';
+import { type FulfillmentSet } from '../../../domain/models/FulfillmentSet.js';
+
+const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
+
+@injectable()
+export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPersistenceOutputPort {
+  readonly #prismaClient: PrismaClient;
+
+  constructor(
+    @injectPrismaClient
+    prismaClient: PrismaClient,
+  ) {
+    this.#prismaClient = prismaClient;
+  }
+
+  public async createMany(
+    command: CreateManyFulfillmentSetCommand,
+  ): Promise<void> {
+    if (command.fulfillmentSets.length === 0) {
+      return;
+    }
+
+    try {
+      await this.#prismaClient.fulfillmentSet.createMany({
+        data: command.fulfillmentSets.map(
+          (
+            fulfillmentSet: CreateFulfillmentSetCommand,
+          ): Prisma.FulfillmentSetCreateManyInput => ({
+            id: fulfillmentSet.id,
+            name: fulfillmentSet.name,
+            store_id: fulfillmentSet.storeId,
+          }),
+        ),
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  public async deleteMany(
+    command: DeleteManyFulfillmentSetCommand,
+  ): Promise<void> {
+    if (command.ids.length === 0) {
+      return;
+    }
+
+    try {
+      await this.#prismaClient.fulfillmentSet.deleteMany({
+        where: {
+          id: {
+            in: [...command.ids],
+          },
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+  }
+
+  public async findMany(
+    query: FulfillmentSetFindQuery,
+  ): Promise<FulfillmentSet[]> {
+    let fulfillmentSets: PrismaFulfillmentSet[];
+
+    try {
+      fulfillmentSets = await this.#prismaClient.fulfillmentSet.findMany({
+        where: this.#toFulfillmentSetWhereInput(query),
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+
+    return fulfillmentSets.map(
+      (fulfillmentSet: PrismaFulfillmentSet): FulfillmentSet => ({
+        createdAt: fulfillmentSet.created_at,
+        id: fulfillmentSet.id,
+        name: fulfillmentSet.name,
+        storeId: fulfillmentSet.store_id,
+        updatedAt: fulfillmentSet.updated_at,
+      }),
+    );
+  }
+
+  #toFulfillmentSetWhereInput(
+    query: FulfillmentSetFindQuery,
+  ): Prisma.FulfillmentSetWhereInput {
+    if (query.ids === undefined) {
+      return {};
+    }
+
+    return {
+      id: {
+        in: [...query.ids],
+      },
+    };
+  }
+
+  #toPersistenceError(error: unknown): unknown {
+    if (isPrismaUnavailableError(error)) {
+      return new FulfillmentSetPersistenceUnavailableError(error);
+    }
+
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === FOREIGN_KEY_ERROR_CODE
+    ) {
+      return new StoreNotFoundError(error);
+    }
+
+    return error;
+  }
+}

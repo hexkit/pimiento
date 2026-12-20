@@ -15,6 +15,7 @@
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-fulfillment-application": "workspace:*",
+    "@pimiento/backend-fulfillment-fulfillment-set-grpc": "workspace:*",
     "@pimiento/backend-fulfillment-service-zone-grpc": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-metrics": "workspace:*",
