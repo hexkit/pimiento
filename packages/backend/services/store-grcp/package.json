@@ -6,7 +6,7 @@
   "description": "Pimiento store gRPC service",
   "dependencies": {
     "@grpc/grpc-js": "1.14.7",
-    "@inversifyjs/config": "1.0.2",
+    "@inversifyjs/config": "2.0.0",
     "@inversifyjs/config-dotenv": "1.0.2",
     "@inversifyjs/framework-cqrs": "0.2.0",
     "@inversifyjs/grpc-core": "1.0.4",

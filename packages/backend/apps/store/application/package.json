@@ -55,7 +55,7 @@
   },
   "name": "@pimiento/backend-store-application",
   "peerDependencies": {
-    "@inversifyjs/config": "^1.0.2",
+    "@inversifyjs/config": "^2.0.0",
     "inversify": "^8.3.1"
   },
   "type": "module",

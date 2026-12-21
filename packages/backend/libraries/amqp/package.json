@@ -44,7 +44,7 @@
   },
   "name": "@pimiento/backend-amqp",
   "peerDependencies": {
-    "@inversifyjs/config": "^1.0.2",
+    "@inversifyjs/config": "^2.0.0",
     "@inversifyjs/framework-cqrs": "^0.2.0",
     "inversify": "^8.3.1"
   },
