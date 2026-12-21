@@ -8,7 +8,7 @@
     "@grpc/grpc-js": "1.14.7",
     "@hono/node-server": "2.1.13",
     "@hono/otel": "1.4.1",
-    "@inversifyjs/config": "1.0.2",
+    "@inversifyjs/config": "2.0.0",
     "@inversifyjs/config-dotenv": "1.0.2",
     "@inversifyjs/http-core": "5.10.2",
     "@inversifyjs/http-hono": "5.10.2",
