@@ -35,12 +35,14 @@ The features today are:
 
 | Feature | Responsibility |
 | --- | --- |
+| `admin` | The `/admin` overview: one card per admin area, listed in `adminSections`. |
 | `catalog` | The landing page: hero, categories, featured products. Static data for now. |
 | `common` | Site chrome and UI primitives: header, footer, logo, buttons, fields, alerts. |
 | `environment` | Reads and validates the `PIMIENTO_WEB_*` variables at request time. |
 | `http` | `postToHttpApi`, the forwarded client address, and the mapping from a problem `code` to a message. |
 | `redis` | The Redis client and the call timeout. |
-| `sessions` | The session store, the session cookie, and the current session. |
+| `sessions` | The session store, the session cookie, the current session, and `runWithSessionToken` for calls made with its token. |
+| `stores` | Store administration under `/admin/stores`: list, create and delete stores, and add or remove managers found by email. |
 | `users` | Sign-up, sign-in, sign-out, email verification, password reset, account page. |
 
 ### Dependency direction
@@ -60,6 +62,12 @@ The backend's ports and container modules are not used here. Next.js has no comp
 - Every form uses `useActionState`. Its action is a Server Action when it touches the session (`signIn`, `signOut`) and a local async function that calls `api/` otherwise. The action returns the next form state, including the field values to keep, because React resets an uncontrolled form after its action.
 - Form states are interfaces in `users/models` with a `failureCode`. Components turn a code into text with `describeUserFormFailure`. Problem codes come from the contract; `unreachable` and `password-mismatch` are the only codes the storefront adds.
 - Tokens from mail links are checked against the contract pattern before any call. A malformed link shows the form that requests a new one.
+
+## Administration
+
+`/admin` introduces every admin area, and the account page links to it when the signed-in user has the `admin` role. Add a new admin area as an entry in `admin/data/adminSections.ts` and a route under `app/(shop)/admin/`.
+
+The HTTP API decides who is an admin; the storefront never grants access on its own. The overview page reads the current user and answers 404 to anyone without the `admin` role. Every other admin page and Server Action calls the API with the session token through `runWithSessionToken`, and a page answers 404 when the API answers `forbidden`. An admin area runs on the storefront server, because its calls need the session token.
 
 ## Configuration
 
