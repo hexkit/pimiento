@@ -1419,5 +1419,47 @@ describe(buildHttpHonoApp, () => {
         );
       });
     });
+
+    describe.each<[string, string, string, number, string]>([
+      [
+        'a store path with a query string',
+        `${STORE_PATH}?expand=managers`,
+        'GET',
+        400,
+        STORE_PATH_PATTERN,
+      ],
+      ['an unknown path', '/v1/unknown', 'GET', 404, '/*'],
+      ['a PUT to a store path', STORE_PATH, 'PUT', 405, '/*'],
+    ])(
+      'when called, and %s is requested',
+      (
+        _: string,
+        path: string,
+        method: string,
+        status: number,
+        route: string,
+      ) => {
+        beforeAll(async () => {
+          await request(app, path, {
+            method,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it(`should record the request duration under ${route}`, () => {
+          expect(requestDurationMock.record).toHaveBeenCalledExactlyOnceWith(
+            expect.any(Number),
+            expect.objectContaining({
+              'http.request.method': method,
+              'http.response.status_code': status,
+              'http.route': route,
+            }),
+          );
+        });
+      },
+    );
   });
 });

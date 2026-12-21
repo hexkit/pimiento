@@ -4,6 +4,7 @@ import { type MeterProvider } from '@opentelemetry/api';
 import { type Context, Hono, type MiddlewareHandler, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
+import { routePath } from 'hono/route';
 
 import { type HttpEnvironment } from '../../../../env/application/models/HttpEnvironment.js';
 import { buildProblemResponse } from '../../../../problems/adapter/hono/calculations/buildProblemResponse.js';
@@ -19,6 +20,7 @@ import { matchesHttpPathPattern } from './matchesHttpPathPattern.js';
 
 const ALLOWED_REQUEST_HEADERS: string[] = ['authorization', 'content-type'];
 const ALLOW_HEADER_SEPARATOR: string = ', ';
+const LAST_MATCHED_ROUTE_INDEX: number = -1;
 const MAX_BODY_BYTES: number = 16_384;
 const PATH_PARAMETER_SEGMENT_PREFIX: string = '/:';
 const PREFLIGHT_MAX_AGE_SECONDS: number = 600;
@@ -47,6 +49,8 @@ export function buildHttpHonoApp(
   app.use(
     httpInstrumentationMiddleware({
       disableTracing: true,
+      // TODO: Remove this once https://github.com/honojs/middleware/issues/2319 is resolved
+      getRoute: readLastMatchedRoutePath,
       meterProvider,
     }),
   );
@@ -194,6 +198,10 @@ function groupMethodsByPath(
 
 function hasPathParameter(path: string): boolean {
   return path.includes(PATH_PARAMETER_SEGMENT_PREFIX);
+}
+
+function readLastMatchedRoutePath(context: Context): string {
+  return routePath(context, LAST_MATCHED_ROUTE_INDEX);
 }
 
 function sortFixedPathsFirst(
