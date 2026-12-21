@@ -27,7 +27,7 @@
     "@pimiento/backend-store-store-grpc": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
-    "hono": "4.13.27",
+    "hono": "5.0.3",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2",
     "winston": "3.19.0",
