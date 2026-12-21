@@ -21,7 +21,7 @@ describe(StoreGrpcService, () => {
   let storeManagementInputPortMock: Mocked<
     Pick<
       StoreManagementInputPort,
-      'create' | 'delete' | 'findById' | 'findMany' | 'update'
+      'create' | 'delete' | 'findById' | 'findMany' | 'search' | 'update'
     >
   >;
   let storeGrpcService: StoreGrpcService;
@@ -40,6 +40,7 @@ describe(StoreGrpcService, () => {
       delete: vitest.fn(),
       findById: vitest.fn(),
       findMany: vitest.fn(),
+      search: vitest.fn(),
       update: vitest.fn(),
     };
 
@@ -157,6 +158,39 @@ describe(StoreGrpcService, () => {
           storeFixture.id,
           otherStoreFixture.id,
         ]);
+      });
+
+      it('should return the stores', () => {
+        expect(result).toStrictEqual({
+          stores: [storeFixture, otherStoreFixture],
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        storeManagementInputPortMock.search.mockResolvedValueOnce([
+          storeFixture,
+          otherStoreFixture,
+        ]);
+
+        result = await storeGrpcService.search({
+          request: { page: 2, pageSize: 20 },
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeManagementInputPort.search()', () => {
+        expect(
+          storeManagementInputPortMock.search,
+        ).toHaveBeenCalledExactlyOnceWith({ page: 2, pageSize: 20 });
       });
 
       it('should return the stores', () => {

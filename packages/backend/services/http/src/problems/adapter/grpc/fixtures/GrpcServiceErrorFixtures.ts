@@ -129,6 +129,13 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withInvalidStoreQuery(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid store query', {
+      domain: 'store.store.v1',
+      reason: 'INVALID_STORE_QUERY',
+    });
+  }
+
   public static get withInvalidUser(): ServiceError {
     return buildServiceError(status.INVALID_ARGUMENT, 'invalid user', {
       domain: 'auth.user.v1',

@@ -14,6 +14,8 @@ import {
   type FindStoreResponse,
   type GetStoreRequest,
   type GetStoreResponse,
+  type SearchStoresRequest,
+  type SearchStoresResponse,
   type Store as StoreMessage,
   StoreServiceService,
   type UpdateStoreRequest,
@@ -82,6 +84,22 @@ export class StoreGrpcService {
 
     return {
       store: this.#toStoreMessage(store),
+    };
+  }
+
+  @RPC('search')
+  public async search(call: {
+    request: SearchStoresRequest;
+  }): Promise<SearchStoresResponse> {
+    const stores: Store[] = await this.#storeManagementInputPort.search({
+      page: call.request.page,
+      pageSize: call.request.pageSize,
+    });
+
+    return {
+      stores: stores.map((store: Store): StoreMessage =>
+        this.#toStoreMessage(store),
+      ),
     };
   }
 

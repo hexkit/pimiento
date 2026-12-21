@@ -1,13 +1,10 @@
 import { type OpenApi3Dot1ParameterObject } from '@inversifyjs/open-api-types/v3Dot1';
-import {
-  DEFAULT_PAGE,
-  DEFAULT_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-} from '@pimiento/backend-common';
+
+import { buildOneOrManyQuerySchema } from '../../../../http/adapter/open-api/calculations/buildOneOrManyQuerySchema.js';
 
 const MAXIMUM_EMAIL_LIKE_LENGTH: number = 254;
+const MAXIMUM_IDS: number = 50;
 const MINIMUM_EMAIL_LIKE_LENGTH: number = 3;
-const MINIMUM_NATURAL_NUMBER: number = 1;
 
 export const emailLikeParameterObject: OpenApi3Dot1ParameterObject = {
   description:
@@ -22,29 +19,20 @@ export const emailLikeParameterObject: OpenApi3Dot1ParameterObject = {
   },
 };
 
-export const pageParameterObject: OpenApi3Dot1ParameterObject = {
-  description: 'The page to read, from 1.',
+export const idsParameterObject: OpenApi3Dot1ParameterObject = {
+  description: `Only users with one of these identifiers, in any letter case, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?ids=a&ids=b\`. An identifier that is not a UUID matches no user.`,
+  explode: true,
   in: 'query',
-  name: 'page',
+  name: 'ids',
   required: false,
-  schema: {
-    default: DEFAULT_PAGE,
-    minimum: MINIMUM_NATURAL_NUMBER,
-    type: 'integer',
-  },
-};
-
-export const pageSizeParameterObject: OpenApi3Dot1ParameterObject = {
-  description: `The most users a page holds, from 1 through ${String(MAX_PAGE_SIZE)}.`,
-  in: 'query',
-  name: 'pageSize',
-  required: false,
-  schema: {
-    default: DEFAULT_PAGE_SIZE,
-    maximum: MAX_PAGE_SIZE,
-    minimum: MINIMUM_NATURAL_NUMBER,
-    type: 'integer',
-  },
+  schema: buildOneOrManyQuerySchema(
+    {
+      minLength: 1,
+      type: 'string',
+    },
+    MAXIMUM_IDS,
+  ),
+  style: 'form',
 };
 
 export const userIdParameterObject: OpenApi3Dot1ParameterObject = {

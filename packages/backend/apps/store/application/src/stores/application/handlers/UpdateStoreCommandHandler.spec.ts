@@ -24,6 +24,7 @@ describe(UpdateStoreCommandHandler, () => {
       create: vitest.fn(),
       delete: vitest.fn(),
       findByIds: vitest.fn(),
+      search: vitest.fn(),
       update: vitest.fn(),
     };
 

@@ -27,6 +27,7 @@ const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
   Record<StoreFailureReason, ProblemCode>
 > = {
   [StoreErrorReason.INVALID_STORE]: 'invalid-store',
+  [StoreErrorReason.INVALID_STORE_QUERY]: 'invalid-request',
   [StoreErrorReason.STORE_DATABASE_UNAVAILABLE]: 'service-unavailable',
   [StoreErrorReason.STORE_NAME_ALREADY_USED]: 'store-name-already-used',
   [StoreErrorReason.STORE_NOT_FOUND]: 'store-not-found',

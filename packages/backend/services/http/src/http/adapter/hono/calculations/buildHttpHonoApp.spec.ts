@@ -796,7 +796,7 @@ describe(buildHttpHonoApp, () => {
 
     describe.each<[string, string, string, string]>([
       ['a PUT to a store path', STORE_PATH, 'PUT', 'GET, PATCH, DELETE'],
-      ['a GET to the stores path', STORES_PATH, 'GET', 'POST'],
+      ['a PUT to the stores path', STORES_PATH, 'PUT', 'POST, GET'],
     ])(
       'when called, and %s is sent',
       (_: string, path: string, method: string, allow: string) => {
@@ -1149,7 +1149,10 @@ describe(buildHttpHonoApp, () => {
 
     describe.each<[string, string]>([
       ['no query string', ''],
-      ['every search parameter', '?emailLike=smith&page=2&pageSize=20'],
+      [
+        'every search parameter',
+        '?emailLike=smith&ids=1b4e28ba-2fa1-41d2-883f-0016d3cca427&ids=6f9619ff-8b86-4d01-b42d-00cf4fc964ff&page=2&pageSize=20',
+      ],
     ])(
       'when called, and a user search with %s is sent',
       (_: string, search: string) => {
@@ -1185,6 +1188,87 @@ describe(buildHttpHonoApp, () => {
         beforeAll(async () => {
           result = await readAppResponse(
             await request(app, `${USERS_PATH}${search}`, {
+              method: 'GET',
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer an invalid-request problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            status: 400,
+          });
+        });
+      },
+    );
+  });
+
+  describe('having an allowed origin, with the store search operation', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+
+      app.get(STORES_PATH, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.json({});
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['no query string', ''],
+      ['every search parameter', '?page=2&pageSize=20'],
+    ])(
+      'when called, and a store search with %s is sent',
+      (_: string, search: string) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, `${STORES_PATH}${search}`, {
+              method: 'GET',
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reach the route', () => {
+          expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+          expect(result.status).toBe(200);
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['an unknown parameter', '?emailLike=acme'],
+      ['a repeated parameter', '?page=1&page=2'],
+    ])(
+      'when called, and a store search with %s is sent',
+      (_: string, search: string) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, `${STORES_PATH}${search}`, {
               method: 'GET',
             }),
           );

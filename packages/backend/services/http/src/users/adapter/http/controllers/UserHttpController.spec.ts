@@ -486,6 +486,26 @@ describe(UserHttpController, () => {
         { emailLike: 'smith', page: 3, pageSize: 50 },
         { emailLike: 'smith', ids: [], page: 3, pageSize: 50 },
       ],
+      [
+        'one id',
+        { ids: UserFixtures.any.id },
+        {
+          emailLike: undefined,
+          ids: [UserFixtures.any.id],
+          page: 1,
+          pageSize: 10,
+        },
+      ],
+      [
+        'several ids',
+        { ids: [UserFixtures.any.id, UserFixtures.withAnotherId.id] },
+        {
+          emailLike: undefined,
+          ids: [UserFixtures.any.id, UserFixtures.withAnotherId.id],
+          page: 1,
+          pageSize: 10,
+        },
+      ],
     ])(
       'having %s',
       (

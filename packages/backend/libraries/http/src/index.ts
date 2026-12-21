@@ -15,6 +15,7 @@ export type {
   StoreCreation,
   StoreManager,
   StoreManagerList,
+  StorePage,
   StoreUpdate,
   User,
   UserPage,

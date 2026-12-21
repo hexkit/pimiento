@@ -20,21 +20,32 @@ import {
   OasSummary,
   OasTag,
 } from '@inversifyjs/http-open-api';
-import { ValidatedBody } from '@inversifyjs/open-api-validation';
+import {
+  ValidatedBody,
+  ValidatedQuery,
+} from '@inversifyjs/open-api-validation';
+import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type Store as HttpStore,
   type StoreCreation,
+  type StorePage,
   type StoreUpdate,
 } from '@pimiento/backend-http';
 import {
   type CreateStoreResponse,
   type GetStoreResponse,
+  type SearchStoresResponse,
+  type Store,
   StoreServiceClient,
   type UpdateStoreResponse,
 } from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
+import {
+  pageParameterObject,
+  pageSizeParameterObject,
+} from '../../../../http/adapter/open-api/data/paginationParameterObjects.js';
 import {
   storeCreationRequestBodyObject,
   storeUpdateRequestBodyObject,
@@ -49,6 +60,7 @@ import {
   storeDeletionForbiddenResponseObject,
   storeConflictResponseObject,
   storeNotFoundResponseObject,
+  storeSearchBadRequestResponseObject,
   storeServiceUnavailableResponseObject,
   unprocessableStoreResponseObject,
   unsupportedMediaTypeResponseObject,
@@ -61,10 +73,12 @@ import {
   createdStoreResponseObject,
   deletedStoreResponseObject,
   renamedStoreResponseObject,
+  storePageResponseObject,
   storeResponseObject,
 } from '../../open-api/data/storeResponseObjects.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
 import { StoreManagerOrAdminUserGuard } from '../guards/StoreManagerOrAdminUserGuard.js';
+import { type StoreSearchParameters } from '../models/StoreSearchParameters.js';
 
 const STORE_ID_PARAMETER: string = 'storeId';
 const STORES_TAG: string = 'stores';
@@ -199,6 +213,52 @@ export class StoreHttpController {
     );
 
     return buildHttpStore(response);
+  }
+
+  @OasOperationId('searchStores')
+  @OasSummary('List stores, one page at a time, as an admin')
+  @OasTag(STORES_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(pageParameterObject)
+  @OasParameter(pageSizeParameterObject)
+  @OasResponse(HttpStatusCode.OK, storePageResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, storeSearchBadRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, roleForbiddenResponseObject)
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    storeServiceUnavailableResponseObject,
+  )
+  @Get()
+  @UseGuard(AdminUserGuard)
+  public async searchStores(
+    @ValidatedQuery() parameters: StoreSearchParameters,
+  ): Promise<StorePage> {
+    const page: number = parameters.page ?? DEFAULT_PAGE;
+    const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
+
+    const response: SearchStoresResponse = await callGrpcUnary(
+      this.#storeServiceClient.search.bind(this.#storeServiceClient),
+      { page, pageSize },
+      STORE_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    return {
+      items: response.stores.map((store: Store): HttpStore =>
+        buildHttpStore({ store }),
+      ),
+      page,
+      pageSize,
+    };
   }
 
   @OasOperationId('updateStore')

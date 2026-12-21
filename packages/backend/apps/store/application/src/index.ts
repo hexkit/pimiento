@@ -8,6 +8,8 @@ export { DeleteStoreCommand } from './stores/application/models/DeleteStoreComma
 export { StoreFindQuery } from './stores/application/models/StoreFindQuery.js';
 export { StoreInvalidError } from './stores/application/models/StoreInvalidError.js';
 export { StoreNameAlreadyUsedError } from './stores/application/models/StoreNameAlreadyUsedError.js';
+export { StoreSearchQuery } from './stores/application/models/StoreSearchQuery.js';
+export { StoreSearchQueryInvalidError } from './stores/application/models/StoreSearchQueryInvalidError.js';
 export { StoreNotFoundError } from './stores/application/models/StoreNotFoundError.js';
 export { StorePersistenceUnavailableError } from './stores/application/models/StorePersistenceUnavailableError.js';
 export type { StoreToCreate } from './stores/application/models/StoreToCreate.js';

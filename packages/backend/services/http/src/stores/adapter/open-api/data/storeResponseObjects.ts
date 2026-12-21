@@ -49,3 +49,15 @@ export const deletedStoreResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'The store and every manager of it are deleted. No body is returned.',
 };
+
+export const storePageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StorePage',
+      },
+    },
+  },
+  description:
+    'One page of stores ordered by name, then by identifier, with the page and the page size it was read with. A page past the last store has no items.',
+};

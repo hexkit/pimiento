@@ -21,6 +21,7 @@ describe(StoreServiceClient, () => {
         ['delete', '/store.store.v1.StoreService/Delete'],
         ['find', '/store.store.v1.StoreService/Find'],
         ['get', '/store.store.v1.StoreService/Get'],
+        ['search', '/store.store.v1.StoreService/Search'],
         ['update', '/store.store.v1.StoreService/Update'],
       ])('should expose %s', (method, path: string) => {
         expect(StoreServiceClient.service[method].path).toBe(path);

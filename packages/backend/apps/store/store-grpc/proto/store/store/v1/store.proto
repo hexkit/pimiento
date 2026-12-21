@@ -13,6 +13,11 @@ service StoreService {
   rpc Delete(DeleteStoreRequest) returns (DeleteStoreResponse);
   rpc Find(FindStoreRequest) returns (FindStoreResponse);
   rpc Get(GetStoreRequest) returns (GetStoreResponse);
+  // Stores ordered by name, then by identifier, one page at a time.
+  // INVALID_ARGUMENT with INVALID_STORE_QUERY when page or page_size is not a
+  // natural number, or page_size is above 50. An unset page is 1 and an unset
+  // page_size is 10. UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
+  rpc Search(SearchStoresRequest) returns (SearchStoresResponse);
   rpc Update(UpdateStoreRequest) returns (UpdateStoreResponse);
 }
 
@@ -46,6 +51,15 @@ message GetStoreResponse {
   Store store = 1;
 }
 
+message SearchStoresRequest {
+  optional uint32 page = 1;
+  optional uint32 page_size = 2;
+}
+
+message SearchStoresResponse {
+  repeated Store stores = 1;
+}
+
 message UpdateStoreRequest {
   string id = 1;
   string name = 2;
@@ -76,4 +90,6 @@ enum StoreErrorReason {
   // UNAVAILABLE: the user is not known to the store and auth cannot be
   // reached to resolve it. Retry later.
   USER_DIRECTORY_UNAVAILABLE = 6;
+  // INVALID_ARGUMENT: the page or the page size of a search is out of range.
+  INVALID_STORE_QUERY = 7;
 }

@@ -10,6 +10,7 @@ import {
 
 import { Metadata, type ServiceError } from '@grpc/grpc-js';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
+import { type StorePage } from '@pimiento/backend-http';
 import {
   type CreateStoreRequest,
   type CreateStoreResponse,
@@ -17,6 +18,8 @@ import {
   type DeleteStoreResponse,
   type GetStoreRequest,
   type GetStoreResponse,
+  type SearchStoresRequest,
+  type SearchStoresResponse,
   type StoreServiceClient,
   type UpdateStoreRequest,
   type UpdateStoreResponse,
@@ -29,6 +32,7 @@ import {
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
 import { StoreFixtures } from '../fixtures/StoreFixtures.js';
+import { type StoreSearchParameters } from '../models/StoreSearchParameters.js';
 import { StoreHttpController } from './StoreHttpController.js';
 
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
@@ -38,7 +42,13 @@ interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
   delete: Mock<GrpcUnaryMethod<DeleteStoreRequest, DeleteStoreResponse>>;
   get: Mock<GrpcUnaryMethod<GetStoreRequest, GetStoreResponse>>;
+  search: Mock<GrpcUnaryMethod<SearchStoresRequest, SearchStoresResponse>>;
   update: Mock<GrpcUnaryMethod<UpdateStoreRequest, UpdateStoreResponse>>;
+}
+
+interface PaginatedSearchStoresRequest {
+  page: number;
+  pageSize: number;
 }
 
 describe(StoreHttpController, () => {
@@ -52,6 +62,7 @@ describe(StoreHttpController, () => {
       create: vitest.fn(),
       delete: vitest.fn(),
       get: vitest.fn(),
+      search: vitest.fn(),
       update: vitest.fn(),
     };
 
@@ -231,6 +242,95 @@ describe(StoreHttpController, () => {
 
         try {
           await storeHttpController.findStore('not-a-uuid');
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the gRPC error', () => {
+        expect(result).toBe(errorFixture);
+      });
+    });
+  });
+
+  describe('.searchStores', () => {
+    describe.each<
+      [string, StoreSearchParameters, PaginatedSearchStoresRequest]
+    >([
+      ['no parameters', {}, { page: 1, pageSize: 10 }],
+      [
+        'a page and a page size',
+        { page: 3, pageSize: 50 },
+        { page: 3, pageSize: 50 },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        parametersFixture: StoreSearchParameters,
+        expectedRequest: PaginatedSearchStoresRequest,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            storeServiceClientMock.search.mockImplementationOnce(
+              answerGrpcUnaryWith({
+                stores: [StoreFixtures.any, StoreFixtures.withNameRenamed],
+              }),
+            );
+
+            result = await storeHttpController.searchStores(parametersFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call storeServiceClient.search() with the page and the deadline', () => {
+            expect(
+              storeServiceClientMock.search,
+            ).toHaveBeenCalledExactlyOnceWith(
+              expectedRequest,
+              new Metadata(),
+              { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+              expect.any(Function),
+            );
+          });
+
+          it('should return the StorePage', () => {
+            const expected: StorePage = {
+              items: [
+                buildHttpStore({ store: StoreFixtures.any }),
+                buildHttpStore({ store: StoreFixtures.withNameRenamed }),
+              ],
+              page: expectedRequest.page,
+              pageSize: expectedRequest.pageSize,
+            };
+
+            expect(result).toStrictEqual(expected);
+          });
+        });
+      },
+    );
+
+    describe('when called, and storeServiceClient.search() fails', () => {
+      let errorFixture: ServiceError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withInvalidStoreQuery;
+
+        storeServiceClientMock.search.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await storeHttpController.searchStores({});
         } catch (error: unknown) {
           result = error;
         }

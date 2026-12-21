@@ -3,20 +3,28 @@ import { type Context, type MiddlewareHandler, type Next } from 'hono';
 import { buildProblemResponse } from '../../../../problems/adapter/hono/calculations/buildProblemResponse.js';
 
 export function buildQueryParametersMiddleware(
-  allowedNames: readonly string[],
+  singleNames: readonly string[],
+  explodedNames: readonly string[] = [],
 ): MiddlewareHandler {
-  const allowedNameSet: ReadonlySet<string> = new Set(allowedNames);
+  const singleNameSet: ReadonlySet<string> = new Set(singleNames);
+  const explodedNameSet: ReadonlySet<string> = new Set(explodedNames);
 
   return async (
     context: Context,
     next: Next,
   ): Promise<Response | undefined> => {
     const names: string[] = [...new URL(context.req.url).searchParams.keys()];
-    const isEachNameAllowedOnce: boolean =
-      new Set(names).size === names.length &&
-      names.every((name: string): boolean => allowedNameSet.has(name));
+    const singleNamesSent: string[] = names.filter((name: string): boolean =>
+      singleNameSet.has(name),
+    );
+    const isEachNameAllowed: boolean = names.every(
+      (name: string): boolean =>
+        singleNameSet.has(name) || explodedNameSet.has(name),
+    );
+    const isEachSingleNameSentOnce: boolean =
+      new Set(singleNamesSent).size === singleNamesSent.length;
 
-    if (!isEachNameAllowedOnce) {
+    if (!isEachNameAllowed || !isEachSingleNameSentOnce) {
       return buildProblemResponse(context, 'invalid-request');
     }
 
