@@ -11,7 +11,7 @@
     "@inversifyjs/config": "1.0.2",
     "@inversifyjs/config-dotenv": "1.0.2",
     "@inversifyjs/http-core": "5.10.2",
-    "@inversifyjs/http-hono": "5.10.2",
+    "@inversifyjs/http-hono": "6.0.1",
     "@inversifyjs/http-open-api": "5.10.2",
     "@inversifyjs/logger": "2.0.2",
     "@inversifyjs/open-api-types": "2.0.2",
