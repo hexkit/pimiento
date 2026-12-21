@@ -51,6 +51,7 @@ import {
   type Authentication as HttpAuthentication,
   type Problem,
   type ProblemCode,
+  type StorePage,
   type User as HttpUser,
   type UserPage,
 } from '@pimiento/backend-http';
@@ -66,6 +67,8 @@ import {
   type ListStoreManagersResponse,
   type RemoveStoreManagerRequest,
   type RemoveStoreManagerResponse,
+  type SearchStoresRequest,
+  type SearchStoresResponse,
   StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
@@ -163,6 +166,7 @@ interface AccessTokenServiceClientMock {
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
   delete: Mock<GrpcUnaryMethod<DeleteStoreRequest, DeleteStoreResponse>>;
+  search: Mock<GrpcUnaryMethod<SearchStoresRequest, SearchStoresResponse>>;
 }
 
 interface StoreManagerServiceClientMock {
@@ -200,6 +204,11 @@ function failStoreManagerMethodOnce(
     };
 
   failByMethod[method]();
+}
+
+interface PaginatedSearchStoresRequest {
+  page: number;
+  pageSize: number;
 }
 
 interface PaginatedSearchUsersRequest {
@@ -418,6 +427,7 @@ describe(buildHttpApp, () => {
     storeServiceClientMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
+      search: vitest.fn(),
     };
     userSelfServiceClientMock = {
       requestEmailVerification: vitest.fn(),
@@ -2059,6 +2069,183 @@ describe(buildHttpApp, () => {
       },
     );
   });
+  describe('having an allowed origin and the store search', () => {
+    let app: Hono;
+
+    beforeAll(async () => {
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
+        storeServiceClientMock,
+      );
+    });
+
+    describe.each<[string, string, PaginatedSearchStoresRequest]>([
+      ['no query string', '', { page: 1, pageSize: 10 }],
+      [
+        'every search parameter',
+        '?page=2&pageSize=50',
+        { page: 2, pageSize: 50 },
+      ],
+    ])(
+      'when called, and a store search by an admin with %s is handled',
+      (
+        _: string,
+        search: string,
+        expectedRequest: PaginatedSearchStoresRequest,
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          storeServiceClientMock.search.mockImplementationOnce(
+            answerGrpcUnaryWith({ stores: [StoreFixtures.any] }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path: `/v1/stores${search}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call storeServiceClient.search() with the page', () => {
+          expect(storeServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+            expectedRequest,
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should answer 200 with the store page', () => {
+          const expected: StorePage = {
+            items: [buildHttpStore({ store: StoreFixtures.any })],
+            page: expectedRequest.page,
+            pageSize: expectedRequest.pageSize,
+          };
+
+          expect(response).toStrictEqual({
+            body: expected,
+            headers: expect.any(Headers),
+            status: 200,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['page 0', '?page=0'],
+      ['a page that is not a number', '?page=first'],
+      ['page size 51', '?pageSize=51'],
+      ['an unknown parameter', '?emailLike=acme'],
+    ])(
+      'when called, and a store search by an admin with %s is handled',
+      (_: string, search: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementation(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path: `/v1/stores${search}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should not call storeServiceClient.search()', () => {
+          expect(storeServiceClientMock.search).not.toHaveBeenCalled();
+        });
+
+        it('should answer 400 with invalid-request', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            headers: expect.any(Headers),
+            status: 400,
+          });
+        });
+      },
+    );
+
+    describe('when called, and the store service refuses the store search query', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeServiceClientMock.search.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withInvalidStoreQuery),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: '/v1/stores',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer 400 with invalid-request', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          headers: expect.any(Headers),
+          status: 400,
+        });
+      });
+    });
+
+    describe('when called, and a store search by a member is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: '/v1/stores',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not call storeServiceClient.search()', () => {
+        expect(storeServiceClientMock.search).not.toHaveBeenCalled();
+      });
+
+      it('should answer 403 with forbidden', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('forbidden', 403, 'Forbidden'),
+          headers: expect.any(Headers),
+          status: 403,
+        });
+      });
+    });
+  });
+
   describe('having an allowed origin and the store manager controller', () => {
     const storeManagersPath: string = `/v1/stores/${StoreFixtures.any.id}/managers`;
     const storeManagerPath: string = `${storeManagersPath}/${StoreFixtures.anyManager.userId}`;
@@ -2524,7 +2711,7 @@ describe(buildHttpApp, () => {
         `/v1/stores/${StoreFixtures.any.id}`,
         'GET, PATCH, DELETE',
       ],
-      ['a store listing', 'GET', '/v1/stores', 'POST'],
+      ['a store collection replacement', 'PUT', '/v1/stores', 'POST, GET'],
     ])(
       'when called, and %s is handled',
       (_: string, method: string, path: string, allow: string) => {
@@ -2572,11 +2759,12 @@ describe(buildHttpApp, () => {
         });
       });
 
-      it('should describe the seven store operations under the stores tag with the bearer scheme', () => {
+      it('should describe the eight store operations under the stores tag with the bearer scheme', () => {
         expect(response.body).toStrictEqual(
           expect.objectContaining({
             paths: expect.objectContaining({
               '/v1/stores': {
+                get: buildStoreOperationMatcher('searchStores'),
                 post: buildStoreOperationMatcher('createStore'),
               },
               '/v1/stores/{storeId}': {
@@ -2628,6 +2816,19 @@ describe(buildHttpApp, () => {
         'every search parameter',
         '?emailLike=smith&page=2&pageSize=50',
         { emailLike: 'smith', ids: [], page: 2, pageSize: 50 },
+      ],
+      [
+        'ids',
+        `?ids=${UserFixtures.any.id}&ids=${UserFixtures.withAnotherId.id.toUpperCase()}`,
+        {
+          emailLike: undefined,
+          ids: [
+            UserFixtures.any.id,
+            UserFixtures.withAnotherId.id.toUpperCase(),
+          ],
+          page: 1,
+          pageSize: 10,
+        },
       ],
     ])(
       'when called, and a user search by an admin with %s is handled',
@@ -2689,6 +2890,21 @@ describe(buildHttpApp, () => {
       ['page size 0', '?pageSize=0'],
       ['page size 51', '?pageSize=51'],
       ['an emailLike of 2 characters', '?emailLike=sm'],
+      ['empty ids', '?ids='],
+      ['an empty id among ids', `?ids=${UserFixtures.any.id}&ids=`],
+      [
+        'a repeated id',
+        `?ids=${UserFixtures.any.id}&ids=${UserFixtures.any.id}`,
+      ],
+      [
+        '51 ids',
+        `?${Array.from(
+          { length: 51 },
+          (_: unknown, index: number): string =>
+            `ids=${String(index).padStart(8, '0')}-0000-4000-8000-000000000000`,
+        ).join('&')}`,
+      ],
+      ['a repeated page', '?page=1&page=2'],
       ['an unknown parameter', '?roles=admin'],
     ])(
       'when called, and a user search by an admin with %s is handled',

@@ -12,6 +12,7 @@ import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculation
 import { StoreNameAlreadyUsedError } from '../../../application/models/StoreNameAlreadyUsedError.js';
 import { StoreNotFoundError } from '../../../application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../application/models/StorePersistenceUnavailableError.js';
+import { type StoreSearchCriteria } from '../../../application/models/StoreSearchCriteria.js';
 import { type StorePersistenceOutputPort } from '../../../application/ports/StorePersistenceOutputPort.js';
 import { type Store } from '../../../domain/models/Store.js';
 
@@ -75,6 +76,25 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
             in: [...ids],
           },
         },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error, {
+        notFound: false,
+        uniqueName: false,
+      });
+    }
+
+    return rows.map((row: PrismaStore): Store => this.#toStore(row));
+  }
+
+  public async search(criteria: StoreSearchCriteria): Promise<Store[]> {
+    let rows: PrismaStore[];
+
+    try {
+      rows = await this.#prismaClient.store.findMany({
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: criteria.offset,
+        take: criteria.limit,
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {

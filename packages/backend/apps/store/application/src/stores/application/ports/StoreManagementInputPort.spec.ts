@@ -15,6 +15,7 @@ import { CreateStoreCommand } from '../models/CreateStoreCommand.js';
 import { DeleteStoreCommand } from '../models/DeleteStoreCommand.js';
 import { StoreFindQuery } from '../models/StoreFindQuery.js';
 import { StoreNotFoundError } from '../models/StoreNotFoundError.js';
+import { StoreSearchQuery } from '../models/StoreSearchQuery.js';
 import { UpdateStoreCommand } from '../models/UpdateStoreCommand.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { StoreManagementInputPort } from './StoreManagementInputPort.js';
@@ -247,6 +248,38 @@ describe(StoreManagementInputPort, () => {
           new StoreFindQuery({
             ids: [StoreFixtures.any.id, StoreFixtures.other.id],
           }),
+        );
+      });
+
+      it('should return the stores', () => {
+        expect(result).toStrictEqual([StoreFixtures.any, StoreFixtures.other]);
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        queryBusMock.send.mockResolvedValueOnce([
+          StoreFixtures.any,
+          StoreFixtures.other,
+        ]);
+
+        result = await storeManagementInputPort.search({
+          page: 2,
+          pageSize: 20,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call queryBus.send() with a StoreSearchQuery', () => {
+        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+          new StoreSearchQuery({ page: 2, pageSize: 20 }),
         );
       });
 

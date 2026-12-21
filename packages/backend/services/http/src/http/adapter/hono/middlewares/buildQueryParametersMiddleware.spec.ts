@@ -26,7 +26,7 @@ describe(buildQueryParametersMiddleware, () => {
 
     app.get(
       OPERATION_PATH,
-      buildQueryParametersMiddleware(['page', 'pageSize']),
+      buildQueryParametersMiddleware(['page', 'pageSize'], ['ids']),
       (context: Context): Response => {
         routeHandlerMock();
 
@@ -39,6 +39,8 @@ describe(buildQueryParametersMiddleware, () => {
     ['no query string', ''],
     ['an allowed parameter', '?page=2'],
     ['every allowed parameter once', '?page=2&pageSize=20'],
+    ['an exploded parameter once', '?ids=a'],
+    ['an exploded parameter repeated', '?ids=a&ids=b&page=2'],
   ])('having a request with %s', (_: string, searchFixture: string) => {
     describe('when called', () => {
       let response: Response;
@@ -62,6 +64,7 @@ describe(buildQueryParametersMiddleware, () => {
     ['an unknown parameter', '?roles=admin'],
     ['an allowed and an unknown parameter', '?page=1&roles=admin'],
     ['a repeated parameter', '?page=1&page=2'],
+    ['a repeated parameter beside an exploded one', '?ids=a&page=1&page=2'],
   ])('having a request with %s', (_: string, searchFixture: string) => {
     describe('when called', () => {
       let result: unknown;

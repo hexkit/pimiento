@@ -13,6 +13,11 @@ describe(findGrpcProblemCode, () => {
       'invalid-store',
     ],
     [
+      'the INVALID_STORE_QUERY store reason',
+      { domain: 'store.store.v1', reason: 'INVALID_STORE_QUERY' },
+      'invalid-request',
+    ],
+    [
       'the STORE_DATABASE_UNAVAILABLE store reason',
       { domain: 'store.store.v1', reason: 'STORE_DATABASE_UNAVAILABLE' },
       'service-unavailable',

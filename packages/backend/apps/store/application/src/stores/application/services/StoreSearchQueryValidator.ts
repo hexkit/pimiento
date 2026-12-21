@@ -1,0 +1,36 @@
+import 'reflect-metadata';
+
+import { MAX_PAGE_SIZE } from '@pimiento/backend-common';
+import { injectable } from 'inversify';
+
+import { type StoreSearchQuery } from '../models/StoreSearchQuery.js';
+import { StoreSearchQueryInvalidError } from '../models/StoreSearchQueryInvalidError.js';
+
+const MINIMUM_NATURAL_NUMBER: number = 1;
+
+@injectable()
+export class StoreSearchQueryValidator {
+  public validate(query: StoreSearchQuery): void {
+    if (
+      !this.#isValidPage(query.page) ||
+      !this.#isValidPageSize(query.pageSize)
+    ) {
+      throw new StoreSearchQueryInvalidError();
+    }
+  }
+
+  #isNaturalNumber(value: number): boolean {
+    return Number.isSafeInteger(value) && value >= MINIMUM_NATURAL_NUMBER;
+  }
+
+  #isValidPage(page: number | undefined): boolean {
+    return page === undefined || this.#isNaturalNumber(page);
+  }
+
+  #isValidPageSize(pageSize: number | undefined): boolean {
+    return (
+      pageSize === undefined ||
+      (this.#isNaturalNumber(pageSize) && pageSize <= MAX_PAGE_SIZE)
+    );
+  }
+}

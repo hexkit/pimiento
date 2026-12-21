@@ -8,6 +8,8 @@ export {
   GetStoreRequest,
   GetStoreResponse,
   protobufPackage as storeErrorDomain,
+  SearchStoresRequest,
+  SearchStoresResponse,
   Store,
   StoreErrorReason,
   StoreServiceClient,

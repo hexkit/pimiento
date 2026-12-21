@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. The API offers no operation that lists stores."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name."
   },
   "paths": {},
   "components": {
@@ -180,6 +180,28 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "StorePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       },

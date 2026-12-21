@@ -43,8 +43,13 @@ import {
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import { readOneOrManyQueryValues } from '../../../../http/adapter/http/calculations/readOneOrManyQueryValues.js';
 import { BearerToken } from '../../../../http/adapter/http/decorators/BearerToken.js';
 import { ClientAddress } from '../../../../http/adapter/http/decorators/ClientAddress.js';
+import {
+  pageParameterObject,
+  pageSizeParameterObject,
+} from '../../../../http/adapter/open-api/data/paginationParameterObjects.js';
 import {
   idTokenCredentialsRequestBodyObject,
   passwordCredentialsRequestBodyObject,
@@ -73,8 +78,7 @@ import {
 } from '../../grpc/data/authGrpcTimeoutMilliseconds.js';
 import {
   emailLikeParameterObject,
-  pageParameterObject,
-  pageSizeParameterObject,
+  idsParameterObject,
   userIdParameterObject,
 } from '../../open-api/data/userParameterObjects.js';
 import {
@@ -210,12 +214,15 @@ export class UserHttpController {
   }
 
   @OasOperationId('searchUsers')
-  @OasSummary('Search users by email, one page at a time, as an admin')
+  @OasSummary(
+    'Search users by email or identifier, one page at a time, as an admin',
+  )
   @OasTag(USERS_TAG)
   @OasSecurity({
     bearerAuth: [],
   })
   @OasParameter(emailLikeParameterObject)
+  @OasParameter(idsParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, userPageResponseObject)
@@ -245,7 +252,7 @@ export class UserHttpController {
       this.#userServiceClient.search.bind(this.#userServiceClient),
       {
         emailLike: parameters.emailLike,
-        ids: [],
+        ids: readOneOrManyQueryValues(parameters.ids),
         page,
         pageSize,
       },

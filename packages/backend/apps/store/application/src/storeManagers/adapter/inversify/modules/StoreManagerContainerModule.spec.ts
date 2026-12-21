@@ -51,6 +51,7 @@ describe(StoreManagerContainerModule, () => {
           create: async (): Promise<void> => undefined,
           delete: async (): Promise<void> => undefined,
           findByIds: async (): Promise<[]> => [],
+          search: async (): Promise<[]> => [],
           update: async (): Promise<void> => undefined,
         });
         container.bind(userDirectoryOutputPortIdentifier).toConstantValue({
