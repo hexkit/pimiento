@@ -93,7 +93,7 @@ services:
         - /dev/null
         - http://127.0.0.1:9090/-/ready
       timeout: 5s
-    image: prom/prometheus:v3.15.0
+    image: prom/prometheus:v3.17.0
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
