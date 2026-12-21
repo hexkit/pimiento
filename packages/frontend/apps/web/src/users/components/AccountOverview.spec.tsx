@@ -44,6 +44,37 @@ describe(AccountOverview, () => {
         ).toBeDefined();
         expect(screen.getByRole('button', { name: 'Sign out' })).toBeDefined();
       });
+
+      it('should not link to the administration', () => {
+        expect(
+          screen.queryByRole('link', { name: 'Administration' }),
+        ).toBeNull();
+      });
+    });
+  });
+
+  describe('having an admin user', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <AccountOverview
+            httpApiUrl={HTTP_API_URL_FIXTURE}
+            user={UserFixtures.withRolesAdmin}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should link to the administration', () => {
+        expect(
+          screen
+            .getByRole('link', { name: 'Administration' })
+            .getAttribute('href'),
+        ).toBe('/admin');
+      });
     });
   });
 

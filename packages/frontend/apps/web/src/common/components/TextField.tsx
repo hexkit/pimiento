@@ -1,14 +1,14 @@
 import { useId } from 'react';
 
 interface TextFieldProps {
-  autoComplete: 'current-password' | 'email' | 'new-password';
+  autoComplete: 'current-password' | 'email' | 'new-password' | 'off';
   defaultValue?: string;
   hint?: string;
   label: string;
   maxLength?: number;
   minLength?: number;
   name: string;
-  type: 'email' | 'password';
+  type: 'email' | 'password' | 'search' | 'text';
 }
 
 export function TextField({

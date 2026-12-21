@@ -5,7 +5,7 @@ import { searchUsersOperation } from '../data/userHttpOperations.js';
 export async function searchUsers(
   world: E2eWorld,
   name: string,
-  emailLike: string,
+  query: Readonly<Record<string, string | readonly string[]>>,
 ): Promise<RecordedHttpResponse> {
   const accessToken: string | undefined = world.resources.find(
     'authentication',
@@ -15,8 +15,6 @@ export async function searchUsers(
   return world.send(name, {
     ...(accessToken === undefined ? {} : { accessToken }),
     operation: searchUsersOperation,
-    query: {
-      emailLike,
-    },
+    query,
   });
 }

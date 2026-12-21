@@ -25,6 +25,11 @@ export const listStoreManagersOperation: HttpOperation = {
   path: '/v1/stores/{storeId}/managers',
 };
 
+export const searchStoresOperation: HttpOperation = {
+  method: 'GET',
+  path: '/v1/stores',
+};
+
 export const removeStoreManagerOperation: HttpOperation = {
   method: 'DELETE',
   path: '/v1/stores/{storeId}/managers/{userId}',

@@ -31,9 +31,10 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Sign up with email and password, and verify the email | `features/users/sign-up.feature` |
 | Sign in with email and password, read the account, and sign out | `features/users/sign-in.feature` |
 | Reset the password | `features/users/reset-password.feature` |
-| Refuse user search to members and anonymous shoppers | `features/users/search-users.feature` |
+| Search users by identifier as an admin; refuse user search to members and anonymous shoppers | `features/users/search-users.feature` |
 | Delete a user as an admin, never your own account; refuse it to members and anonymous shoppers | `features/users/delete-user.feature` |
 | Add, list, and remove store managers as an admin, drop a deleted user from the managers; refuse it to members and anonymous shoppers | `features/stores/store-managers.feature` |
+| List stores as an admin; refuse it to members and anonymous shoppers | `features/stores/list-stores.feature` |
 | Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 
 ## Running the suite
