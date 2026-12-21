@@ -6,7 +6,7 @@
   "description": "Pimiento store AMQP listener service",
   "dependencies": {
     "@inversifyjs/config": "2.0.0",
-    "@inversifyjs/config-dotenv": "1.0.2",
+    "@inversifyjs/config-dotenv": "2.0.0",
     "@inversifyjs/framework-cqrs": "0.2.0",
     "@inversifyjs/framework-cqrs-amqp": "0.4.0",
     "@inversifyjs/logger": "2.0.2",
