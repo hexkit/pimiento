@@ -39,20 +39,42 @@ const mailSmtpTransporterIdentifier: symbol = Symbol.for(
   'mail.SmtpTransporter',
 );
 
-const { amqpContainerModuleConstructorMock, transportProviderFake } =
-  vitest.hoisted(() => ({
-    amqpContainerModuleConstructorMock: vitest.fn(),
-    transportProviderFake: {
-      getConfigList: vitest.fn(() => []),
-      getIdentifier: vitest.fn(() =>
-        Symbol.for(
-          '@inversifyjs/framework-cqrs-amqp/v1Dot0/transportIdentifier',
-        ),
-      ),
-      initialize: vitest.fn(async () => undefined),
-      send: vitest.fn(async () => undefined),
-    },
-  }));
+const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
+  PIMIENTO_AMQP_URL: 'amqp://pimiento:pimiento@127.0.0.1:5672/pimiento',
+  PIMIENTO_AUTH_DATABASE_URL:
+    'postgresql://pimiento:pimiento@localhost:5432/pimiento_auth',
+  PIMIENTO_AUTH_EMAIL_VERIFICATION_URL: 'http://localhost:5173/verify-email',
+  PIMIENTO_AUTH_GRPC_HOST: '127.0.0.1',
+  PIMIENTO_AUTH_GRPC_PORT: '50999',
+  PIMIENTO_AUTH_PASSWORD_RESET_URL: 'http://localhost:5173/reset-password',
+  PIMIENTO_AUTH_REDIS_URL: 'redis://localhost:6379',
+  PIMIENTO_MAIL_FROM_ADDRESS: 'no-reply@pimiento.test',
+  PIMIENTO_MAIL_FROM_NAME: 'Pimiento',
+  PIMIENTO_MAIL_SMTP_URL: 'smtp://127.0.0.1:1025',
+  PIMIENTO_METRICS_HOST: '127.0.0.1',
+  PIMIENTO_METRICS_PORT: '9467',
+};
+
+const {
+  amqpContainerModuleConstructorMock,
+  envFileMock,
+  transportProviderFake,
+} = vitest.hoisted(() => ({
+  amqpContainerModuleConstructorMock: vitest.fn(),
+  envFileMock: vitest.fn(),
+  transportProviderFake: {
+    getConfigList: vitest.fn(() => []),
+    getIdentifier: vitest.fn(() =>
+      Symbol.for('@inversifyjs/framework-cqrs-amqp/v1Dot0/transportIdentifier'),
+    ),
+    initialize: vitest.fn(async () => undefined),
+    send: vitest.fn(async () => undefined),
+  },
+}));
+
+vitest.mock(import('@inversifyjs/config-dotenv'), () => ({
+  envFile: envFileMock,
+}));
 
 vitest.mock(import('@pimiento/backend-amqp'), async (importOriginal) => {
   const actual: Awaited<ReturnType<typeof importOriginal>> =
@@ -85,14 +107,13 @@ describe(buildAuthGrpcContainer, () => {
     let sendMailMock: ReturnType<typeof vitest.fn>;
 
     beforeAll(async () => {
-      vitest.stubEnv(
-        'PIMIENTO_AMQP_URL',
-        'amqp://pimiento:pimiento@127.0.0.1:5672/pimiento',
-      );
-      vitest.stubEnv('PIMIENTO_AUTH_GRPC_PORT', '50999');
-      vitest.stubEnv('PIMIENTO_MAIL_FROM_ADDRESS', 'no-reply@pimiento.test');
-      vitest.stubEnv('PIMIENTO_MAIL_FROM_NAME', 'Pimiento');
-      vitest.stubEnv('PIMIENTO_MAIL_SMTP_URL', 'smtp://127.0.0.1:1025');
+      vitest.stubEnv('PIMIENTO_AUTH_GRPC_PORT', '50000');
+
+      envFileMock.mockReturnValueOnce({
+        load: async (): Promise<Record<string, string>> => ({
+          ...ENV_FILE_FIXTURE,
+        }),
+      });
 
       sendMailMock = vitest.fn(async () => ({
         accepted: ['jsmith@example.com'],
@@ -241,7 +262,7 @@ describe(buildAuthGrpcContainer, () => {
       expect(secondBinding).toBe(firstBinding);
     });
 
-    it('should let a process variable override the .env value', () => {
+    it('should read the environment from the .env file only', () => {
       expect(container.get(EnvironmentService).get().grpcPort).toBe('50999');
     });
 

@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 
-import { env } from 'node:process';
-
-import { ConfigContainerModule, type ConfigObject } from '@inversifyjs/config';
+import {
+  ConfigContainerModule,
+  firstPresent,
+  processEnv,
+} from '@inversifyjs/config';
 import { envFile } from '@inversifyjs/config-dotenv';
 import { type Logger } from '@inversifyjs/logger';
 import {
@@ -39,23 +41,10 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
 
   await container.loadAsync(
     ConfigContainerModule.fromOptions({
-      source: {
-        load: async (): Promise<ConfigObject> => {
-          const config: ConfigObject = await envFile({
-            path: ['.env'],
-          }).load();
-
-          for (const name of PROCESS_ENVIRONMENT_NAMES) {
-            const value: string | undefined = env[name];
-
-            if (value !== undefined) {
-              config[name] = value;
-            }
-          }
-
-          return config;
-        },
-      },
+      source: firstPresent([
+        envFile(),
+        processEnv({ pick: [...PROCESS_ENVIRONMENT_NAMES] }),
+      ]),
     }),
     new HttpEnvContainerModule(),
     new AuthGrpcClientContainerModule(),
