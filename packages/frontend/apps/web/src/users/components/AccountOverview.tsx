@@ -1,5 +1,11 @@
 import { type User } from '@pimiento/backend-http';
-import { BadgeCheck, CircleAlert, KeyRound, ShoppingBag } from 'lucide-react';
+import {
+  BadgeCheck,
+  CircleAlert,
+  KeyRound,
+  ShieldCheck,
+  ShoppingBag,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
@@ -27,7 +33,15 @@ export function AccountOverview({
           </h1>
           <p className="text-stone-700">{user.email}</p>
         </div>
-        <SignOutButton />
+        <div className="flex flex-wrap items-start gap-3">
+          {user.roles.includes('admin') ? (
+            <Link className={buildButtonClassName('secondary')} href="/admin">
+              <ShieldCheck aria-hidden className="size-4" />
+              Administration
+            </Link>
+          ) : null}
+          <SignOutButton />
+        </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <section

@@ -22,6 +22,24 @@ export class HttpApiResultFixtures {
     return fixture;
   }
 
+  public static get withCodeForbidden(): HttpApiFailure {
+    const fixture: HttpApiFailure = {
+      code: 'forbidden',
+      isSuccess: false,
+    };
+
+    return fixture;
+  }
+
+  public static get withCodeStoreNotFound(): HttpApiFailure {
+    const fixture: HttpApiFailure = {
+      code: 'store-not-found',
+      isSuccess: false,
+    };
+
+    return fixture;
+  }
+
   public static get withCodeEmailNotVerified(): HttpApiFailure {
     const fixture: HttpApiFailure = {
       code: 'email-not-verified',

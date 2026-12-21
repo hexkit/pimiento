@@ -28,6 +28,31 @@ describe(readProblemCode, () => {
     });
   });
 
+  describe('having a problem body with a store code', () => {
+    let bodyFixture: unknown;
+
+    beforeAll(() => {
+      bodyFixture = {
+        code: 'store-not-found',
+        status: 404,
+        title: 'Not Found',
+        type: 'about:blank',
+      };
+    });
+
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        result = readProblemCode(bodyFixture);
+      });
+
+      it('should return the code', () => {
+        expect(result).toBe('store-not-found');
+      });
+    });
+  });
+
   describe('having a problem body with an unknown code', () => {
     let bodyFixture: unknown;
 

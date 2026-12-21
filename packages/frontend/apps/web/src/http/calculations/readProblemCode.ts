@@ -1,25 +1,34 @@
 import { type ProblemCode } from '@pimiento/backend-http';
 
-const PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
-  'authentication-failed',
-  'authentication-required',
-  'email-already-used',
-  'email-not-verified',
-  'forbidden',
-  'internal-error',
-  'invalid-id-token',
-  'invalid-password-reset-token',
-  'invalid-request',
-  'invalid-user',
-  'invalid-verification-token',
-  'method-not-allowed',
-  'not-found',
-  'oauth-identity-already-used',
-  'payload-too-large',
-  'service-unavailable',
-  'too-many-attempts',
-  'unsupported-media-type',
-]);
+const IS_PROBLEM_CODE: Readonly<Record<ProblemCode, true>> = {
+  'authentication-failed': true,
+  'authentication-required': true,
+  'cannot-delete-current-user': true,
+  'email-already-used': true,
+  'email-not-verified': true,
+  forbidden: true,
+  'internal-error': true,
+  'invalid-id-token': true,
+  'invalid-password-reset-token': true,
+  'invalid-request': true,
+  'invalid-store': true,
+  'invalid-user': true,
+  'invalid-verification-token': true,
+  'method-not-allowed': true,
+  'not-found': true,
+  'oauth-identity-already-used': true,
+  'payload-too-large': true,
+  'service-unavailable': true,
+  'store-name-already-used': true,
+  'store-not-found': true,
+  'too-many-attempts': true,
+  'unsupported-media-type': true,
+  'user-not-found': true,
+};
+
+const PROBLEM_CODES: ReadonlySet<string> = new Set<string>(
+  Object.keys(IS_PROBLEM_CODE),
+);
 
 const FALLBACK_PROBLEM_CODE: ProblemCode = 'internal-error';
 

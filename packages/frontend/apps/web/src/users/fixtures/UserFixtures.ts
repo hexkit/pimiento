@@ -27,6 +27,17 @@ export class UserFixtures {
     return 'VGhpc0lzQVNlbGZTZXJ2aWNlVG9rZW5Gb3JUZXN0czA';
   }
 
+  public static get withRolesAdmin(): User {
+    const fixture: User = {
+      ...UserFixtures.any,
+      email: 'admin@pimiento.test',
+      id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      roles: ['admin'],
+    };
+
+    return fixture;
+  }
+
   public static get withEmailVerifiedFalse(): User {
     const fixture: User = {
       ...UserFixtures.any,
