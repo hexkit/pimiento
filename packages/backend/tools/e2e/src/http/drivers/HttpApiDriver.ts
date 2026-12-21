@@ -100,7 +100,9 @@ export class HttpApiDriver {
     );
 
     for (const [name, value] of Object.entries(request.query ?? {})) {
-      url.searchParams.set(name, value);
+      for (const item of typeof value === 'string' ? [value] : value) {
+        url.searchParams.append(name, item);
+      }
     }
 
     return url;

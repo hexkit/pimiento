@@ -255,6 +255,7 @@ describe(HttpApiDriver, () => {
           operation: HttpOperationFixtures.any,
           query: {
             emailLike: 'smith',
+            ids: ['first-id', 'second-id'],
             page: '2',
           },
         };
@@ -271,10 +272,10 @@ describe(HttpApiDriver, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call fetch() with the query in the URL', () => {
+        it('should call fetch() with the query in the URL, repeating each value of an array', () => {
           expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
             new URL(
-              'http://127.0.0.1:20021/v1/users/me?emailLike=smith&page=2',
+              'http://127.0.0.1:20021/v1/users/me?emailLike=smith&ids=first-id&ids=second-id&page=2',
             ),
             expect.any(Object),
           );
