@@ -13,10 +13,11 @@ service StoreService {
   rpc Delete(DeleteStoreRequest) returns (DeleteStoreResponse);
   rpc Find(FindStoreRequest) returns (FindStoreResponse);
   rpc Get(GetStoreRequest) returns (GetStoreResponse);
-  // Stores ordered by name, then by identifier, one page at a time.
-  // INVALID_ARGUMENT with INVALID_STORE_QUERY when page or page_size is not a
-  // natural number, or page_size is above 50. An unset page is 1 and an unset
-  // page_size is 10. UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
+  // Stores ordered by name, then by identifier, one page at a time, matching
+  // name_like when set. INVALID_ARGUMENT with INVALID_STORE_QUERY when
+  // name_like has fewer than 3 code points once trimmed, or page or page_size
+  // is not a natural number, or page_size is above 50. An unset page is 1 and
+  // an unset page_size is 10. UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
   rpc Search(SearchStoresRequest) returns (SearchStoresResponse);
   rpc Update(UpdateStoreRequest) returns (UpdateStoreResponse);
 }
@@ -54,6 +55,9 @@ message GetStoreResponse {
 message SearchStoresRequest {
   optional uint32 page = 1;
   optional uint32 page_size = 2;
+  // Matches stores whose name contains this text, ignoring case.
+  // INVALID_STORE_QUERY when it has fewer than 3 code points once trimmed.
+  optional string name_like = 3;
 }
 
 message SearchStoresResponse {

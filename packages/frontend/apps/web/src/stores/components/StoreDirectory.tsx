@@ -9,6 +9,7 @@ import Link from 'next/link';
 
 import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
 import { StoreCreationForm } from './StoreCreationForm.tsx';
+import { StoreNameSearch } from './StoreNameSearch.tsx';
 
 interface StoreDirectoryProps {
   storePage: StorePage;
@@ -116,18 +117,32 @@ export function StoreDirectory({
             </nav>
           ) : null}
         </section>
-        <section
-          aria-labelledby="store-creation-heading"
-          className="space-y-4 self-start rounded-3xl bg-white p-6 ring-1 ring-stone-200"
-        >
-          <h2
-            className="font-display text-xl font-bold"
-            id="store-creation-heading"
+        <div className="space-y-6 self-start">
+          <section
+            aria-labelledby="store-search-heading"
+            className="space-y-4 rounded-3xl bg-white p-6 ring-1 ring-stone-200"
           >
-            New store
-          </h2>
-          <StoreCreationForm />
-        </section>
+            <h2
+              className="font-display text-xl font-bold"
+              id="store-search-heading"
+            >
+              Find a store
+            </h2>
+            <StoreNameSearch />
+          </section>
+          <section
+            aria-labelledby="store-creation-heading"
+            className="space-y-4 rounded-3xl bg-white p-6 ring-1 ring-stone-200"
+          >
+            <h2
+              className="font-display text-xl font-bold"
+              id="store-creation-heading"
+            >
+              New store
+            </h2>
+            <StoreCreationForm />
+          </section>
+        </div>
       </div>
     </div>
   );

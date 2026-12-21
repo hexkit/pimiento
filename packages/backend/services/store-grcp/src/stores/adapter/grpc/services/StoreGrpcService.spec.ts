@@ -179,7 +179,7 @@ describe(StoreGrpcService, () => {
         ]);
 
         result = await storeGrpcService.search({
-          request: { page: 2, pageSize: 20 },
+          request: { nameLike: 'outlet', page: 2, pageSize: 20 },
         });
       });
 
@@ -190,7 +190,11 @@ describe(StoreGrpcService, () => {
       it('should call storeManagementInputPort.search()', () => {
         expect(
           storeManagementInputPortMock.search,
-        ).toHaveBeenCalledExactlyOnceWith({ page: 2, pageSize: 20 });
+        ).toHaveBeenCalledExactlyOnceWith({
+          nameLike: 'outlet',
+          page: 2,
+          pageSize: 20,
+        });
       });
 
       it('should return the stores', () => {

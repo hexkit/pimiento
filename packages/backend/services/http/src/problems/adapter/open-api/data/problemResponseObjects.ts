@@ -38,7 +38,7 @@ export const userSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
 export const storeSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
-    'Code `invalid-request`: a query parameter is unknown or repeated, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+    'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
 };
 
 export const noBodyBadRequestResponseObject: OpenApi3Dot1ResponseObject = {

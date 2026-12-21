@@ -17,6 +17,9 @@ describe(StoreSearchQueryValidator, () => {
       ['page 1 and page size 1', { page: 1, pageSize: 1 }],
       ['page size 50', { pageSize: 50 }],
       ['page 1000', { page: 1000 }],
+      ['a nameLike of 3 code points', { nameLike: 'mai' }],
+      ['a nameLike of 3 astral code points', { nameLike: '🌶🌶🌶' }],
+      ['a nameLike of 3 code points within white space', { nameLike: ' mai ' }],
     ])(
       'having %s',
       (_: string, propertiesFixture: Partial<StoreSearchQuery>) => {
@@ -45,6 +48,13 @@ describe(StoreSearchQueryValidator, () => {
       ['page size 0', { pageSize: 0 }],
       ['page size 51', { pageSize: 51 }],
       ['a fractional page size', { pageSize: 2.5 }],
+      ['a nameLike of 2 code points', { nameLike: 'ma' }],
+      ['an empty nameLike', { nameLike: '' }],
+      ['a nameLike of 2 astral code points', { nameLike: '🌶🌶' }],
+      [
+        'a nameLike of 2 code points within white space',
+        { nameLike: '  ma  ' },
+      ],
     ])(
       'having %s',
       (_: string, propertiesFixture: Partial<StoreSearchQuery>) => {

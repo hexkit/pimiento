@@ -47,6 +47,7 @@ interface StoreServiceClientMock {
 }
 
 interface PaginatedSearchStoresRequest {
+  nameLike: string | undefined;
   page: number;
   pageSize: number;
 }
@@ -261,11 +262,16 @@ describe(StoreHttpController, () => {
     describe.each<
       [string, StoreSearchParameters, PaginatedSearchStoresRequest]
     >([
-      ['no parameters', {}, { page: 1, pageSize: 10 }],
+      ['no parameters', {}, { nameLike: undefined, page: 1, pageSize: 10 }],
       [
         'a page and a page size',
         { page: 3, pageSize: 50 },
-        { page: 3, pageSize: 50 },
+        { nameLike: undefined, page: 3, pageSize: 50 },
+      ],
+      [
+        'a nameLike',
+        { nameLike: 'OUTLET' },
+        { nameLike: 'OUTLET', page: 1, pageSize: 10 },
       ],
     ])(
       'having %s',
@@ -291,7 +297,7 @@ describe(StoreHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call storeServiceClient.search() with the page and the deadline', () => {
+          it('should call storeServiceClient.search() with the nameLike, the page and the deadline', () => {
             expect(
               storeServiceClientMock.search,
             ).toHaveBeenCalledExactlyOnceWith(

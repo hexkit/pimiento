@@ -29,5 +29,8 @@ export async function createStore(
 
   const store: Store = requireContractBody(response, 'Store');
 
-  world.resources.record('store', storeAlias, { id: store.id });
+  world.resources.record('store', storeAlias, {
+    id: store.id,
+    name: store.name,
+  });
 }

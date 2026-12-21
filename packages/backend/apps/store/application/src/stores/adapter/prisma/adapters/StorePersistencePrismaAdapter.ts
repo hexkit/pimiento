@@ -15,6 +15,7 @@ import { StorePersistenceUnavailableError } from '../../../application/models/St
 import { type StoreSearchCriteria } from '../../../application/models/StoreSearchCriteria.js';
 import { type StorePersistenceOutputPort } from '../../../application/ports/StorePersistenceOutputPort.js';
 import { type Store } from '../../../domain/models/Store.js';
+import { escapeLikePattern } from '../calculations/escapeLikePattern.js';
 
 const NOT_FOUND_ERROR_CODE: string = 'P2025';
 const UNIQUE_CONSTRAINT_ERROR_CODE: string = 'P2002';
@@ -95,6 +96,7 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         skip: criteria.offset,
         take: criteria.limit,
+        where: this.#buildSearchFilter(criteria),
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {
@@ -122,6 +124,17 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
         uniqueName: true,
       });
     }
+  }
+
+  #buildSearchFilter(criteria: StoreSearchCriteria): Prisma.StoreWhereInput {
+    return criteria.nameLike === undefined
+      ? {}
+      : {
+          name: {
+            contains: escapeLikePattern(criteria.nameLike),
+            mode: 'insensitive',
+          },
+        };
   }
 
   #toPersistenceError(

@@ -42,6 +42,7 @@ export class StoreSearchQueryHandler implements CqrsQueryHandler<
 
     return this.#storePersistenceOutputPort.search({
       limit: pageSize,
+      nameLike: query.nameLike?.trim(),
       offset: (page - 1) * pageSize,
     });
   }

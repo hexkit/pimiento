@@ -68,8 +68,7 @@ describe(AdminStoresPage, () => {
     it('should call searchStores() with the session token and the page', () => {
       expect(searchStores).toHaveBeenCalledExactlyOnceWith(
         SessionFixtures.any.accessToken,
-        2,
-        20,
+        { page: 2, pageSize: 20 },
       );
     });
 

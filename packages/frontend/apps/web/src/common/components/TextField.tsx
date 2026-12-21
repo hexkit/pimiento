@@ -8,6 +8,7 @@ interface TextFieldProps {
   maxLength?: number;
   minLength?: number;
   name: string;
+  onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
   type: 'email' | 'password' | 'search' | 'text';
 }
 
@@ -19,6 +20,7 @@ export function TextField({
   maxLength,
   minLength,
   name,
+  onChange,
   type,
 }: TextFieldProps): React.JSX.Element {
   const inputId: string = useId();
@@ -41,6 +43,7 @@ export function TextField({
         maxLength={maxLength}
         minLength={minLength}
         name={name}
+        onChange={onChange}
         required
         type={type}
       />

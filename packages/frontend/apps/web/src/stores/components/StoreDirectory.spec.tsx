@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
+vitest.mock(import('./StoreNameSearch.tsx'), () => ({
+  StoreNameSearch: vitest.fn((): React.JSX.Element => <div />),
+}));
 vitest.mock(import('./StoreCreationForm.tsx'), () => ({
   StoreCreationForm: vitest.fn((): React.JSX.Element => <form />),
 }));

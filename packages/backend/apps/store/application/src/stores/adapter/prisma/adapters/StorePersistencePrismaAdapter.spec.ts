@@ -8,6 +8,7 @@ import { StoreFixtures } from '../../../application/fixtures/StoreFixtures.js';
 import { StoreNameAlreadyUsedError } from '../../../application/models/StoreNameAlreadyUsedError.js';
 import { StoreNotFoundError } from '../../../application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../application/models/StorePersistenceUnavailableError.js';
+import { type StoreSearchCriteria } from '../../../application/models/StoreSearchCriteria.js';
 import { type Store } from '../../../domain/models/Store.js';
 import { StorePersistencePrismaAdapter } from './StorePersistencePrismaAdapter.js';
 
@@ -50,7 +51,11 @@ describe(StorePersistencePrismaAdapter, () => {
       case 'findByIds':
         return storePersistencePrismaAdapter.findByIds([StoreFixtures.any.id]);
       case 'search':
-        return storePersistencePrismaAdapter.search({ limit: 10, offset: 0 });
+        return storePersistencePrismaAdapter.search({
+          limit: 10,
+          nameLike: undefined,
+          offset: 0,
+        });
       case 'update':
         return storePersistencePrismaAdapter.update(
           StoreFixtures.withNameRenamed,
@@ -219,37 +224,60 @@ describe(StorePersistencePrismaAdapter, () => {
   });
 
   describe('.search', () => {
-    describe('when called', () => {
-      let result: unknown;
+    describe.each<[string, StoreSearchCriteria, Prisma.StoreWhereInput]>([
+      ['no name like', { limit: 20, nameLike: undefined, offset: 40 }, {}],
+      [
+        'a name like',
+        { limit: 20, nameLike: 'Main', offset: 40 },
+        { name: { contains: 'Main', mode: 'insensitive' } },
+      ],
+      [
+        'a name like with LIKE special characters',
+        { limit: 20, nameLike: '100%_\\', offset: 40 },
+        { name: { contains: '100\\%\\_\\\\', mode: 'insensitive' } },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        criteriaFixture: StoreSearchCriteria,
+        expectedWhere: Prisma.StoreWhereInput,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
 
-      beforeAll(async () => {
-        findManyMock.mockResolvedValueOnce([
-          storeRow(StoreFixtures.any),
-          storeRow(StoreFixtures.other),
-        ]);
+          beforeAll(async () => {
+            findManyMock.mockResolvedValueOnce([
+              storeRow(StoreFixtures.any),
+              storeRow(StoreFixtures.other),
+            ]);
 
-        result = await storePersistencePrismaAdapter.search({
-          limit: 20,
-          offset: 40,
+            result =
+              await storePersistencePrismaAdapter.search(criteriaFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call store.findMany() filtered, ordered by name and id, skipping the offset and taking the limit', () => {
+            expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+              orderBy: [{ name: 'asc' }, { id: 'asc' }],
+              skip: 40,
+              take: 20,
+              where: expectedWhere,
+            });
+          });
+
+          it('should return stores without timestamps', () => {
+            expect(result).toStrictEqual([
+              StoreFixtures.any,
+              StoreFixtures.other,
+            ]);
+          });
         });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should call store.findMany() ordered by name and id, skipping the offset and taking the limit', () => {
-        expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-          orderBy: [{ name: 'asc' }, { id: 'asc' }],
-          skip: 40,
-          take: 20,
-        });
-      });
-
-      it('should return stores without timestamps', () => {
-        expect(result).toStrictEqual([StoreFixtures.any, StoreFixtures.other]);
-      });
-    });
+      },
+    );
   });
 
   describe.each<[AdapterMethod, string, new (cause?: unknown) => Error]>([
