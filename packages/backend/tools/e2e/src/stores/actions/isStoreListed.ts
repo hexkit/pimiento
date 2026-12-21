@@ -16,12 +16,10 @@ export async function isStoreListed(
   storeId: string,
 ): Promise<boolean> {
   for (let page: number = FIRST_PAGE; ; ++page) {
-    const response: RecordedHttpResponse = await searchStores(
-      world,
-      name,
-      page,
-      LARGEST_PAGE_SIZE,
-    );
+    const response: RecordedHttpResponse = await searchStores(world, name, {
+      page: page.toString(),
+      pageSize: LARGEST_PAGE_SIZE.toString(),
+    });
 
     assertStatus(response, STORES_LISTED_STATUS);
 

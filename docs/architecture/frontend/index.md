@@ -69,6 +69,10 @@ The backend's ports and container modules are not used here. Next.js has no comp
 
 The HTTP API decides who is an admin; the storefront never grants access on its own. The overview page reads the current user and answers 404 to anyone without the `admin` role. Every other admin page and Server Action calls the API with the session token through `runWithSessionToken`, and a page answers 404 when the API answers `forbidden`. An admin area runs on the storefront server, because its calls need the session token.
 
+### Live search
+
+A search that answers while the user types uses `LiveSearchField` from `common/components`, as the store manager and store name searches do. It searches only once the trimmed text has at least 3 characters, the minimum the HTTP API accepts for `emailLike` and `nameLike`. It also waits 250 ms after the last keystroke, and shows the first 5 matches. `useLiveSearch` drops the answer of any search that a later keystroke replaced, so an older answer never overwrites a newer one. Its `search` prop is a Server Action that takes the text and returns an `HttpApiResult` of the items. Pass the imported action itself, not an inline function: the hook searches again whenever `search` changes.
+
 ## Configuration
 
 Configuration comes from the environment at request time, not at build time, so one build runs in every environment. `readWebEnvironment()` calls `connection()` to opt the page into dynamic rendering and then validates the variables. Do not use `NEXT_PUBLIC_*` variables: they are inlined into the bundle at build time.

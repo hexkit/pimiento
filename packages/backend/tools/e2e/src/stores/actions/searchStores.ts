@@ -5,8 +5,7 @@ import { searchStoresOperation } from '../data/storeHttpOperations.js';
 export async function searchStores(
   world: E2eWorld,
   name: string,
-  page: number,
-  pageSize: number,
+  query: Readonly<Record<string, string>>,
 ): Promise<RecordedHttpResponse> {
   const accessToken: string | undefined = world.resources.find(
     'authentication',
@@ -16,9 +15,6 @@ export async function searchStores(
   return world.send(name, {
     ...(accessToken === undefined ? {} : { accessToken }),
     operation: searchStoresOperation,
-    query: {
-      page: page.toString(),
-      pageSize: pageSize.toString(),
-    },
+    query,
   });
 }

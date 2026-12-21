@@ -1,6 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vitest,
+} from 'vitest';
 
 import { cleanup, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 
 import { TextField } from './TextField.tsx';
 
@@ -70,6 +79,38 @@ describe(TextField, () => {
       it('should render the default value without a description', () => {
         expect(input.value).toBe('shopper@pimiento.test');
         expect(input.hasAttribute('aria-describedby')).toBe(false);
+      });
+    });
+  });
+
+  describe('having an onChange handler', () => {
+    describe('when text is typed', () => {
+      let onChangeMock: Mock<
+        (event: React.ChangeEvent<HTMLInputElement>) => void
+      >;
+
+      beforeAll(async () => {
+        onChangeMock = vitest.fn();
+
+        render(
+          <TextField
+            autoComplete="off"
+            label="Store name"
+            name="search"
+            onChange={onChangeMock}
+            type="search"
+          />,
+        );
+
+        await userEvent.type(screen.getByLabelText('Store name'), 'a');
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should call onChange()', () => {
+        expect(onChangeMock).toHaveBeenCalledTimes(1);
       });
     });
   });

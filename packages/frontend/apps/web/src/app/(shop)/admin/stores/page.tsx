@@ -20,7 +20,7 @@ export default async function AdminStoresPage({
   const page: number = readPageNumber(pageParameter);
   const result: HttpApiResult<StorePage> = await runWithSessionToken(
     async (accessToken: string): Promise<HttpApiResult<StorePage>> =>
-      searchStores(accessToken, page, STORE_PAGE_SIZE),
+      searchStores(accessToken, { page, pageSize: STORE_PAGE_SIZE }),
   );
 
   return <StoreDirectory storePage={readStoreAdministrationResult(result)} />;

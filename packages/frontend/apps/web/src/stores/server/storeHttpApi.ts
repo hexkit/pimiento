@@ -15,6 +15,7 @@ import { postToHttpApi } from '../../http/api/postToHttpApi.ts';
 import { putToHttpApi } from '../../http/api/putToHttpApi.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { buildHttpApiBearerHeaders } from '../../http/server/buildHttpApiBearerHeaders.ts';
+import { type StoreSearchCriteria } from '../models/StoreSearchCriteria.ts';
 
 export async function addStoreManager(
   accessToken: string,
@@ -99,13 +100,13 @@ export async function removeStoreManager(
 
 export async function searchStores(
   accessToken: string,
-  page: number,
-  pageSize: number,
+  criteria: StoreSearchCriteria,
 ): Promise<HttpApiResult<StorePage>> {
   const { httpApiUrl }: WebEnvironment = await readWebEnvironment();
   const query: URLSearchParams = new URLSearchParams({
-    page: String(page),
-    pageSize: String(pageSize),
+    ...(criteria.nameLike === undefined ? {} : { nameLike: criteria.nameLike }),
+    page: String(criteria.page),
+    pageSize: String(criteria.pageSize),
   });
 
   return getFromHttpApi<StorePage>(

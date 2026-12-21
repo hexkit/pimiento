@@ -16,4 +16,5 @@ export const storeHttpOperationByName: Readonly<Record<string, HttpOperation>> =
     'store manager addition': addStoreManagerOperation,
     'store manager list': listStoreManagersOperation,
     'store manager removal': removeStoreManagerOperation,
+    'store search': searchStoresOperation,
   };

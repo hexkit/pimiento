@@ -16,6 +16,9 @@ model Store {
   created_at DateTime       @default(now())
   updated_at DateTime       @updatedAt
   managers   StoreManager[]
+
+  /// Serves case-insensitive substring searches (ILIKE '%...%') on name. Needs the pg_trgm extension.
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "Store_name_trgm_idx", type: Gin)
 }
 
 model UserEntityRef {

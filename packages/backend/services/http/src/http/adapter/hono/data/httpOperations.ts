@@ -45,7 +45,7 @@ export const httpOperations: readonly HttpOperation[] = [
     body: false,
     method: 'GET',
     path: '/v1/stores',
-    queryParameters: ['page', 'pageSize'],
+    queryParameters: ['nameLike', 'page', 'pageSize'],
   },
   {
     body: false,

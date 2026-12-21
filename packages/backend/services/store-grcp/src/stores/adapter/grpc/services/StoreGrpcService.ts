@@ -92,6 +92,7 @@ export class StoreGrpcService {
     request: SearchStoresRequest;
   }): Promise<SearchStoresResponse> {
     const stores: Store[] = await this.#storeManagementInputPort.search({
+      nameLike: call.request.nameLike,
       page: call.request.page,
       pageSize: call.request.pageSize,
     });

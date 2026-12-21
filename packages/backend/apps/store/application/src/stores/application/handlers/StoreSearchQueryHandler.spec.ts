@@ -44,14 +44,27 @@ describe(StoreSearchQueryHandler, () => {
 
   describe('.handle', () => {
     describe.each<[string, Partial<StoreSearchQuery>, StoreSearchCriteria]>([
-      ['no page and no page size', {}, { limit: 10, offset: 0 }],
+      [
+        'no page and no page size',
+        {},
+        { limit: 10, nameLike: undefined, offset: 0 },
+      ],
       [
         'page 3 and page size 20',
         { page: 3, pageSize: 20 },
-        { limit: 20, offset: 40 },
+        { limit: 20, nameLike: undefined, offset: 40 },
       ],
-      ['page 2', { page: 2 }, { limit: 10, offset: 10 }],
-      ['page size 5', { pageSize: 5 }, { limit: 5, offset: 0 }],
+      ['page 2', { page: 2 }, { limit: 10, nameLike: undefined, offset: 10 }],
+      [
+        'page size 5',
+        { pageSize: 5 },
+        { limit: 5, nameLike: undefined, offset: 0 },
+      ],
+      [
+        'a nameLike within white space',
+        { nameLike: '  Main Store  ' },
+        { limit: 10, nameLike: 'Main Store', offset: 0 },
+      ],
     ])(
       'having %s',
       (

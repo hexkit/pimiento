@@ -292,36 +292,54 @@ describe(removeStoreManager, () => {
 });
 
 describe(searchStores, () => {
-  describe('when called', () => {
-    let result: unknown;
+  describe.each<[string, Parameters<typeof searchStores>[1], string]>([
+    ['a page', { page: 2, pageSize: 20 }, '/v1/stores?page=2&pageSize=20'],
+    [
+      'a page and a name',
+      { nameLike: 'Market & co', page: 1, pageSize: 5 },
+      '/v1/stores?nameLike=Market+%26+co&page=1&pageSize=5',
+    ],
+  ])(
+    'having %s',
+    (
+      _: string,
+      criteriaFixture: Parameters<typeof searchStores>[1],
+      expectedPath: string,
+    ) => {
+      describe('when called', () => {
+        let result: unknown;
 
-    beforeAll(async () => {
-      arrangeWebEnvironment();
-      (getFromHttpApi as Mock<typeof getFromHttpApi>).mockResolvedValueOnce({
-        isSuccess: true,
-        value: StoreFixtures.anyPage,
+        beforeAll(async () => {
+          arrangeWebEnvironment();
+          (getFromHttpApi as Mock<typeof getFromHttpApi>).mockResolvedValueOnce(
+            {
+              isSuccess: true,
+              value: StoreFixtures.anyPage,
+            },
+          );
+
+          result = await searchStores(ACCESS_TOKEN_FIXTURE, criteriaFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call getFromHttpApi() with the search query and the bearer token', () => {
+          expect(getFromHttpApi).toHaveBeenCalledExactlyOnceWith(
+            WebEnvironmentFixtures.any.httpApiUrl,
+            expectedPath,
+            BEARER_HEADERS_FIXTURE,
+          );
+        });
+
+        it('should return the HttpApiResult', () => {
+          expect(result).toStrictEqual({
+            isSuccess: true,
+            value: StoreFixtures.anyPage,
+          });
+        });
       });
-
-      result = await searchStores(ACCESS_TOKEN_FIXTURE, 2, 20);
-    });
-
-    afterAll(() => {
-      vitest.clearAllMocks();
-    });
-
-    it('should call getFromHttpApi() with the page query and the bearer token', () => {
-      expect(getFromHttpApi).toHaveBeenCalledExactlyOnceWith(
-        WebEnvironmentFixtures.any.httpApiUrl,
-        '/v1/stores?page=2&pageSize=20',
-        BEARER_HEADERS_FIXTURE,
-      );
-    });
-
-    it('should return the HttpApiResult', () => {
-      expect(result).toStrictEqual({
-        isSuccess: true,
-        value: StoreFixtures.anyPage,
-      });
-    });
-  });
+    },
+  );
 });

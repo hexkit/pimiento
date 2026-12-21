@@ -68,7 +68,10 @@ import {
 import { AdminUserGuard } from '../../../../users/adapter/http/guards/AdminUserGuard.js';
 import { AuthenticatedUserGuard } from '../../../../users/adapter/http/guards/AuthenticatedUserGuard.js';
 import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeoutMilliseconds.js';
-import { storeIdParameterObject } from '../../open-api/data/storeParameterObjects.js';
+import {
+  nameLikeParameterObject,
+  storeIdParameterObject,
+} from '../../open-api/data/storeParameterObjects.js';
 import {
   createdStoreResponseObject,
   deletedStoreResponseObject,
@@ -221,6 +224,7 @@ export class StoreHttpController {
   @OasSecurity({
     bearerAuth: [],
   })
+  @OasParameter(nameLikeParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, storePageResponseObject)
@@ -248,7 +252,7 @@ export class StoreHttpController {
 
     const response: SearchStoresResponse = await callGrpcUnary(
       this.#storeServiceClient.search.bind(this.#storeServiceClient),
-      { page, pageSize },
+      { nameLike: parameters.nameLike, page, pageSize },
       STORE_GRPC_TIMEOUT_MILLISECONDS,
     );
 

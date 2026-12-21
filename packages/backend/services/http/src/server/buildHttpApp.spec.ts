@@ -207,6 +207,7 @@ function failStoreManagerMethodOnce(
 }
 
 interface PaginatedSearchStoresRequest {
+  nameLike: string | undefined;
   page: number;
   pageSize: number;
 }
@@ -2083,11 +2084,11 @@ describe(buildHttpApp, () => {
     });
 
     describe.each<[string, string, PaginatedSearchStoresRequest]>([
-      ['no query string', '', { page: 1, pageSize: 10 }],
+      ['no query string', '', { nameLike: undefined, page: 1, pageSize: 10 }],
       [
         'every search parameter',
-        '?page=2&pageSize=50',
-        { page: 2, pageSize: 50 },
+        '?nameLike=OUTLET&page=2&pageSize=50',
+        { nameLike: 'OUTLET', page: 2, pageSize: 50 },
       ],
     ])(
       'when called, and a store search by an admin with %s is handled',
@@ -2117,7 +2118,7 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call storeServiceClient.search() with the page', () => {
+        it('should call storeServiceClient.search() with the nameLike and the page', () => {
           expect(storeServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
             expectedRequest,
             new Metadata(),
@@ -2146,6 +2147,9 @@ describe(buildHttpApp, () => {
       ['page 0', '?page=0'],
       ['a page that is not a number', '?page=first'],
       ['page size 51', '?pageSize=51'],
+      ['a nameLike of 2 characters', '?nameLike=ou'],
+      ['a nameLike of 129 characters', `?nameLike=${'a'.repeat(129)}`],
+      ['a repeated nameLike', '?nameLike=outlet&nameLike=north'],
       ['an unknown parameter', '?emailLike=acme'],
     ])(
       'when called, and a store search by an admin with %s is handled',
@@ -2196,7 +2200,7 @@ describe(buildHttpApp, () => {
         response = await handle(app, {
           headers: BEARER_HEADERS,
           method: 'GET',
-          path: '/v1/stores',
+          path: '/v1/stores?nameLike=%20%20ou',
         });
       });
 
