@@ -112,3 +112,5 @@ A subclass inherits `is` from its parent, so an error that extends another error
 ## Environment
 
 Each application, each library with infrastructure, and the HTTP service read their own environment variables. An `env` feature declares a zod schema that validates every variable and transforms them into the package's `Environment`. Its builder passes the raw process environment to `parseEnvironment` from `@pimiento/backend-env`, which throws one `EnvironmentInvalidError` naming every invalid variable, and every invalid entry of a comma-separated list by its position. Messages name the variable and never its value. That library also holds the schemas several packages share: integers in a range, comma-separated lists, non-empty strings, and PostgreSQL URLs.
+
+A service loads its configuration with `ConfigContainerModule` and one source, `firstPresent([envFile(), processEnv({ pick })])`. A service with a `.env` file reads only that file, so the file holds every variable and process variables are ignored. A service without one reads the process variables named in its process environment list. The two sources are never merged.

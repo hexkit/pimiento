@@ -49,29 +49,29 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
 };
-const PROCESS_AUTH_GRPC_ADDRESS: string = 'auth-grpc.internal:50053';
-const PROCESS_HTTP_PORT: string = '8999';
-const PROCESS_STORE_GRPC_ADDRESS: string = 'store-grpc.internal:50054';
+const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
+  PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://shop.example.com',
+  PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: 'auth-grpc.internal:50053',
+  PIMIENTO_HTTP_FORWARDING_SECRETS: 'process-forwarding-secret-0123456789',
+  PIMIENTO_HTTP_HOST: '0.0.0.0',
+  PIMIENTO_HTTP_PORT: '8999',
+  PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
+  PIMIENTO_HTTP_TRUST_PROXY_HOPS: '2',
+};
+
+function stubProcessEnvironment(): void {
+  for (const [name, value] of Object.entries(PROCESS_ENVIRONMENT_FIXTURE)) {
+    vitest.stubEnv(name, value);
+  }
+}
 
 describe(buildHttpContainer, () => {
-  describe('when called', () => {
+  describe('having a .env file', () => {
     let loggerMock: Mocked<Pick<Logger, 'error'>>;
     let container: Container;
 
     beforeAll(async () => {
-      for (const name of Object.keys(ENV_FILE_FIXTURE)) {
-        vitest.stubEnv(name, undefined);
-      }
-
-      vitest.stubEnv(
-        'PIMIENTO_HTTP_AUTH_GRPC_ADDRESS',
-        PROCESS_AUTH_GRPC_ADDRESS,
-      );
-      vitest.stubEnv('PIMIENTO_HTTP_PORT', PROCESS_HTTP_PORT);
-      vitest.stubEnv(
-        'PIMIENTO_HTTP_STORE_GRPC_ADDRESS',
-        PROCESS_STORE_GRPC_ADDRESS,
-      );
+      stubProcessEnvironment();
 
       envFileMock.mockReturnValueOnce({
         load: async (): Promise<Record<string, string>> => ({
@@ -93,9 +93,7 @@ describe(buildHttpContainer, () => {
     });
 
     it('should call envFile()', () => {
-      expect(envFileMock).toHaveBeenCalledExactlyOnceWith({
-        path: ['.env'],
-      });
+      expect(envFileMock).toHaveBeenCalledExactlyOnceWith();
     });
 
     it('should bind the logger', () => {
@@ -132,15 +130,49 @@ describe(buildHttpContainer, () => {
       },
     );
 
-    it('should let a process variable override the .env value of the HTTP environment', () => {
+    it('should read the HTTP environment from the .env file only', () => {
       expect(container.get(HttpEnvironmentService).get()).toStrictEqual({
         allowedOrigins: ['https://app.example.com'],
-        authGrpcAddress: PROCESS_AUTH_GRPC_ADDRESS,
+        authGrpcAddress: '127.0.0.1:50053',
         forwardingSecrets: ['storefront-forwarding-secret-0123456789'],
         host: '127.0.0.1',
-        port: Number(PROCESS_HTTP_PORT),
-        storeGrpcAddress: PROCESS_STORE_GRPC_ADDRESS,
+        port: 20021,
+        storeGrpcAddress: '127.0.0.1:50054',
         trustProxyHops: 1,
+      });
+    });
+  });
+
+  describe('having no .env file', () => {
+    let container: Container;
+
+    beforeAll(async () => {
+      stubProcessEnvironment();
+
+      envFileMock.mockReturnValueOnce({
+        load: async (): Promise<undefined> => undefined,
+      });
+
+      container = await buildHttpContainer({
+        error: vitest.fn(),
+      } as Partial<Logger> as Logger);
+    });
+
+    afterAll(async () => {
+      vitest.unstubAllEnvs();
+
+      await container.unbindAllAsync();
+    });
+
+    it('should read the HTTP environment from the process', () => {
+      expect(container.get(HttpEnvironmentService).get()).toStrictEqual({
+        allowedOrigins: ['https://shop.example.com'],
+        authGrpcAddress: 'auth-grpc.internal:50053',
+        forwardingSecrets: ['process-forwarding-secret-0123456789'],
+        host: '0.0.0.0',
+        port: 8999,
+        storeGrpcAddress: 'store-grpc.internal:50054',
+        trustProxyHops: 2,
       });
     });
   });
