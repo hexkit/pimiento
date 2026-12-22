@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
+
+import 'reflect-metadata';
+
+import { type credentials as grpcCredentials } from '@grpc/grpc-js';
+import {
+  FulfillmentSetServiceClient,
+  ServiceZoneServiceClient,
+} from '@pimiento/backend-fulfillment-grpc';
+import { Container, type Newable } from 'inversify';
+
+import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
+import { type HttpEnvironment } from '../../../../env/application/models/HttpEnvironment.js';
+import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
+import { FulfillmentSetHttpController } from '../../http/controllers/FulfillmentSetHttpController.js';
+import { GeoZoneHttpController } from '../../http/controllers/GeoZoneHttpController.js';
+import { ServiceZoneHttpController } from '../../http/controllers/ServiceZoneHttpController.js';
+import { FulfillmentHttpContainerModule } from './FulfillmentHttpContainerModule.js';
+
+const {
+  createInsecureMock,
+  fulfillmentSetServiceClientMock,
+  insecureCredentialsFixture,
+  serviceZoneServiceClientMock,
+} = vitest.hoisted(() => {
+  const insecureCredentials: symbol = Symbol();
+
+  return {
+    createInsecureMock: vitest.fn(() => insecureCredentials),
+    fulfillmentSetServiceClientMock: vitest.fn(
+      function FulfillmentSetServiceClient(): void {},
+    ),
+    insecureCredentialsFixture: insecureCredentials,
+    serviceZoneServiceClientMock: vitest.fn(
+      function ServiceZoneServiceClient(): void {},
+    ),
+  };
+});
+
+vitest.mock(import('@grpc/grpc-js'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  credentials: {
+    createInsecure: createInsecureMock,
+  } as unknown as typeof grpcCredentials,
+}));
+
+vitest.mock(
+  import('@pimiento/backend-fulfillment-grpc'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    FulfillmentSetServiceClient:
+      fulfillmentSetServiceClientMock as unknown as typeof FulfillmentSetServiceClient,
+    ServiceZoneServiceClient:
+      serviceZoneServiceClientMock as unknown as typeof ServiceZoneServiceClient,
+  }),
+);
+
+describe(FulfillmentHttpContainerModule, () => {
+  describe('constructor', () => {
+    describe('when called, and the bindings are resolved twice', () => {
+      let container: Container;
+
+      beforeAll(() => {
+        container = new Container();
+
+        container.bind(HttpEnvironmentService).toConstantValue({
+          get: (): HttpEnvironment => HttpEnvironmentFixtures.any,
+        } as HttpEnvironmentService);
+        container.load(new FulfillmentHttpContainerModule());
+
+        container.get(FulfillmentSetServiceClient);
+        container.get(ServiceZoneServiceClient);
+      });
+
+      afterAll(() => {
+        container.unbindAll();
+        vitest.clearAllMocks();
+      });
+
+      it('should build one fulfillment set client for the fulfillment gRPC address with insecure credentials', () => {
+        expect(fulfillmentSetServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.fulfillmentGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
+      it('should build one service zone client for the fulfillment gRPC address with insecure credentials', () => {
+        expect(serviceZoneServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.fulfillmentGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
+      it.each<[string, Newable<object>]>([
+        ['FulfillmentSetServiceClient', FulfillmentSetServiceClient],
+        ['ServiceZoneServiceClient', ServiceZoneServiceClient],
+        ['FulfillmentSetHttpController', FulfillmentSetHttpController],
+        ['GeoZoneHttpController', GeoZoneHttpController],
+        ['ServiceZoneHttpController', ServiceZoneHttpController],
+      ])(
+        'should bind %s as a singleton',
+        (_: string, serviceIdentifier: Newable<object>) => {
+          expect(container.get(serviceIdentifier)).toBe(
+            container.get(serviceIdentifier),
+          );
+        },
+      );
+    });
+  });
+});

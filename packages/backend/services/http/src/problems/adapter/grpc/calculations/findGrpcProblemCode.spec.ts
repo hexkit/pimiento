@@ -8,6 +8,53 @@ import { findGrpcProblemCode } from './findGrpcProblemCode.js';
 describe(findGrpcProblemCode, () => {
   describe.each<[string, GrpcErrorDetails, ProblemCode | undefined]>([
     [
+      'the FULFILLMENT_DATABASE_UNAVAILABLE fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'FULFILLMENT_DATABASE_UNAVAILABLE',
+      },
+      'service-unavailable',
+    ],
+    [
+      'the FULFILLMENT_SET_NOT_FOUND fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'FULFILLMENT_SET_NOT_FOUND',
+      },
+      'fulfillment-set-not-found',
+    ],
+    [
+      'the STORE_DIRECTORY_UNAVAILABLE fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'STORE_DIRECTORY_UNAVAILABLE',
+      },
+      'service-unavailable',
+    ],
+    [
+      'the STORE_NOT_FOUND fulfillment reason',
+      { domain: 'fulfillment.fulfillment.v1', reason: 'STORE_NOT_FOUND' },
+      'store-not-found',
+    ],
+    [
+      'the GEO_ZONE_NOT_FOUND fulfillment reason',
+      { domain: 'fulfillment.fulfillment.v1', reason: 'GEO_ZONE_NOT_FOUND' },
+      'geo-zone-not-found',
+    ],
+    [
+      'the SERVICE_ZONE_NOT_FOUND fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'SERVICE_ZONE_NOT_FOUND',
+      },
+      'service-zone-not-found',
+    ],
+    [
+      'the TOO_MANY_GEO_ZONES fulfillment reason',
+      { domain: 'fulfillment.fulfillment.v1', reason: 'TOO_MANY_GEO_ZONES' },
+      'invalid-request',
+    ],
+    [
       'the INVALID_STORE store reason',
       { domain: 'store.store.v1', reason: 'INVALID_STORE' },
       'invalid-store',

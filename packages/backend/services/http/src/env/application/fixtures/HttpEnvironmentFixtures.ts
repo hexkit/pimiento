@@ -6,6 +6,7 @@ export class HttpEnvironmentFixtures {
       allowedOrigins: [],
       authGrpcAddress: '127.0.0.1:50053',
       forwardingSecrets: [],
+      fulfillmentGrpcAddress: '127.0.0.1:50051',
       host: '127.0.0.1',
       port: 20021,
       storeGrpcAddress: '127.0.0.1:50054',

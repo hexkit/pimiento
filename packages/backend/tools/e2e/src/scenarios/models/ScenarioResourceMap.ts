@@ -1,3 +1,6 @@
+import { type ScenarioFulfillmentSet } from '../../fulfillment/models/ScenarioFulfillmentSet.js';
+import { type ScenarioGeoZone } from '../../fulfillment/models/ScenarioGeoZone.js';
+import { type ScenarioServiceZone } from '../../fulfillment/models/ScenarioServiceZone.js';
 import { type ScenarioStore } from '../../stores/models/ScenarioStore.js';
 import { type ScenarioAccountMail } from '../../users/models/ScenarioAccountMail.js';
 import { type ScenarioAuthentication } from '../../users/models/ScenarioAuthentication.js';
@@ -6,7 +9,10 @@ import { type ScenarioShopper } from '../../users/models/ScenarioShopper.js';
 export interface ScenarioResourceMap {
   authentication: ScenarioAuthentication;
   emailVerificationMail: ScenarioAccountMail;
+  fulfillmentSet: ScenarioFulfillmentSet;
+  geoZone: ScenarioGeoZone;
   passwordResetMail: ScenarioAccountMail;
+  serviceZone: ScenarioServiceZone;
   shopper: ScenarioShopper;
   store: ScenarioStore;
 }

@@ -62,7 +62,11 @@ export class FulfillmentSetManagementInputPort {
     );
   }
 
-  public async deleteMany(ids: readonly string[]): Promise<void> {
-    await this.#commandBus.send(new DeleteManyFulfillmentSetCommand(ids));
+  public async deleteMany(
+    properties: DeleteManyFulfillmentSetCommand,
+  ): Promise<void> {
+    await this.#commandBus.send(
+      new DeleteManyFulfillmentSetCommand(properties),
+    );
   }
 }

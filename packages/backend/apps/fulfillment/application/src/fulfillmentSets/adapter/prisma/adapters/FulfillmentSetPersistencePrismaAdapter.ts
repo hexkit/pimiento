@@ -102,15 +102,21 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
   #toFulfillmentSetWhereInput(
     query: FulfillmentSetFindQuery,
   ): Prisma.FulfillmentSetWhereInput {
-    if (query.ids === undefined) {
-      return {};
+    const where: Prisma.FulfillmentSetWhereInput = {};
+
+    if (query.ids !== undefined) {
+      where.id = {
+        in: [...query.ids],
+      };
     }
 
-    return {
-      id: {
-        in: [...query.ids],
-      },
-    };
+    if (query.storeIds !== undefined) {
+      where.store_id = {
+        in: [...query.storeIds],
+      };
+    }
+
+    return where;
   }
 
   #toPersistenceError(error: unknown): unknown {

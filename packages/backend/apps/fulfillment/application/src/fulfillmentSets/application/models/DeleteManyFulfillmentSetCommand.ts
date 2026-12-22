@@ -7,8 +7,10 @@ import { Command } from '@inversifyjs/framework-cqrs';
 })
 export class DeleteManyFulfillmentSetCommand {
   public readonly ids: readonly string[];
+  public readonly storeId: string;
 
-  constructor(ids: readonly string[]) {
-    this.ids = ids;
+  constructor(properties: DeleteManyFulfillmentSetCommand) {
+    this.ids = properties.ids;
+    this.storeId = properties.storeId;
   }
 }

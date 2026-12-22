@@ -1,5 +1,6 @@
 import { defineParameterType, Given, Then } from '@cucumber/cucumber';
 
+import { fulfillmentHttpOperationByName } from '../../fulfillment/data/fulfillmentHttpOperationByName.js';
 import { assertProblem } from '../../http/assertions/assertProblem.js';
 import { assertStatus } from '../../http/assertions/assertStatus.js';
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
@@ -11,6 +12,7 @@ import { signUpVerifiedShopper } from '../actions/signUpVerifiedShopper.js';
 import { userHttpOperationByName } from '../data/userHttpOperationByName.js';
 
 const httpOperationByName: Readonly<Record<string, HttpOperation>> = {
+  ...fulfillmentHttpOperationByName,
   ...storeHttpOperationByName,
   ...userHttpOperationByName,
 };

@@ -3,14 +3,28 @@ import { type Problem } from './generated/v1/schemas.js';
 export { openApiObject as httpOpenApiObject } from './generated/v1/openApiObject.js';
 export type {
   Authentication,
+  CityGeoZone,
+  CityGeoZoneCreation,
+  CountryGeoZone,
+  CountryGeoZoneCreation,
   EmailVerification,
   EmailVerificationRequest,
+  FulfillmentSet,
+  FulfillmentSetCreation,
+  GeoZone,
+  GeoZoneAddition,
+  GeoZoneCreation,
+  GeoZoneList,
   IdTokenCredentials,
   OAuthIdentity,
   PasswordCredentials,
   PasswordReset,
   PasswordResetRequest,
   Problem,
+  ProvinceGeoZone,
+  ProvinceGeoZoneCreation,
+  ServiceZone,
+  ServiceZoneCreation,
   Store,
   StoreCreation,
   StoreManager,
@@ -19,6 +33,8 @@ export type {
   StoreUpdate,
   User,
   UserPage,
+  ZipGeoZone,
+  ZipGeoZoneCreation,
 } from './generated/v1/schemas.js';
 
 export type ProblemCode = Problem['code'];

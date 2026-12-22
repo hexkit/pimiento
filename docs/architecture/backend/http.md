@@ -62,6 +62,12 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `store.store.v1` | `STORE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `store.store.v1` | `USER_NOT_FOUND` | `user-not-found` | 404 |
 | `store.store.v1` | `USER_DIRECTORY_UNAVAILABLE` | `service-unavailable` | 503 |
+| `fulfillment.fulfillment.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `FULFILLMENT_SET_NOT_FOUND` | `fulfillment-set-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `SERVICE_ZONE_NOT_FOUND` | `service-zone-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `GEO_ZONE_NOT_FOUND` | `geo-zone-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES` | `invalid-request` | 400 |
+| `fulfillment.fulfillment.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `FULFILLMENT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -140,11 +146,26 @@ An operation that lists a resource always answers one page. `@pimiento/backend-c
 
 `DELETE /v1/stores/{storeId}` deletes a store through `StoreService.Delete` and answers 204. The database deletes the managers of the store with it (`ON DELETE CASCADE`). An admin or a manager of that store calls it, so the operation declares `@UseGuard(StoreManagerOrAdminUserGuard)` from the stores feature. The guard calls `AuthenticateAdmin` first, and an admin passes. On `ACCESS_FORBIDDEN` it calls `Authenticate` for the user, then `StoreManagerService.List` for the store, and passes when the lowercased user identifier is among the managers. Otherwise it throws a `ProblemError` with `forbidden`, so a signed-in user who manages another store gets 403. The guard reads no role: the role check stays in `AuthenticateAdmin`, and being a manager is store data. An unknown store answers 404 `store-not-found` from the list, for a member as for an admin, because any signed-in user may already read a store by its identifier.
 
+## Fulfillment operations
+
+An admin or a manager of the store manages its fulfillment sets, their service zones, and the geo zones of each service zone. Every operation declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls the fulfillment gRPC service with `FulfillmentSetServiceClient` or `ServiceZoneServiceClient` from `@pimiento/backend-fulfillment-grpc`, both bound to the one `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`:
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `POST /v1/stores/{storeId}/fulfillment-sets` | `FulfillmentSetService.CreateMany` with one set | 201 `FulfillmentSet` |
+| `DELETE /v1/stores/{storeId}/fulfillment-sets/{fulfillmentSetId}` | `FulfillmentSetService.DeleteMany` with one identifier | 204 |
+| `POST …/fulfillment-sets/{fulfillmentSetId}/service-zones` | `ServiceZoneService.CreateMany` with one zone | 201 `ServiceZone` |
+| `DELETE …/service-zones/{serviceZoneId}` | `ServiceZoneService.DeleteMany` with one identifier | 204 |
+| `POST …/service-zones/{serviceZoneId}/geo-zones` | `ServiceZoneService.AddGeoZones` | 201 `GeoZoneList` |
+| `DELETE …/geo-zones/{geoZoneId}` | `ServiceZoneService.DeleteGeoZone` | 204 |
+
+The path names the whole chain, and the fulfillment service checks every link: a fulfillment set of another store answers 404 `fulfillment-set-not-found`, a service zone of another set `service-zone-not-found`, and a geo zone of another service zone `geo-zone-not-found`, so a manager of one store never reaches the data of another. Malformed identifiers answer the same 404. A geo zone addition takes 1 to 50 geo zones, and a client sends several requests to add more. Deleting a fulfillment set deletes its service zones and their geo zones, and deleting a service zone deletes its geo zones.
+
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `Search` and `DeleteMany`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
-The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS` and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 

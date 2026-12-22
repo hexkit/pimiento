@@ -187,17 +187,22 @@ describe(FulfillmentSetManagementInputPort, () => {
   describe('.deleteMany', () => {
     describe('having ids', () => {
       describe('when called', () => {
-        let idsFixture: readonly string[];
+        let propertiesFixture: DeleteManyFulfillmentSetCommand;
         let result: unknown;
 
         beforeAll(async () => {
-          idsFixture = [
-            FulfillmentSetFixtures.any.id,
-            FulfillmentSetFixtures.withNamePickup.id,
-          ];
+          propertiesFixture = {
+            ids: [
+              FulfillmentSetFixtures.any.id,
+              FulfillmentSetFixtures.withNamePickup.id,
+            ],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          };
 
           result =
-            await fulfillmentSetManagementInputPort.deleteMany(idsFixture);
+            await fulfillmentSetManagementInputPort.deleteMany(
+              propertiesFixture,
+            );
         });
 
         afterAll(() => {
@@ -206,7 +211,7 @@ describe(FulfillmentSetManagementInputPort, () => {
 
         it('should send a DeleteManyFulfillmentSetCommand', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new DeleteManyFulfillmentSetCommand(idsFixture),
+            new DeleteManyFulfillmentSetCommand(propertiesFixture),
           );
         });
 

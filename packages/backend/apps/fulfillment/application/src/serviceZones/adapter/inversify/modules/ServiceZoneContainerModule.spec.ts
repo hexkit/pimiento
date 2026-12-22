@@ -11,18 +11,30 @@ import {
   commandBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
-import { Container } from 'inversify';
+import { Container, type Newable } from 'inversify';
 
+import { FulfillmentSetFixtures } from '../../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
+import { fulfillmentSetPersistenceOutputPortIdentifier } from '../../../../fulfillmentSets/application/ports/FulfillmentSetPersistenceOutputPort.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
+import { ServiceZoneFixtures } from '../../../application/fixtures/ServiceZoneFixtures.js';
+import { AddGeoZonesCommandHandler } from '../../../application/handlers/AddGeoZonesCommandHandler.js';
 import { CreateManyServiceZoneCommandHandler } from '../../../application/handlers/CreateManyServiceZoneCommandHandler.js';
+import { DeleteGeoZoneCommandHandler } from '../../../application/handlers/DeleteGeoZoneCommandHandler.js';
 import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
+import { GeoZoneFindQueryHandler } from '../../../application/handlers/GeoZoneFindQueryHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
+import {
+  type GeoZonePersistenceOutputPort,
+  geoZonePersistenceOutputPortIdentifier,
+} from '../../../application/ports/GeoZonePersistenceOutputPort.js';
 import { ServiceZoneManagementInputPort } from '../../../application/ports/ServiceZoneManagementInputPort.js';
 import {
   type ServiceZonePersistenceOutputPort,
   serviceZonePersistenceOutputPortIdentifier,
 } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
+import { ServiceZoneScopeService } from '../../../application/services/ServiceZoneScopeService.js';
+import { GeoZonePersistencePrismaAdapter } from '../../prisma/adapters/GeoZonePersistencePrismaAdapter.js';
 import { ServiceZonePersistencePrismaAdapter } from '../../prisma/adapters/ServiceZonePersistencePrismaAdapter.js';
 import { ServiceZoneContainerModule } from './ServiceZoneContainerModule.js';
 
@@ -49,6 +61,13 @@ describe(ServiceZoneContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
+        container
+          .bind(fulfillmentSetPersistenceOutputPortIdentifier)
+          .toConstantValue({
+            createMany: vitest.fn(),
+            deleteMany: vitest.fn(),
+            findMany: vitest.fn(),
+          });
         container.load(
           new UuidContainerModule(),
           new ServiceZoneContainerModule(),
@@ -109,6 +128,33 @@ describe(ServiceZoneContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
+      it.each<[string, Newable<object>]>([
+        ['AddGeoZonesCommandHandler', AddGeoZonesCommandHandler],
+        ['DeleteGeoZoneCommandHandler', DeleteGeoZoneCommandHandler],
+        ['GeoZoneFindQueryHandler', GeoZoneFindQueryHandler],
+        ['ServiceZoneScopeService', ServiceZoneScopeService],
+      ])(
+        'should bind %s as a singleton',
+        (_: string, serviceIdentifier: Newable<object>) => {
+          const firstBinding: object = container.get(serviceIdentifier);
+
+          expect(firstBinding).toBeInstanceOf(serviceIdentifier);
+          expect(container.get(serviceIdentifier)).toBe(firstBinding);
+        },
+      );
+
+      it('should bind geoZonePersistenceOutputPortIdentifier to the Prisma adapter as a singleton', () => {
+        const firstBinding: GeoZonePersistenceOutputPort = container.get(
+          geoZonePersistenceOutputPortIdentifier,
+        );
+        const secondBinding: GeoZonePersistenceOutputPort = container.get(
+          geoZonePersistenceOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(GeoZonePersistencePrismaAdapter);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
       it('should bind serviceZonePersistenceOutputPortIdentifier as a singleton', () => {
         const firstBinding: ServiceZonePersistenceOutputPort = container.get(
           serviceZonePersistenceOutputPortIdentifier,
@@ -137,6 +183,13 @@ describe(ServiceZoneContainerModule, () => {
         container.bind(prismaClientServiceIdentifier).toConstantValue({
           $transaction: transactionMock,
         });
+        container
+          .bind(fulfillmentSetPersistenceOutputPortIdentifier)
+          .toConstantValue({
+            createMany: vitest.fn(),
+            deleteMany: vitest.fn(),
+            findMany: vitest.fn(async () => [FulfillmentSetFixtures.any]),
+          });
         container.load(
           new UuidContainerModule(),
           new ServiceZoneContainerModule(),
@@ -147,9 +200,12 @@ describe(ServiceZoneContainerModule, () => {
         });
 
         await provider.provide(container);
-        await provider
-          .getCommandBus()
-          .send(new CreateManyServiceZoneCommand([]));
+        await provider.getCommandBus().send(
+          new CreateManyServiceZoneCommand({
+            serviceZones: [{ ...ServiceZoneFixtures.any, geoZones: [] }],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          }),
+        );
       });
 
       it('should handle the command through the sync transport', () => {

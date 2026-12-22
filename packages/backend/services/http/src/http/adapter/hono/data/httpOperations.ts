@@ -64,6 +64,39 @@ export const httpOperations: readonly HttpOperation[] = [
     refusesBody: true,
   },
   {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/fulfillment-sets',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones/:geoZoneId',
+    refusesBody: true,
+  },
+  {
     body: false,
     method: 'GET',
     path: '/v1/stores/:storeId/managers',

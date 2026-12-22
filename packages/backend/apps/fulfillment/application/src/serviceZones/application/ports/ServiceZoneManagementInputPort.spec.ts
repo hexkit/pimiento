@@ -10,6 +10,7 @@ import {
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
+import { FulfillmentSetFixtures } from '../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
@@ -18,8 +19,13 @@ import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../../domain/models/ProvinceGeoCode.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { type ZipGeoZone } from '../../domain/models/ZipGeoZone.js';
+import { GeoZoneFixtures } from '../fixtures/GeoZoneFixtures.js';
+import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.js';
+import { AddGeoZonesCommand } from '../models/AddGeoZonesCommand.js';
 import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
+import { DeleteGeoZoneCommand } from '../models/DeleteGeoZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
+import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { ServiceZoneManagementInputPort } from './ServiceZoneManagementInputPort.js';
@@ -46,6 +52,204 @@ describe(ServiceZoneManagementInputPort, () => {
       queryBusMock,
       uuidV4GeneratorMock,
     );
+  });
+
+  describe('.addGeoZones', () => {
+    describe('having geo zones to add', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          uuidV4GeneratorMock.generate
+            .mockReturnValueOnce(GeoZoneFixtures.withTypeCountry.id)
+            .mockReturnValueOnce(GeoZoneFixtures.withTypeZip.id);
+          queryBusMock.send.mockResolvedValueOnce([
+            GeoZoneFixtures.withTypeZip,
+            GeoZoneFixtures.withTypeCountry,
+          ]);
+
+          result = await serviceZoneManagementInputPort.addGeoZones({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            geoZones: [
+              {
+                country_code: 'ES',
+                type: GeoZoneType.country,
+              },
+              {
+                city: 'Madrid',
+                country_code: 'ES',
+                province_code: 'M',
+                type: GeoZoneType.zip,
+                zip: '28013',
+              },
+            ],
+            serviceZoneId: ServiceZoneFixtures.any.id,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send an AddGeoZonesCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new AddGeoZonesCommand({
+              fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+              geoZones: [
+                {
+                  country_code: 'ES',
+                  id: GeoZoneFixtures.withTypeCountry.id,
+                  type: GeoZoneType.country,
+                },
+                {
+                  city: 'Madrid',
+                  country_code: 'ES',
+                  id: GeoZoneFixtures.withTypeZip.id,
+                  province_code: 'M',
+                  type: GeoZoneType.zip,
+                  zip: '28013',
+                },
+              ],
+              serviceZoneId: ServiceZoneFixtures.any.id,
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
+          );
+        });
+
+        it('should find the geo zones by id', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new GeoZoneFindQuery({
+              ids: [
+                GeoZoneFixtures.withTypeCountry.id,
+                GeoZoneFixtures.withTypeZip.id,
+              ],
+            }),
+          );
+        });
+
+        it('should return the geo zones in the order they were sent', () => {
+          expect(result).toStrictEqual([
+            GeoZoneFixtures.withTypeCountry,
+            GeoZoneFixtures.withTypeZip,
+          ]);
+        });
+      });
+
+      describe('when called, and a geo zone is gone before it is read', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          uuidV4GeneratorMock.generate
+            .mockReturnValueOnce(GeoZoneFixtures.withTypeCountry.id)
+            .mockReturnValueOnce(GeoZoneFixtures.withTypeZip.id);
+          queryBusMock.send.mockResolvedValueOnce([
+            GeoZoneFixtures.withTypeZip,
+          ]);
+
+          result = await serviceZoneManagementInputPort.addGeoZones({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            geoZones: [
+              {
+                country_code: 'ES',
+                type: GeoZoneType.country,
+              },
+              {
+                city: 'Madrid',
+                country_code: 'ES',
+                province_code: 'M',
+                type: GeoZoneType.zip,
+                zip: '28013',
+              },
+            ],
+            serviceZoneId: ServiceZoneFixtures.any.id,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return the geo zones that were read', () => {
+          expect(result).toStrictEqual([GeoZoneFixtures.withTypeZip]);
+        });
+      });
+    });
+
+    describe('having no geo zones', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await serviceZoneManagementInputPort.addGeoZones({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            geoZones: [],
+            serviceZoneId: ServiceZoneFixtures.any.id,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send an empty AddGeoZonesCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new AddGeoZonesCommand({
+              fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+              geoZones: [],
+              serviceZoneId: ServiceZoneFixtures.any.id,
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
+          );
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+  });
+
+  describe('.deleteGeoZone', () => {
+    describe('having a geo zone of a service zone', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await serviceZoneManagementInputPort.deleteGeoZone({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            id: GeoZoneFixtures.any.id,
+            serviceZoneId: ServiceZoneFixtures.any.id,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a DeleteGeoZoneCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new DeleteGeoZoneCommand({
+              fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+              id: GeoZoneFixtures.any.id,
+              serviceZoneId: ServiceZoneFixtures.any.id,
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
+          );
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
   });
 
   describe('.createMany', () => {
@@ -155,25 +359,28 @@ describe(ServiceZoneManagementInputPort, () => {
               name: 'Portugal',
             },
           ];
-          commandFixture = new CreateManyServiceZoneCommand([
-            {
-              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-              geoZones: [
-                countryGeoZone,
-                provinceGeoZone,
-                cityGeoZone,
-                zipGeoZone,
-              ],
-              id: iberia.id,
-              name: iberia.name,
-            },
-            {
-              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-              geoZones: [portugalGeoZone],
-              id: portugal.id,
-              name: portugal.name,
-            },
-          ]);
+          commandFixture = new CreateManyServiceZoneCommand({
+            serviceZones: [
+              {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                geoZones: [
+                  countryGeoZone,
+                  provinceGeoZone,
+                  cityGeoZone,
+                  zipGeoZone,
+                ],
+                id: iberia.id,
+                name: iberia.name,
+              },
+              {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                geoZones: [portugalGeoZone],
+                id: portugal.id,
+                name: portugal.name,
+              },
+            ],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
 
           uuidV4GeneratorMock.generate
             .mockReturnValueOnce(iberiaId)
@@ -186,9 +393,10 @@ describe(ServiceZoneManagementInputPort, () => {
 
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          result = await serviceZoneManagementInputPort.createMany(
-            serviceZonesToCreateFixture,
-          );
+          result = await serviceZoneManagementInputPort.createMany({
+            serviceZones: serviceZonesToCreateFixture,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
         });
 
         afterAll(() => {
@@ -234,25 +442,31 @@ describe(ServiceZoneManagementInputPort, () => {
           };
 
           serviceZonesFixture = [serviceZone];
-          commandFixture = new CreateManyServiceZoneCommand([
-            {
-              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-              geoZones: [],
-              id: serviceZoneId,
-              name: 'Iberia',
-            },
-          ]);
+          commandFixture = new CreateManyServiceZoneCommand({
+            serviceZones: [
+              {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                geoZones: [],
+                id: serviceZoneId,
+                name: 'Iberia',
+              },
+            ],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
 
           uuidV4GeneratorMock.generate.mockReturnValueOnce(serviceZoneId);
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          result = await serviceZoneManagementInputPort.createMany([
-            {
-              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-              geoZones: [],
-              name: 'Iberia',
-            },
-          ]);
+          result = await serviceZoneManagementInputPort.createMany({
+            serviceZones: [
+              {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                geoZones: [],
+                name: 'Iberia',
+              },
+            ],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
         });
 
         afterAll(() => {
@@ -289,7 +503,10 @@ describe(ServiceZoneManagementInputPort, () => {
 
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
-          result = await serviceZoneManagementInputPort.createMany([]);
+          result = await serviceZoneManagementInputPort.createMany({
+            serviceZones: [],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
         });
 
         afterAll(() => {
@@ -298,7 +515,10 @@ describe(ServiceZoneManagementInputPort, () => {
 
         it('should send an empty CreateManyServiceZoneCommand', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new CreateManyServiceZoneCommand([]),
+            new CreateManyServiceZoneCommand({
+              serviceZones: [],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
           );
         });
 
@@ -334,13 +554,16 @@ describe(ServiceZoneManagementInputPort, () => {
           commandBusMock.send.mockRejectedValueOnce(commandErrorFixture);
 
           try {
-            await serviceZoneManagementInputPort.createMany([
-              {
-                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-                geoZones: [],
-                name: 'Iberia',
-              },
-            ]);
+            await serviceZoneManagementInputPort.createMany({
+              serviceZones: [
+                {
+                  fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                  geoZones: [],
+                  name: 'Iberia',
+                },
+              ],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            });
           } catch (error: unknown) {
             thrown = error;
           }
@@ -373,13 +596,16 @@ describe(ServiceZoneManagementInputPort, () => {
           queryBusMock.send.mockRejectedValueOnce(queryErrorFixture);
 
           try {
-            await serviceZoneManagementInputPort.createMany([
-              {
-                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-                geoZones: [],
-                name: 'Iberia',
-              },
-            ]);
+            await serviceZoneManagementInputPort.createMany({
+              serviceZones: [
+                {
+                  fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                  geoZones: [],
+                  name: 'Iberia',
+                },
+              ],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            });
           } catch (error: unknown) {
             thrown = error;
           }
@@ -408,7 +634,11 @@ describe(ServiceZoneManagementInputPort, () => {
             '10000000-0000-4000-8000-000000000002',
           ];
 
-          result = await serviceZoneManagementInputPort.deleteMany(idsFixture);
+          result = await serviceZoneManagementInputPort.deleteMany({
+            fulfillmentSetId: FulfillmentSetFixtures.any.id,
+            ids: idsFixture,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
         });
 
         afterAll(() => {
@@ -417,7 +647,11 @@ describe(ServiceZoneManagementInputPort, () => {
 
         it('should send a DeleteManyServiceZoneCommand', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new DeleteManyServiceZoneCommand(idsFixture),
+            new DeleteManyServiceZoneCommand({
+              fulfillmentSetId: FulfillmentSetFixtures.any.id,
+              ids: idsFixture,
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
           );
         });
 
@@ -436,7 +670,11 @@ describe(ServiceZoneManagementInputPort, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          result = await serviceZoneManagementInputPort.deleteMany([]);
+          result = await serviceZoneManagementInputPort.deleteMany({
+            fulfillmentSetId: FulfillmentSetFixtures.any.id,
+            ids: [],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
         });
 
         afterAll(() => {
@@ -445,7 +683,11 @@ describe(ServiceZoneManagementInputPort, () => {
 
         it('should send an empty DeleteManyServiceZoneCommand', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new DeleteManyServiceZoneCommand([]),
+            new DeleteManyServiceZoneCommand({
+              fulfillmentSetId: FulfillmentSetFixtures.any.id,
+              ids: [],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
           );
         });
 

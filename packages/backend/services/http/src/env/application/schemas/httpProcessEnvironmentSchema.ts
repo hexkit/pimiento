@@ -67,6 +67,7 @@ const httpProcessEnvironmentVariablesSchema = z.object({
       error: `expected at most ${MAX_FORWARDING_SECRETS.toString()} secrets`,
     },
   ),
+  PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_HOST: nonEmptyStringSchema,
   PIMIENTO_HTTP_PORT: buildIntegerSchema(MIN_PORT, MAX_PORT),
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: nonEmptyStringSchema,
@@ -88,6 +89,8 @@ export const httpProcessEnvironmentSchema: z.ZodType<HttpEnvironment> =
       allowedOrigins: processEnvironment.PIMIENTO_HTTP_ALLOWED_ORIGINS,
       authGrpcAddress: processEnvironment.PIMIENTO_HTTP_AUTH_GRPC_ADDRESS,
       forwardingSecrets: processEnvironment.PIMIENTO_HTTP_FORWARDING_SECRETS,
+      fulfillmentGrpcAddress:
+        processEnvironment.PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS,
       host: processEnvironment.PIMIENTO_HTTP_HOST,
       port: processEnvironment.PIMIENTO_HTTP_PORT,
       storeGrpcAddress: processEnvironment.PIMIENTO_HTTP_STORE_GRPC_ADDRESS,

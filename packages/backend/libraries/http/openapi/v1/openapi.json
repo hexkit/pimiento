@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones. An identifier that does not belong to the store, fulfillment set, or service zone in the path answers 404 as if it did not exist."
   },
   "paths": {},
   "components": {
@@ -264,6 +264,372 @@
           }
         }
       },
+      "FulfillmentSetCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "FulfillmentSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "storeId"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ServiceZoneCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "ServiceZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "fulfillmentSetId"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "fulfillmentSetId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CountryGeoZoneCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "countryCode"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "country"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          }
+        }
+      },
+      "ProvinceGeoZoneCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "countryCode", "provinceCode"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "province"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "provinceCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+          }
+        }
+      },
+      "CityGeoZoneCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "countryCode", "provinceCode", "city"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "city"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "provinceCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "ZipGeoZoneCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "countryCode", "provinceCode", "city", "zip"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "zip"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "provinceCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "zip": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          }
+        }
+      },
+      "GeoZoneCreation": {
+        "description": "A whole country, a province of it, a city of that province, or a postal code of that city.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CountryGeoZoneCreation"
+          },
+          {
+            "$ref": "#/components/schemas/ProvinceGeoZoneCreation"
+          },
+          {
+            "$ref": "#/components/schemas/CityGeoZoneCreation"
+          },
+          {
+            "$ref": "#/components/schemas/ZipGeoZoneCreation"
+          }
+        ]
+      },
+      "GeoZoneAddition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["geoZones"],
+        "properties": {
+          "geoZones": {
+            "type": "array",
+            "description": "1 to 50 geo zones. Send several requests to add more.",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/GeoZoneCreation"
+            }
+          }
+        }
+      },
+      "CountryGeoZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "serviceZoneId", "type", "countryCode"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "const": "country"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          }
+        }
+      },
+      "ProvinceGeoZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "serviceZoneId",
+          "type",
+          "countryCode",
+          "provinceCode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "const": "province"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "provinceCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+          }
+        }
+      },
+      "CityGeoZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "serviceZoneId",
+          "type",
+          "countryCode",
+          "provinceCode",
+          "city"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "const": "city"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "provinceCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "ZipGeoZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "serviceZoneId",
+          "type",
+          "countryCode",
+          "provinceCode",
+          "city",
+          "zip"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "const": "zip"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "provinceCode": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "zip": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          }
+        }
+      },
+      "GeoZone": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CountryGeoZone"
+          },
+          {
+            "$ref": "#/components/schemas/ProvinceGeoZone"
+          },
+          {
+            "$ref": "#/components/schemas/CityGeoZone"
+          },
+          {
+            "$ref": "#/components/schemas/ZipGeoZone"
+          }
+        ]
+      },
+      "GeoZoneList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["geoZones"],
+        "properties": {
+          "geoZones": {
+            "type": "array",
+            "description": "In the order they were sent.",
+            "items": {
+              "$ref": "#/components/schemas/GeoZone"
+            }
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -301,6 +667,9 @@
               "store-name-already-used",
               "store-not-found",
               "user-not-found",
+              "fulfillment-set-not-found",
+              "service-zone-not-found",
+              "geo-zone-not-found",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -326,6 +695,10 @@
     {
       "name": "users",
       "description": "Sign up as a member, read the signed-in user, and search or delete users as an admin."
+    },
+    {
+      "name": "fulfillment",
+      "description": "Fulfillment sets of a store, their service zones, and the geo zones each service zone covers, managed by an admin or a manager of the store."
     }
   ]
 }

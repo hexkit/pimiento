@@ -11,6 +11,8 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'email-not-verified':
     'Please confirm your email first. We can send you a new link.',
   forbidden: GENERIC_FAILURE_MESSAGE,
+  'fulfillment-set-not-found': 'We could not find that fulfillment set.',
+  'geo-zone-not-found': 'We could not find that geo zone.',
   'internal-error': GENERIC_FAILURE_MESSAGE,
   'invalid-id-token': 'We could not verify that sign-in. Please try again.',
   'invalid-password-reset-token':
@@ -29,6 +31,7 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'payload-too-large': 'Please check the form and try again.',
   'service-unavailable':
     'We are having trouble right now. Please try again in a few minutes.',
+  'service-zone-not-found': 'We could not find that service zone.',
   'store-name-already-used': 'A store with that name already exists.',
   'store-not-found': 'We could not find that store.',
   'too-many-attempts':

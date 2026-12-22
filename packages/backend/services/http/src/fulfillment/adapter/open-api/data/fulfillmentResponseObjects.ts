@@ -1,0 +1,50 @@
+import { type OpenApi3Dot1ResponseObject } from '@inversifyjs/open-api-types/v3Dot1';
+
+export const createdFulfillmentSetResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/FulfillmentSet',
+      },
+    },
+  },
+  description: 'The created fulfillment set.',
+};
+
+export const deletedFulfillmentSetResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The fulfillment set, its service zones and their geo zones are deleted. No body is returned.',
+};
+
+export const addedServiceZoneResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ServiceZone',
+      },
+    },
+  },
+  description:
+    'The service zone added to the fulfillment set, with no geo zones.',
+};
+
+export const deletedServiceZoneResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The service zone and its geo zones are deleted. No body is returned.',
+};
+
+export const addedGeoZonesResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/GeoZoneList',
+      },
+    },
+  },
+  description:
+    'The geo zones added to the service zone, in the order they were sent. Send more requests to add more than 50.',
+};
+
+export const deletedGeoZoneResponseObject: OpenApi3Dot1ResponseObject = {
+  description: 'The geo zone is deleted. No body is returned.',
+};

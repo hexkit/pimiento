@@ -7,7 +7,7 @@ import { FulfillmentSetManagementInputPort } from '@pimiento/backend-fulfillment
 import { Container } from 'inversify';
 
 import { loggerServiceIdentifier } from '../../../../logger/application/ports/loggerServiceIdentifier.js';
-import { FulfillmentSetGrpcErrorFilter } from '../../grpc/filters/FulfillmentSetGrpcErrorFilter.js';
+import { FulfillmentGrpcErrorFilter } from '../../grpc/filters/FulfillmentGrpcErrorFilter.js';
 import { FulfillmentSetGrpcService } from '../../grpc/services/FulfillmentSetGrpcService.js';
 import { FulfillmentSetGrpcContainerModule } from './FulfillmentSetGrpcContainerModule.js';
 
@@ -34,13 +34,13 @@ describe(FulfillmentSetGrpcContainerModule, () => {
         container.unbindAll();
       });
 
-      it('should bind FulfillmentSetGrpcErrorFilter as a singleton', () => {
-        const firstBinding: FulfillmentSetGrpcErrorFilter = container.get(
-          FulfillmentSetGrpcErrorFilter,
+      it('should bind FulfillmentGrpcErrorFilter as a singleton', () => {
+        const firstBinding: FulfillmentGrpcErrorFilter = container.get(
+          FulfillmentGrpcErrorFilter,
         );
 
-        expect(firstBinding).toBeInstanceOf(FulfillmentSetGrpcErrorFilter);
-        expect(container.get(FulfillmentSetGrpcErrorFilter)).toBe(firstBinding);
+        expect(firstBinding).toBeInstanceOf(FulfillmentGrpcErrorFilter);
+        expect(container.get(FulfillmentGrpcErrorFilter)).toBe(firstBinding);
       });
 
       it('should bind FulfillmentSetGrpcService as a singleton', () => {

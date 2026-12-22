@@ -2,7 +2,20 @@
 
 A gRPC service is a driving adapter. It calls an input port from the application package. It does not use the command bus, the query bus, or an event bus. It uses the application package for domain types, application models, and container modules. It also loads the container modules of every library with infrastructure the application uses, such as the mail library's environment and SMTP modules, and validates that library's environment at start-up. It does not own domain models or persistence. To reach another application, it calls that application's gRPC service through an output port of the application it drives, as [applications, libraries, and services](./index.md#applications-libraries-and-services) describes.
 
-The protobuf file is the contract. Service zone messages, the service definition, and the client live in `@pimiento/backend-fulfillment-service-zone-grpc` (`packages/backend/apps/fulfillment/service-zone-grpc`). Fulfillment set messages, the service definition, and the client live in `@pimiento/backend-fulfillment-fulfillment-set-grpc` (`packages/backend/apps/fulfillment/fulfillment-set-grpc`). Currency messages, the service definition, and the client live in `@pimiento/backend-price-currency-grpc` (`packages/backend/apps/price/currency-grpc`). Store messages, the service definition, and the client live in `@pimiento/backend-store-store-grpc` (`packages/backend/apps/store/store-grpc`). `build` generates the TypeScript from the proto. Do not commit the generated code. The driving gRPC service imports that package to implement the server. Another service imports the same package to call the gRPC service, with the generated client, as the [HTTP service](./http.md#calling-grpc-services) does.
+The protobuf file is the contract. `build` generates the TypeScript from the proto. Do not commit the generated code. The driving gRPC service imports the contract package to implement the server. Another service imports the same package to call the gRPC service, with the generated client, as the [HTTP service](./http.md#calling-grpc-services) does.
+
+## Contract packages
+
+One gRPC service has exactly one contract package, named for the application, never for an entity or a protobuf service. It lives beside the application, at `packages/backend/apps/<name>/<contract>`:
+
+| Service | Contract package | Proto package | Protobuf services |
+| --- | --- | --- | --- |
+| `@pimiento/backend-auth-grcp` | `@pimiento/backend-auth-user-grpc` (`packages/backend/apps/auth/user-grpc`) | `auth.user.v1` | `UserService`, `AccessTokenService`, `UserSelfService` |
+| `@pimiento/backend-fulfillment-grcp` | `@pimiento/backend-fulfillment-grpc` (`packages/backend/apps/fulfillment/fulfillment-grpc`) | `fulfillment.fulfillment.v1` | `FulfillmentSetService`, `ServiceZoneService` |
+| `@pimiento/backend-price-grcp` | `@pimiento/backend-price-currency-grpc` (`packages/backend/apps/price/currency-grpc`) | `price.currency.v1` | `CurrencyService` |
+| `@pimiento/backend-store-grcp` | `@pimiento/backend-store-store-grpc` (`packages/backend/apps/store/store-grpc`) | `store.store.v1` | `StoreService`, `StoreManagerService` |
+
+A new protobuf service of an existing gRPC service is a new `.proto` file in that service's contract package, in the same proto package, exported from the same `index.ts`. It answers with the package's one reason enum and the service applies its one error filter, as [failures](#failures) describes. A new contract package comes only with a new gRPC service process. A caller of a gRPC service depends on one package for it and binds one address.
 
 The listen address comes from the environment.
 
@@ -13,7 +26,7 @@ A failed RPC answers with a canonical status code, following [Google's error mod
 - `google.rpc.ErrorInfo`, always. Its `reason` names the failure in `UPPER_SNAKE_CASE`, and its `domain` is the proto package of the service, such as `store.store.v1`.
 - `google.rpc.RetryInfo`, when the caller should wait before trying again, such as an attempt limit. Its `retry_delay` is the wait.
 
-The reasons are an enum in the service's proto, so they are part of the contract and versioned with it. Its zero value is `<SERVICE>_ERROR_REASON_UNSPECIFIED`, and each other value is a reason, with a comment naming the status code it comes with. The contract package generates the enum with `stringEnums=true`, so each value is the reason string itself, and exports the domain as `<concept>ErrorDomain`, an alias of the generated `protobufPackage`. The store contract exports `StoreErrorReason` and `storeErrorDomain`. The services of one proto package share one enum and one domain: `UserService`, `AccessTokenService`, and `UserSelfService` all answer with `UserErrorReason` in `auth.user.v1`, and the auth service applies one `UserGrpcErrorFilter` to all three.
+The reasons are an enum in the service's proto, so they are part of the contract and versioned with it. Its zero value is `<SERVICE>_ERROR_REASON_UNSPECIFIED`, and each other value is a reason, with a comment naming the status code it comes with. The contract package generates the enum with `stringEnums=true`, so each value is the reason string itself, and exports the domain as `<concept>ErrorDomain`, an alias of the generated `protobufPackage`. The store contract exports `StoreErrorReason` and `storeErrorDomain`. The services of one proto package share one enum and one domain, and the gRPC service applies one error filter to all of them: `UserService`, `AccessTokenService`, and `UserSelfService` all answer with `UserErrorReason` in `auth.user.v1` through `UserGrpcErrorFilter`, and `FulfillmentSetService` and `ServiceZoneService` both answer with `FulfillmentErrorReason` in `fulfillment.fulfillment.v1` through `FulfillmentGrpcErrorFilter`. A reason that only one protobuf service raises still goes in that one enum.
 
 `@pimiento/backend-grpc` (`packages/backend/libraries/grpc`) holds the wire-compatible `google.rpc` messages and the helpers both sides use:
 

@@ -42,6 +42,9 @@ describe(describeHttpApiFailure, () => {
     ['store-name-already-used', 'A store with that name already exists.'],
     ['store-not-found', 'We could not find that store.'],
     ['user-not-found', 'We could not find that user.'],
+    ['fulfillment-set-not-found', 'We could not find that fulfillment set.'],
+    ['service-zone-not-found', 'We could not find that service zone.'],
+    ['geo-zone-not-found', 'We could not find that geo zone.'],
     [
       'cannot-delete-current-user',
       'Something went wrong on our side. Please try again in a moment.',

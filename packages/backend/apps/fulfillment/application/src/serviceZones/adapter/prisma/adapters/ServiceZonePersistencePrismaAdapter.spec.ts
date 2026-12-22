@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
+import { FulfillmentSetFixtures } from '../../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { FulfillmentSetNotFoundError } from '../../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
 import {
   Prisma,
@@ -8,6 +9,7 @@ import {
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
+import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
 import { type CityGeoZone } from '../../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../../domain/models/CountryGeoZone.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
@@ -44,6 +46,13 @@ function isTransactionCallback(value: unknown): value is TransactionCallback {
 }
 
 const errorFixture: Error = new Error('transaction rejected');
+
+function buildUnreachableDatabaseError(): Prisma.PrismaClientKnownRequestError {
+  return new Prisma.PrismaClientKnownRequestError('known request error', {
+    clientVersion: '7.10.1',
+    code: 'P1001',
+  });
+}
 
 describe(ServiceZonePersistencePrismaAdapter, () => {
   let geoZoneCreateManyMock: ReturnType<
@@ -168,25 +177,28 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
           type: GeoZoneType.country,
         };
 
-        commandFixture = new CreateManyServiceZoneCommand([
-          {
-            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-            geoZones: [
-              countryGeoZone,
-              provinceGeoZone,
-              cityGeoZone,
-              zipGeoZone,
-            ],
-            id: iberia.id,
-            name: iberia.name,
-          },
-          {
-            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-            geoZones: [portugalGeoZone],
-            id: portugal.id,
-            name: portugal.name,
-          },
-        ]);
+        commandFixture = new CreateManyServiceZoneCommand({
+          serviceZones: [
+            {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+              geoZones: [
+                countryGeoZone,
+                provinceGeoZone,
+                cityGeoZone,
+                zipGeoZone,
+              ],
+              id: iberia.id,
+              name: iberia.name,
+            },
+            {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+              geoZones: [portugalGeoZone],
+              id: portugal.id,
+              name: portugal.name,
+            },
+          ],
+          storeId: FulfillmentSetFixtures.any.storeId,
+        });
 
         result =
           await serviceZonePersistencePrismaAdapter.createMany(commandFixture);
@@ -285,14 +297,17 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(async () => {
         result = await serviceZonePersistencePrismaAdapter.createMany(
-          new CreateManyServiceZoneCommand([
-            {
-              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-              geoZones: [],
-              id: '10000000-0000-4000-8000-000000000001',
-              name: 'Iberia',
-            },
-          ]),
+          new CreateManyServiceZoneCommand({
+            serviceZones: [
+              {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                geoZones: [],
+                id: '10000000-0000-4000-8000-000000000001',
+                name: 'Iberia',
+              },
+            ],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          }),
         );
       });
 
@@ -351,14 +366,17 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
           try {
             await serviceZonePersistencePrismaAdapter.createMany(
-              new CreateManyServiceZoneCommand([
-                {
-                  fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-                  geoZones: [],
-                  id: '10000000-0000-4000-8000-000000000001',
-                  name: 'Iberia',
-                },
-              ]),
+              new CreateManyServiceZoneCommand({
+                serviceZones: [
+                  {
+                    fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                    geoZones: [],
+                    id: '10000000-0000-4000-8000-000000000001',
+                    name: 'Iberia',
+                  },
+                ],
+                storeId: FulfillmentSetFixtures.any.storeId,
+              }),
             );
           } catch (error: unknown) {
             thrown = error;
@@ -380,7 +398,10 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(async () => {
         result = await serviceZonePersistencePrismaAdapter.createMany(
-          new CreateManyServiceZoneCommand([]),
+          new CreateManyServiceZoneCommand({
+            serviceZones: [],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          }),
         );
       });
 
@@ -414,14 +435,17 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
           type: GeoZoneType.country,
         };
 
-        commandFixture = new CreateManyServiceZoneCommand([
-          {
-            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-            geoZones: [countryGeoZone],
-            id: serviceZone.id,
-            name: serviceZone.name,
-          },
-        ]);
+        commandFixture = new CreateManyServiceZoneCommand({
+          serviceZones: [
+            {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+              geoZones: [countryGeoZone],
+              id: serviceZone.id,
+              name: serviceZone.name,
+            },
+          ],
+          storeId: FulfillmentSetFixtures.any.storeId,
+        });
       });
 
       describe('when called, and the service zone write is rejected', () => {
@@ -465,10 +489,14 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
       let commandFixture: DeleteManyServiceZoneCommand;
 
       beforeAll(() => {
-        commandFixture = new DeleteManyServiceZoneCommand([
-          '10000000-0000-4000-8000-000000000001',
-          '10000000-0000-4000-8000-000000000002',
-        ]);
+        commandFixture = new DeleteManyServiceZoneCommand({
+          fulfillmentSetId: FulfillmentSetFixtures.any.id,
+          ids: [
+            '10000000-0000-4000-8000-000000000001',
+            '10000000-0000-4000-8000-000000000002',
+          ],
+          storeId: FulfillmentSetFixtures.any.storeId,
+        });
       });
 
       describe('when called', () => {
@@ -577,7 +605,11 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         beforeAll(async () => {
           result = await serviceZonePersistencePrismaAdapter.deleteMany(
-            new DeleteManyServiceZoneCommand([]),
+            new DeleteManyServiceZoneCommand({
+              fulfillmentSetId: FulfillmentSetFixtures.any.id,
+              ids: [],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
           );
         });
 
@@ -921,6 +953,121 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
           };
 
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+    });
+
+    describe('having ids and fulfillment set ids', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          fulfillmentSetIds: ['30000000-0000-4000-8000-000000000001'],
+          ids: ['10000000-0000-4000-8000-000000000001'],
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should query service zones by id within the fulfillment sets', () => {
+          const expected: Prisma.ServiceZoneFindManyArgs = {
+            where: {
+              fulfillment_set_id: {
+                in: ['30000000-0000-4000-8000-000000000001'],
+              },
+              id: {
+                in: ['10000000-0000-4000-8000-000000000001'],
+              },
+            },
+          };
+
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+      });
+
+      describe('when called, and the database is unreachable', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockRejectedValueOnce(buildUnreachableDatabaseError());
+
+          try {
+            await serviceZonePersistencePrismaAdapter.findMany(queryFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ServiceZonePersistenceUnavailableError', () => {
+          expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
+        });
+      });
+    });
+  });
+
+  describe.each<[string, () => Promise<void>]>([
+    [
+      '.createMany',
+      async (): Promise<void> =>
+        serviceZonePersistencePrismaAdapter.createMany(
+          new CreateManyServiceZoneCommand({
+            serviceZones: [
+              {
+                fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+                geoZones: [],
+                id: '10000000-0000-4000-8000-000000000001',
+                name: 'Iberia',
+              },
+            ],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          }),
+        ),
+    ],
+    [
+      '.deleteMany',
+      async (): Promise<void> =>
+        serviceZonePersistencePrismaAdapter.deleteMany(
+          new DeleteManyServiceZoneCommand({
+            fulfillmentSetId: FulfillmentSetFixtures.any.id,
+            ids: ['10000000-0000-4000-8000-000000000001'],
+            storeId: FulfillmentSetFixtures.any.storeId,
+          }),
+        ),
+    ],
+  ])('%s', (_: string, call: () => Promise<void>) => {
+    describe('having a service zone', () => {
+      describe('when called, and the database is unreachable', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          transactionMock.mockRejectedValueOnce(
+            buildUnreachableDatabaseError(),
+          );
+
+          try {
+            await call();
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ServiceZonePersistenceUnavailableError', () => {
+          expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
         });
       });
     });

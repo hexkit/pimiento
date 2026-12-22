@@ -2,11 +2,21 @@ import {
   userErrorDomain,
   UserErrorReason,
 } from '@pimiento/backend-auth-user-grpc';
+import {
+  fulfillmentErrorDomain,
+  FulfillmentErrorReason,
+} from '@pimiento/backend-fulfillment-grpc';
 import { type ProblemCode } from '@pimiento/backend-http';
 import {
   storeErrorDomain,
   StoreErrorReason,
 } from '@pimiento/backend-store-store-grpc';
+
+type FulfillmentFailureReason = Exclude<
+  FulfillmentErrorReason,
+  | FulfillmentErrorReason.FULFILLMENT_ERROR_REASON_UNSPECIFIED
+  | FulfillmentErrorReason.UNRECOGNIZED
+>;
 
 type StoreFailureReason = Exclude<
   StoreErrorReason,
@@ -22,6 +32,20 @@ type UserFailureReason = Exclude<
 type ProblemCodeByReason = Readonly<Record<string, ProblemCode | undefined>>;
 
 const NO_HTTP_OPERATION_CAUSES_IT: undefined = undefined;
+
+const PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON: Readonly<
+  Record<FulfillmentFailureReason, ProblemCode>
+> = {
+  [FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE]:
+    'service-unavailable',
+  [FulfillmentErrorReason.FULFILLMENT_SET_NOT_FOUND]:
+    'fulfillment-set-not-found',
+  [FulfillmentErrorReason.GEO_ZONE_NOT_FOUND]: 'geo-zone-not-found',
+  [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND]: 'service-zone-not-found',
+  [FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [FulfillmentErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+  [FulfillmentErrorReason.TOO_MANY_GEO_ZONES]: 'invalid-request',
+};
 
 const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
   Record<StoreFailureReason, ProblemCode>
@@ -67,6 +91,7 @@ export const problemCodeByReasonByGrpcErrorDomain: ReadonlyMap<
   string,
   ProblemCodeByReason
 > = new Map<string, ProblemCodeByReason>([
+  [fulfillmentErrorDomain, PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON],
   [storeErrorDomain, PROBLEM_CODE_BY_STORE_ERROR_REASON],
   [userErrorDomain, PROBLEM_CODE_BY_USER_ERROR_REASON],
 ]);

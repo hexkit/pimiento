@@ -14,6 +14,7 @@ import {
 import { Container } from 'inversify';
 
 import { HttpEnvContainerModule } from '../../env/adapter/inversify/modules/HttpEnvContainerModule.js';
+import { FulfillmentHttpContainerModule } from '../../fulfillment/adapter/inversify/modules/FulfillmentHttpContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpContainerModule } from '../../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
 import { StoreHttpContainerModule } from '../../stores/adapter/inversify/modules/StoreHttpContainerModule.js';
@@ -26,6 +27,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_HTTP_ALLOWED_ORIGINS',
   'PIMIENTO_HTTP_AUTH_GRPC_ADDRESS',
   'PIMIENTO_HTTP_FORWARDING_SECRETS',
+  'PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS',
   'PIMIENTO_HTTP_HOST',
   'PIMIENTO_HTTP_PORT',
   'PIMIENTO_HTTP_STORE_GRPC_ADDRESS',
@@ -48,6 +50,7 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     }),
     new HttpEnvContainerModule(),
     new AuthGrpcClientContainerModule(),
+    new FulfillmentHttpContainerModule(),
     new ProblemHttpContainerModule(),
     new StoreHttpContainerModule(),
     new UserHttpContainerModule(),

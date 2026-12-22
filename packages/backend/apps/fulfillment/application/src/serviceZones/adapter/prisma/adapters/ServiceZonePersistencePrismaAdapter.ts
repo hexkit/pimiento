@@ -9,11 +9,13 @@ import {
   type PrismaClient,
   type ServiceZone as PrismaServiceZone,
 } from '../../../../generated/prisma/client.js';
+import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { type CreateGeoZoneCommand } from '../../../application/models/CreateGeoZoneCommand.js';
 import { type CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
 import { type CreateServiceZoneCommand } from '../../../application/models/CreateServiceZoneCommand.js';
 import { type DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { type ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
+import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
 import { type ServiceZonePersistenceOutputPort } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
 import { type GeoZoneInclusionFilter } from '../../../domain/models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
@@ -61,7 +63,7 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
         throw new FulfillmentSetNotFoundError(error);
       }
 
-      throw error;
+      throw this.#toPersistenceError(error);
     }
   }
 
@@ -70,36 +72,45 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
   ): Promise<void> {
     const ids: string[] = [...command.ids];
 
-    await this.#prismaClient.$transaction(
-      async (transactionClient): Promise<void> => {
-        if (ids.length > 0) {
-          await transactionClient.geoZone.deleteMany({
-            where: {
-              service_zone_id: {
-                in: ids,
+    try {
+      await this.#prismaClient.$transaction(
+        async (transactionClient): Promise<void> => {
+          if (ids.length > 0) {
+            await transactionClient.geoZone.deleteMany({
+              where: {
+                service_zone_id: {
+                  in: ids,
+                },
               },
-            },
-          });
+            });
 
-          await transactionClient.serviceZone.deleteMany({
-            where: {
-              id: {
-                in: ids,
+            await transactionClient.serviceZone.deleteMany({
+              where: {
+                id: {
+                  in: ids,
+                },
               },
-            },
-          });
-        }
-      },
-    );
+            });
+          }
+        },
+      );
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
   }
 
   public async findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
     const where: Prisma.ServiceZoneWhereInput =
       this.#toServiceZoneWhereInput(query);
-    const serviceZones: PrismaServiceZone[] =
-      await this.#prismaClient.serviceZone.findMany({
+    let serviceZones: PrismaServiceZone[];
+
+    try {
+      serviceZones = await this.#prismaClient.serviceZone.findMany({
         where,
       });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
 
     return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone => ({
       fulfillmentSetId: serviceZone.fulfillment_set_id,
@@ -245,6 +256,14 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     }
   }
 
+  #toPersistenceError(error: unknown): unknown {
+    if (isPrismaUnavailableError(error)) {
+      return new ServiceZonePersistenceUnavailableError(error);
+    }
+
+    return error;
+  }
+
   #toServiceZoneWhereInput(
     query: ServiceZoneFindQuery,
   ): Prisma.ServiceZoneWhereInput {
@@ -253,6 +272,12 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     if (query.ids !== undefined) {
       where.id = {
         in: [...query.ids],
+      };
+    }
+
+    if (query.fulfillmentSetIds !== undefined) {
+      where.fulfillment_set_id = {
+        in: [...query.fulfillmentSetIds],
       };
     }
 

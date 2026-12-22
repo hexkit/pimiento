@@ -1,0 +1,345 @@
+import assert from 'node:assert/strict';
+
+import { Given, Then, When } from '@cucumber/cucumber';
+import {
+  type GeoZone,
+  type GeoZoneCreation,
+  type GeoZoneList,
+} from '@pimiento/backend-http';
+
+import { assertProblem } from '../../http/assertions/assertProblem.js';
+import { assertStatus } from '../../http/assertions/assertStatus.js';
+import { requireContractBody } from '../../http/calculations/requireContractBody.js';
+import { type RecordedHttpResponse } from '../../http/models/RecordedHttpResponse.js';
+import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
+import { UNKNOWN_STORE_ID } from '../../stores/data/unknownStoreId.js';
+import { addGeoZones } from '../actions/addGeoZones.js';
+import { addServiceZone } from '../actions/addServiceZone.js';
+import { createFulfillmentSet } from '../actions/createFulfillmentSet.js';
+import { sendFulfillmentOperation } from '../actions/sendFulfillmentOperation.js';
+import { EVERY_KIND_OF_GEO_ZONE_CREATION } from '../data/fulfillmentGeoZoneCreations.js';
+import {
+  addGeoZonesOperation,
+  addServiceZoneOperation,
+  createFulfillmentSetOperation,
+  deleteFulfillmentSetOperation,
+  deleteGeoZoneOperation,
+  deleteServiceZoneOperation,
+} from '../data/fulfillmentHttpOperations.js';
+import { type ScenarioFulfillmentSet } from '../models/ScenarioFulfillmentSet.js';
+import { type ScenarioGeoZone } from '../models/ScenarioGeoZone.js';
+import { type ScenarioServiceZone } from '../models/ScenarioServiceZone.js';
+
+const GEO_ZONES_ADDED_STATUS: number = 201;
+const NOT_FOUND_STATUS: number = 404;
+const PROBE_SERVICE_ZONE_NAME: string = 'Probe';
+const PROBE_SERVICE_ZONE_ADDED_STATUS: number = 201;
+const FULFILLMENT_SET_NOT_FOUND_CODE: string = 'fulfillment-set-not-found';
+
+function requireFulfillmentSet(
+  world: E2eWorld,
+  fulfillmentSetAlias: string,
+): ScenarioFulfillmentSet {
+  return world.resources.require('fulfillmentSet', fulfillmentSetAlias);
+}
+
+function requireServiceZone(
+  world: E2eWorld,
+  serviceZoneAlias: string,
+): ScenarioServiceZone {
+  return world.resources.require('serviceZone', serviceZoneAlias);
+}
+
+function requireStoreId(world: E2eWorld, storeAlias: string): string {
+  return world.resources.require('store', storeAlias).id;
+}
+
+When(
+  '{string} creates the fulfillment set {string} of the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await sendFulfillmentOperation(
+      this,
+      name,
+      createFulfillmentSetOperation,
+      { storeId: requireStoreId(this, storeAlias) },
+      { name: fulfillmentSetAlias },
+    );
+  },
+);
+
+When(
+  '{string} creates a fulfillment set of an unknown store',
+  async function (this: E2eWorld, name: string): Promise<void> {
+    await sendFulfillmentOperation(
+      this,
+      name,
+      createFulfillmentSetOperation,
+      { storeId: UNKNOWN_STORE_ID },
+      { name: 'Home delivery' },
+    );
+  },
+);
+
+Given(
+  '{string} created the fulfillment set {string} of the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await createFulfillmentSet(
+      this,
+      name,
+      fulfillmentSetAlias,
+      requireStoreId(this, storeAlias),
+    );
+  },
+);
+
+Given(
+  '{string} added the service zone {string} to the fulfillment set {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    serviceZoneAlias: string,
+    fulfillmentSetAlias: string,
+  ): Promise<void> {
+    await addServiceZone(
+      this,
+      name,
+      serviceZoneAlias,
+      requireFulfillmentSet(this, fulfillmentSetAlias),
+    );
+  },
+);
+
+Given(
+  '{string} added the country {string} as the geo zone {string} to the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    countryCode: string,
+    geoZoneAlias: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    const serviceZone: ScenarioServiceZone = requireServiceZone(
+      this,
+      serviceZoneAlias,
+    );
+
+    const response: RecordedHttpResponse = await addGeoZones(
+      this,
+      name,
+      serviceZone,
+      [{ countryCode, type: 'country' }],
+    );
+
+    assertStatus(response, GEO_ZONES_ADDED_STATUS);
+
+    const [geoZone]: GeoZone[] = requireContractBody(
+      response,
+      'GeoZoneList',
+    ).geoZones;
+
+    assert.ok(geoZone, 'The geo zone addition answered no geo zones');
+
+    this.resources.record('geoZone', geoZoneAlias, {
+      fulfillmentSetId: serviceZone.fulfillmentSetId,
+      id: geoZone.id,
+      serviceZoneId: serviceZone.id,
+      storeId: serviceZone.storeId,
+    });
+  },
+);
+
+When(
+  '{string} adds a country, a province, a city and a zip geo zone to the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    await addGeoZones(
+      this,
+      name,
+      requireServiceZone(this, serviceZoneAlias),
+      EVERY_KIND_OF_GEO_ZONE_CREATION,
+    );
+  },
+);
+
+When(
+  '{string} adds {int} country geo zones to the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    count: number,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    await addGeoZones(
+      this,
+      name,
+      requireServiceZone(this, serviceZoneAlias),
+      Array.from({ length: count }, (): GeoZoneCreation => ({
+        countryCode: 'ES',
+        type: 'country',
+      })),
+    );
+  },
+);
+
+When(
+  '{string} deletes the geo zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    geoZoneAlias: string,
+  ): Promise<void> {
+    const geoZone: ScenarioGeoZone = this.resources.require(
+      'geoZone',
+      geoZoneAlias,
+    );
+
+    await sendFulfillmentOperation(this, name, deleteGeoZoneOperation, {
+      fulfillmentSetId: geoZone.fulfillmentSetId,
+      geoZoneId: geoZone.id,
+      serviceZoneId: geoZone.serviceZoneId,
+      storeId: geoZone.storeId,
+    });
+  },
+);
+
+When(
+  '{string} deletes the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    const serviceZone: ScenarioServiceZone = requireServiceZone(
+      this,
+      serviceZoneAlias,
+    );
+
+    await sendFulfillmentOperation(this, name, deleteServiceZoneOperation, {
+      fulfillmentSetId: serviceZone.fulfillmentSetId,
+      serviceZoneId: serviceZone.id,
+      storeId: serviceZone.storeId,
+    });
+  },
+);
+
+When(
+  '{string} deletes the fulfillment set {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+  ): Promise<void> {
+    const fulfillmentSet: ScenarioFulfillmentSet = requireFulfillmentSet(
+      this,
+      fulfillmentSetAlias,
+    );
+
+    await sendFulfillmentOperation(this, name, deleteFulfillmentSetOperation, {
+      fulfillmentSetId: fulfillmentSet.id,
+      storeId: fulfillmentSet.storeId,
+    });
+  },
+);
+
+When(
+  '{string} deletes the fulfillment set {string} through the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await sendFulfillmentOperation(this, name, deleteFulfillmentSetOperation, {
+      fulfillmentSetId: requireFulfillmentSet(this, fulfillmentSetAlias).id,
+      storeId: requireStoreId(this, storeAlias),
+    });
+  },
+);
+
+Then(
+  'the geo zone addition of {string} answers the geo zones in the order they were sent',
+  function (this: E2eWorld, name: string): void {
+    const geoZoneList: GeoZoneList = requireContractBody(
+      this.requireResponse(addGeoZonesOperation, name),
+      'GeoZoneList',
+    );
+
+    assert.deepEqual(
+      geoZoneList.geoZones.map(
+        ({ id: _id, serviceZoneId: _serviceZoneId, ...geoZoneCreation }) =>
+          geoZoneCreation,
+      ),
+      EVERY_KIND_OF_GEO_ZONE_CREATION,
+    );
+  },
+);
+
+Then(
+  'the fulfillment set {string} is found by {string}',
+  async function (
+    this: E2eWorld,
+    fulfillmentSetAlias: string,
+    name: string,
+  ): Promise<void> {
+    const fulfillmentSet: ScenarioFulfillmentSet = requireFulfillmentSet(
+      this,
+      fulfillmentSetAlias,
+    );
+
+    assertStatus(
+      await sendFulfillmentOperation(
+        this,
+        name,
+        addServiceZoneOperation,
+        {
+          fulfillmentSetId: fulfillmentSet.id,
+          storeId: fulfillmentSet.storeId,
+        },
+        { name: PROBE_SERVICE_ZONE_NAME },
+      ),
+      PROBE_SERVICE_ZONE_ADDED_STATUS,
+    );
+  },
+);
+
+Then(
+  'the fulfillment set {string} is not found by {string}',
+  async function (
+    this: E2eWorld,
+    fulfillmentSetAlias: string,
+    name: string,
+  ): Promise<void> {
+    const fulfillmentSet: ScenarioFulfillmentSet = requireFulfillmentSet(
+      this,
+      fulfillmentSetAlias,
+    );
+
+    assertProblem(
+      await sendFulfillmentOperation(
+        this,
+        name,
+        addServiceZoneOperation,
+        {
+          fulfillmentSetId: fulfillmentSet.id,
+          storeId: fulfillmentSet.storeId,
+        },
+        { name: PROBE_SERVICE_ZONE_NAME },
+      ),
+      NOT_FOUND_STATUS,
+      FULFILLMENT_SET_NOT_FOUND_CODE,
+    );
+  },
+);

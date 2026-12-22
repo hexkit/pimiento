@@ -6,9 +6,13 @@ import { Command } from '@inversifyjs/framework-cqrs';
   identifier: 'fulfillment.serviceZone.deleteMany',
 })
 export class DeleteManyServiceZoneCommand {
+  public readonly fulfillmentSetId: string;
   public readonly ids: readonly string[];
+  public readonly storeId: string;
 
-  constructor(ids: readonly string[]) {
-    this.ids = ids;
+  constructor(properties: DeleteManyServiceZoneCommand) {
+    this.fulfillmentSetId = properties.fulfillmentSetId;
+    this.ids = properties.ids;
+    this.storeId = properties.storeId;
   }
 }
