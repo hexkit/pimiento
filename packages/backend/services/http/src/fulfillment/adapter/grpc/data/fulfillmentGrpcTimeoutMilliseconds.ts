@@ -1,0 +1,1 @@
+export const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;

@@ -20,6 +20,7 @@
     "@pimiento/backend-auth-user-grpc": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
+    "@pimiento/backend-fulfillment-grpc": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-http": "workspace:*",
     "@pimiento/backend-metrics": "workspace:*",

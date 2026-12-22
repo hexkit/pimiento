@@ -1,42 +1,49 @@
 import {
   CommandHandler,
+  type CqrsCommandHandler,
   SyncTransportDeclaration,
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { FulfillmentSetNotFoundError } from '../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
-import { isUuid } from '../../../uuid/domain/calculations/isUuid.js';
 import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
 import { type CreateServiceZoneCommand } from '../models/CreateServiceZoneCommand.js';
 import {
   type ServiceZonePersistenceOutputPort,
   serviceZonePersistenceOutputPortIdentifier,
 } from '../ports/ServiceZonePersistenceOutputPort.js';
+import { ServiceZoneScopeService } from '../services/ServiceZoneScopeService.js';
 
 @CommandHandler({
   command: CreateManyServiceZoneCommand,
   transports: [new SyncTransportDeclaration()],
 })
 @injectable()
-export class CreateManyServiceZoneCommandHandler {
+export class CreateManyServiceZoneCommandHandler implements CqrsCommandHandler<CreateManyServiceZoneCommand> {
   readonly #serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort;
+  readonly #serviceZoneScopeService: ServiceZoneScopeService;
 
   constructor(
     @inject(serviceZonePersistenceOutputPortIdentifier)
     serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
+    @inject(ServiceZoneScopeService)
+    serviceZoneScopeService: ServiceZoneScopeService,
   ) {
     this.#serviceZonePersistenceOutputPort = serviceZonePersistenceOutputPort;
+    this.#serviceZoneScopeService = serviceZoneScopeService;
   }
 
   public async handle(command: CreateManyServiceZoneCommand): Promise<void> {
-    if (
-      command.serviceZones.some(
-        (serviceZone: CreateServiceZoneCommand): boolean =>
-          !isUuid(serviceZone.fulfillmentSetId),
-      )
-    ) {
-      throw new FulfillmentSetNotFoundError();
+    if (command.serviceZones.length === 0) {
+      return;
     }
+
+    await this.#serviceZoneScopeService.assertFulfillmentSetsOfStore(
+      command.storeId,
+      command.serviceZones.map(
+        (serviceZone: CreateServiceZoneCommand): string =>
+          serviceZone.fulfillmentSetId,
+      ),
+    );
 
     await this.#serviceZonePersistenceOutputPort.createMany(command);
   }

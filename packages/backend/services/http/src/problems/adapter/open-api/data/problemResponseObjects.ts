@@ -77,6 +77,32 @@ export const storeConflictResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `store-name-already-used`: another store has exactly this name.',
 };
 
+export const fulfillmentSetCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted.',
+  };
+
+export const fulfillmentSetNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `fulfillment-set-not-found`: the store has no fulfillment set with this identifier, or an identifier is not a UUID.',
+  };
+
+export const serviceZoneNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it. Code `fulfillment-set-not-found`: the store has no fulfillment set with this identifier, or an identifier is not a UUID. Code `service-zone-not-found`: the fulfillment set has no service zone with this identifier, or the identifier is not a UUID.',
+};
+
+export const geoZoneNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it. Code `fulfillment-set-not-found`: the store has no fulfillment set with this identifier, or an identifier is not a UUID. Code `service-zone-not-found`: the fulfillment set has no service zone with this identifier, or the identifier is not a UUID. Code `geo-zone-not-found`: the service zone has no geo zone with this identifier, or the identifier is not a UUID.',
+};
+
 export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
@@ -106,7 +132,7 @@ export const roleForbiddenResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `forbidden`: the signed-in user does not have the role the operation needs.',
 };
 
-export const storeDeletionForbiddenResponseObject: OpenApi3Dot1ResponseObject =
+export const storeManagementForbiddenResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
     description:
@@ -124,6 +150,13 @@ export const storeServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
     content: PROBLEM_CONTENT,
     description:
       'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, or the store database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const fulfillmentServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the fulfillment service, or the fulfillment database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
 
 export const storeManagerServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =

@@ -14,12 +14,19 @@ import {
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import {
+  FulfillmentSetServiceClient,
+  ServiceZoneServiceClient,
+} from '@pimiento/backend-fulfillment-grpc';
+import {
   StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 import { type Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentService } from '../../env/application/services/HttpEnvironmentService.js';
+import { FulfillmentSetHttpController } from '../../fulfillment/adapter/http/controllers/FulfillmentSetHttpController.js';
+import { GeoZoneHttpController } from '../../fulfillment/adapter/http/controllers/GeoZoneHttpController.js';
+import { ServiceZoneHttpController } from '../../fulfillment/adapter/http/controllers/ServiceZoneHttpController.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
@@ -44,6 +51,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://app.example.com',
   PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: '127.0.0.1:50053',
   PIMIENTO_HTTP_FORWARDING_SECRETS: 'storefront-forwarding-secret-0123456789',
+  PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
   PIMIENTO_HTTP_HOST: '127.0.0.1',
   PIMIENTO_HTTP_PORT: '20021',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
@@ -53,6 +61,7 @@ const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://shop.example.com',
   PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: 'auth-grpc.internal:50053',
   PIMIENTO_HTTP_FORWARDING_SECRETS: 'process-forwarding-secret-0123456789',
+  PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: 'fulfillment-grpc.internal:50051',
   PIMIENTO_HTTP_HOST: '0.0.0.0',
   PIMIENTO_HTTP_PORT: '8999',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
@@ -108,12 +117,17 @@ describe(buildHttpContainer, () => {
         'EmailVerificationRequestHttpController',
         EmailVerificationRequestHttpController,
       ],
+      ['FulfillmentSetHttpController', FulfillmentSetHttpController],
+      ['FulfillmentSetServiceClient', FulfillmentSetServiceClient],
+      ['GeoZoneHttpController', GeoZoneHttpController],
       ['PasswordResetHttpController', PasswordResetHttpController],
       [
         'PasswordResetRequestHttpController',
         PasswordResetRequestHttpController,
       ],
       ['ProblemHttpErrorFilter', ProblemHttpErrorFilter],
+      ['ServiceZoneHttpController', ServiceZoneHttpController],
+      ['ServiceZoneServiceClient', ServiceZoneServiceClient],
       ['StoreHttpController', StoreHttpController],
       ['StoreManagerHttpController', StoreManagerHttpController],
       ['StoreManagerServiceClient', StoreManagerServiceClient],
@@ -135,6 +149,7 @@ describe(buildHttpContainer, () => {
         allowedOrigins: ['https://app.example.com'],
         authGrpcAddress: '127.0.0.1:50053',
         forwardingSecrets: ['storefront-forwarding-secret-0123456789'],
+        fulfillmentGrpcAddress: '127.0.0.1:50051',
         host: '127.0.0.1',
         port: 20021,
         storeGrpcAddress: '127.0.0.1:50054',
@@ -169,6 +184,7 @@ describe(buildHttpContainer, () => {
         allowedOrigins: ['https://shop.example.com'],
         authGrpcAddress: 'auth-grpc.internal:50053',
         forwardingSecrets: ['process-forwarding-secret-0123456789'],
+        fulfillmentGrpcAddress: 'fulfillment-grpc.internal:50051',
         host: '0.0.0.0',
         port: 8999,
         storeGrpcAddress: 'store-grpc.internal:50054',

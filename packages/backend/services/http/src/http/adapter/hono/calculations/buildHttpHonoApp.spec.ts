@@ -40,6 +40,14 @@ const STORE_MANAGERS_PATH: string = `${STORE_PATH}/managers`;
 const STORE_MANAGER_PATH: string = `${STORE_MANAGERS_PATH}/1b4e28ba-2fa1-41d2-883f-0016d3cca427`;
 const STORE_MANAGER_PATH_PATTERN: string =
   '/v1/stores/:storeId/managers/:userId';
+const FULFILLMENT_SETS_PATH: string = `${STORE_PATH}/fulfillment-sets`;
+const FULFILLMENT_SET_PATH: string = `${FULFILLMENT_SETS_PATH}/3a7c1e5f-0d2b-4c6e-8f1a-9b3d5e7f1a2c`;
+const SERVICE_ZONES_PATH: string = `${FULFILLMENT_SET_PATH}/service-zones`;
+const SERVICE_ZONE_PATH: string = `${SERVICE_ZONES_PATH}/4b8d2f6a-1e3c-4d7f-9a2b-0c4e6f8a2b3d`;
+const GEO_ZONES_PATH: string = `${SERVICE_ZONE_PATH}/geo-zones`;
+const GEO_ZONE_PATH: string = `${GEO_ZONES_PATH}/5c9e3a7b-2f4d-4e8a-8b3c-1d5f7a9b3c4e`;
+const GEO_ZONE_PATH_PATTERN: string =
+  '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones/:geoZoneId';
 const STACKLESS_FAILURE_MESSAGE: string = 'stackless boom';
 const JSON_BODY: string = JSON.stringify({
   email: 'jsmith@example.com',
@@ -1112,6 +1120,127 @@ describe(buildHttpHonoApp, () => {
         result = await readAppResponse(
           await request(app, STORE_MANAGER_PATH, {
             method: 'PUT',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reach the route', () => {
+        expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+        expect(result.status).toBe(204);
+      });
+    });
+  });
+
+  describe('having an allowed origin, with the fulfillment operations', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+
+      app.delete(GEO_ZONE_PATH_PATTERN, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.body(null, 204);
+      });
+    });
+
+    describe.each<[string, string, string, string]>([
+      [
+        'a GET to a fulfillment sets path',
+        FULFILLMENT_SETS_PATH,
+        'GET',
+        'POST',
+      ],
+      [
+        'a GET to a fulfillment set path',
+        FULFILLMENT_SET_PATH,
+        'GET',
+        'DELETE',
+      ],
+      ['a GET to a service zones path', SERVICE_ZONES_PATH, 'GET', 'POST'],
+      ['a GET to a service zone path', SERVICE_ZONE_PATH, 'GET', 'DELETE'],
+      ['a GET to a geo zones path', GEO_ZONES_PATH, 'GET', 'POST'],
+      ['a GET to a geo zone path', GEO_ZONE_PATH, 'GET', 'DELETE'],
+    ])(
+      'when called, and %s is sent',
+      (_: string, path: string, method: string, allow: string) => {
+        let response: Response;
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          response = await request(app, path, {
+            method,
+          });
+          result = await readAppResponse(response);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should answer a method-not-allowed problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+            status: 405,
+          });
+        });
+
+        it(`should answer Allow ${allow}`, () => {
+          expect(response.headers.get('allow')).toBe(allow);
+        });
+      },
+    );
+
+    describe('when called, and a geo zone deletion with a JSON body is sent', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, GEO_ZONE_PATH, {
+            body: '{}',
+            headers: {
+              'content-length': '2',
+              'content-type': 'application/json',
+            },
+            method: 'DELETE',
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not reach the route', () => {
+        expect(routeHandlerMock).not.toHaveBeenCalled();
+      });
+
+      it('should answer an invalid-request problem', () => {
+        expect(result).toStrictEqual({
+          body: buildProblem('invalid-request', 400, 'Bad Request'),
+          status: 400,
+        });
+      });
+    });
+
+    describe('when called, and a geo zone deletion without a body is sent', () => {
+      let result: AppResponse;
+
+      beforeAll(async () => {
+        result = await readAppResponse(
+          await request(app, GEO_ZONE_PATH, {
+            method: 'DELETE',
           }),
         );
       });

@@ -9,8 +9,10 @@ import { type CreateServiceZoneCommand } from './CreateServiceZoneCommand.js';
 })
 export class CreateManyServiceZoneCommand {
   public readonly serviceZones: readonly CreateServiceZoneCommand[];
+  public readonly storeId: string;
 
-  constructor(serviceZones: readonly CreateServiceZoneCommand[]) {
-    this.serviceZones = serviceZones;
+  constructor(properties: CreateManyServiceZoneCommand) {
+    this.serviceZones = properties.serviceZones;
+    this.storeId = properties.storeId;
   }
 }

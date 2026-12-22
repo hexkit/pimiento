@@ -15,7 +15,7 @@ import {
 import {
   type CreateManyFulfillmentSetRequest,
   type DeleteManyFulfillmentSetRequest,
-} from '@pimiento/backend-fulfillment-fulfillment-set-grpc';
+} from '@pimiento/backend-fulfillment-grpc';
 
 import { FulfillmentSetGrpcService } from './FulfillmentSetGrpcService.js';
 
@@ -146,6 +146,7 @@ describe(FulfillmentSetGrpcService, () => {
         beforeAll(async () => {
           requestFixture = {
             ids: [FULFILLMENT_SET_FIXTURE.id],
+            storeId: FULFILLMENT_SET_FIXTURE.storeId,
           };
 
           fulfillmentSetManagementInputPortMock.deleteMany.mockResolvedValueOnce(
@@ -164,7 +165,10 @@ describe(FulfillmentSetGrpcService, () => {
         it('should call fulfillmentSetManagementInputPort.deleteMany()', () => {
           expect(
             fulfillmentSetManagementInputPortMock.deleteMany,
-          ).toHaveBeenCalledExactlyOnceWith(requestFixture.ids);
+          ).toHaveBeenCalledExactlyOnceWith({
+            ids: [FULFILLMENT_SET_FIXTURE.id],
+            storeId: FULFILLMENT_SET_FIXTURE.storeId,
+          });
         });
 
         it('should return an empty response', () => {

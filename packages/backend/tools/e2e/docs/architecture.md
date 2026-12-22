@@ -35,6 +35,7 @@ Next to those layers, a feature folder holds `models` (interfaces and type alias
 Features in this package:
 
 - `env`: the validated environment.
+- `fulfillment`: fulfillment sets, their service zones, and their geo zones.
 - `http`: the HTTP API driver, its models, contract validation, and generic HTTP assertions.
 - `mail`: the MailDev driver and link token extraction.
 - `scenarios`: the world, its state stores, scenario isolation, and the Cucumber hooks.

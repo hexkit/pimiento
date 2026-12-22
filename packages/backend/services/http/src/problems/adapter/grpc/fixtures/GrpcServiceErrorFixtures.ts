@@ -32,6 +32,27 @@ function buildServiceError(
 }
 
 export class GrpcServiceErrorFixtures {
+  public static get withFulfillmentSetNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'fulfillment set not found', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'FULFILLMENT_SET_NOT_FOUND',
+    });
+  }
+
+  public static get withServiceZoneNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'service zone not found', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'SERVICE_ZONE_NOT_FOUND',
+    });
+  }
+
+  public static get withGeoZoneNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'geo zone not found', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'GEO_ZONE_NOT_FOUND',
+    });
+  }
+
   public static get withAccessForbidden(): ServiceError {
     return buildServiceError(status.PERMISSION_DENIED, 'access forbidden', {
       domain: 'auth.user.v1',

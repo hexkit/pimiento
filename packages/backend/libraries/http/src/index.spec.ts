@@ -741,4 +741,134 @@ describe('HTTP OpenAPI document', () => {
       );
     });
   });
+
+  describe.each<[string, string, unknown, boolean]>([
+    ['FulfillmentSetCreation', 'a name', { name: 'Shipping' }, true],
+    ['FulfillmentSetCreation', 'an empty name', { name: '' }, false],
+    [
+      'FulfillmentSetCreation',
+      'a name of 129 characters',
+      { name: 'a'.repeat(129) },
+      false,
+    ],
+    [
+      'FulfillmentSetCreation',
+      'a store id',
+      { name: 'Shipping', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    ['ServiceZoneCreation', 'a name', { name: 'Iberia' }, true],
+    ['ServiceZoneCreation', 'no name', {}, false],
+    [
+      'GeoZoneAddition',
+      'a geo zone of each type',
+      {
+        geoZones: [
+          { countryCode: 'ES', type: 'country' },
+          { countryCode: 'ES', provinceCode: 'M', type: 'province' },
+          {
+            city: 'Madrid',
+            countryCode: 'ES',
+            provinceCode: 'M',
+            type: 'city',
+          },
+          {
+            city: 'Madrid',
+            countryCode: 'ES',
+            provinceCode: 'M',
+            type: 'zip',
+            zip: '28013',
+          },
+        ],
+      },
+      true,
+    ],
+    [
+      'GeoZoneAddition',
+      '50 geo zones',
+      {
+        geoZones: Array.from({ length: 50 }, () => ({
+          countryCode: 'ES',
+          type: 'country',
+        })),
+      },
+      true,
+    ],
+    [
+      'GeoZoneAddition',
+      '51 geo zones',
+      {
+        geoZones: Array.from({ length: 51 }, () => ({
+          countryCode: 'ES',
+          type: 'country',
+        })),
+      },
+      false,
+    ],
+    ['GeoZoneAddition', 'no geo zones', { geoZones: [] }, false],
+    [
+      'GeoZoneAddition',
+      'a lower case country code',
+      { geoZones: [{ countryCode: 'es', type: 'country' }] },
+      false,
+    ],
+    [
+      'GeoZoneAddition',
+      'a province without a province code',
+      { geoZones: [{ countryCode: 'ES', type: 'province' }] },
+      false,
+    ],
+    [
+      'GeoZoneAddition',
+      'a country with a province code',
+      { geoZones: [{ countryCode: 'ES', provinceCode: 'M', type: 'country' }] },
+      false,
+    ],
+    [
+      'GeoZoneAddition',
+      'an unknown type',
+      { geoZones: [{ countryCode: 'ES', type: 'continent' }] },
+      false,
+    ],
+    [
+      'GeoZoneList',
+      'a zip geo zone',
+      {
+        geoZones: [
+          {
+            city: 'Madrid',
+            countryCode: 'ES',
+            id: '20000000-0000-4000-8000-000000000004',
+            provinceCode: 'M',
+            serviceZoneId: '10000000-0000-4000-8000-000000000001',
+            type: 'zip',
+            zip: '28013',
+          },
+        ],
+      },
+      true,
+    ],
+  ])(
+    '%s schema',
+    (
+      schemaName: string,
+      caseName: string,
+      valueFixture: unknown,
+      expected: boolean,
+    ) => {
+      describe(`having ${caseName}`, () => {
+        describe('when validated', () => {
+          let result: unknown;
+
+          beforeAll(() => {
+            result = compileComponentSchema(schemaName)(valueFixture);
+          });
+
+          it(`should return ${String(expected)}`, () => {
+            expect(result).toBe(expected);
+          });
+        });
+      });
+    },
+  );
 });

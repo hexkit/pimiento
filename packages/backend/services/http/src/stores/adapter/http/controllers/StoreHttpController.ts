@@ -57,7 +57,7 @@ import {
   internalServerErrorResponseObject,
   noBodyBadRequestResponseObject,
   roleForbiddenResponseObject,
-  storeDeletionForbiddenResponseObject,
+  storeManagementForbiddenResponseObject,
   storeConflictResponseObject,
   storeNotFoundResponseObject,
   storeSearchBadRequestResponseObject,
@@ -159,7 +159,7 @@ export class StoreHttpController {
     HttpStatusCode.UNAUTHORIZED,
     authenticationRequiredResponseObject,
   )
-  @OasResponse(HttpStatusCode.FORBIDDEN, storeDeletionForbiddenResponseObject)
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
   @OasResponse(HttpStatusCode.NOT_FOUND, storeNotFoundResponseObject)
   @OasResponse(
     HttpStatusCode.INTERNAL_SERVER_ERROR,

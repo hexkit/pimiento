@@ -189,9 +189,10 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
           deleteManyMock.mockResolvedValueOnce({ count: 1 });
 
           result = await fulfillmentSetPersistencePrismaAdapter.deleteMany(
-            new DeleteManyFulfillmentSetCommand([
-              FulfillmentSetFixtures.any.id,
-            ]),
+            new DeleteManyFulfillmentSetCommand({
+              ids: [FulfillmentSetFixtures.any.id],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
           );
         });
 
@@ -222,9 +223,10 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
 
           try {
             await fulfillmentSetPersistencePrismaAdapter.deleteMany(
-              new DeleteManyFulfillmentSetCommand([
-                FulfillmentSetFixtures.any.id,
-              ]),
+              new DeleteManyFulfillmentSetCommand({
+                ids: [FulfillmentSetFixtures.any.id],
+                storeId: FulfillmentSetFixtures.any.storeId,
+              }),
             );
           } catch (error: unknown) {
             thrown = error;
@@ -247,7 +249,10 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
       describe('when called', () => {
         beforeAll(async () => {
           await fulfillmentSetPersistencePrismaAdapter.deleteMany(
-            new DeleteManyFulfillmentSetCommand([]),
+            new DeleteManyFulfillmentSetCommand({
+              ids: [],
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
           );
         });
 
@@ -270,6 +275,17 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
         'ids',
         new FulfillmentSetFindQuery({ ids: [FulfillmentSetFixtures.any.id] }),
         { id: { in: [FulfillmentSetFixtures.any.id] } },
+      ],
+      [
+        'ids and store ids',
+        new FulfillmentSetFindQuery({
+          ids: [FulfillmentSetFixtures.any.id],
+          storeIds: [FulfillmentSetFixtures.any.storeId],
+        }),
+        {
+          id: { in: [FulfillmentSetFixtures.any.id] },
+          store_id: { in: [FulfillmentSetFixtures.any.storeId] },
+        },
       ],
       ['no ids', new FulfillmentSetFindQuery({}), {}],
     ])(

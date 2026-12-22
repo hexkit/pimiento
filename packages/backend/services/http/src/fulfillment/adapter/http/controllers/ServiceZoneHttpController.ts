@@ -1,0 +1,176 @@
+import 'reflect-metadata';
+
+import {
+  Controller,
+  Delete,
+  HttpStatusCode,
+  Params,
+  Post,
+  StatusCode,
+  UseGuard,
+} from '@inversifyjs/http-core';
+import {
+  OasOperationId,
+  OasParameter,
+  OasRequestBody,
+  OasResponse,
+  OasSecurity,
+  OasSummary,
+  OasTag,
+} from '@inversifyjs/http-open-api';
+import { ValidatedBody } from '@inversifyjs/open-api-validation';
+import {
+  type CreateManyServiceZoneResponse,
+  ServiceZoneServiceClient,
+} from '@pimiento/backend-fulfillment-grpc';
+import { callGrpcUnary } from '@pimiento/backend-grpc';
+import {
+  type ServiceZone,
+  type ServiceZoneCreation,
+} from '@pimiento/backend-http';
+import { inject } from 'inversify';
+
+import { serviceZoneCreationRequestBodyObject } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
+import {
+  authenticationRequiredResponseObject,
+  badRequestResponseObject,
+  contentTooLargeResponseObject,
+  fulfillmentServiceUnavailableResponseObject,
+  fulfillmentSetNotFoundResponseObject,
+  internalServerErrorResponseObject,
+  noBodyBadRequestResponseObject,
+  serviceZoneNotFoundResponseObject,
+  storeManagementForbiddenResponseObject,
+  unsupportedMediaTypeResponseObject,
+} from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { StoreManagerOrAdminUserGuard } from '../../../../stores/adapter/http/guards/StoreManagerOrAdminUserGuard.js';
+import { storeIdParameterObject } from '../../../../stores/adapter/open-api/data/storeParameterObjects.js';
+import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillmentGrpcTimeoutMilliseconds.js';
+import {
+  fulfillmentSetIdParameterObject,
+  serviceZoneIdParameterObject,
+} from '../../open-api/data/fulfillmentParameterObjects.js';
+import {
+  addedServiceZoneResponseObject,
+  deletedServiceZoneResponseObject,
+} from '../../open-api/data/fulfillmentResponseObjects.js';
+import { buildHttpServiceZone } from '../calculations/buildHttpServiceZone.js';
+
+const FULFILLMENT_SET_ID_PARAMETER: string = 'fulfillmentSetId';
+const FULFILLMENT_TAG: string = 'fulfillment';
+const SERVICE_ZONE_ID_PARAMETER: string = 'serviceZoneId';
+const STORE_ID_PARAMETER: string = 'storeId';
+
+@Controller(
+  '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones',
+)
+export class ServiceZoneHttpController {
+  readonly #serviceZoneServiceClient: ServiceZoneServiceClient;
+
+  constructor(
+    @inject(ServiceZoneServiceClient)
+    serviceZoneServiceClient: ServiceZoneServiceClient,
+  ) {
+    this.#serviceZoneServiceClient = serviceZoneServiceClient;
+  }
+
+  @OasOperationId('addServiceZone')
+  @OasSummary(
+    'Add a service zone to a fulfillment set, as an admin or a manager of the store',
+  )
+  @OasTag(FULFILLMENT_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(storeIdParameterObject)
+  @OasParameter(fulfillmentSetIdParameterObject)
+  @OasRequestBody(serviceZoneCreationRequestBodyObject)
+  @OasResponse(HttpStatusCode.CREATED, addedServiceZoneResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
+  @OasResponse(HttpStatusCode.NOT_FOUND, fulfillmentSetNotFoundResponseObject)
+  @OasResponse(HttpStatusCode.PAYLOAD_TOO_LARGE, contentTooLargeResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNSUPPORTED_MEDIA_TYPE,
+    unsupportedMediaTypeResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    fulfillmentServiceUnavailableResponseObject,
+  )
+  @Post()
+  @UseGuard(StoreManagerOrAdminUserGuard)
+  @StatusCode(HttpStatusCode.CREATED)
+  public async addServiceZone(
+    @Params({ name: STORE_ID_PARAMETER }) storeId: string,
+    @Params({ name: FULFILLMENT_SET_ID_PARAMETER }) fulfillmentSetId: string,
+    @ValidatedBody() serviceZoneCreation: ServiceZoneCreation,
+  ): Promise<ServiceZone> {
+    const response: CreateManyServiceZoneResponse = await callGrpcUnary(
+      this.#serviceZoneServiceClient.createMany.bind(
+        this.#serviceZoneServiceClient,
+      ),
+      {
+        serviceZones: [
+          { fulfillmentSetId, geoZones: [], name: serviceZoneCreation.name },
+        ],
+        storeId,
+      },
+      FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    return buildHttpServiceZone(response.serviceZones);
+  }
+
+  @OasOperationId('deleteServiceZone')
+  @OasSummary(
+    'Delete a service zone of a fulfillment set, as an admin or a manager of the store',
+  )
+  @OasTag(FULFILLMENT_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(storeIdParameterObject)
+  @OasParameter(fulfillmentSetIdParameterObject)
+  @OasParameter(serviceZoneIdParameterObject)
+  @OasResponse(HttpStatusCode.NO_CONTENT, deletedServiceZoneResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, noBodyBadRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
+  @OasResponse(HttpStatusCode.NOT_FOUND, serviceZoneNotFoundResponseObject)
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    fulfillmentServiceUnavailableResponseObject,
+  )
+  @Delete('/:serviceZoneId')
+  @UseGuard(StoreManagerOrAdminUserGuard)
+  @StatusCode(HttpStatusCode.NO_CONTENT)
+  public async deleteServiceZone(
+    @Params({ name: STORE_ID_PARAMETER }) storeId: string,
+    @Params({ name: FULFILLMENT_SET_ID_PARAMETER }) fulfillmentSetId: string,
+    @Params({ name: SERVICE_ZONE_ID_PARAMETER }) serviceZoneId: string,
+  ): Promise<void> {
+    await callGrpcUnary(
+      this.#serviceZoneServiceClient.deleteMany.bind(
+        this.#serviceZoneServiceClient,
+      ),
+      { fulfillmentSetId, ids: [serviceZoneId], storeId },
+      FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+    );
+  }
+}

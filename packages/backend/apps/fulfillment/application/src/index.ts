@@ -24,6 +24,15 @@ export type { CountryGeoZoneInclusionFilter } from './serviceZones/domain/models
 export type { GeoZoneInclusionFilter } from './serviceZones/domain/models/GeoZoneInclusionFilter.js';
 export type { ProvinceGeoCodeInclusionFilter } from './serviceZones/domain/models/ProvinceGeoCodeInclusionFilter.js';
 export type { ZipGeoZoneInclusionFilter } from './serviceZones/domain/models/ZipGeoZoneInclusionFilter.js';
+export type { AddGeoZoneCommand } from './serviceZones/application/models/AddGeoZoneCommand.js';
+export { AddGeoZonesCommand } from './serviceZones/application/models/AddGeoZonesCommand.js';
+export { DeleteGeoZoneCommand } from './serviceZones/application/models/DeleteGeoZoneCommand.js';
+export { GeoZoneFindQuery } from './serviceZones/application/models/GeoZoneFindQuery.js';
+export { GeoZoneNotFoundError } from './serviceZones/application/models/GeoZoneNotFoundError.js';
+export type { GeoZonesToAdd } from './serviceZones/application/models/GeoZonesToAdd.js';
+export { ServiceZoneNotFoundError } from './serviceZones/application/models/ServiceZoneNotFoundError.js';
+export { ServiceZonePersistenceUnavailableError } from './serviceZones/application/models/ServiceZonePersistenceUnavailableError.js';
+export { TooManyGeoZonesError } from './serviceZones/application/models/TooManyGeoZonesError.js';
 export type { CityGeoZoneToCreate } from './serviceZones/application/models/CityGeoZoneToCreate.js';
 export type { CountryGeoZoneToCreate } from './serviceZones/application/models/CountryGeoZoneToCreate.js';
 export type { CreateGeoZoneCommand } from './serviceZones/application/models/CreateGeoZoneCommand.js';
@@ -33,6 +42,7 @@ export type { CreateServiceZoneCommand } from './serviceZones/application/models
 export type { GeoZoneToCreate } from './serviceZones/application/models/GeoZoneToCreate.js';
 export type { ProvinceGeoCodeToCreate } from './serviceZones/application/models/ProvinceGeoCodeToCreate.js';
 export type { ServiceZoneToCreate } from './serviceZones/application/models/ServiceZoneToCreate.js';
+export type { ServiceZonesToCreate } from './serviceZones/application/models/ServiceZonesToCreate.js';
 export type { ZipGeoZoneToCreate } from './serviceZones/application/models/ZipGeoZoneToCreate.js';
 export { ServiceZoneFindQuery } from './serviceZones/application/models/ServiceZoneFindQuery.js';
 export { ServiceZoneManagementInputPort } from './serviceZones/application/ports/ServiceZoneManagementInputPort.js';

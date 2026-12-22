@@ -13,6 +13,8 @@ const ANY_PROCESS_ENVIRONMENT: HttpProcessEnvironment = {
   PIMIENTO_HTTP_ALLOWED_ORIGINS: '',
   PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.authGrpcAddress,
   PIMIENTO_HTTP_FORWARDING_SECRETS: '',
+  PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS:
+    ANY_HTTP_ENVIRONMENT.fulfillmentGrpcAddress,
   PIMIENTO_HTTP_HOST: ANY_HTTP_ENVIRONMENT.host,
   PIMIENTO_HTTP_PORT: ANY_HTTP_ENVIRONMENT.port.toString(),
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.storeGrpcAddress,
@@ -48,6 +50,8 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             PIMIENTO_HTTP_ALLOWED_ORIGINS: 'http://localhost:5173',
             PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: 'auth-grpc.internal:50053',
             PIMIENTO_HTTP_FORWARDING_SECRETS: '',
+            PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS:
+              'fulfillment-grpc.internal:50051',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
             PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
@@ -60,6 +64,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             allowedOrigins: ['http://localhost:5173'],
             authGrpcAddress: 'auth-grpc.internal:50053',
             forwardingSecrets: [],
+            fulfillmentGrpcAddress: 'fulfillment-grpc.internal:50051',
             host: '127.0.0.1',
             port: 20021,
             storeGrpcAddress: 'store-grpc.internal:50054',

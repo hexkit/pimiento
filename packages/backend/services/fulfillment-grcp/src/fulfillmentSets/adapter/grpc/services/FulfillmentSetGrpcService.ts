@@ -14,13 +14,13 @@ import {
   type DeleteManyFulfillmentSetResponse,
   type FulfillmentSet as FulfillmentSetMessage,
   FulfillmentSetServiceService,
-} from '@pimiento/backend-fulfillment-fulfillment-set-grpc';
+} from '@pimiento/backend-fulfillment-grpc';
 import { inject } from 'inversify';
 
-import { FulfillmentSetGrpcErrorFilter } from '../filters/FulfillmentSetGrpcErrorFilter.js';
+import { FulfillmentGrpcErrorFilter } from '../filters/FulfillmentGrpcErrorFilter.js';
 
 @Service(FulfillmentSetServiceService)
-@UseErrorFilter(FulfillmentSetGrpcErrorFilter)
+@UseErrorFilter(FulfillmentGrpcErrorFilter)
 export class FulfillmentSetGrpcService {
   readonly #fulfillmentSetManagementInputPort: FulfillmentSetManagementInputPort;
 
@@ -62,7 +62,10 @@ export class FulfillmentSetGrpcService {
   public async deleteMany(call: {
     request: DeleteManyFulfillmentSetRequest;
   }): Promise<DeleteManyFulfillmentSetResponse> {
-    await this.#fulfillmentSetManagementInputPort.deleteMany(call.request.ids);
+    await this.#fulfillmentSetManagementInputPort.deleteMany({
+      ids: call.request.ids,
+      storeId: call.request.storeId,
+    });
 
     return {};
   }

@@ -30,6 +30,7 @@ import { FulfillmentSetContainerModule } from './FulfillmentSetContainerModule.j
 
 const FULFILLMENT_SET_ID_FIXTURE: string =
   '30000000-0000-4000-8000-000000000001';
+const STORE_ID_FIXTURE: string = '40000000-0000-4000-8000-000000000001';
 
 const prismaClientServiceIdentifier: symbol = Symbol.for(
   '@inversifyjs/prisma/PrismaClient',
@@ -129,6 +130,15 @@ describe(FulfillmentSetContainerModule, () => {
         container.bind(prismaClientServiceIdentifier).toConstantValue({
           fulfillmentSet: {
             deleteMany: deleteManyMock,
+            findMany: vitest.fn(async () => [
+              {
+                created_at: new Date('2026-01-01T00:00:00.000Z'),
+                id: FULFILLMENT_SET_ID_FIXTURE,
+                name: 'Home delivery',
+                store_id: STORE_ID_FIXTURE,
+                updated_at: new Date('2026-01-01T00:00:00.000Z'),
+              },
+            ]),
           },
         });
         bindStoreResolutionPorts(container);
@@ -142,11 +152,12 @@ describe(FulfillmentSetContainerModule, () => {
         });
 
         await provider.provide(container);
-        await provider
-          .getCommandBus()
-          .send(
-            new DeleteManyFulfillmentSetCommand([FULFILLMENT_SET_ID_FIXTURE]),
-          );
+        await provider.getCommandBus().send(
+          new DeleteManyFulfillmentSetCommand({
+            ids: [FULFILLMENT_SET_ID_FIXTURE],
+            storeId: STORE_ID_FIXTURE,
+          }),
+        );
       });
 
       it('should handle the command through the sync transport', () => {

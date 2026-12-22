@@ -7,8 +7,10 @@ import { Query } from '@inversifyjs/framework-cqrs';
 })
 export class FulfillmentSetFindQuery {
   public readonly ids: readonly string[] | undefined;
+  public readonly storeIds: readonly string[] | undefined;
 
   constructor(properties: Partial<FulfillmentSetFindQuery>) {
     this.ids = properties.ids;
+    this.storeIds = properties.storeIds;
   }
 }

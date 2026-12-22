@@ -7,7 +7,6 @@ import { ServiceZoneManagementInputPort } from '@pimiento/backend-fulfillment-ap
 import { Container } from 'inversify';
 
 import { loggerServiceIdentifier } from '../../../../logger/application/ports/loggerServiceIdentifier.js';
-import { ServiceZoneGrpcErrorFilter } from '../../grpc/filters/ServiceZoneGrpcErrorFilter.js';
 import { ServiceZoneGrpcService } from '../../grpc/services/ServiceZoneGrpcService.js';
 import { ServiceZoneGrpcContainerModule } from './ServiceZoneGrpcContainerModule.js';
 
@@ -32,15 +31,6 @@ describe(ServiceZoneGrpcContainerModule, () => {
 
       afterAll(() => {
         container.unbindAll();
-      });
-
-      it('should bind ServiceZoneGrpcErrorFilter as a singleton', () => {
-        const firstBinding: ServiceZoneGrpcErrorFilter = container.get(
-          ServiceZoneGrpcErrorFilter,
-        );
-
-        expect(firstBinding).toBeInstanceOf(ServiceZoneGrpcErrorFilter);
-        expect(container.get(ServiceZoneGrpcErrorFilter)).toBe(firstBinding);
       });
 
       it('should bind ServiceZoneGrpcService as a singleton', () => {

@@ -24,6 +24,29 @@ export const emailVerificationRequestRequestBodyObject: OpenApi3Dot1RequestBodyO
     required: true,
   };
 
+export const fulfillmentSetCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/FulfillmentSetCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const geoZoneAdditionRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/GeoZoneAddition',
+      },
+    },
+  },
+  required: true,
+};
+
 export const idTokenCredentialsRequestBodyObject: OpenApi3Dot1RequestBodyObject =
   {
     content: {
@@ -65,6 +88,18 @@ export const passwordCredentialsRequestBodyObject: OpenApi3Dot1RequestBodyObject
       'application/json': {
         schema: {
           $ref: '#/components/schemas/PasswordCredentials',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const serviceZoneCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ServiceZoneCreation',
         },
       },
     },
