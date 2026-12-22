@@ -23,6 +23,7 @@ describe(FulfillmentSetFindQueryHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
+      search: vitest.fn(),
     };
 
     fulfillmentSetFindQueryHandler = new FulfillmentSetFindQueryHandler(

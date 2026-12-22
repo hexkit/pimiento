@@ -10,6 +10,7 @@ import { CreateManyFulfillmentSetCommand } from '../../../application/models/Cre
 import { DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../../../application/models/FulfillmentSetFindQuery.js';
 import { FulfillmentSetPersistenceUnavailableError } from '../../../application/models/FulfillmentSetPersistenceUnavailableError.js';
+import { type FulfillmentSetSearchCriteria } from '../../../application/models/FulfillmentSetSearchCriteria.js';
 import { type FulfillmentSet } from '../../../domain/models/FulfillmentSet.js';
 import { FulfillmentSetPersistencePrismaAdapter } from './FulfillmentSetPersistencePrismaAdapter.js';
 
@@ -347,6 +348,94 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
               new FulfillmentSetFindQuery({
                 ids: [FulfillmentSetFixtures.any.id],
               }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a FulfillmentSetPersistenceUnavailableError', () => {
+          expect(FulfillmentSetPersistenceUnavailableError.is(thrown)).toBe(
+            true,
+          );
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having a name with LIKE wildcards', () => {
+      let criteriaFixture: FulfillmentSetSearchCriteria;
+
+      beforeAll(() => {
+        criteriaFixture = {
+          limit: 10,
+          nameLike: '50%_off',
+          offset: 20,
+          storeId: FulfillmentSetFixtures.any.storeId,
+        };
+      });
+
+      describe('when called', () => {
+        let fulfillmentSetFixture: FulfillmentSet;
+        let result: unknown;
+
+        beforeAll(async () => {
+          fulfillmentSetFixture = FulfillmentSetFixtures.any;
+
+          findManyMock.mockResolvedValueOnce([
+            {
+              created_at: fulfillmentSetFixture.createdAt,
+              id: fulfillmentSetFixture.id,
+              name: fulfillmentSetFixture.name,
+              store_id: fulfillmentSetFixture.storeId,
+              updated_at: fulfillmentSetFixture.updatedAt,
+            },
+          ]);
+
+          result =
+            await fulfillmentSetPersistencePrismaAdapter.search(
+              criteriaFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.fulfillmentSet.findMany()', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 20,
+            take: 10,
+            where: {
+              name: {
+                contains: '50\\%\\_off',
+                mode: 'insensitive',
+              },
+              store_id: FulfillmentSetFixtures.any.storeId,
+            },
+          });
+        });
+
+        it('should return the fulfillment sets', () => {
+          expect(result).toStrictEqual([fulfillmentSetFixture]);
+        });
+      });
+
+      describe('when called, and the database is unreachable', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockRejectedValueOnce(buildKnownRequestError('P1001'));
+
+          try {
+            await fulfillmentSetPersistencePrismaAdapter.search(
+              criteriaFixture,
             );
           } catch (error: unknown) {
             thrown = error;

@@ -2,8 +2,10 @@ Feature: Fulfillment sets
 
   An admin, or a manager of the store, creates and deletes the fulfillment sets
   of a store, adds service zones to a fulfillment set and geo zones to a service
-  zone, up to 50 geo zones at a time, and deletes them. A manager never reaches
-  the fulfillment sets of a store they do not manage.
+  zone, up to 50 geo zones at a time, and deletes them. They search the
+  fulfillment sets of a store, and the service zones of a fulfillment set, by at
+  least 3 characters of the name. A manager never reaches the fulfillment sets
+  of a store they do not manage.
 
   Background:
     Given "Ada" is a verified admin with password "correct horse battery staple"
@@ -67,3 +69,47 @@ Feature: Fulfillment sets
   Scenario: An admin cannot create a fulfillment set of an unknown store
     When "Ada" creates a fulfillment set of an unknown store
     Then the fulfillment set creation of "Ada" is refused with 404 "store-not-found"
+
+  Scenario: A store manager searches the fulfillment sets of the store by name
+    Given "Ada" created the store "Market stall"
+    And "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the fulfillment set "Home delivery" of the store "Corner shop"
+    And "Alice" created the fulfillment set "Store pickup" of the store "Corner shop"
+    And "Alice" created the fulfillment set "Express delivery" of the store "Corner shop"
+    And "Ada" created the fulfillment set "Same-day delivery" of the store "Market stall"
+    When "Alice" searches the fulfillment sets of the store "Corner shop" by "DELIVERY"
+    Then the fulfillment set search of "Alice" succeeds with 200
+    And the fulfillment set search of "Alice" finds "Express delivery" and "Home delivery", in that order
+
+  Scenario: A store manager searches the service zones of a fulfillment set by name
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the fulfillment set "Home delivery" of the store "Corner shop"
+    And "Alice" created the fulfillment set "Store pickup" of the store "Corner shop"
+    And "Alice" added the service zone "Iberian islands" to the fulfillment set "Home delivery"
+    And "Alice" added the service zone "France" to the fulfillment set "Home delivery"
+    And "Alice" added the service zone "Iberia" to the fulfillment set "Home delivery"
+    And "Alice" added the service zone "Iberia pickup" to the fulfillment set "Store pickup"
+    When "Alice" searches the service zones of the fulfillment set "Home delivery" by "iber"
+    Then the service zone search of "Alice" succeeds with 200
+    And the service zone search of "Alice" finds "Iberia" and "Iberian islands", in that order
+
+  Scenario: A search needs at least 3 characters of the name
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    When "Alice" searches the fulfillment sets of the store "Corner shop" by "de"
+    Then the fulfillment set search of "Alice" is refused with 400 "invalid-request"
+
+  Scenario: A search needs at least 3 characters of the name once trimmed
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    When "Alice" searches the fulfillment sets of the store "Corner shop" by "   de   "
+    Then the fulfillment set search of "Alice" is refused with 400 "invalid-request"
+
+  Scenario: A manager of another store cannot search the service zones of a fulfillment set through their own store
+    Given "Ada" created the store "Market stall"
+    And "Ada" made "Alice" a manager of the store "Market stall"
+    And "Ada" created the fulfillment set "Home delivery" of the store "Corner shop"
+    When "Alice" searches the service zones of the fulfillment set "Home delivery" through the store "Market stall" by "Iberia"
+    Then the service zone search of "Alice" is refused with 404 "fulfillment-set-not-found"
+
+  Scenario: A member who manages no store cannot search fulfillment sets
+    When "Alice" searches the fulfillment sets of the store "Corner shop" by "delivery"
+    Then the fulfillment set search of "Alice" is refused with 403 "forbidden"

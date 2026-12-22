@@ -6,6 +6,7 @@ export type { CreateFulfillmentSetCommand } from './fulfillmentSets/application/
 export { CreateManyFulfillmentSetCommand } from './fulfillmentSets/application/models/CreateManyFulfillmentSetCommand.js';
 export { DeleteManyFulfillmentSetCommand } from './fulfillmentSets/application/models/DeleteManyFulfillmentSetCommand.js';
 export { FulfillmentSetFindQuery } from './fulfillmentSets/application/models/FulfillmentSetFindQuery.js';
+export { FulfillmentSetSearchQuery } from './fulfillmentSets/application/models/FulfillmentSetSearchQuery.js';
 export { FulfillmentSetNotFoundError } from './fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
 export { FulfillmentSetPersistenceUnavailableError } from './fulfillmentSets/application/models/FulfillmentSetPersistenceUnavailableError.js';
 export type { FulfillmentSetToCreate } from './fulfillmentSets/application/models/FulfillmentSetToCreate.js';
@@ -45,6 +46,8 @@ export type { ServiceZoneToCreate } from './serviceZones/application/models/Serv
 export type { ServiceZonesToCreate } from './serviceZones/application/models/ServiceZonesToCreate.js';
 export type { ZipGeoZoneToCreate } from './serviceZones/application/models/ZipGeoZoneToCreate.js';
 export { ServiceZoneFindQuery } from './serviceZones/application/models/ServiceZoneFindQuery.js';
+export { ServiceZoneSearchQuery } from './serviceZones/application/models/ServiceZoneSearchQuery.js';
+export { FulfillmentSearchQueryInvalidError } from './searches/application/models/FulfillmentSearchQueryInvalidError.js';
 export { ServiceZoneManagementInputPort } from './serviceZones/application/ports/ServiceZoneManagementInputPort.js';
 export { ServiceZoneContainerModule } from './serviceZones/adapter/inversify/modules/ServiceZoneContainerModule.js';
 export { StoreDirectoryUnavailableError } from './storeDirectory/application/models/StoreDirectoryUnavailableError.js';

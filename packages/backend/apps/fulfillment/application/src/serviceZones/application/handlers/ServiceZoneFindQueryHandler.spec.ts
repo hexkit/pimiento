@@ -22,6 +22,7 @@ describe(ServiceZoneFindQueryHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
+      search: vitest.fn(),
     };
 
     serviceZoneFindQueryHandler = new ServiceZoneFindQueryHandler(

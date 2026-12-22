@@ -15,6 +15,7 @@ import {
 import {
   type CreateManyFulfillmentSetRequest,
   type DeleteManyFulfillmentSetRequest,
+  type SearchFulfillmentSetsRequest,
 } from '@pimiento/backend-fulfillment-grpc';
 
 import { FulfillmentSetGrpcService } from './FulfillmentSetGrpcService.js';
@@ -29,7 +30,10 @@ const FULFILLMENT_SET_FIXTURE: FulfillmentSet = {
 
 describe(FulfillmentSetGrpcService, () => {
   let fulfillmentSetManagementInputPortMock: Mocked<
-    Pick<FulfillmentSetManagementInputPort, 'createMany' | 'deleteMany'>
+    Pick<
+      FulfillmentSetManagementInputPort,
+      'createMany' | 'deleteMany' | 'search'
+    >
   >;
   let fulfillmentSetGrpcService: FulfillmentSetGrpcService;
 
@@ -37,6 +41,7 @@ describe(FulfillmentSetGrpcService, () => {
     fulfillmentSetManagementInputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
+      search: vitest.fn(),
     };
 
     fulfillmentSetGrpcService = new FulfillmentSetGrpcService(
@@ -173,6 +178,51 @@ describe(FulfillmentSetGrpcService, () => {
 
         it('should return an empty response', () => {
           expect(result).toStrictEqual({});
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having a search', () => {
+      let requestFixture: SearchFulfillmentSetsRequest;
+      let result: unknown;
+
+      beforeAll(async () => {
+        requestFixture = {
+          nameLike: 'Pick',
+          page: 2,
+          pageSize: 5,
+          storeId: FULFILLMENT_SET_FIXTURE.storeId,
+        };
+
+        fulfillmentSetManagementInputPortMock.search.mockResolvedValueOnce([
+          FULFILLMENT_SET_FIXTURE,
+        ]);
+
+        result = await fulfillmentSetGrpcService.search({
+          request: requestFixture,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should search the fulfillment sets', () => {
+        expect(
+          fulfillmentSetManagementInputPortMock.search,
+        ).toHaveBeenCalledExactlyOnceWith({
+          nameLike: 'Pick',
+          page: 2,
+          pageSize: 5,
+          storeId: FULFILLMENT_SET_FIXTURE.storeId,
+        });
+      });
+
+      it('should return the fulfillment sets', () => {
+        expect(result).toStrictEqual({
+          fulfillmentSets: [FULFILLMENT_SET_FIXTURE],
         });
       });
     });

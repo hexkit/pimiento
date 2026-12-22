@@ -48,3 +48,27 @@ export const addedGeoZonesResponseObject: OpenApi3Dot1ResponseObject = {
 export const deletedGeoZoneResponseObject: OpenApi3Dot1ResponseObject = {
   description: 'The geo zone is deleted. No body is returned.',
 };
+
+export const fulfillmentSetPageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/FulfillmentSetPage',
+      },
+    },
+  },
+  description:
+    'One page of the fulfillment sets of the store whose name matches, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
+};
+
+export const serviceZonePageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ServiceZonePage',
+      },
+    },
+  },
+  description:
+    'One page of the service zones of the fulfillment set whose name matches, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
+};

@@ -48,6 +48,8 @@ import {
   type GeoZoneInclusionFilter as GeoZoneInclusionFilterMessage,
   type ProvinceGeoCode as ProvinceGeoCodeMessage,
   type ProvinceGeoCodeInclusionFilter as ProvinceGeoCodeInclusionFilterMessage,
+  type SearchServiceZonesRequest,
+  type SearchServiceZonesResponse,
   type ServiceZone as ServiceZoneMessage,
   ServiceZoneServiceService,
   type ZipGeoZone as ZipGeoZoneMessage,
@@ -147,6 +149,27 @@ export class ServiceZoneGrpcService {
       await this.#serviceZoneManagementInputPort.find(
         this.#toServiceZoneFindProperties(call.request),
       );
+
+    return {
+      serviceZones: serviceZones.map(
+        (serviceZone: ServiceZone): ServiceZoneMessage =>
+          this.#toServiceZoneMessage(serviceZone),
+      ),
+    };
+  }
+
+  @RPC('search')
+  public async search(call: {
+    request: SearchServiceZonesRequest;
+  }): Promise<SearchServiceZonesResponse> {
+    const serviceZones: ServiceZone[] =
+      await this.#serviceZoneManagementInputPort.search({
+        fulfillmentSetId: call.request.fulfillmentSetId,
+        nameLike: call.request.nameLike,
+        page: call.request.page,
+        pageSize: call.request.pageSize,
+        storeId: call.request.storeId,
+      });
 
     return {
       serviceZones: serviceZones.map(

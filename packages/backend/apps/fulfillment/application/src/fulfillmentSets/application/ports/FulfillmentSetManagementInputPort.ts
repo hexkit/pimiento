@@ -13,6 +13,7 @@ import { type CreateFulfillmentSetCommand } from '../models/CreateFulfillmentSet
 import { CreateManyFulfillmentSetCommand } from '../models/CreateManyFulfillmentSetCommand.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetSearchQuery } from '../models/FulfillmentSetSearchQuery.js';
 import { type FulfillmentSetToCreate } from '../models/FulfillmentSetToCreate.js';
 
 @injectable()
@@ -67,6 +68,14 @@ export class FulfillmentSetManagementInputPort {
   ): Promise<void> {
     await this.#commandBus.send(
       new DeleteManyFulfillmentSetCommand(properties),
+    );
+  }
+
+  public async search(
+    properties: FulfillmentSetSearchQuery,
+  ): Promise<FulfillmentSet[]> {
+    return this.#queryBus.send<FulfillmentSet[]>(
+      new FulfillmentSetSearchQuery(properties),
     );
   }
 }

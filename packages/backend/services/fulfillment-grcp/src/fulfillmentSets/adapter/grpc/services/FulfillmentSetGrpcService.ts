@@ -14,6 +14,8 @@ import {
   type DeleteManyFulfillmentSetResponse,
   type FulfillmentSet as FulfillmentSetMessage,
   FulfillmentSetServiceService,
+  type SearchFulfillmentSetsRequest,
+  type SearchFulfillmentSetsResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { inject } from 'inversify';
 
@@ -47,13 +49,8 @@ export class FulfillmentSetGrpcService {
 
     return {
       fulfillmentSets: fulfillmentSets.map(
-        (fulfillmentSet: FulfillmentSet): FulfillmentSetMessage => ({
-          createdAt: fulfillmentSet.createdAt,
-          id: fulfillmentSet.id,
-          name: fulfillmentSet.name,
-          storeId: fulfillmentSet.storeId,
-          updatedAt: fulfillmentSet.updatedAt,
-        }),
+        (fulfillmentSet: FulfillmentSet): FulfillmentSetMessage =>
+          this.#toFulfillmentSetMessage(fulfillmentSet),
       ),
     };
   }
@@ -68,5 +65,37 @@ export class FulfillmentSetGrpcService {
     });
 
     return {};
+  }
+
+  @RPC('search')
+  public async search(call: {
+    request: SearchFulfillmentSetsRequest;
+  }): Promise<SearchFulfillmentSetsResponse> {
+    const fulfillmentSets: FulfillmentSet[] =
+      await this.#fulfillmentSetManagementInputPort.search({
+        nameLike: call.request.nameLike,
+        page: call.request.page,
+        pageSize: call.request.pageSize,
+        storeId: call.request.storeId,
+      });
+
+    return {
+      fulfillmentSets: fulfillmentSets.map(
+        (fulfillmentSet: FulfillmentSet): FulfillmentSetMessage =>
+          this.#toFulfillmentSetMessage(fulfillmentSet),
+      ),
+    };
+  }
+
+  #toFulfillmentSetMessage(
+    fulfillmentSet: FulfillmentSet,
+  ): FulfillmentSetMessage {
+    return {
+      createdAt: fulfillmentSet.createdAt,
+      id: fulfillmentSet.id,
+      name: fulfillmentSet.name,
+      storeId: fulfillmentSet.storeId,
+      updatedAt: fulfillmentSet.updatedAt,
+    };
   }
 }

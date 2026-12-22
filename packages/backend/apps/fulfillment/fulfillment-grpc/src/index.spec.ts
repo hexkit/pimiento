@@ -27,6 +27,7 @@ describe(FulfillmentSetServiceClient, () => {
           'deleteMany',
           '/fulfillment.fulfillment.v1.FulfillmentSetService/DeleteMany',
         ],
+        ['search', '/fulfillment.fulfillment.v1.FulfillmentSetService/Search'],
       ])('should expose %s', (method: string, path: string) => {
         expect(
           FulfillmentSetServiceClient.service[
@@ -75,6 +76,7 @@ describe(ServiceZoneServiceClient, () => {
           '/fulfillment.fulfillment.v1.ServiceZoneService/DeleteMany',
         ],
         ['find', '/fulfillment.fulfillment.v1.ServiceZoneService/Find'],
+        ['search', '/fulfillment.fulfillment.v1.ServiceZoneService/Search'],
       ])('should expose %s', (method: string, path: string) => {
         expect(
           ServiceZoneServiceClient.service[
@@ -116,6 +118,10 @@ describe('the fulfillment error reasons', () => {
         'FULFILLMENT_SET_NOT_FOUND',
       ],
       [FulfillmentErrorReason.GEO_ZONE_NOT_FOUND, 'GEO_ZONE_NOT_FOUND'],
+      [
+        FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY,
+        'INVALID_FULFILLMENT_QUERY',
+      ],
       [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND, 'SERVICE_ZONE_NOT_FOUND'],
       [
         FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE,

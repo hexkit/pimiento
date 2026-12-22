@@ -277,6 +277,28 @@
           }
         }
       },
+      "FulfillmentSetPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/FulfillmentSet"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "FulfillmentSet": {
         "type": "object",
         "additionalProperties": false,
@@ -305,6 +327,28 @@
             "minLength": 1,
             "maxLength": 128,
             "description": "1 to 128 characters."
+          }
+        }
+      },
+      "ServiceZonePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceZone"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       },

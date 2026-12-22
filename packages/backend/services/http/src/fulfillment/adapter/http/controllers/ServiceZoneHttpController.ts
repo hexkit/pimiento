@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import {
   Controller,
   Delete,
+  Get,
   HttpStatusCode,
   Params,
   Post,
@@ -18,23 +19,35 @@ import {
   OasSummary,
   OasTag,
 } from '@inversifyjs/http-open-api';
-import { ValidatedBody } from '@inversifyjs/open-api-validation';
+import {
+  ValidatedBody,
+  ValidatedQuery,
+} from '@inversifyjs/open-api-validation';
+import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import {
   type CreateManyServiceZoneResponse,
+  type SearchServiceZonesResponse,
+  type ServiceZone as ServiceZoneMessage,
   ServiceZoneServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type ServiceZone,
   type ServiceZoneCreation,
+  type ServiceZonePage,
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import {
+  pageParameterObject,
+  pageSizeParameterObject,
+} from '../../../../http/adapter/open-api/data/paginationParameterObjects.js';
 import { serviceZoneCreationRequestBodyObject } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
   authenticationRequiredResponseObject,
   badRequestResponseObject,
   contentTooLargeResponseObject,
+  fulfillmentSearchBadRequestResponseObject,
   fulfillmentServiceUnavailableResponseObject,
   fulfillmentSetNotFoundResponseObject,
   internalServerErrorResponseObject,
@@ -49,12 +62,15 @@ import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillme
 import {
   fulfillmentSetIdParameterObject,
   serviceZoneIdParameterObject,
+  serviceZoneNameLikeParameterObject,
 } from '../../open-api/data/fulfillmentParameterObjects.js';
 import {
   addedServiceZoneResponseObject,
   deletedServiceZoneResponseObject,
+  serviceZonePageResponseObject,
 } from '../../open-api/data/fulfillmentResponseObjects.js';
 import { buildHttpServiceZone } from '../calculations/buildHttpServiceZone.js';
+import { type FulfillmentNameSearchParameters } from '../models/FulfillmentNameSearchParameters.js';
 
 const FULFILLMENT_SET_ID_PARAMETER: string = 'fulfillmentSetId';
 const FULFILLMENT_TAG: string = 'fulfillment';
@@ -127,7 +143,7 @@ export class ServiceZoneHttpController {
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
 
-    return buildHttpServiceZone(response.serviceZones);
+    return buildHttpServiceZone(response.serviceZones[0]);
   }
 
   @OasOperationId('deleteServiceZone')
@@ -172,5 +188,71 @@ export class ServiceZoneHttpController {
       { fulfillmentSetId, ids: [serviceZoneId], storeId },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
+  }
+
+  @OasOperationId('searchServiceZones')
+  @OasSummary(
+    'Search the service zones of a fulfillment set by name, one page at a time, as an admin or a manager of the store',
+  )
+  @OasTag(FULFILLMENT_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(storeIdParameterObject)
+  @OasParameter(fulfillmentSetIdParameterObject)
+  @OasParameter(serviceZoneNameLikeParameterObject)
+  @OasParameter(pageParameterObject)
+  @OasParameter(pageSizeParameterObject)
+  @OasResponse(HttpStatusCode.OK, serviceZonePageResponseObject)
+  @OasResponse(
+    HttpStatusCode.BAD_REQUEST,
+    fulfillmentSearchBadRequestResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
+  @OasResponse(HttpStatusCode.NOT_FOUND, fulfillmentSetNotFoundResponseObject)
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    fulfillmentServiceUnavailableResponseObject,
+  )
+  @Get()
+  @UseGuard(StoreManagerOrAdminUserGuard)
+  public async searchServiceZones(
+    @Params({ name: STORE_ID_PARAMETER }) storeId: string,
+    @Params({ name: FULFILLMENT_SET_ID_PARAMETER }) fulfillmentSetId: string,
+    @ValidatedQuery() parameters: FulfillmentNameSearchParameters,
+  ): Promise<ServiceZonePage> {
+    const page: number = parameters.page ?? DEFAULT_PAGE;
+    const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
+
+    const response: SearchServiceZonesResponse = await callGrpcUnary(
+      this.#serviceZoneServiceClient.search.bind(
+        this.#serviceZoneServiceClient,
+      ),
+      {
+        fulfillmentSetId,
+        nameLike: parameters.nameLike,
+        page,
+        pageSize,
+        storeId,
+      },
+      FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    return {
+      items: response.serviceZones.map(
+        (serviceZone: ServiceZoneMessage): ServiceZone =>
+          buildHttpServiceZone(serviceZone),
+      ),
+      page,
+      pageSize,
+    };
   }
 }

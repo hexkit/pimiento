@@ -66,7 +66,7 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `fulfillment.fulfillment.v1` | `FULFILLMENT_SET_NOT_FOUND` | `fulfillment-set-not-found` | 404 |
 | `fulfillment.fulfillment.v1` | `SERVICE_ZONE_NOT_FOUND` | `service-zone-not-found` | 404 |
 | `fulfillment.fulfillment.v1` | `GEO_ZONE_NOT_FOUND` | `geo-zone-not-found` | 404 |
-| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES` | `invalid-request` | 400 |
+| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES`, `INVALID_FULFILLMENT_QUERY` | `invalid-request` | 400 |
 | `fulfillment.fulfillment.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `FULFILLMENT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
@@ -138,6 +138,8 @@ An operation that lists a resource always answers one page. `@pimiento/backend-c
 
 `GET /v1/stores` lists the stores the same way. Only an admin calls it, and it reaches `StoreService.Search`, which orders stores by name, then by identifier. Its `nameLike` parameter matches stores whose name contains the text, ignoring case, and the order stays the same. The store application refuses a substring of fewer than 3 characters once trimmed, or an out-of-range page or page size, with `INVALID_STORE_QUERY`, which maps to `invalid-request`. It trims the substring but keeps its letter case: the Prisma adapter matches with `contains` in `insensitive` mode (`ILIKE`), after escaping `%`, `_`, and `\` like the auth adapter, and a `pg_trgm` index (`Store_name_trgm_idx`) serves `ILIKE '%…%'` from 3 characters. The storefront uses it to show the first stores while an admin types a name.
 
+The [fulfillment searches](#fulfillment-operations) work the same way, scoped to one store or one fulfillment set, with a required `nameLike`.
+
 ## Admin operations
 
 `DELETE /v1/users/{userId}` lets an admin delete another user. The controller authenticates the caller with `Authenticate` and answers 409 `cannot-delete-current-user` when the lowercased identifier is the caller's, searches auth by the identifier and answers 404 `user-not-found` when it finds none, then calls `DeleteMany` and answers 204. A failure the controller decides itself, such as these two, is a `ProblemError` carrying its problem code, which the problem filter maps like a gRPC reason. `INVALID_USER_IDS` maps to no code: the controller always sends one identifier, so an HTTP request cannot cause it, and it answers 500.
@@ -153,13 +155,17 @@ An admin or a manager of the store manages its fulfillment sets, their service z
 | Operation | RPC | Answer |
 | --- | --- | --- |
 | `POST /v1/stores/{storeId}/fulfillment-sets` | `FulfillmentSetService.CreateMany` with one set | 201 `FulfillmentSet` |
+| `GET /v1/stores/{storeId}/fulfillment-sets?nameLike=…` | `FulfillmentSetService.Search` | 200 `FulfillmentSetPage` |
 | `DELETE /v1/stores/{storeId}/fulfillment-sets/{fulfillmentSetId}` | `FulfillmentSetService.DeleteMany` with one identifier | 204 |
 | `POST …/fulfillment-sets/{fulfillmentSetId}/service-zones` | `ServiceZoneService.CreateMany` with one zone | 201 `ServiceZone` |
+| `GET …/fulfillment-sets/{fulfillmentSetId}/service-zones?nameLike=…` | `ServiceZoneService.Search` | 200 `ServiceZonePage` |
 | `DELETE …/service-zones/{serviceZoneId}` | `ServiceZoneService.DeleteMany` with one identifier | 204 |
 | `POST …/service-zones/{serviceZoneId}/geo-zones` | `ServiceZoneService.AddGeoZones` | 201 `GeoZoneList` |
 | `DELETE …/geo-zones/{geoZoneId}` | `ServiceZoneService.DeleteGeoZone` | 204 |
 
 The path names the whole chain, and the fulfillment service checks every link: a fulfillment set of another store answers 404 `fulfillment-set-not-found`, a service zone of another set `service-zone-not-found`, and a geo zone of another service zone `geo-zone-not-found`, so a manager of one store never reaches the data of another. Malformed identifiers answer the same 404. A geo zone addition takes 1 to 50 geo zones, and a client sends several requests to add more. Deleting a fulfillment set deletes its service zones and their geo zones, and deleting a service zone deletes its geo zones.
+
+The two searches are [paginated](#pagination) and ordered by name, then by identifier. `nameLike` is required and matches names that contain it, ignoring case. The fulfillment application refuses a substring of fewer than 3 characters once trimmed, or an out-of-range page or page size, with `INVALID_FULFILLMENT_QUERY`, which maps to 400 `invalid-request`; the OpenAPI document already refuses a missing or shorter `nameLike`. The Prisma adapters escape `%`, `_`, and `\` and match with `contains` in `insensitive` mode (`ILIKE`). Each search filters on its parent and on the name, so each table has one GIN index over both columns: `FulfillmentSet_store_id_name_trgm_idx` on `(store_id uuid_ops, name gin_trgm_ops)` and `ServiceZone_fulfillment_set_id_name_trgm_idx` on `(fulfillment_set_id uuid_ops, name gin_trgm_ops)`. `btree_gin` supplies the `uuid_ops` class, and `pg_trgm` serves `ILIKE '%…%'` from 3 characters, the length of a trigram, so one index scan answers both conditions. A fulfillment set search of a store identifier that is not a UUID, or that no store has, answers an empty page to an admin, while the guard answers a manager 404 `store-not-found` before the search runs. A service zone search checks the fulfillment set against the store like every other operation, and answers 404 `fulfillment-set-not-found` when the store has no such set.
 
 ## Roles
 

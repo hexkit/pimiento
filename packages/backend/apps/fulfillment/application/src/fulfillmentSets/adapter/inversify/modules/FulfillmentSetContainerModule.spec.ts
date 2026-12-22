@@ -19,6 +19,7 @@ import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/
 import { CreateManyFulfillmentSetCommandHandler } from '../../../application/handlers/CreateManyFulfillmentSetCommandHandler.js';
 import { DeleteManyFulfillmentSetCommandHandler } from '../../../application/handlers/DeleteManyFulfillmentSetCommandHandler.js';
 import { FulfillmentSetFindQueryHandler } from '../../../application/handlers/FulfillmentSetFindQueryHandler.js';
+import { FulfillmentSetSearchQueryHandler } from '../../../application/handlers/FulfillmentSetSearchQueryHandler.js';
 import { DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetManagementInputPort } from '../../../application/ports/FulfillmentSetManagementInputPort.js';
 import {
@@ -89,6 +90,7 @@ describe(FulfillmentSetContainerModule, () => {
           DeleteManyFulfillmentSetCommandHandler,
         ],
         ['FulfillmentSetFindQueryHandler', FulfillmentSetFindQueryHandler],
+        ['FulfillmentSetSearchQueryHandler', FulfillmentSetSearchQueryHandler],
         [
           'FulfillmentSetManagementInputPort',
           FulfillmentSetManagementInputPort,
@@ -139,6 +141,7 @@ describe(FulfillmentSetContainerModule, () => {
                 updated_at: new Date('2026-01-01T00:00:00.000Z'),
               },
             ]),
+            search: vitest.fn(),
           },
         });
         bindStoreResolutionPorts(container);

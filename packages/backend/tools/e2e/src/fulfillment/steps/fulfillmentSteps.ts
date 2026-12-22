@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
+  type FulfillmentSet,
+  type FulfillmentSetPage,
   type GeoZone,
   type GeoZoneCreation,
   type GeoZoneList,
+  type ServiceZone,
+  type ServiceZonePage,
 } from '@pimiento/backend-http';
 
 import { assertProblem } from '../../http/assertions/assertProblem.js';
@@ -16,6 +20,7 @@ import { UNKNOWN_STORE_ID } from '../../stores/data/unknownStoreId.js';
 import { addGeoZones } from '../actions/addGeoZones.js';
 import { addServiceZone } from '../actions/addServiceZone.js';
 import { createFulfillmentSet } from '../actions/createFulfillmentSet.js';
+import { searchByName } from '../actions/searchByName.js';
 import { sendFulfillmentOperation } from '../actions/sendFulfillmentOperation.js';
 import { EVERY_KIND_OF_GEO_ZONE_CREATION } from '../data/fulfillmentGeoZoneCreations.js';
 import {
@@ -25,6 +30,8 @@ import {
   deleteFulfillmentSetOperation,
   deleteGeoZoneOperation,
   deleteServiceZoneOperation,
+  searchFulfillmentSetsOperation,
+  searchServiceZonesOperation,
 } from '../data/fulfillmentHttpOperations.js';
 import { type ScenarioFulfillmentSet } from '../models/ScenarioFulfillmentSet.js';
 import { type ScenarioGeoZone } from '../models/ScenarioGeoZone.js';
@@ -340,6 +347,122 @@ Then(
       ),
       NOT_FOUND_STATUS,
       FULFILLMENT_SET_NOT_FOUND_CODE,
+    );
+  },
+);
+
+When(
+  '{string} searches the fulfillment sets of the store {string} by {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+    nameLike: string,
+  ): Promise<void> {
+    await searchByName(
+      this,
+      name,
+      searchFulfillmentSetsOperation,
+      { storeId: requireStoreId(this, storeAlias) },
+      nameLike,
+    );
+  },
+);
+
+When(
+  '{string} searches the service zones of the fulfillment set {string} by {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    nameLike: string,
+  ): Promise<void> {
+    const fulfillmentSet: ScenarioFulfillmentSet = requireFulfillmentSet(
+      this,
+      fulfillmentSetAlias,
+    );
+
+    await searchByName(
+      this,
+      name,
+      searchServiceZonesOperation,
+      {
+        fulfillmentSetId: fulfillmentSet.id,
+        storeId: fulfillmentSet.storeId,
+      },
+      nameLike,
+    );
+  },
+);
+
+When(
+  '{string} searches the service zones of the fulfillment set {string} through the store {string} by {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    storeAlias: string,
+    nameLike: string,
+  ): Promise<void> {
+    await searchByName(
+      this,
+      name,
+      searchServiceZonesOperation,
+      {
+        fulfillmentSetId: requireFulfillmentSet(this, fulfillmentSetAlias).id,
+        storeId: requireStoreId(this, storeAlias),
+      },
+      nameLike,
+    );
+  },
+);
+
+Then(
+  'the fulfillment set search of {string} finds {string} and {string}, in that order',
+  function (
+    this: E2eWorld,
+    name: string,
+    firstFulfillmentSetAlias: string,
+    secondFulfillmentSetAlias: string,
+  ): void {
+    const fulfillmentSetPage: FulfillmentSetPage = requireContractBody(
+      this.requireResponse(searchFulfillmentSetsOperation, name),
+      'FulfillmentSetPage',
+    );
+
+    assert.deepEqual(
+      fulfillmentSetPage.items.map(
+        (fulfillmentSet: FulfillmentSet): string => fulfillmentSet.id,
+      ),
+      [
+        requireFulfillmentSet(this, firstFulfillmentSetAlias).id,
+        requireFulfillmentSet(this, secondFulfillmentSetAlias).id,
+      ],
+    );
+  },
+);
+
+Then(
+  'the service zone search of {string} finds {string} and {string}, in that order',
+  function (
+    this: E2eWorld,
+    name: string,
+    firstServiceZoneAlias: string,
+    secondServiceZoneAlias: string,
+  ): void {
+    const serviceZonePage: ServiceZonePage = requireContractBody(
+      this.requireResponse(searchServiceZonesOperation, name),
+      'ServiceZonePage',
+    );
+
+    assert.deepEqual(
+      serviceZonePage.items.map(
+        (serviceZone: ServiceZone): string => serviceZone.id,
+      ),
+      [
+        requireServiceZone(this, firstServiceZoneAlias).id,
+        requireServiceZone(this, secondServiceZoneAlias).id,
+      ],
     );
   },
 );

@@ -19,6 +19,15 @@ service ServiceZoneService {
   // SERVICE_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyServiceZoneRequest) returns (DeleteManyServiceZoneResponse);
   rpc Find(FindServiceZoneRequest) returns (FindServiceZoneResponse);
+  // The service zones of the fulfillment set of the store whose name contains
+  // name_like, ignoring case, ordered by name, then by identifier, one page at
+  // a time. INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when name_like has
+  // fewer than 3 code points once trimmed, or page or page_size is not a
+  // natural number, or page_size is above 50. An unset page is 1 and an unset
+  // page_size is 10. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND when the store
+  // has no fulfillment set with the identifier, UNAVAILABLE with
+  // FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc Search(SearchServiceZonesRequest) returns (SearchServiceZonesResponse);
   // Adds every geo zone to the service zone of the fulfillment set of the
   // store, or none. At most 50 geo zones per call. INVALID_ARGUMENT with
   // TOO_MANY_GEO_ZONES, NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or
@@ -121,6 +130,18 @@ message ZipGeoZoneInclusionFilter {
 }
 
 message FindServiceZoneResponse {
+  repeated ServiceZone service_zones = 1;
+}
+
+message SearchServiceZonesRequest {
+  string store_id = 1;
+  string fulfillment_set_id = 2;
+  string name_like = 3;
+  optional uint32 page = 4;
+  optional uint32 page_size = 5;
+}
+
+message SearchServiceZonesResponse {
   repeated ServiceZone service_zones = 1;
 }
 

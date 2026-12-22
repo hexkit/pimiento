@@ -2,10 +2,8 @@ import { type ServiceZone } from '@pimiento/backend-fulfillment-grpc';
 import { type ServiceZone as HttpServiceZone } from '@pimiento/backend-http';
 
 export function buildHttpServiceZone(
-  serviceZones: ServiceZone[],
+  serviceZone: ServiceZone | undefined,
 ): HttpServiceZone {
-  const [serviceZone]: ServiceZone[] = serviceZones;
-
   if (serviceZone === undefined) {
     throw new Error('The service zone service answered without a service zone');
   }

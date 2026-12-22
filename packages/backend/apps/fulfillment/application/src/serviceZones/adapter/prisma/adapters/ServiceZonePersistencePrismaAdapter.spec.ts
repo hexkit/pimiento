@@ -6,10 +6,12 @@ import {
   Prisma,
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
+import { ServiceZoneFixtures } from '../../../application/fixtures/ServiceZoneFixtures.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
 import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
+import { type ServiceZoneSearchCriteria } from '../../../application/models/ServiceZoneSearchCriteria.js';
 import { type CityGeoZone } from '../../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../../domain/models/CountryGeoZone.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
@@ -1057,6 +1059,88 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
           try {
             await call();
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ServiceZonePersistenceUnavailableError', () => {
+          expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having a name with LIKE wildcards', () => {
+      let criteriaFixture: ServiceZoneSearchCriteria;
+
+      beforeAll(() => {
+        criteriaFixture = {
+          fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+          limit: 10,
+          nameLike: '50%_off',
+          offset: 20,
+        };
+      });
+
+      describe('when called', () => {
+        let serviceZoneFixture: ServiceZone;
+        let result: unknown;
+
+        beforeAll(async () => {
+          serviceZoneFixture = ServiceZoneFixtures.any;
+
+          findManyMock.mockResolvedValueOnce([
+            {
+              created_at: new Date('2026-12-01T00:00:00.000Z'),
+              fulfillment_set_id: serviceZoneFixture.fulfillmentSetId,
+              id: serviceZoneFixture.id,
+              name: serviceZoneFixture.name,
+              updated_at: new Date('2026-12-01T00:00:00.000Z'),
+            },
+          ]);
+
+          result =
+            await serviceZonePersistencePrismaAdapter.search(criteriaFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.serviceZone.findMany()', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 20,
+            take: 10,
+            where: {
+              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
+              name: {
+                contains: '50\\%\\_off',
+                mode: 'insensitive',
+              },
+            },
+          });
+        });
+
+        it('should return the service zones', () => {
+          expect(result).toStrictEqual([serviceZoneFixture]);
+        });
+      });
+
+      describe('when called, and the database is unreachable', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockRejectedValueOnce(buildUnreachableDatabaseError());
+
+          try {
+            await serviceZonePersistencePrismaAdapter.search(criteriaFixture);
           } catch (error: unknown) {
             thrown = error;
           }

@@ -6,6 +6,7 @@ import { DeleteGeoZoneCommandHandler } from '../../../application/handlers/Delet
 import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { GeoZoneFindQueryHandler } from '../../../application/handlers/GeoZoneFindQueryHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
+import { ServiceZoneSearchQueryHandler } from '../../../application/handlers/ServiceZoneSearchQueryHandler.js';
 import { geoZonePersistenceOutputPortIdentifier } from '../../../application/ports/GeoZonePersistenceOutputPort.js';
 import { ServiceZoneManagementInputPort } from '../../../application/ports/ServiceZoneManagementInputPort.js';
 import { serviceZonePersistenceOutputPortIdentifier } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
@@ -33,6 +34,8 @@ export class ServiceZoneContainerModule extends ContainerModule {
       options.bind(GeoZoneFindQueryHandler).toSelf().inSingletonScope();
 
       options.bind(ServiceZoneFindQueryHandler).toSelf().inSingletonScope();
+
+      options.bind(ServiceZoneSearchQueryHandler).toSelf().inSingletonScope();
 
       options.bind(ServiceZoneManagementInputPort).toSelf().inSingletonScope();
 
