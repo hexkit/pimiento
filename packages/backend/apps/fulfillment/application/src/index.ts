@@ -33,6 +33,7 @@ export { GeoZoneNotFoundError } from './serviceZones/application/models/GeoZoneN
 export type { GeoZonesToAdd } from './serviceZones/application/models/GeoZonesToAdd.js';
 export { ServiceZoneNotFoundError } from './serviceZones/application/models/ServiceZoneNotFoundError.js';
 export { ServiceZonePersistenceUnavailableError } from './serviceZones/application/models/ServiceZonePersistenceUnavailableError.js';
+export { InvalidGeoZoneCodeError } from './serviceZones/application/models/InvalidGeoZoneCodeError.js';
 export { TooManyGeoZonesError } from './serviceZones/application/models/TooManyGeoZonesError.js';
 export type { CityGeoZoneToCreate } from './serviceZones/application/models/CityGeoZoneToCreate.js';
 export type { CountryGeoZoneToCreate } from './serviceZones/application/models/CountryGeoZoneToCreate.js';

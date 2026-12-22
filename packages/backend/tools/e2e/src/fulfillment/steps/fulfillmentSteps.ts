@@ -182,6 +182,35 @@ When(
 );
 
 When(
+  '{string} adds the country {string} to the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    countryCode: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    await addGeoZones(this, name, requireServiceZone(this, serviceZoneAlias), [
+      { countryCode, type: 'country' },
+    ]);
+  },
+);
+
+When(
+  '{string} adds the province {string} of the country {string} to the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    provinceCode: string,
+    countryCode: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    await addGeoZones(this, name, requireServiceZone(this, serviceZoneAlias), [
+      { countryCode, provinceCode, type: 'province' },
+    ]);
+  },
+);
+
+When(
   '{string} adds {int} country geo zones to the service zone {string}',
   async function (
     this: E2eWorld,

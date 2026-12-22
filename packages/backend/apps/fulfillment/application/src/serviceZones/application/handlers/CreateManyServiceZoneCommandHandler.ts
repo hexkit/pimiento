@@ -5,8 +5,10 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import { isValidGeoZoneCode } from '../calculations/isValidGeoZoneCode.js';
 import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
 import { type CreateServiceZoneCommand } from '../models/CreateServiceZoneCommand.js';
+import { InvalidGeoZoneCodeError } from '../models/InvalidGeoZoneCodeError.js';
 import {
   type ServiceZonePersistenceOutputPort,
   serviceZonePersistenceOutputPortIdentifier,
@@ -35,6 +37,14 @@ export class CreateManyServiceZoneCommandHandler implements CqrsCommandHandler<C
   public async handle(command: CreateManyServiceZoneCommand): Promise<void> {
     if (command.serviceZones.length === 0) {
       return;
+    }
+
+    if (
+      !command.serviceZones.every((serviceZone: CreateServiceZoneCommand) =>
+        serviceZone.geoZones.every(isValidGeoZoneCode),
+      )
+    ) {
+      throw new InvalidGeoZoneCodeError();
     }
 
     await this.#serviceZoneScopeService.assertFulfillmentSetsOfStore(

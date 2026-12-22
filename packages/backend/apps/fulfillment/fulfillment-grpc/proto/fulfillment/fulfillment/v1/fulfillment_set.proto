@@ -93,4 +93,8 @@ enum FulfillmentErrorReason {
   // INVALID_ARGUMENT: the name, the page, or the page size of a search is out
   // of range.
   INVALID_FULFILLMENT_QUERY = 8;
+  // INVALID_ARGUMENT: a geo zone names a country that is not an assigned ISO
+  // 3166-1 alpha-2 code, or a province that is not an ISO 3166-2 subdivision
+  // of that country.
+  INVALID_GEO_ZONE_CODE = 9;
 }

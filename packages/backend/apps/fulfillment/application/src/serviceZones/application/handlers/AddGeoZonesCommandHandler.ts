@@ -6,7 +6,9 @@ import {
 import { inject, injectable } from 'inversify';
 
 import { MAX_GEO_ZONES_PER_ADDITION } from '../../domain/data/maxGeoZonesPerAddition.js';
+import { isValidGeoZoneCode } from '../calculations/isValidGeoZoneCode.js';
 import { AddGeoZonesCommand } from '../models/AddGeoZonesCommand.js';
+import { InvalidGeoZoneCodeError } from '../models/InvalidGeoZoneCodeError.js';
 import { TooManyGeoZonesError } from '../models/TooManyGeoZonesError.js';
 import {
   type GeoZonePersistenceOutputPort,
@@ -36,6 +38,10 @@ export class AddGeoZonesCommandHandler implements CqrsCommandHandler<AddGeoZones
   public async handle(command: AddGeoZonesCommand): Promise<void> {
     if (command.geoZones.length > MAX_GEO_ZONES_PER_ADDITION) {
       throw new TooManyGeoZonesError();
+    }
+
+    if (!command.geoZones.every(isValidGeoZoneCode)) {
+      throw new InvalidGeoZoneCodeError();
     }
 
     await this.#serviceZoneScopeService.assertFulfillmentSetsOfStore(

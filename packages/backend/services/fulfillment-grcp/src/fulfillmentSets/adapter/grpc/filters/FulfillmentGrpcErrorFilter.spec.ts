@@ -19,6 +19,7 @@ import {
   FulfillmentSetNotFoundError,
   FulfillmentSetPersistenceUnavailableError,
   GeoZoneNotFoundError,
+  InvalidGeoZoneCodeError,
   ServiceZoneNotFoundError,
   ServiceZonePersistenceUnavailableError,
   StoreDirectoryUnavailableError,
@@ -89,6 +90,13 @@ describe(FulfillmentGrpcErrorFilter, () => {
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid fulfillment search query',
         FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY,
+      ],
+      [
+        'an InvalidGeoZoneCodeError',
+        new InvalidGeoZoneCodeError(),
+        GrpcStatusCode.INVALID_ARGUMENT,
+        'invalid geo zone code',
+        FulfillmentErrorReason.INVALID_GEO_ZONE_CODE,
       ],
       [
         'a TooManyGeoZonesError',

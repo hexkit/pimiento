@@ -30,7 +30,7 @@ import { inject } from 'inversify';
 import { geoZoneAdditionRequestBodyObject } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
   authenticationRequiredResponseObject,
-  badRequestResponseObject,
+  geoZoneAdditionBadRequestResponseObject,
   contentTooLargeResponseObject,
   fulfillmentServiceUnavailableResponseObject,
   geoZoneNotFoundResponseObject,
@@ -87,7 +87,10 @@ export class GeoZoneHttpController {
   @OasParameter(serviceZoneIdParameterObject)
   @OasRequestBody(geoZoneAdditionRequestBodyObject)
   @OasResponse(HttpStatusCode.CREATED, addedGeoZonesResponseObject)
-  @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.BAD_REQUEST,
+    geoZoneAdditionBadRequestResponseObject,
+  )
   @OasResponse(
     HttpStatusCode.UNAUTHORIZED,
     authenticationRequiredResponseObject,

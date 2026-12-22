@@ -48,6 +48,13 @@ export const fulfillmentSearchBadRequestResponseObject: OpenApi3Dot1ResponseObje
       'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` is missing or has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
   };
 
+export const geoZoneAdditionBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: the body is not JSON or does not match the schema, it has more than 50 geo zones, a country code is not an assigned ISO 3166-1 alpha-2 code, a province code is not an ISO 3166-2 subdivision of its country, or the URL has a query string.',
+  };
+
 export const noBodyBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:

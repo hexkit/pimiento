@@ -122,6 +122,7 @@ describe('the fulfillment error reasons', () => {
         FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY,
         'INVALID_FULFILLMENT_QUERY',
       ],
+      [FulfillmentErrorReason.INVALID_GEO_ZONE_CODE, 'INVALID_GEO_ZONE_CODE'],
       [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND, 'SERVICE_ZONE_NOT_FOUND'],
       [
         FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE,
