@@ -11,7 +11,8 @@ package fulfillment.fulfillment.v1;
 // service zones.
 service ServiceZoneService {
   // Creates every service zone in fulfillment sets of the store, or none.
-  // NOT_FOUND with FULFILLMENT_SET_NOT_FOUND, UNAVAILABLE with
+  // INVALID_ARGUMENT with INVALID_GEO_ZONE_CODE, NOT_FOUND with
+  // FULFILLMENT_SET_NOT_FOUND, UNAVAILABLE with
   // FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyServiceZoneRequest) returns (CreateManyServiceZoneResponse);
   // Deletes every service zone of the fulfillment set of the store, with its
@@ -30,7 +31,7 @@ service ServiceZoneService {
   rpc Search(SearchServiceZonesRequest) returns (SearchServiceZonesResponse);
   // Adds every geo zone to the service zone of the fulfillment set of the
   // store, or none. At most 50 geo zones per call. INVALID_ARGUMENT with
-  // TOO_MANY_GEO_ZONES, NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or
+  // TOO_MANY_GEO_ZONES or INVALID_GEO_ZONE_CODE, NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or
   // SERVICE_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc AddGeoZones(AddGeoZonesRequest) returns (AddGeoZonesResponse);
   // Deletes the geo zone of the service zone of the fulfillment set of the
@@ -71,6 +72,9 @@ message CreateGeoZone {
   }
 }
 
+// country_code is an assigned ISO 3166-1 alpha-2 code in upper case, such as
+// ES. province_code is the ISO 3166-2 subdivision code of that country without
+// the country prefix, such as M for ES-M.
 message CountryGeoZone {
   string country_code = 1;
 }

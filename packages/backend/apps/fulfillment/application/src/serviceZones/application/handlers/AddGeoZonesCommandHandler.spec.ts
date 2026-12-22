@@ -13,6 +13,7 @@ import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.js';
 import { type AddGeoZoneCommand } from '../models/AddGeoZoneCommand.js';
 import { AddGeoZonesCommand } from '../models/AddGeoZonesCommand.js';
+import { InvalidGeoZoneCodeError } from '../models/InvalidGeoZoneCodeError.js';
 import { TooManyGeoZonesError } from '../models/TooManyGeoZonesError.js';
 import { type GeoZonePersistenceOutputPort } from '../ports/GeoZonePersistenceOutputPort.js';
 import { type ServiceZoneScopeService } from '../services/ServiceZoneScopeService.js';
@@ -200,6 +201,50 @@ describe(AddGeoZonesCommandHandler, () => {
 
         it('should throw a TooManyGeoZonesError', () => {
           expect(TooManyGeoZonesError.is(thrown)).toBe(true);
+        });
+
+        it('should not check the fulfillment set', () => {
+          expect(
+            serviceZoneScopeServiceMock.assertFulfillmentSetsOfStore,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call geoZonePersistenceOutputPort.createMany()', () => {
+          expect(
+            geoZonePersistenceOutputPortMock.createMany,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    describe('having a province geo zone of a subdivision of another country', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await addGeoZonesCommandHandler.handle(
+              buildCommandFixture([
+                ...buildGeoZones(1),
+                {
+                  country_code: 'PT',
+                  id: '20000000-0000-4000-8000-000000000099',
+                  province_code: 'M',
+                  type: GeoZoneType.province,
+                },
+              ]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an InvalidGeoZoneCodeError', () => {
+          expect(InvalidGeoZoneCodeError.is(thrown)).toBe(true);
         });
 
         it('should not check the fulfillment set', () => {

@@ -2,7 +2,9 @@ Feature: Fulfillment sets
 
   An admin, or a manager of the store, creates and deletes the fulfillment sets
   of a store, adds service zones to a fulfillment set and geo zones to a service
-  zone, up to 50 geo zones at a time, and deletes them. They search the
+  zone, up to 50 geo zones at a time, and deletes them. A geo zone names an
+  assigned ISO 3166-1 alpha-2 country and, below a country, an ISO 3166-2
+  subdivision of that country. They search the
   fulfillment sets of a store, and the service zones of a fulfillment set, by at
   least 3 characters of the name. A manager never reaches the fulfillment sets
   of a store they do not manage.
@@ -53,6 +55,33 @@ Feature: Fulfillment sets
     And "Alice" added the service zone "Iberia" to the fulfillment set "Home delivery"
     When "Alice" adds 51 country geo zones to the service zone "Iberia"
     Then the geo zone addition of "Alice" is refused with 400 "invalid-request"
+
+  Scenario Outline: A store manager cannot add a geo zone with an unknown code
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the fulfillment set "Home delivery" of the store "Corner shop"
+    And "Alice" added the service zone "Iberia" to the fulfillment set "Home delivery"
+    When "Alice" adds the province "<province>" of the country "<country>" to the service zone "Iberia"
+    Then the geo zone addition of "Alice" is refused with 400 "invalid-request"
+
+    Examples:
+      | country | province |
+      | ZZ      | M        |
+      | PT      | M        |
+      | ES      | ZZZ      |
+
+  Scenario: A store manager cannot add an unassigned country
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the fulfillment set "Home delivery" of the store "Corner shop"
+    And "Alice" added the service zone "Iberia" to the fulfillment set "Home delivery"
+    When "Alice" adds the country "ZZ" to the service zone "Iberia"
+    Then the geo zone addition of "Alice" is refused with 400 "invalid-request"
+
+  Scenario: A store manager adds a province of the country
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the fulfillment set "Home delivery" of the store "Corner shop"
+    And "Alice" added the service zone "Iberia" to the fulfillment set "Home delivery"
+    When "Alice" adds the province "11" of the country "PT" to the service zone "Iberia"
+    Then the geo zone addition of "Alice" succeeds with 201
 
   Scenario: A manager of another store cannot reach a fulfillment set through their own store
     Given "Ada" created the store "Market stall"

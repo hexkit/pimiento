@@ -13,6 +13,7 @@ import {
   FulfillmentSetNotFoundError,
   FulfillmentSetPersistenceUnavailableError,
   GeoZoneNotFoundError,
+  InvalidGeoZoneCodeError,
   ServiceZoneNotFoundError,
   ServiceZonePersistenceUnavailableError,
   StoreDirectoryUnavailableError,
@@ -66,6 +67,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'invalid fulfillment search query',
     errorType: FulfillmentSearchQueryInvalidError,
     reason: FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY,
+  },
+  {
+    code: GrpcStatusCode.INVALID_ARGUMENT,
+    details: 'invalid geo zone code',
+    errorType: InvalidGeoZoneCodeError,
+    reason: FulfillmentErrorReason.INVALID_GEO_ZONE_CODE,
   },
   {
     code: GrpcStatusCode.INVALID_ARGUMENT,

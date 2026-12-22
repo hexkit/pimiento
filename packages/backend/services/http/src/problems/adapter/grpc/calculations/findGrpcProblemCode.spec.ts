@@ -45,6 +45,11 @@ describe(findGrpcProblemCode, () => {
       'invalid-request',
     ],
     [
+      'the INVALID_GEO_ZONE_CODE fulfillment reason',
+      { domain: 'fulfillment.fulfillment.v1', reason: 'INVALID_GEO_ZONE_CODE' },
+      'invalid-request',
+    ],
+    [
       'the GEO_ZONE_NOT_FOUND fulfillment reason',
       { domain: 'fulfillment.fulfillment.v1', reason: 'GEO_ZONE_NOT_FOUND' },
       'geo-zone-not-found',

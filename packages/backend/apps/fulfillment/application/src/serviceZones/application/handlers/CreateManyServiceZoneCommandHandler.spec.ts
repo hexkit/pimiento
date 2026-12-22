@@ -10,8 +10,10 @@ import {
 
 import { FulfillmentSetFixtures } from '../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { FulfillmentSetNotFoundError } from '../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
+import { GeoZoneFixtures } from '../fixtures/GeoZoneFixtures.js';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.js';
 import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCommand.js';
+import { InvalidGeoZoneCodeError } from '../models/InvalidGeoZoneCodeError.js';
 import { type ServiceZonePersistenceOutputPort } from '../ports/ServiceZonePersistenceOutputPort.js';
 import { type ServiceZoneScopeService } from '../services/ServiceZoneScopeService.js';
 import { CreateManyServiceZoneCommandHandler } from './CreateManyServiceZoneCommandHandler.js';
@@ -50,7 +52,12 @@ describe(CreateManyServiceZoneCommandHandler, () => {
 
         beforeAll(async () => {
           commandFixture = new CreateManyServiceZoneCommand({
-            serviceZones: [{ ...ServiceZoneFixtures.any, geoZones: [] }],
+            serviceZones: [
+              {
+                ...ServiceZoneFixtures.any,
+                geoZones: [GeoZoneFixtures.withTypeProvince],
+              },
+            ],
             storeId: FulfillmentSetFixtures.any.storeId,
           });
 
@@ -79,6 +86,56 @@ describe(CreateManyServiceZoneCommandHandler, () => {
 
         it('should return undefined', () => {
           expect(result).toBeUndefined();
+        });
+      });
+    });
+
+    describe('having a geo zone of an unassigned country', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await createManyServiceZoneCommandHandler.handle(
+              new CreateManyServiceZoneCommand({
+                serviceZones: [
+                  { ...ServiceZoneFixtures.any, geoZones: [] },
+                  {
+                    ...ServiceZoneFixtures.any,
+                    geoZones: [
+                      {
+                        ...GeoZoneFixtures.withTypeCountry,
+                        country_code: 'ZZ',
+                      },
+                    ],
+                  },
+                ],
+                storeId: FulfillmentSetFixtures.any.storeId,
+              }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an InvalidGeoZoneCodeError', () => {
+          expect(InvalidGeoZoneCodeError.is(thrown)).toBe(true);
+        });
+
+        it('should not check the fulfillment sets', () => {
+          expect(
+            serviceZoneScopeServiceMock.assertFulfillmentSetsOfStore,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call serviceZonePersistenceOutputPort.createMany()', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.createMany,
+          ).not.toHaveBeenCalled();
         });
       });
     });

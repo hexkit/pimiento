@@ -35,7 +35,7 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Delete a user as an admin, never your own account; refuse it to members and anonymous shoppers | `features/users/delete-user.feature` |
 | Add, list, and remove store managers as an admin, drop a deleted user from the managers; refuse it to members and anonymous shoppers | `features/stores/store-managers.feature` |
 | List stores as an admin; refuse it to members and anonymous shoppers | `features/stores/list-stores.feature` |
-| Create and delete fulfillment sets, service zones, and geo zones as an admin or a manager of the store, at most 50 geo zones at a time; search fulfillment sets and service zones by at least 3 characters of the name; refuse it to members and to managers of another store | `features/fulfillment/fulfillment-sets.feature` |
+| Create and delete fulfillment sets, service zones, and geo zones as an admin or a manager of the store, at most 50 geo zones at a time, with ISO 3166 country and subdivision codes; search fulfillment sets and service zones by at least 3 characters of the name; refuse it to members and to managers of another store | `features/fulfillment/fulfillment-sets.feature` |
 | Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 
 ## Running the suite

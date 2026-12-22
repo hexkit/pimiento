@@ -382,7 +382,7 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           }
         }
       },
@@ -398,12 +398,12 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           },
           "provinceCode": {
             "type": "string",
             "pattern": "^[A-Z0-9]{1,3}$",
-            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`."
           }
         }
       },
@@ -419,12 +419,12 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           },
           "provinceCode": {
             "type": "string",
             "pattern": "^[A-Z0-9]{1,3}$",
-            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`."
           },
           "city": {
             "type": "string",
@@ -445,12 +445,12 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           },
           "provinceCode": {
             "type": "string",
             "pattern": "^[A-Z0-9]{1,3}$",
-            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`."
           },
           "city": {
             "type": "string",
@@ -517,7 +517,7 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           }
         }
       },
@@ -547,12 +547,12 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           },
           "provinceCode": {
             "type": "string",
             "pattern": "^[A-Z0-9]{1,3}$",
-            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`."
           }
         }
       },
@@ -583,12 +583,12 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           },
           "provinceCode": {
             "type": "string",
             "pattern": "^[A-Z0-9]{1,3}$",
-            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`."
           },
           "city": {
             "type": "string",
@@ -625,12 +625,12 @@
           "countryCode": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
           },
           "provinceCode": {
             "type": "string",
             "pattern": "^[A-Z0-9]{1,3}$",
-            "description": "ISO 3166-2 subdivision code without the country prefix, in upper case, such as `M` for `ES-M`."
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`."
           },
           "city": {
             "type": "string",
