@@ -23,6 +23,7 @@ import { DeleteGeoZoneCommandHandler } from '../../../application/handlers/Delet
 import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { GeoZoneFindQueryHandler } from '../../../application/handlers/GeoZoneFindQueryHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
+import { ServiceZoneSearchQueryHandler } from '../../../application/handlers/ServiceZoneSearchQueryHandler.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
 import {
   type GeoZonePersistenceOutputPort,
@@ -67,6 +68,7 @@ describe(ServiceZoneContainerModule, () => {
             createMany: vitest.fn(),
             deleteMany: vitest.fn(),
             findMany: vitest.fn(),
+            search: vitest.fn(),
           });
         container.load(
           new UuidContainerModule(),
@@ -133,6 +135,7 @@ describe(ServiceZoneContainerModule, () => {
         ['DeleteGeoZoneCommandHandler', DeleteGeoZoneCommandHandler],
         ['GeoZoneFindQueryHandler', GeoZoneFindQueryHandler],
         ['ServiceZoneScopeService', ServiceZoneScopeService],
+        ['ServiceZoneSearchQueryHandler', ServiceZoneSearchQueryHandler],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {
@@ -189,6 +192,7 @@ describe(ServiceZoneContainerModule, () => {
             createMany: vitest.fn(),
             deleteMany: vitest.fn(),
             findMany: vitest.fn(async () => [FulfillmentSetFixtures.any]),
+            search: vitest.fn(),
           });
         container.load(
           new UuidContainerModule(),

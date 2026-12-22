@@ -10,6 +10,8 @@ export {
   FulfillmentSetServiceClient,
   type FulfillmentSetServiceServer,
   FulfillmentSetServiceService,
+  SearchFulfillmentSetsRequest,
+  SearchFulfillmentSetsResponse,
 } from './generated/fulfillment/fulfillment/v1/fulfillment_set.js';
 export {
   AddGeoZonesRequest,
@@ -32,6 +34,8 @@ export {
   GeoZoneInclusionFilter,
   ProvinceGeoCode,
   ProvinceGeoCodeInclusionFilter,
+  SearchServiceZonesRequest,
+  SearchServiceZonesResponse,
   ServiceZone,
   ServiceZoneServiceClient,
   type ServiceZoneServiceServer,

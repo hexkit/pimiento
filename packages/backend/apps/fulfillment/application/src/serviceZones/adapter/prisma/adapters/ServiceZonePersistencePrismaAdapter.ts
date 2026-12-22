@@ -9,6 +9,7 @@ import {
   type PrismaClient,
   type ServiceZone as PrismaServiceZone,
 } from '../../../../generated/prisma/client.js';
+import { escapeLikePattern } from '../../../../prisma/adapter/calculations/escapeLikePattern.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { type CreateGeoZoneCommand } from '../../../application/models/CreateGeoZoneCommand.js';
 import { type CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
@@ -16,6 +17,7 @@ import { type CreateServiceZoneCommand } from '../../../application/models/Creat
 import { type DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { type ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
 import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
+import { type ServiceZoneSearchCriteria } from '../../../application/models/ServiceZoneSearchCriteria.js';
 import { type ServiceZonePersistenceOutputPort } from '../../../application/ports/ServiceZonePersistenceOutputPort.js';
 import { type GeoZoneInclusionFilter } from '../../../domain/models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
@@ -112,11 +114,36 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
       throw this.#toPersistenceError(error);
     }
 
-    return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone => ({
-      fulfillmentSetId: serviceZone.fulfillment_set_id,
-      id: serviceZone.id,
-      name: serviceZone.name,
-    }));
+    return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone =>
+      this.#toServiceZone(serviceZone),
+    );
+  }
+
+  public async search(
+    criteria: ServiceZoneSearchCriteria,
+  ): Promise<ServiceZone[]> {
+    let serviceZones: PrismaServiceZone[];
+
+    try {
+      serviceZones = await this.#prismaClient.serviceZone.findMany({
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: criteria.offset,
+        take: criteria.limit,
+        where: {
+          fulfillment_set_id: criteria.fulfillmentSetId,
+          name: {
+            contains: escapeLikePattern(criteria.nameLike),
+            mode: 'insensitive',
+          },
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+
+    return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone =>
+      this.#toServiceZone(serviceZone),
+    );
   }
 
   #isForeignKeyError(error: unknown): boolean {
@@ -262,6 +289,14 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
     }
 
     return error;
+  }
+
+  #toServiceZone(serviceZone: PrismaServiceZone): ServiceZone {
+    return {
+      fulfillmentSetId: serviceZone.fulfillment_set_id,
+      id: serviceZone.id,
+      name: serviceZone.name,
+    };
   }
 
   #toServiceZoneWhereInput(

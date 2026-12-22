@@ -9,7 +9,7 @@ describe(buildHttpServiceZone, () => {
       let result: unknown;
 
       beforeAll(() => {
-        result = buildHttpServiceZone([FulfillmentFixtures.anyServiceZone]);
+        result = buildHttpServiceZone(FulfillmentFixtures.anyServiceZone);
       });
 
       it('should return the fulfillment set id, the id and the name', () => {
@@ -22,13 +22,13 @@ describe(buildHttpServiceZone, () => {
     });
   });
 
-  describe('having no service zones', () => {
+  describe('having undefined', () => {
     describe('when called', () => {
       let result: unknown;
 
       beforeAll(() => {
         try {
-          buildHttpServiceZone([]);
+          buildHttpServiceZone(undefined);
         } catch (error: unknown) {
           result = error;
         }

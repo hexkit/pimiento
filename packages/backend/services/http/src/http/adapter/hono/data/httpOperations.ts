@@ -70,6 +70,12 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
+    method: 'GET',
+    path: '/v1/stores/:storeId/fulfillment-sets',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: false,
     method: 'DELETE',
     path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId',
     refusesBody: true,
@@ -78,6 +84,12 @@ export const httpOperations: readonly HttpOperation[] = [
     body: true,
     method: 'POST',
     path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones',
+  },
+  {
+    body: false,
+    method: 'GET',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
   },
   {
     body: false,

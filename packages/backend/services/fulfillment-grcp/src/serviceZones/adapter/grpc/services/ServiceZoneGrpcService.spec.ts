@@ -21,6 +21,7 @@ import {
   type CreateManyServiceZoneRequest,
   type DeleteManyServiceZoneRequest,
   type FindServiceZoneRequest,
+  type SearchServiceZonesRequest,
 } from '@pimiento/backend-fulfillment-grpc';
 
 const FULFILLMENT_SET_ID_FIXTURE: string =
@@ -38,7 +39,12 @@ describe(ServiceZoneGrpcService, () => {
   let serviceZoneManagementInputPortMock: Mocked<
     Pick<
       ServiceZoneManagementInputPort,
-      'addGeoZones' | 'createMany' | 'deleteGeoZone' | 'deleteMany' | 'find'
+      | 'addGeoZones'
+      | 'createMany'
+      | 'deleteGeoZone'
+      | 'deleteMany'
+      | 'find'
+      | 'search'
     >
   >;
   let serviceZoneGrpcService: ServiceZoneGrpcService;
@@ -50,6 +56,7 @@ describe(ServiceZoneGrpcService, () => {
       deleteGeoZone: vitest.fn(),
       deleteMany: vitest.fn(),
       find: vitest.fn(async (): Promise<ServiceZone[]> => []),
+      search: vitest.fn(async (): Promise<ServiceZone[]> => []),
     };
 
     serviceZoneGrpcService = new ServiceZoneGrpcService(
@@ -958,6 +965,51 @@ describe(ServiceZoneGrpcService, () => {
 
       it('should not find service zones', () => {
         expect(serviceZoneManagementInputPortMock.find).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having a search', () => {
+      let requestFixture: SearchServiceZonesRequest;
+      let result: unknown;
+
+      beforeAll(async () => {
+        requestFixture = {
+          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          nameLike: 'Iber',
+          storeId: STORE_ID_FIXTURE,
+        };
+
+        serviceZoneManagementInputPortMock.search.mockResolvedValueOnce([
+          SERVICE_ZONE_FIXTURE,
+        ]);
+
+        result = await serviceZoneGrpcService.search({
+          request: requestFixture,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should search the service zones', () => {
+        expect(
+          serviceZoneManagementInputPortMock.search,
+        ).toHaveBeenCalledExactlyOnceWith({
+          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          nameLike: 'Iber',
+          page: undefined,
+          pageSize: undefined,
+          storeId: STORE_ID_FIXTURE,
+        });
+      });
+
+      it('should return the service zones', () => {
+        expect(result).toStrictEqual({
+          serviceZones: [SERVICE_ZONE_FIXTURE],
+        });
       });
     });
   });

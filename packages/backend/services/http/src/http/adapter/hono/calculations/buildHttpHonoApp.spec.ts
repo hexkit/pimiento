@@ -1157,10 +1157,10 @@ describe(buildHttpHonoApp, () => {
 
     describe.each<[string, string, string, string]>([
       [
-        'a GET to a fulfillment sets path',
+        'a PUT to a fulfillment sets path',
         FULFILLMENT_SETS_PATH,
-        'GET',
-        'POST',
+        'PUT',
+        'POST, GET',
       ],
       [
         'a GET to a fulfillment set path',
@@ -1168,7 +1168,7 @@ describe(buildHttpHonoApp, () => {
         'GET',
         'DELETE',
       ],
-      ['a GET to a service zones path', SERVICE_ZONES_PATH, 'GET', 'POST'],
+      ['a PUT to a service zones path', SERVICE_ZONES_PATH, 'PUT', 'POST, GET'],
       ['a GET to a service zone path', SERVICE_ZONE_PATH, 'GET', 'DELETE'],
       ['a GET to a geo zones path', GEO_ZONES_PATH, 'GET', 'POST'],
       ['a GET to a geo zone path', GEO_ZONE_PATH, 'GET', 'DELETE'],

@@ -1,9 +1,11 @@
 import {
   type Authentication,
   type FulfillmentSet,
+  type FulfillmentSetPage,
   type GeoZoneList,
   type Problem,
   type ServiceZone,
+  type ServiceZonePage,
   type Store,
   type StoreManagerList,
   type StorePage,
@@ -14,9 +16,11 @@ import {
 export interface ContractBodyBySchemaName {
   Authentication: Authentication;
   FulfillmentSet: FulfillmentSet;
+  FulfillmentSetPage: FulfillmentSetPage;
   GeoZoneList: GeoZoneList;
   Problem: Problem;
   ServiceZone: ServiceZone;
+  ServiceZonePage: ServiceZonePage;
   Store: Store;
   StoreManagerList: StoreManagerList;
   StorePage: StorePage;

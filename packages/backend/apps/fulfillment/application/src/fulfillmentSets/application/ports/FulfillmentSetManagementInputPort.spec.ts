@@ -16,6 +16,7 @@ import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.js';
 import { CreateManyFulfillmentSetCommand } from '../models/CreateManyFulfillmentSetCommand.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetSearchQuery } from '../models/FulfillmentSetSearchQuery.js';
 import { FulfillmentSetManagementInputPort } from './FulfillmentSetManagementInputPort.js';
 
 describe(FulfillmentSetManagementInputPort, () => {
@@ -221,6 +222,49 @@ describe(FulfillmentSetManagementInputPort, () => {
 
         it('should return undefined', () => {
           expect(result).toBeUndefined();
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having a search', () => {
+      describe('when called', () => {
+        let propertiesFixture: FulfillmentSetSearchQuery;
+        let fulfillmentSetsFixture: FulfillmentSet[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          propertiesFixture = {
+            nameLike: 'Pick',
+            page: 2,
+            pageSize: 5,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          };
+          fulfillmentSetsFixture = [FulfillmentSetFixtures.withNamePickup];
+
+          queryBusMock.send.mockResolvedValueOnce(fulfillmentSetsFixture);
+
+          result =
+            await fulfillmentSetManagementInputPort.search(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a FulfillmentSetSearchQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new FulfillmentSetSearchQuery(propertiesFixture),
+          );
+        });
+
+        it('should not send a command', () => {
+          expect(commandBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return the fulfillment sets', () => {
+          expect(result).toBe(fulfillmentSetsFixture);
         });
       });
     });

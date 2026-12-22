@@ -27,6 +27,7 @@ import { DeleteGeoZoneCommand } from '../models/DeleteGeoZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
+import { ServiceZoneSearchQuery } from '../models/ServiceZoneSearchQuery.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { ServiceZoneManagementInputPort } from './ServiceZoneManagementInputPort.js';
 
@@ -777,6 +778,50 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should send an empty ServiceZoneFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new ServiceZoneFindQuery(queryPropertiesFixture),
+          );
+        });
+
+        it('should not send a command', () => {
+          expect(commandBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should return the service zones', () => {
+          expect(result).toBe(serviceZonesFixture);
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having a search', () => {
+      describe('when called', () => {
+        let propertiesFixture: ServiceZoneSearchQuery;
+        let serviceZonesFixture: ServiceZone[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          propertiesFixture = {
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            nameLike: 'Iber',
+            page: undefined,
+            pageSize: undefined,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          };
+          serviceZonesFixture = [ServiceZoneFixtures.any];
+
+          queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+
+          result =
+            await serviceZoneManagementInputPort.search(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send a ServiceZoneSearchQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new ServiceZoneSearchQuery(propertiesFixture),
           );
         });
 

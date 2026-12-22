@@ -470,6 +470,98 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('FulfillmentSetPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('FulfillmentSetPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of fulfillment sets',
+        {
+          items: [
+            {
+              id: '30000000-0000-4000-8000-000000000001',
+              name: 'Pickup',
+              storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('ServiceZonePage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('ServiceZonePage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of service zones',
+        {
+          items: [
+            {
+              fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
+              id: '10000000-0000-4000-8000-000000000001',
+              name: 'Iberia',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('Authentication schema', () => {
     let validate: ValidateFunction;
 

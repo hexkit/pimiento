@@ -1,0 +1,22 @@
+import 'reflect-metadata';
+
+import { Query } from '@inversifyjs/framework-cqrs';
+
+import { type NameSearch } from '../../../searches/application/models/NameSearch.js';
+
+@Query({
+  identifier: 'fulfillment.fulfillmentSet.search',
+})
+export class FulfillmentSetSearchQuery implements NameSearch {
+  public readonly nameLike: string;
+  public readonly page: number | undefined;
+  public readonly pageSize: number | undefined;
+  public readonly storeId: string;
+
+  constructor(properties: FulfillmentSetSearchQuery) {
+    this.nameLike = properties.nameLike;
+    this.page = properties.page;
+    this.pageSize = properties.pageSize;
+    this.storeId = properties.storeId;
+  }
+}

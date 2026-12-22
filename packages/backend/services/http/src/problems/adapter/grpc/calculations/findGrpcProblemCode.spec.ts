@@ -37,6 +37,14 @@ describe(findGrpcProblemCode, () => {
       'store-not-found',
     ],
     [
+      'the INVALID_FULFILLMENT_QUERY fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'INVALID_FULFILLMENT_QUERY',
+      },
+      'invalid-request',
+    ],
+    [
       'the GEO_ZONE_NOT_FOUND fulfillment reason',
       { domain: 'fulfillment.fulfillment.v1', reason: 'GEO_ZONE_NOT_FOUND' },
       'geo-zone-not-found',

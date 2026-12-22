@@ -41,6 +41,13 @@ export const storeSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
 };
 
+export const fulfillmentSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` is missing or has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
 export const noBodyBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
@@ -82,6 +89,13 @@ export const fulfillmentSetCreationNotFoundResponseObject: OpenApi3Dot1ResponseO
     content: PROBLEM_CONTENT,
     description:
       'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted.',
+  };
+
+export const fulfillmentSetSearchNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store and gets an empty page.',
   };
 
 export const fulfillmentSetNotFoundResponseObject: OpenApi3Dot1ResponseObject =

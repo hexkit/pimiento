@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import {
   Controller,
   Delete,
+  Get,
   HttpStatusCode,
   Params,
   Post,
@@ -18,26 +19,39 @@ import {
   OasSummary,
   OasTag,
 } from '@inversifyjs/http-open-api';
-import { ValidatedBody } from '@inversifyjs/open-api-validation';
+import {
+  ValidatedBody,
+  ValidatedQuery,
+} from '@inversifyjs/open-api-validation';
+import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import {
   type CreateManyFulfillmentSetResponse,
+  type FulfillmentSet as FulfillmentSetMessage,
   FulfillmentSetServiceClient,
+  type SearchFulfillmentSetsResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type FulfillmentSet,
   type FulfillmentSetCreation,
+  type FulfillmentSetPage,
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import {
+  pageParameterObject,
+  pageSizeParameterObject,
+} from '../../../../http/adapter/open-api/data/paginationParameterObjects.js';
 import { fulfillmentSetCreationRequestBodyObject } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
   authenticationRequiredResponseObject,
   badRequestResponseObject,
   contentTooLargeResponseObject,
+  fulfillmentSearchBadRequestResponseObject,
   fulfillmentServiceUnavailableResponseObject,
   fulfillmentSetCreationNotFoundResponseObject,
   fulfillmentSetNotFoundResponseObject,
+  fulfillmentSetSearchNotFoundResponseObject,
   internalServerErrorResponseObject,
   noBodyBadRequestResponseObject,
   storeManagementForbiddenResponseObject,
@@ -46,12 +60,17 @@ import {
 import { StoreManagerOrAdminUserGuard } from '../../../../stores/adapter/http/guards/StoreManagerOrAdminUserGuard.js';
 import { storeIdParameterObject } from '../../../../stores/adapter/open-api/data/storeParameterObjects.js';
 import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillmentGrpcTimeoutMilliseconds.js';
-import { fulfillmentSetIdParameterObject } from '../../open-api/data/fulfillmentParameterObjects.js';
+import {
+  fulfillmentSetIdParameterObject,
+  fulfillmentSetNameLikeParameterObject,
+} from '../../open-api/data/fulfillmentParameterObjects.js';
 import {
   createdFulfillmentSetResponseObject,
   deletedFulfillmentSetResponseObject,
+  fulfillmentSetPageResponseObject,
 } from '../../open-api/data/fulfillmentResponseObjects.js';
 import { buildHttpFulfillmentSet } from '../calculations/buildHttpFulfillmentSet.js';
+import { type FulfillmentNameSearchParameters } from '../models/FulfillmentNameSearchParameters.js';
 
 const FULFILLMENT_SET_ID_PARAMETER: string = 'fulfillmentSetId';
 const FULFILLMENT_TAG: string = 'fulfillment';
@@ -119,7 +138,7 @@ export class FulfillmentSetHttpController {
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
 
-    return buildHttpFulfillmentSet(response.fulfillmentSets);
+    return buildHttpFulfillmentSet(response.fulfillmentSets[0]);
   }
 
   @OasOperationId('deleteFulfillmentSet')
@@ -162,5 +181,66 @@ export class FulfillmentSetHttpController {
       { ids: [fulfillmentSetId], storeId },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
+  }
+
+  @OasOperationId('searchFulfillmentSets')
+  @OasSummary(
+    'Search the fulfillment sets of a store by name, one page at a time, as an admin or a manager of the store',
+  )
+  @OasTag(FULFILLMENT_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(storeIdParameterObject)
+  @OasParameter(fulfillmentSetNameLikeParameterObject)
+  @OasParameter(pageParameterObject)
+  @OasParameter(pageSizeParameterObject)
+  @OasResponse(HttpStatusCode.OK, fulfillmentSetPageResponseObject)
+  @OasResponse(
+    HttpStatusCode.BAD_REQUEST,
+    fulfillmentSearchBadRequestResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
+  @OasResponse(
+    HttpStatusCode.NOT_FOUND,
+    fulfillmentSetSearchNotFoundResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    fulfillmentServiceUnavailableResponseObject,
+  )
+  @Get()
+  @UseGuard(StoreManagerOrAdminUserGuard)
+  public async searchFulfillmentSets(
+    @Params({ name: STORE_ID_PARAMETER }) storeId: string,
+    @ValidatedQuery() parameters: FulfillmentNameSearchParameters,
+  ): Promise<FulfillmentSetPage> {
+    const page: number = parameters.page ?? DEFAULT_PAGE;
+    const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
+
+    const response: SearchFulfillmentSetsResponse = await callGrpcUnary(
+      this.#fulfillmentSetServiceClient.search.bind(
+        this.#fulfillmentSetServiceClient,
+      ),
+      { nameLike: parameters.nameLike, page, pageSize, storeId },
+      FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    return {
+      items: response.fulfillmentSets.map(
+        (fulfillmentSet: FulfillmentSetMessage): FulfillmentSet =>
+          buildHttpFulfillmentSet(fulfillmentSet),
+      ),
+      page,
+      pageSize,
+    };
   }
 }

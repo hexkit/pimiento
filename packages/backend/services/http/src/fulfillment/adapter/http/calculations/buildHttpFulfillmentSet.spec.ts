@@ -9,9 +9,7 @@ describe(buildHttpFulfillmentSet, () => {
       let result: unknown;
 
       beforeAll(() => {
-        result = buildHttpFulfillmentSet([
-          FulfillmentFixtures.anyFulfillmentSet,
-        ]);
+        result = buildHttpFulfillmentSet(FulfillmentFixtures.anyFulfillmentSet);
       });
 
       it('should return the id, the name and the store id', () => {
@@ -24,13 +22,13 @@ describe(buildHttpFulfillmentSet, () => {
     });
   });
 
-  describe('having no fulfillment sets', () => {
+  describe('having undefined', () => {
     describe('when called', () => {
       let result: unknown;
 
       beforeAll(() => {
         try {
-          buildHttpFulfillmentSet([]);
+          buildHttpFulfillmentSet(undefined);
         } catch (error: unknown) {
           result = error;
         }

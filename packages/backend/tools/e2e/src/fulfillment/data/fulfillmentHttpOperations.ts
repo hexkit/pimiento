@@ -35,3 +35,13 @@ export const deleteServiceZoneOperation: HttpOperation = {
   method: 'DELETE',
   path: SERVICE_ZONE_PATH,
 };
+
+export const searchFulfillmentSetsOperation: HttpOperation = {
+  method: 'GET',
+  path: FULFILLMENT_SETS_PATH,
+};
+
+export const searchServiceZonesOperation: HttpOperation = {
+  method: 'GET',
+  path: SERVICE_ZONES_PATH,
+};

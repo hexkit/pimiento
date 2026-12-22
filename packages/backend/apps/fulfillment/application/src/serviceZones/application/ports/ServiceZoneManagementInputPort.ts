@@ -29,6 +29,7 @@ import { type GeoZonesToAdd } from '../models/GeoZonesToAdd.js';
 import { type GeoZoneToCreate } from '../models/GeoZoneToCreate.js';
 import { type ProvinceGeoCodeToCreate } from '../models/ProvinceGeoCodeToCreate.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
+import { ServiceZoneSearchQuery } from '../models/ServiceZoneSearchQuery.js';
 import { type ServiceZonesToCreate } from '../models/ServiceZonesToCreate.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { type ZipGeoZoneToCreate } from '../models/ZipGeoZoneToCreate.js';
@@ -114,6 +115,14 @@ export class ServiceZoneManagementInputPort {
   ): Promise<ServiceZone[]> {
     return this.#queryBus.send<ServiceZone[]>(
       new ServiceZoneFindQuery(properties),
+    );
+  }
+
+  public async search(
+    properties: ServiceZoneSearchQuery,
+  ): Promise<ServiceZone[]> {
+    return this.#queryBus.send<ServiceZone[]>(
+      new ServiceZoneSearchQuery(properties),
     );
   }
 

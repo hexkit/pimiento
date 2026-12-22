@@ -39,6 +39,17 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withInvalidFulfillmentQuery(): ServiceError {
+    return buildServiceError(
+      status.INVALID_ARGUMENT,
+      'invalid fulfillment search query',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'INVALID_FULFILLMENT_QUERY',
+      },
+    );
+  }
+
   public static get withServiceZoneNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'service zone not found', {
       domain: 'fulfillment.fulfillment.v1',
