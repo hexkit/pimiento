@@ -57,6 +57,13 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withShippingProfileNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'shipping profile not found', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'SHIPPING_PROFILE_NOT_FOUND',
+    });
+  }
+
   public static get withGeoZoneNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'geo zone not found', {
       domain: 'fulfillment.fulfillment.v1',

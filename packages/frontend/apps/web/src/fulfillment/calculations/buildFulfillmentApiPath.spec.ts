@@ -4,6 +4,7 @@ import {
   buildFulfillmentSetsApiPath,
   buildGeoZonesApiPath,
   buildServiceZonesApiPath,
+  buildShippingProfilesApiPath,
 } from './buildFulfillmentApiPath.ts';
 
 describe(buildFulfillmentSetsApiPath, () => {
@@ -115,4 +116,31 @@ describe(buildGeoZonesApiPath, () => {
       });
     },
   );
+});
+
+describe(buildShippingProfilesApiPath, () => {
+  describe.each<[string, string, string]>([
+    [
+      'a plain store id',
+      '0b7d6c1e-8f2a-4e3b-9c5d-1a2b3c4d5e6f',
+      '/v1/stores/0b7d6c1e-8f2a-4e3b-9c5d-1a2b3c4d5e6f/shipping-profiles',
+    ],
+    [
+      'a store id with reserved characters',
+      '../users',
+      '/v1/stores/..%2Fusers/shipping-profiles',
+    ],
+  ])('having %s', (_: string, storeIdFixture: string, expected: string) => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        result = buildShippingProfilesApiPath(storeIdFixture);
+      });
+
+      it('should return the shipping profiles API path', () => {
+        expect(result).toBe(expected);
+      });
+    });
+  });
 });

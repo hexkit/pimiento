@@ -58,10 +58,23 @@ model GeoZone {
   @@index([service_zone_id, created_at, id])
 }
 
+model ShippingProfile {
+  id         String         @id @default(uuid()) @db.Uuid
+  name       String
+  store_id   String         @db.Uuid
+  store      StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+
+  @@index([store_id, name, id])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "ShippingProfile_store_id_name_trgm_idx", type: Gin)
+}
+
 model StoreEntityRef {
-  id              String           @id @db.Uuid
-  created_at      DateTime         @default(now())
-  fulfillmentSets FulfillmentSet[]
+  id               String            @id @db.Uuid
+  created_at       DateTime          @default(now())
+  fulfillmentSets  FulfillmentSet[]
+  shippingProfiles ShippingProfile[]
 }
 
 model StoreEntityRefTombstone {

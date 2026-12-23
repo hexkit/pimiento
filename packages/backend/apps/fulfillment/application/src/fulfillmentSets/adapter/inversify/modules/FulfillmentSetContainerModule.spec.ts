@@ -13,8 +13,7 @@ import {
 } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
 
-import { storeDirectoryOutputPortIdentifier } from '../../../../storeDirectory/application/ports/StoreDirectoryOutputPort.js';
-import { storeEntityRefPersistenceOutputPortIdentifier } from '../../../../storeEntityRefs/application/ports/StoreEntityRefPersistenceOutputPort.js';
+import { StoreReferenceResolver } from '../../../../storeDirectory/application/services/StoreReferenceResolver.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { CreateManyFulfillmentSetCommandHandler } from '../../../application/handlers/CreateManyFulfillmentSetCommandHandler.js';
 import { DeleteManyFulfillmentSetCommandHandler } from '../../../application/handlers/DeleteManyFulfillmentSetCommandHandler.js';
@@ -36,18 +35,10 @@ const prismaClientServiceIdentifier: symbol = Symbol.for(
   '@inversifyjs/prisma/PrismaClient',
 );
 
-function bindStoreResolutionPorts(container: Container): void {
-  container.bind(storeDirectoryOutputPortIdentifier).toConstantValue({
-    findExisting: vitest.fn(),
-  });
-  container
-    .bind(storeEntityRefPersistenceOutputPortIdentifier)
-    .toConstantValue({
-      add: vitest.fn(),
-      findMany: vitest.fn(),
-      findOne: vitest.fn(),
-      remove: vitest.fn(),
-    });
+function bindStoreReferenceResolver(container: Container): void {
+  container.bind(StoreReferenceResolver).toConstantValue({
+    resolve: vitest.fn(),
+  } as unknown as StoreReferenceResolver);
 }
 
 describe(FulfillmentSetContainerModule, () => {
@@ -69,7 +60,7 @@ describe(FulfillmentSetContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
-        bindStoreResolutionPorts(container);
+        bindStoreReferenceResolver(container);
         container.load(
           new UuidContainerModule(),
           new FulfillmentSetContainerModule(),
@@ -143,7 +134,7 @@ describe(FulfillmentSetContainerModule, () => {
             findOne: vitest.fn(),
           },
         });
-        bindStoreResolutionPorts(container);
+        bindStoreReferenceResolver(container);
         container.load(
           new UuidContainerModule(),
           new FulfillmentSetContainerModule(),

@@ -3,12 +3,16 @@ import {
   addGeoZonesOperation,
   addServiceZoneOperation,
   createFulfillmentSetOperation,
+  createShippingProfileOperation,
   deleteFulfillmentSetOperation,
   deleteGeoZoneOperation,
   deleteServiceZoneOperation,
+  deleteShippingProfileOperation,
   searchFulfillmentSetsOperation,
   searchGeoZonesOperation,
   searchServiceZonesOperation,
+  searchShippingProfilesOperation,
+  updateShippingProfileOperation,
 } from './fulfillmentHttpOperations.js';
 
 export const fulfillmentHttpOperationByName: Readonly<
@@ -23,4 +27,8 @@ export const fulfillmentHttpOperationByName: Readonly<
   'service zone addition': addServiceZoneOperation,
   'service zone deletion': deleteServiceZoneOperation,
   'service zone search': searchServiceZonesOperation,
+  'shipping profile creation': createShippingProfileOperation,
+  'shipping profile deletion': deleteShippingProfileOperation,
+  'shipping profile renaming': updateShippingProfileOperation,
+  'shipping profile search': searchShippingProfilesOperation,
 };

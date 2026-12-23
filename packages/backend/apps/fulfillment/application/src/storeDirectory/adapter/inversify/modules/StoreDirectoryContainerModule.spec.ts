@@ -7,10 +7,15 @@ import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
 import { Container } from 'inversify';
 
 import {
+  type StoreEntityRefPersistenceOutputPort,
+  storeEntityRefPersistenceOutputPortIdentifier,
+} from '../../../../storeEntityRefs/application/ports/StoreEntityRefPersistenceOutputPort.js';
+import {
   type StoreDirectoryOutputPort,
   storeDirectoryOutputPortIdentifier,
 } from '../../../application/ports/StoreDirectoryOutputPort.js';
 import { StoreDirectoryEnvironmentService } from '../../../application/services/StoreDirectoryEnvironmentService.js';
+import { StoreReferenceResolver } from '../../../application/services/StoreReferenceResolver.js';
 import { StoreDirectoryGrpcAdapter } from '../../grpc/adapters/StoreDirectoryGrpcAdapter.js';
 import { StoreDirectoryContainerModule } from './StoreDirectoryContainerModule.js';
 
@@ -27,6 +32,11 @@ describe(StoreDirectoryContainerModule, () => {
             PIMIENTO_FULFILLMENT_STORE_GRPC_ADDRESS: 'localhost:50054',
           }),
         });
+        container
+          .bind(storeEntityRefPersistenceOutputPortIdentifier)
+          .toConstantValue(
+            Symbol() as unknown as StoreEntityRefPersistenceOutputPort,
+          );
         container.load(new StoreDirectoryContainerModule());
       });
 
@@ -43,6 +53,15 @@ describe(StoreDirectoryContainerModule, () => {
         expect(container.get(StoreDirectoryEnvironmentService)).toBe(
           firstBinding,
         );
+      });
+
+      it('should bind StoreReferenceResolver as a singleton', () => {
+        const firstBinding: StoreReferenceResolver = container.get(
+          StoreReferenceResolver,
+        );
+
+        expect(firstBinding).toBeInstanceOf(StoreReferenceResolver);
+        expect(container.get(StoreReferenceResolver)).toBe(firstBinding);
       });
 
       it('should bind a StoreServiceClient as a singleton', () => {

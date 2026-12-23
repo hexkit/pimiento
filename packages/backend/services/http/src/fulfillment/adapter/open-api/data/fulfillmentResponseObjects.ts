@@ -84,3 +84,44 @@ export const serviceZonePageResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'One page of the service zones of the fulfillment set whose name matches, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
 };
+
+export const createdShippingProfileResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ShippingProfile',
+        },
+      },
+    },
+    description: 'The created shipping profile.',
+  };
+
+export const renamedShippingProfileResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ShippingProfile',
+        },
+      },
+    },
+    description: 'The renamed shipping profile.',
+  };
+
+export const deletedShippingProfileResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    description: 'The shipping profile is deleted. No body is returned.',
+  };
+
+export const shippingProfilePageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ShippingProfilePage',
+      },
+    },
+  },
+  description:
+    'One page of the shipping profiles of the store whose name matches, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
+};

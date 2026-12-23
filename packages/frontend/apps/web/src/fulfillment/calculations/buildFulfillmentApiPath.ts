@@ -2,6 +2,10 @@ export function buildFulfillmentSetsApiPath(storeId: string): string {
   return `/v1/stores/${encodeURIComponent(storeId)}/fulfillment-sets`;
 }
 
+export function buildShippingProfilesApiPath(storeId: string): string {
+  return `/v1/stores/${encodeURIComponent(storeId)}/shipping-profiles`;
+}
+
 export function buildServiceZonesApiPath(
   storeId: string,
   fulfillmentSetId: string,

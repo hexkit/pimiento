@@ -22,6 +22,8 @@ import {
   InvalidGeoZoneCodeError,
   ServiceZoneNotFoundError,
   ServiceZonePersistenceUnavailableError,
+  ShippingProfileNotFoundError,
+  ShippingProfilePersistenceUnavailableError,
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
@@ -85,6 +87,13 @@ describe(FulfillmentGrpcErrorFilter, () => {
         FulfillmentErrorReason.GEO_ZONE_NOT_FOUND,
       ],
       [
+        'a ShippingProfileNotFoundError',
+        new ShippingProfileNotFoundError(),
+        GrpcStatusCode.NOT_FOUND,
+        'shipping profile not found',
+        FulfillmentErrorReason.SHIPPING_PROFILE_NOT_FOUND,
+      ],
+      [
         'a FulfillmentFindQueryInvalidError',
         new FulfillmentFindQueryInvalidError(),
         GrpcStatusCode.INVALID_ARGUMENT,
@@ -124,6 +133,15 @@ describe(FulfillmentGrpcErrorFilter, () => {
       [
         'a ServiceZonePersistenceUnavailableError',
         new ServiceZonePersistenceUnavailableError(
+          new Error('connection refused'),
+        ),
+        GrpcStatusCode.UNAVAILABLE,
+        'fulfillment database unavailable',
+        FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE,
+      ],
+      [
+        'a ShippingProfilePersistenceUnavailableError',
+        new ShippingProfilePersistenceUnavailableError(
           new Error('connection refused'),
         ),
         GrpcStatusCode.UNAVAILABLE,

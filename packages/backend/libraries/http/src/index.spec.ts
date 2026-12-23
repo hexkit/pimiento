@@ -516,6 +516,52 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('ShippingProfilePage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('ShippingProfilePage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of shipping profiles',
+        {
+          items: [
+            {
+              id: '50000000-0000-4000-8000-000000000001',
+              name: 'Fragile',
+              storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('ServiceZonePage schema', () => {
     let validate: ValidateFunction;
 
@@ -889,6 +935,34 @@ describe('HTTP OpenAPI document', () => {
       'FulfillmentSetCreation',
       'a store id',
       { name: 'Shipping', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    ['ShippingProfileCreation', 'a name', { name: 'Fragile' }, true],
+    ['ShippingProfileCreation', 'an empty name', { name: '' }, false],
+    [
+      'ShippingProfileCreation',
+      'a name of 129 characters',
+      { name: 'a'.repeat(129) },
+      false,
+    ],
+    [
+      'ShippingProfileCreation',
+      'a store id',
+      { name: 'Fragile', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    ['ShippingProfileUpdate', 'a name', { name: 'Fragile' }, true],
+    ['ShippingProfileUpdate', 'an empty name', { name: '' }, false],
+    [
+      'ShippingProfileUpdate',
+      'a name of 129 characters',
+      { name: 'a'.repeat(129) },
+      false,
+    ],
+    [
+      'ShippingProfileUpdate',
+      'a store id',
+      { name: 'Fragile', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
       false,
     ],
     ['ServiceZoneCreation', 'a name', { name: 'Iberia' }, true],

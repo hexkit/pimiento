@@ -2,6 +2,7 @@ import { credentials } from '@grpc/grpc-js';
 import {
   FulfillmentSetServiceClient,
   ServiceZoneServiceClient,
+  ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
@@ -9,6 +10,7 @@ import { HttpEnvironmentService } from '../../../../env/application/services/Htt
 import { FulfillmentSetHttpController } from '../../http/controllers/FulfillmentSetHttpController.js';
 import { GeoZoneHttpController } from '../../http/controllers/GeoZoneHttpController.js';
 import { ServiceZoneHttpController } from '../../http/controllers/ServiceZoneHttpController.js';
+import { ShippingProfileHttpController } from '../../http/controllers/ShippingProfileHttpController.js';
 
 export class FulfillmentHttpContainerModule extends ContainerModule {
   constructor() {
@@ -41,9 +43,24 @@ export class FulfillmentHttpContainerModule extends ContainerModule {
         )
         .inSingletonScope();
 
+      options
+        .bind(ShippingProfileServiceClient)
+        .toResolvedValue(
+          (
+            httpEnvironmentService: HttpEnvironmentService,
+          ): ShippingProfileServiceClient =>
+            new ShippingProfileServiceClient(
+              httpEnvironmentService.get().fulfillmentGrpcAddress,
+              credentials.createInsecure(),
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
       options.bind(FulfillmentSetHttpController).toSelf().inSingletonScope();
       options.bind(GeoZoneHttpController).toSelf().inSingletonScope();
       options.bind(ServiceZoneHttpController).toSelf().inSingletonScope();
+      options.bind(ShippingProfileHttpController).toSelf().inSingletonScope();
     });
   }
 }

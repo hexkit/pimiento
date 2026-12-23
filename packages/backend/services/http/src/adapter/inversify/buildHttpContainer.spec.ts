@@ -16,6 +16,7 @@ import {
 import {
   FulfillmentSetServiceClient,
   ServiceZoneServiceClient,
+  ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   StoreManagerServiceClient,
@@ -27,6 +28,7 @@ import { HttpEnvironmentService } from '../../env/application/services/HttpEnvir
 import { FulfillmentSetHttpController } from '../../fulfillment/adapter/http/controllers/FulfillmentSetHttpController.js';
 import { GeoZoneHttpController } from '../../fulfillment/adapter/http/controllers/GeoZoneHttpController.js';
 import { ServiceZoneHttpController } from '../../fulfillment/adapter/http/controllers/ServiceZoneHttpController.js';
+import { ShippingProfileHttpController } from '../../fulfillment/adapter/http/controllers/ShippingProfileHttpController.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
@@ -128,6 +130,8 @@ describe(buildHttpContainer, () => {
       ['ProblemHttpErrorFilter', ProblemHttpErrorFilter],
       ['ServiceZoneHttpController', ServiceZoneHttpController],
       ['ServiceZoneServiceClient', ServiceZoneServiceClient],
+      ['ShippingProfileHttpController', ShippingProfileHttpController],
+      ['ShippingProfileServiceClient', ShippingProfileServiceClient],
       ['StoreHttpController', StoreHttpController],
       ['StoreManagerHttpController', StoreManagerHttpController],
       ['StoreManagerServiceClient', StoreManagerServiceClient],

@@ -22,6 +22,7 @@ const IS_PROBLEM_CODE: Readonly<Record<ProblemCode, true>> = {
   'payload-too-large': true,
   'service-unavailable': true,
   'service-zone-not-found': true,
+  'shipping-profile-not-found': true,
   'store-name-already-used': true,
   'store-not-found': true,
   'too-many-attempts': true,

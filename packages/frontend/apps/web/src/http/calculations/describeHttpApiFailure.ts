@@ -32,6 +32,7 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'service-unavailable':
     'We are having trouble right now. Please try again in a few minutes.',
   'service-zone-not-found': 'We could not find that service zone.',
+  'shipping-profile-not-found': 'We could not find that shipping profile.',
   'store-name-already-used': 'A store with that name already exists.',
   'store-not-found': 'We could not find that store.',
   'too-many-attempts':

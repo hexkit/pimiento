@@ -1,0 +1,206 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { ShippingProfileFixtures } from '../fixtures/ShippingProfileFixtures.js';
+import { DeleteManyShippingProfileCommand } from '../models/DeleteManyShippingProfileCommand.js';
+import { ShippingProfileFindQuery } from '../models/ShippingProfileFindQuery.js';
+import { ShippingProfileNotFoundError } from '../models/ShippingProfileNotFoundError.js';
+import { type ShippingProfilePersistenceOutputPort } from '../ports/ShippingProfilePersistenceOutputPort.js';
+import { DeleteManyShippingProfileCommandHandler } from './DeleteManyShippingProfileCommandHandler.js';
+
+function buildCommandFixture(
+  ids: readonly string[],
+  storeId: string = ShippingProfileFixtures.any.storeId,
+): DeleteManyShippingProfileCommand {
+  return new DeleteManyShippingProfileCommand({ ids, storeId });
+}
+
+describe(DeleteManyShippingProfileCommandHandler, () => {
+  let shippingProfilePersistenceOutputPortMock: Mocked<ShippingProfilePersistenceOutputPort>;
+  let deleteManyShippingProfileCommandHandler: DeleteManyShippingProfileCommandHandler;
+
+  beforeAll(() => {
+    shippingProfilePersistenceOutputPortMock = {
+      createMany: vitest.fn(),
+      deleteMany: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
+      update: vitest.fn(),
+    };
+
+    deleteManyShippingProfileCommandHandler =
+      new DeleteManyShippingProfileCommandHandler(
+        shippingProfilePersistenceOutputPortMock,
+      );
+  });
+
+  describe('.handle', () => {
+    describe('having shipping profiles of the store', () => {
+      describe('when called', () => {
+        let commandFixture: DeleteManyShippingProfileCommand;
+        let result: unknown;
+
+        beforeAll(async () => {
+          commandFixture = buildCommandFixture([
+            ShippingProfileFixtures.any.id,
+            ShippingProfileFixtures.any.id.toUpperCase(),
+          ]);
+
+          shippingProfilePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            [ShippingProfileFixtures.any],
+          );
+
+          result =
+            await deleteManyShippingProfileCommandHandler.handle(
+              commandFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call shippingProfilePersistenceOutputPort.findMany() scoped to the store', () => {
+          expect(
+            shippingProfilePersistenceOutputPortMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith(
+            new ShippingProfileFindQuery({
+              filters: {
+                ids: commandFixture.ids,
+                storeIds: [commandFixture.storeId],
+              },
+            }),
+          );
+        });
+
+        it('should call shippingProfilePersistenceOutputPort.deleteMany()', () => {
+          expect(
+            shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture);
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
+
+    describe('having no identifiers', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await deleteManyShippingProfileCommandHandler.handle(
+            buildCommandFixture([]),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call shippingProfilePersistenceOutputPort', () => {
+          expect(
+            shippingProfilePersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+          expect(
+            shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return undefined', () => {
+          expect(result).toBeUndefined();
+        });
+      });
+    });
+
+    describe.each<[string, DeleteManyShippingProfileCommand]>([
+      [
+        'a store identifier that is not a UUID',
+        buildCommandFixture([ShippingProfileFixtures.any.id], 'not-a-uuid'),
+      ],
+      [
+        'a shipping profile identifier that is not a UUID',
+        buildCommandFixture([ShippingProfileFixtures.any.id, 'not-a-uuid']),
+      ],
+    ])(
+      'having %s',
+      (_: string, commandFixture: DeleteManyShippingProfileCommand) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            try {
+              await deleteManyShippingProfileCommandHandler.handle(
+                commandFixture,
+              );
+            } catch (error: unknown) {
+              result = error;
+            }
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should not call shippingProfilePersistenceOutputPort', () => {
+            expect(
+              shippingProfilePersistenceOutputPortMock.findMany,
+            ).not.toHaveBeenCalled();
+            expect(
+              shippingProfilePersistenceOutputPortMock.deleteMany,
+            ).not.toHaveBeenCalled();
+          });
+
+          it('should throw a ShippingProfileNotFoundError', () => {
+            expect(result).toStrictEqual(new ShippingProfileNotFoundError());
+          });
+        });
+      },
+    );
+
+    describe('having an identifier of no shipping profile of the store', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          shippingProfilePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            [ShippingProfileFixtures.any],
+          );
+
+          try {
+            await deleteManyShippingProfileCommandHandler.handle(
+              buildCommandFixture([
+                ShippingProfileFixtures.any.id,
+                '50000000-0000-4000-8000-000000000099',
+              ]),
+            );
+          } catch (error: unknown) {
+            result = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call shippingProfilePersistenceOutputPort.deleteMany()', () => {
+          expect(
+            shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw a ShippingProfileNotFoundError', () => {
+          expect(result).toStrictEqual(new ShippingProfileNotFoundError());
+        });
+      });
+    });
+  });
+});

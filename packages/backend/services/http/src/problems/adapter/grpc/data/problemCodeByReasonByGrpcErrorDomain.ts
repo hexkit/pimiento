@@ -44,6 +44,8 @@ const PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON: Readonly<
   [FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY]: 'invalid-request',
   [FulfillmentErrorReason.INVALID_GEO_ZONE_CODE]: 'invalid-request',
   [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND]: 'service-zone-not-found',
+  [FulfillmentErrorReason.SHIPPING_PROFILE_NOT_FOUND]:
+    'shipping-profile-not-found',
   [FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [FulfillmentErrorReason.STORE_NOT_FOUND]: 'store-not-found',
   [FulfillmentErrorReason.TOO_MANY_GEO_ZONES]: 'invalid-request',

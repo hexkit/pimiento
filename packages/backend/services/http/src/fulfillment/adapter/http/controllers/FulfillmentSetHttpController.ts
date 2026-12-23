@@ -50,9 +50,9 @@ import {
   contentTooLargeResponseObject,
   fulfillmentSearchBadRequestResponseObject,
   fulfillmentServiceUnavailableResponseObject,
-  fulfillmentSetCreationNotFoundResponseObject,
+  storeResourceCreationNotFoundResponseObject,
   fulfillmentSetNotFoundResponseObject,
-  fulfillmentSetSearchNotFoundResponseObject,
+  storeResourceSearchNotFoundResponseObject,
   internalServerErrorResponseObject,
   noBodyBadRequestResponseObject,
   storeManagementForbiddenResponseObject,
@@ -108,7 +108,7 @@ export class FulfillmentSetHttpController {
   @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
   @OasResponse(
     HttpStatusCode.NOT_FOUND,
-    fulfillmentSetCreationNotFoundResponseObject,
+    storeResourceCreationNotFoundResponseObject,
   )
   @OasResponse(HttpStatusCode.PAYLOAD_TOO_LARGE, contentTooLargeResponseObject)
   @OasResponse(
@@ -210,7 +210,7 @@ export class FulfillmentSetHttpController {
   @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
   @OasResponse(
     HttpStatusCode.NOT_FOUND,
-    fulfillmentSetSearchNotFoundResponseObject,
+    storeResourceSearchNotFoundResponseObject,
   )
   @OasResponse(
     HttpStatusCode.INTERNAL_SERVER_ERROR,

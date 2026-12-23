@@ -31,6 +31,7 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'payload-too-large': 413,
   'service-unavailable': 503,
   'service-zone-not-found': 404,
+  'shipping-profile-not-found': 404,
   'store-name-already-used': 409,
   'store-not-found': 404,
   'too-many-attempts': 429,

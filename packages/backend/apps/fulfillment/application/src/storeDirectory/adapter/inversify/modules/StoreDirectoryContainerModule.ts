@@ -4,6 +4,7 @@ import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
 import { storeDirectoryOutputPortIdentifier } from '../../../application/ports/StoreDirectoryOutputPort.js';
 import { StoreDirectoryEnvironmentService } from '../../../application/services/StoreDirectoryEnvironmentService.js';
+import { StoreReferenceResolver } from '../../../application/services/StoreReferenceResolver.js';
 import { StoreDirectoryGrpcAdapter } from '../../grpc/adapters/StoreDirectoryGrpcAdapter.js';
 
 export class StoreDirectoryContainerModule extends ContainerModule {
@@ -35,6 +36,8 @@ export class StoreDirectoryContainerModule extends ContainerModule {
         .bind(storeDirectoryOutputPortIdentifier)
         .to(StoreDirectoryGrpcAdapter)
         .inSingletonScope();
+
+      options.bind(StoreReferenceResolver).toSelf().inSingletonScope();
     });
   }
 }

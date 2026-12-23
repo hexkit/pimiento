@@ -135,6 +135,29 @@ export const httpOperations: readonly HttpOperation[] = [
     refusesBody: true,
   },
   {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/shipping-profiles',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/shipping-profiles',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId',
+    refusesBody: true,
+  },
+  {
     body: false,
     explodedQueryParameters: ['ids'],
     method: 'GET',
