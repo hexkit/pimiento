@@ -12,6 +12,18 @@ export {
   DeleteCurrencyResponse,
   FindManyCurrencyResponse,
   FindOneCurrencyResponse,
+  protobufPackage as priceErrorDomain,
+  PriceErrorReason,
   UpdateCurrencyRequest,
   UpdateCurrencyResponse,
 } from './generated/price/currency/v1/currency.js';
+export {
+  CreateManyPriceSetRequest,
+  CreateManyPriceSetResponse,
+  CreatePrice,
+  CreatePriceSet,
+  PriceSet,
+  PriceSetServiceClient,
+  type PriceSetServiceServer,
+  PriceSetServiceService,
+} from './generated/price/currency/v1/price_set.js';

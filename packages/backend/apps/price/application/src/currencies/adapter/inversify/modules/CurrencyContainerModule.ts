@@ -6,7 +6,6 @@ import { DeleteCurrencyCommandHandler } from '../../../application/handlers/Dele
 import { UpdateCurrencyCommandHandler } from '../../../application/handlers/UpdateCurrencyCommandHandler.js';
 import { CurrencyManagementInputPort } from '../../../application/ports/CurrencyManagementInputPort.js';
 import { currencyPersistenceOutputPortIdentifier } from '../../../application/ports/CurrencyPersistenceOutputPort.js';
-import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { CurrencyPersistencePrismaAdapter } from '../../prisma/adapters/CurrencyPersistencePrismaAdapter.js';
 
 export class CurrencyContainerModule extends ContainerModule {
@@ -24,8 +23,6 @@ export class CurrencyContainerModule extends ContainerModule {
       options.bind(UpdateCurrencyCommandHandler).toSelf().inSingletonScope();
 
       options.bind(CurrencyManagementInputPort).toSelf().inSingletonScope();
-
-      options.bind(UuidV4Generator).toSelf().inSingletonScope();
 
       options
         .bind(currencyPersistenceOutputPortIdentifier)

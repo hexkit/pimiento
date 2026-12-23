@@ -8,6 +8,7 @@ export { CreateManyCurrencyCommand } from './currencies/application/models/Creat
 export { CurrencyCodeAlreadyUsedError } from './currencies/application/models/CurrencyCodeAlreadyUsedError.js';
 export type { CurrencyFindFilters } from './currencies/application/models/CurrencyFindFilters.js';
 export { CurrencyFindQuery } from './currencies/application/models/CurrencyFindQuery.js';
+export { CurrencyInUseError } from './currencies/application/models/CurrencyInUseError.js';
 export { CurrencyInvalidError } from './currencies/application/models/CurrencyInvalidError.js';
 export { CurrencyNotFoundError } from './currencies/application/models/CurrencyNotFoundError.js';
 export { CurrencySymbolAlreadyUsedError } from './currencies/application/models/CurrencySymbolAlreadyUsedError.js';
@@ -17,3 +18,17 @@ export { DeleteCurrencyCommand } from './currencies/application/models/DeleteCur
 export { UpdateCurrencyCommand } from './currencies/application/models/UpdateCurrencyCommand.js';
 export { CurrencyManagementInputPort } from './currencies/application/ports/CurrencyManagementInputPort.js';
 export { CurrencyContainerModule } from './currencies/adapter/inversify/modules/CurrencyContainerModule.js';
+export type { Price } from './priceSets/domain/models/Price.js';
+export type { PriceSet } from './priceSets/domain/models/PriceSet.js';
+export { CreateManyPriceSetCommand } from './priceSets/application/models/CreateManyPriceSetCommand.js';
+export type { CreatePriceCommand } from './priceSets/application/models/CreatePriceCommand.js';
+export type { CreatePriceSetCommand } from './priceSets/application/models/CreatePriceSetCommand.js';
+export { PriceInvalidError } from './priceSets/application/models/PriceInvalidError.js';
+export type { PriceSetFindFilters } from './priceSets/application/models/PriceSetFindFilters.js';
+export { PriceSetFindQuery } from './priceSets/application/models/PriceSetFindQuery.js';
+export { PriceSetPersistenceUnavailableError } from './priceSets/application/models/PriceSetPersistenceUnavailableError.js';
+export type { PriceSetToCreate } from './priceSets/application/models/PriceSetToCreate.js';
+export type { PriceToCreate } from './priceSets/application/models/PriceToCreate.js';
+export { PriceSetManagementInputPort } from './priceSets/application/ports/PriceSetManagementInputPort.js';
+export { PriceSetContainerModule } from './priceSets/adapter/inversify/modules/PriceSetContainerModule.js';
+export { UuidContainerModule } from './uuid/adapter/inversify/modules/UuidContainerModule.js';

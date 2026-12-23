@@ -12,6 +12,7 @@ import { type CreateCurrencyCommand } from '../../../application/models/CreateCu
 import { type CreateManyCurrencyCommand } from '../../../application/models/CreateManyCurrencyCommand.js';
 import { CurrencyCodeAlreadyUsedError } from '../../../application/models/CurrencyCodeAlreadyUsedError.js';
 import { type CurrencyFindQuery } from '../../../application/models/CurrencyFindQuery.js';
+import { CurrencyInUseError } from '../../../application/models/CurrencyInUseError.js';
 import { CurrencyNotFoundError } from '../../../application/models/CurrencyNotFoundError.js';
 import { CurrencySymbolAlreadyUsedError } from '../../../application/models/CurrencySymbolAlreadyUsedError.js';
 import { type DeleteCurrencyCommand } from '../../../application/models/DeleteCurrencyCommand.js';
@@ -26,6 +27,7 @@ const CURRENCY_UNIQUE_CONSTRAINT_INDEXES = {
 };
 
 interface PersistenceErrorMapping {
+  inUse: boolean;
   notFound: boolean;
   uniqueCode: boolean;
   uniqueSymbol: boolean;
@@ -66,6 +68,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {
+        inUse: false,
         notFound: false,
         uniqueCode: true,
         uniqueSymbol: true,
@@ -82,6 +85,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {
+        inUse: true,
         notFound: true,
         uniqueCode: false,
         uniqueSymbol: false,
@@ -111,6 +115,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {
+        inUse: false,
         notFound: true,
         uniqueCode: false,
         uniqueSymbol: true,
@@ -243,6 +248,10 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
 
       if (mapping.uniqueSymbol && this.#isUniqueConstraint(error, 'symbol')) {
         return new CurrencySymbolAlreadyUsedError(error);
+      }
+
+      if (mapping.inUse && error.code === 'P2003') {
+        return new CurrencyInUseError(error);
       }
 
       if (mapping.notFound && error.code === 'P2025') {

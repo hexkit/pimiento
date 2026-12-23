@@ -8,6 +8,7 @@ import { CurrencyFixtures } from '../../../application/fixtures/CurrencyFixtures
 import { CreateManyCurrencyCommand } from '../../../application/models/CreateManyCurrencyCommand.js';
 import { CurrencyCodeAlreadyUsedError } from '../../../application/models/CurrencyCodeAlreadyUsedError.js';
 import { CurrencyFindQuery } from '../../../application/models/CurrencyFindQuery.js';
+import { CurrencyInUseError } from '../../../application/models/CurrencyInUseError.js';
 import { CurrencyNotFoundError } from '../../../application/models/CurrencyNotFoundError.js';
 import { CurrencySymbolAlreadyUsedError } from '../../../application/models/CurrencySymbolAlreadyUsedError.js';
 import { type CurrencyToUpdate } from '../../../application/models/CurrencyToUpdate.js';
@@ -705,6 +706,34 @@ describe(CurrencyPersistencePrismaAdapter, () => {
             id: commandFixture.id,
           },
         });
+      });
+    });
+
+    describe('when called, and prisma rejects P2003', () => {
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        deleteMock.mockRejectedValueOnce(
+          knownRequestError('P2003', {
+            modelName: 'Currency',
+          }),
+        );
+
+        try {
+          await currencyPersistencePrismaAdapter.delete(
+            new DeleteCurrencyCommand(CurrencyFixtures.any.id),
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw CurrencyInUseError', () => {
+        expect(thrown).toBeInstanceOf(CurrencyInUseError);
       });
     });
 

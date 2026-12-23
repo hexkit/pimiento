@@ -25,9 +25,9 @@ export interface StartedPriceGrpcServer {
 }
 
 export async function startPriceGrpcServer(
-  logger?: Logger,
+  logger: Logger,
 ): Promise<StartedPriceGrpcServer> {
-  const container: Container = await buildPriceGrpcContainer();
+  const container: Container = await buildPriceGrpcContainer(logger);
   const environment: Environment = container.get(EnvironmentService).get();
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)
@@ -35,7 +35,7 @@ export async function startPriceGrpcServer(
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
-      logger: logger ?? false,
+      logger,
       serverOptions: {
         interceptors: [
           buildServerCallDurationInterceptor(
