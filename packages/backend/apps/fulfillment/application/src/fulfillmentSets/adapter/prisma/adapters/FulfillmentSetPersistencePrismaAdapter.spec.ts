@@ -368,11 +368,75 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
   });
 
   describe('.search', () => {
+    describe('having no name', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await fulfillmentSetPersistencePrismaAdapter.search({
+            ids: undefined,
+            limit: 10,
+            nameLike: undefined,
+            offset: 0,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.fulfillmentSet.findMany() without a name filter', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 0,
+            take: 10,
+            where: {
+              store_id: FulfillmentSetFixtures.any.storeId,
+            },
+          });
+        });
+      });
+    });
+
+    describe('having ids', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await fulfillmentSetPersistencePrismaAdapter.search({
+            ids: [FulfillmentSetFixtures.any.id],
+            limit: 1,
+            nameLike: undefined,
+            offset: 0,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.fulfillmentSet.findMany() with an id filter', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 0,
+            take: 1,
+            where: {
+              id: { in: [FulfillmentSetFixtures.any.id] },
+              store_id: FulfillmentSetFixtures.any.storeId,
+            },
+          });
+        });
+      });
+    });
+
     describe('having a name with LIKE wildcards', () => {
       let criteriaFixture: FulfillmentSetSearchCriteria;
 
       beforeAll(() => {
         criteriaFixture = {
+          ids: undefined,
           limit: 10,
           nameLike: '50%_off',
           offset: 20,

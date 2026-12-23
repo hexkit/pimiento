@@ -38,6 +38,7 @@ import {
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import { readOneOrManyQueryValues } from '../../../../http/adapter/http/calculations/readOneOrManyQueryValues.js';
 import {
   pageParameterObject,
   pageSizeParameterObject,
@@ -62,6 +63,7 @@ import { storeIdParameterObject } from '../../../../stores/adapter/open-api/data
 import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillmentGrpcTimeoutMilliseconds.js';
 import {
   fulfillmentSetIdParameterObject,
+  fulfillmentSetIdsParameterObject,
   fulfillmentSetNameLikeParameterObject,
 } from '../../open-api/data/fulfillmentParameterObjects.js';
 import {
@@ -193,6 +195,7 @@ export class FulfillmentSetHttpController {
   })
   @OasParameter(storeIdParameterObject)
   @OasParameter(fulfillmentSetNameLikeParameterObject)
+  @OasParameter(fulfillmentSetIdsParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, fulfillmentSetPageResponseObject)
@@ -230,7 +233,13 @@ export class FulfillmentSetHttpController {
       this.#fulfillmentSetServiceClient.search.bind(
         this.#fulfillmentSetServiceClient,
       ),
-      { nameLike: parameters.nameLike, page, pageSize, storeId },
+      {
+        ids: readOneOrManyQueryValues(parameters.ids),
+        nameLike: parameters.nameLike,
+        page,
+        pageSize,
+        storeId,
+      },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
 

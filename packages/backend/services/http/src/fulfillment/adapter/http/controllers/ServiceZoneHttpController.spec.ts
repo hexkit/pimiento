@@ -35,7 +35,8 @@ const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 interface PaginatedSearchServiceZonesRequest {
   fulfillmentSetId: string;
-  nameLike: string;
+  ids: string[];
+  nameLike: string | undefined;
   page: number;
   pageSize: number;
   storeId: string;
@@ -243,10 +244,47 @@ describe(ServiceZoneHttpController, () => {
       ]
     >([
       [
+        'no nameLike',
+        {},
+        {
+          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
+          ids: [],
+          nameLike: undefined,
+          page: 1,
+          pageSize: 10,
+          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+        },
+      ],
+      [
+        'one id',
+        { ids: 'a' },
+        {
+          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
+          ids: ['a'],
+          nameLike: undefined,
+          page: 1,
+          pageSize: 10,
+          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+        },
+      ],
+      [
+        'two ids',
+        { ids: ['a', 'b'] },
+        {
+          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
+          ids: ['a', 'b'],
+          nameLike: undefined,
+          page: 1,
+          pageSize: 10,
+          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+        },
+      ],
+      [
         'a nameLike',
         { nameLike: 'Iber' },
         {
           fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
+          ids: [],
           nameLike: 'Iber',
           page: 1,
           pageSize: 10,
@@ -258,6 +296,7 @@ describe(ServiceZoneHttpController, () => {
         { nameLike: 'Iber', page: 2, pageSize: 5 },
         {
           fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
+          ids: [],
           nameLike: 'Iber',
           page: 2,
           pageSize: 5,

@@ -18,7 +18,7 @@ vitest.mock(import('./StoreManagerList.tsx'), () => ({
   StoreManagerList: vitest.fn((): React.JSX.Element => <div />),
 }));
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 
 import { StoreFixtures } from '../fixtures/StoreFixtures.ts';
 import { ManagerCandidateSearch } from './ManagerCandidateSearch.tsx';
@@ -39,15 +39,6 @@ describe(StoreAdministrationOverview, () => {
     afterAll(() => {
       cleanup();
       vitest.clearAllMocks();
-    });
-
-    it('should render the store name and a link back to the list', () => {
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-        StoreFixtures.any.name,
-      );
-      expect(
-        screen.getByRole('link', { name: 'All stores' }).getAttribute('href'),
-      ).toBe('/admin/stores');
     });
 
     it('should pass the managers to StoreManagerList', () => {

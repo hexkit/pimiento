@@ -1170,7 +1170,7 @@ describe(buildHttpHonoApp, () => {
       ],
       ['a PUT to a service zones path', SERVICE_ZONES_PATH, 'PUT', 'POST, GET'],
       ['a GET to a service zone path', SERVICE_ZONE_PATH, 'GET', 'DELETE'],
-      ['a GET to a geo zones path', GEO_ZONES_PATH, 'GET', 'POST'],
+      ['a PUT to a geo zones path', GEO_ZONES_PATH, 'PUT', 'POST, GET'],
       ['a GET to a geo zone path', GEO_ZONE_PATH, 'GET', 'DELETE'],
     ])(
       'when called, and %s is sent',

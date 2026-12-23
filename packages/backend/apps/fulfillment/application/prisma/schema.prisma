@@ -26,7 +26,7 @@ model FulfillmentSet {
   created_at   DateTime       @default(now())
   updated_at   DateTime       @updatedAt
 
-  @@index([store_id])
+  @@index([store_id, name, id])
   @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "FulfillmentSet_store_id_name_trgm_idx", type: Gin)
 }
 
@@ -39,7 +39,7 @@ model ServiceZone {
   created_at         DateTime       @default(now())
   updated_at         DateTime       @updatedAt
 
-  @@index([fulfillment_set_id])
+  @@index([fulfillment_set_id, name, id])
   @@index([fulfillment_set_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "ServiceZone_fulfillment_set_id_name_trgm_idx", type: Gin)
 }
 
@@ -55,7 +55,7 @@ model GeoZone {
   created_at      DateTime    @default(now())
   updated_at      DateTime    @updatedAt
 
-  @@index([service_zone_id])
+  @@index([service_zone_id, created_at, id])
 }
 
 model StoreEntityRef {

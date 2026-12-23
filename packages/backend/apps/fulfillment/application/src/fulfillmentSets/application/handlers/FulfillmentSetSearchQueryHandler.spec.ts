@@ -40,12 +40,14 @@ describe(FulfillmentSetSearchQueryHandler, () => {
       [
         'a name within white space, no page and no page size',
         new FulfillmentSetSearchQuery({
+          ids: undefined,
           nameLike: '  Pick  ',
           page: undefined,
           pageSize: undefined,
           storeId: FulfillmentSetFixtures.any.storeId,
         }),
         {
+          ids: undefined,
           limit: 10,
           nameLike: 'Pick',
           offset: 0,
@@ -53,14 +55,33 @@ describe(FulfillmentSetSearchQueryHandler, () => {
         },
       ],
       [
+        'no name, no page and no page size',
+        new FulfillmentSetSearchQuery({
+          ids: undefined,
+          nameLike: undefined,
+          page: undefined,
+          pageSize: undefined,
+          storeId: FulfillmentSetFixtures.any.storeId,
+        }),
+        {
+          ids: undefined,
+          limit: 10,
+          nameLike: undefined,
+          offset: 0,
+          storeId: FulfillmentSetFixtures.any.storeId,
+        },
+      ],
+      [
         'page 3 and page size 20',
         new FulfillmentSetSearchQuery({
+          ids: undefined,
           nameLike: 'Pick',
           page: 3,
           pageSize: 20,
           storeId: FulfillmentSetFixtures.any.storeId,
         }),
         {
+          ids: undefined,
           limit: 20,
           nameLike: 'Pick',
           offset: 40,
@@ -106,6 +127,74 @@ describe(FulfillmentSetSearchQueryHandler, () => {
       },
     );
 
+    describe('having ids', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          fulfillmentSetPersistenceOutputPortMock.search.mockResolvedValueOnce(
+            [],
+          );
+
+          await fulfillmentSetSearchQueryHandler.handle(
+            new FulfillmentSetSearchQuery({
+              ids: [FulfillmentSetFixtures.any.id, 'not-a-uuid'],
+              nameLike: undefined,
+              page: undefined,
+              pageSize: undefined,
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fulfillmentSetPersistenceOutputPort.search() with the UUIDs only', () => {
+          expect(
+            fulfillmentSetPersistenceOutputPortMock.search,
+          ).toHaveBeenCalledExactlyOnceWith({
+            ids: [FulfillmentSetFixtures.any.id],
+            limit: 10,
+            nameLike: undefined,
+            offset: 0,
+            storeId: FulfillmentSetFixtures.any.storeId,
+          });
+        });
+      });
+    });
+
+    describe('having only ids that are not UUIDs', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await fulfillmentSetSearchQueryHandler.handle(
+            new FulfillmentSetSearchQuery({
+              ids: ['not-a-uuid'],
+              nameLike: undefined,
+              page: undefined,
+              pageSize: undefined,
+              storeId: FulfillmentSetFixtures.any.storeId,
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call fulfillmentSetPersistenceOutputPort.search()', () => {
+          expect(
+            fulfillmentSetPersistenceOutputPortMock.search,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return no fulfillment sets', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
     describe('having a store identifier that is not a UUID', () => {
       describe('when called', () => {
         let result: unknown;
@@ -113,6 +202,7 @@ describe(FulfillmentSetSearchQueryHandler, () => {
         beforeAll(async () => {
           result = await fulfillmentSetSearchQueryHandler.handle(
             new FulfillmentSetSearchQuery({
+              ids: undefined,
               nameLike: 'Pick',
               page: undefined,
               pageSize: undefined,
@@ -145,6 +235,7 @@ describe(FulfillmentSetSearchQueryHandler, () => {
           try {
             await fulfillmentSetSearchQueryHandler.handle(
               new FulfillmentSetSearchQuery({
+                ids: undefined,
                 nameLike: ' Pi ',
                 page: undefined,
                 pageSize: undefined,

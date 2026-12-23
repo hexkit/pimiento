@@ -7,6 +7,7 @@ import {
   type GeoZone,
   type GeoZoneCreation,
   type GeoZoneList,
+  type GeoZonePage,
   type ServiceZone,
   type ServiceZonePage,
 } from '@pimiento/backend-http';
@@ -21,6 +22,7 @@ import { addGeoZones } from '../actions/addGeoZones.js';
 import { addServiceZone } from '../actions/addServiceZone.js';
 import { createFulfillmentSet } from '../actions/createFulfillmentSet.js';
 import { searchByName } from '../actions/searchByName.js';
+import { searchWithQuery } from '../actions/searchWithQuery.js';
 import { sendFulfillmentOperation } from '../actions/sendFulfillmentOperation.js';
 import { EVERY_KIND_OF_GEO_ZONE_CREATION } from '../data/fulfillmentGeoZoneCreations.js';
 import {
@@ -31,6 +33,7 @@ import {
   deleteGeoZoneOperation,
   deleteServiceZoneOperation,
   searchFulfillmentSetsOperation,
+  searchGeoZonesOperation,
   searchServiceZonesOperation,
 } from '../data/fulfillmentHttpOperations.js';
 import { type ScenarioFulfillmentSet } from '../models/ScenarioFulfillmentSet.js';
@@ -55,6 +58,13 @@ function requireServiceZone(
   serviceZoneAlias: string,
 ): ScenarioServiceZone {
   return world.resources.require('serviceZone', serviceZoneAlias);
+}
+
+function requireGeoZone(
+  world: E2eWorld,
+  geoZoneAlias: string,
+): ScenarioGeoZone {
+  return world.resources.require('geoZone', geoZoneAlias);
 }
 
 function requireStoreId(world: E2eWorld, storeAlias: string): string {
@@ -381,6 +391,23 @@ Then(
 );
 
 When(
+  '{string} lists the fulfillment sets of the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await searchByName(
+      this,
+      name,
+      searchFulfillmentSetsOperation,
+      { storeId: requireStoreId(this, storeAlias) },
+      undefined,
+    );
+  },
+);
+
+When(
   '{string} searches the fulfillment sets of the store {string} by {string}',
   async function (
     this: E2eWorld,
@@ -491,6 +518,136 @@ Then(
       [
         requireServiceZone(this, firstServiceZoneAlias).id,
         requireServiceZone(this, secondServiceZoneAlias).id,
+      ],
+    );
+  },
+);
+
+When(
+  '{string} reads the fulfillment set {string} by its identifier',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+  ): Promise<void> {
+    const fulfillmentSet: ScenarioFulfillmentSet = requireFulfillmentSet(
+      this,
+      fulfillmentSetAlias,
+    );
+
+    await searchWithQuery(
+      this,
+      name,
+      searchFulfillmentSetsOperation,
+      { storeId: fulfillmentSet.storeId },
+      { ids: [fulfillmentSet.id, UNKNOWN_STORE_ID] },
+    );
+  },
+);
+
+When(
+  '{string} reads the service zone {string} by its identifier',
+  async function (
+    this: E2eWorld,
+    name: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    const serviceZone: ScenarioServiceZone = requireServiceZone(
+      this,
+      serviceZoneAlias,
+    );
+
+    await searchWithQuery(
+      this,
+      name,
+      searchServiceZonesOperation,
+      {
+        fulfillmentSetId: serviceZone.fulfillmentSetId,
+        storeId: serviceZone.storeId,
+      },
+      { ids: serviceZone.id },
+    );
+  },
+);
+
+When(
+  '{string} lists the geo zones of the service zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    serviceZoneAlias: string,
+  ): Promise<void> {
+    const serviceZone: ScenarioServiceZone = requireServiceZone(
+      this,
+      serviceZoneAlias,
+    );
+
+    await searchWithQuery(
+      this,
+      name,
+      searchGeoZonesOperation,
+      {
+        fulfillmentSetId: serviceZone.fulfillmentSetId,
+        serviceZoneId: serviceZone.id,
+        storeId: serviceZone.storeId,
+      },
+      {},
+    );
+  },
+);
+
+Then(
+  'the fulfillment set search of {string} finds only {string}',
+  function (this: E2eWorld, name: string, fulfillmentSetAlias: string): void {
+    const fulfillmentSetPage: FulfillmentSetPage = requireContractBody(
+      this.requireResponse(searchFulfillmentSetsOperation, name),
+      'FulfillmentSetPage',
+    );
+
+    assert.deepEqual(
+      fulfillmentSetPage.items.map(
+        (fulfillmentSet: FulfillmentSet): string => fulfillmentSet.id,
+      ),
+      [requireFulfillmentSet(this, fulfillmentSetAlias).id],
+    );
+  },
+);
+
+Then(
+  'the service zone search of {string} finds only {string}',
+  function (this: E2eWorld, name: string, serviceZoneAlias: string): void {
+    const serviceZonePage: ServiceZonePage = requireContractBody(
+      this.requireResponse(searchServiceZonesOperation, name),
+      'ServiceZonePage',
+    );
+
+    assert.deepEqual(
+      serviceZonePage.items.map(
+        (serviceZone: ServiceZone): string => serviceZone.id,
+      ),
+      [requireServiceZone(this, serviceZoneAlias).id],
+    );
+  },
+);
+
+Then(
+  'the geo zone search of {string} finds {string} and {string}, in that order',
+  function (
+    this: E2eWorld,
+    name: string,
+    firstGeoZoneAlias: string,
+    secondGeoZoneAlias: string,
+  ): void {
+    const geoZonePage: GeoZonePage = requireContractBody(
+      this.requireResponse(searchGeoZonesOperation, name),
+      'GeoZonePage',
+    );
+
+    assert.deepEqual(
+      geoZonePage.items.map((geoZone: GeoZone): string => geoZone.id),
+      [
+        requireGeoZone(this, firstGeoZoneAlias).id,
+        requireGeoZone(this, secondGeoZoneAlias).id,
       ],
     );
   },

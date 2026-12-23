@@ -23,6 +23,7 @@ describe(GeoZoneFindQueryHandler, () => {
       createMany: vitest.fn(),
       delete: vitest.fn(),
       findMany: vitest.fn(),
+      search: vitest.fn(),
     };
 
     geoZoneFindQueryHandler = new GeoZoneFindQueryHandler(

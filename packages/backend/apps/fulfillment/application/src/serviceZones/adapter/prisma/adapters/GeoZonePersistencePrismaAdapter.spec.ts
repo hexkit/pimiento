@@ -417,4 +417,75 @@ describe(GeoZonePersistencePrismaAdapter, () => {
       });
     });
   });
+
+  describe('.search', () => {
+    describe('having search criteria', () => {
+      describe('when called', () => {
+        let geoZonesFixture: GeoZone[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          geoZonesFixture = [GeoZoneFixtures.withTypeCountry];
+
+          findManyMock.mockResolvedValueOnce(
+            geoZonesFixture.map(buildGeoZoneRow),
+          );
+
+          result = await geoZonePersistencePrismaAdapter.search({
+            limit: 20,
+            offset: 40,
+            serviceZoneId: ServiceZoneFixtures.any.id,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.geoZone.findMany()', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            include: {
+              serviceZone: true,
+            },
+            orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+            skip: 40,
+            take: 20,
+            where: {
+              service_zone_id: ServiceZoneFixtures.any.id,
+            },
+          });
+        });
+
+        it('should return the geo zones', () => {
+          expect(result).toStrictEqual(geoZonesFixture);
+        });
+      });
+
+      describe('when called, and the database is unreachable', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockRejectedValueOnce(buildKnownRequestError('P1001'));
+
+          try {
+            await geoZonePersistencePrismaAdapter.search({
+              limit: 20,
+              offset: 0,
+              serviceZoneId: ServiceZoneFixtures.any.id,
+            });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ServiceZonePersistenceUnavailableError', () => {
+          expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
+        });
+      });
+    });
+  });
 });

@@ -1,5 +1,4 @@
-import { ArrowLeft, ShieldAlert, UserPlus, UsersRound } from 'lucide-react';
-import Link from 'next/link';
+import { ShieldAlert, UserPlus, UsersRound } from 'lucide-react';
 
 import { type StoreAdministration } from '../models/StoreAdministration.ts';
 import { type StoreManagerProfile } from '../models/StoreManagerProfile.ts';
@@ -15,25 +14,7 @@ export function StoreAdministrationOverview({
   administration: { managers, store },
 }: StoreAdministrationOverviewProps): React.JSX.Element {
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-6 py-12">
-      <div className="space-y-4">
-        <Link
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-700 hover:text-purple-900"
-          href="/admin/stores"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          All stores
-        </Link>
-        <div className="space-y-1 rounded-3xl bg-purple-100 p-8">
-          <p className="text-sm font-semibold tracking-wide text-purple-700 uppercase">
-            Store
-          </p>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight break-all">
-            {store.name}
-          </h1>
-          <p className="text-sm break-all text-stone-600">{store.id}</p>
-        </div>
-      </div>
+    <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
         <section
           aria-labelledby="managers-heading"

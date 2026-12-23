@@ -73,6 +73,7 @@ export class FulfillmentSetGrpcService {
   }): Promise<SearchFulfillmentSetsResponse> {
     const fulfillmentSets: FulfillmentSet[] =
       await this.#fulfillmentSetManagementInputPort.search({
+        ids: call.request.ids.length === 0 ? undefined : call.request.ids,
         nameLike: call.request.nameLike,
         page: call.request.page,
         pageSize: call.request.pageSize,

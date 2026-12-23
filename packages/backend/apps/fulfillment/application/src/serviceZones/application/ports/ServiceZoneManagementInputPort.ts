@@ -25,6 +25,7 @@ import { type CreateServiceZoneCommand } from '../models/CreateServiceZoneComman
 import { DeleteGeoZoneCommand } from '../models/DeleteGeoZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
+import { GeoZoneSearchQuery } from '../models/GeoZoneSearchQuery.js';
 import { type GeoZonesToAdd } from '../models/GeoZonesToAdd.js';
 import { type GeoZoneToCreate } from '../models/GeoZoneToCreate.js';
 import { type ProvinceGeoCodeToCreate } from '../models/ProvinceGeoCodeToCreate.js';
@@ -124,6 +125,12 @@ export class ServiceZoneManagementInputPort {
     return this.#queryBus.send<ServiceZone[]>(
       new ServiceZoneSearchQuery(properties),
     );
+  }
+
+  public async searchGeoZones(
+    properties: GeoZoneSearchQuery,
+  ): Promise<GeoZone[]> {
+    return this.#queryBus.send<GeoZone[]>(new GeoZoneSearchQuery(properties));
   }
 
   #orderLike(

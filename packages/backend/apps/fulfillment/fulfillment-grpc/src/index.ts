@@ -34,6 +34,8 @@ export {
   GeoZoneInclusionFilter,
   ProvinceGeoCode,
   ProvinceGeoCodeInclusionFilter,
+  SearchGeoZonesRequest,
+  SearchGeoZonesResponse,
   SearchServiceZonesRequest,
   SearchServiceZonesResponse,
   ServiceZone,

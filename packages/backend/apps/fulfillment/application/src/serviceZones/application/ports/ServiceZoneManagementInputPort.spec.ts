@@ -15,6 +15,7 @@ import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4G
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
 import { type CountryGeoZoneInclusionFilter } from '../../domain/models/CountryGeoZoneInclusionFilter.js';
+import { type GeoZone } from '../../domain/models/GeoZone.js';
 import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../../domain/models/ProvinceGeoCode.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
@@ -26,6 +27,7 @@ import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCom
 import { DeleteGeoZoneCommand } from '../models/DeleteGeoZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
+import { GeoZoneSearchQuery } from '../models/GeoZoneSearchQuery.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import { ServiceZoneSearchQuery } from '../models/ServiceZoneSearchQuery.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
@@ -802,6 +804,7 @@ describe(ServiceZoneManagementInputPort, () => {
         beforeAll(async () => {
           propertiesFixture = {
             fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            ids: undefined,
             nameLike: 'Iber',
             page: undefined,
             pageSize: undefined,
@@ -832,6 +835,46 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should return the service zones', () => {
           expect(result).toBe(serviceZonesFixture);
         });
+      });
+    });
+  });
+
+  describe('.searchGeoZones', () => {
+    describe('when called', () => {
+      let propertiesFixture: GeoZoneSearchQuery;
+      let geoZonesFixture: GeoZone[];
+      let result: unknown;
+
+      beforeAll(async () => {
+        propertiesFixture = {
+          fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+          page: 2,
+          pageSize: 20,
+          serviceZoneId: ServiceZoneFixtures.any.id,
+          storeId: FulfillmentSetFixtures.any.storeId,
+        };
+        geoZonesFixture = [GeoZoneFixtures.withTypeCountry];
+
+        queryBusMock.send.mockResolvedValueOnce(geoZonesFixture);
+
+        result =
+          await serviceZoneManagementInputPort.searchGeoZones(
+            propertiesFixture,
+          );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should send a GeoZoneSearchQuery', () => {
+        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+          new GeoZoneSearchQuery(propertiesFixture),
+        );
+      });
+
+      it('should return the geo zones', () => {
+        expect(result).toBe(geoZonesFixture);
       });
     });
   });

@@ -22,6 +22,7 @@ import { CreateManyServiceZoneCommandHandler } from '../../../application/handle
 import { DeleteGeoZoneCommandHandler } from '../../../application/handlers/DeleteGeoZoneCommandHandler.js';
 import { DeleteManyServiceZoneCommandHandler } from '../../../application/handlers/DeleteManyServiceZoneCommandHandler.js';
 import { GeoZoneFindQueryHandler } from '../../../application/handlers/GeoZoneFindQueryHandler.js';
+import { GeoZoneSearchQueryHandler } from '../../../application/handlers/GeoZoneSearchQueryHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { ServiceZoneSearchQueryHandler } from '../../../application/handlers/ServiceZoneSearchQueryHandler.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
@@ -134,6 +135,7 @@ describe(ServiceZoneContainerModule, () => {
         ['AddGeoZonesCommandHandler', AddGeoZonesCommandHandler],
         ['DeleteGeoZoneCommandHandler', DeleteGeoZoneCommandHandler],
         ['GeoZoneFindQueryHandler', GeoZoneFindQueryHandler],
+        ['GeoZoneSearchQueryHandler', GeoZoneSearchQueryHandler],
         ['ServiceZoneScopeService', ServiceZoneScopeService],
         ['ServiceZoneSearchQueryHandler', ServiceZoneSearchQueryHandler],
       ])(

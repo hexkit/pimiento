@@ -674,6 +674,28 @@
           }
         }
       },
+      "GeoZonePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Oldest first, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/GeoZone"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,

@@ -18,11 +18,13 @@ service FulfillmentSetService {
   // identifier names no fulfillment set of the store, UNAVAILABLE with
   // FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyFulfillmentSetRequest) returns (DeleteManyFulfillmentSetResponse);
-  // The fulfillment sets of the store whose name contains name_like, ignoring
-  // case, ordered by name, then by identifier, one page at a time. A store
-  // identifier that is not a UUID, or that no store has, finds none.
-  // INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when name_like has fewer
-  // than 3 code points once trimmed, or page or page_size is not a natural
+  // The fulfillment sets of the store, or only those whose name contains
+  // name_like, ignoring case, when it is set, and whose identifier is one of
+  // ids, when it is not empty, ordered by name, then by identifier, one page
+  // at a time. Identifiers that are not UUIDs match nothing. A store identifier that is not a UUID, or
+  // that no store has, finds none. INVALID_ARGUMENT with
+  // INVALID_FULFILLMENT_QUERY when a set name_like has fewer than 3 code points
+  // once trimmed, ids has more than 50 identifiers, or page or page_size is not a natural
   // number, or page_size is above 50. An unset page is 1 and an unset
   // page_size is 10. UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc Search(SearchFulfillmentSetsRequest) returns (SearchFulfillmentSetsResponse);
@@ -45,9 +47,10 @@ message DeleteManyFulfillmentSetResponse {}
 
 message SearchFulfillmentSetsRequest {
   string store_id = 1;
-  string name_like = 2;
+  optional string name_like = 2;
   optional uint32 page = 3;
   optional uint32 page_size = 4;
+  repeated string ids = 5;
 }
 
 message SearchFulfillmentSetsResponse {

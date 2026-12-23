@@ -5,7 +5,7 @@ import { type AdminSection } from '../models/AdminSection.ts';
 export const adminSections: readonly AdminSection[] = [
   {
     description:
-      'Create stores, delete them, and choose who manages each one by email.',
+      'Create stores, delete them, choose who manages each one, and set up their fulfillment sets.',
     href: '/admin/stores',
     icon: Store,
     name: 'Stores',

@@ -8,12 +8,14 @@ import { type NameSearch } from '../../../searches/application/models/NameSearch
   identifier: 'fulfillment.fulfillmentSet.search',
 })
 export class FulfillmentSetSearchQuery implements NameSearch {
-  public readonly nameLike: string;
+  public readonly ids: readonly string[] | undefined;
+  public readonly nameLike: string | undefined;
   public readonly page: number | undefined;
   public readonly pageSize: number | undefined;
   public readonly storeId: string;
 
   constructor(properties: FulfillmentSetSearchQuery) {
+    this.ids = properties.ids;
     this.nameLike = properties.nameLike;
     this.page = properties.page;
     this.pageSize = properties.pageSize;

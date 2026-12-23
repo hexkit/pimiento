@@ -70,6 +70,7 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
+    explodedQueryParameters: ['ids'],
     method: 'GET',
     path: '/v1/stores/:storeId/fulfillment-sets',
     queryParameters: ['nameLike', 'page', 'pageSize'],
@@ -87,6 +88,7 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
+    explodedQueryParameters: ['ids'],
     method: 'GET',
     path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones',
     queryParameters: ['nameLike', 'page', 'pageSize'],
@@ -101,6 +103,12 @@ export const httpOperations: readonly HttpOperation[] = [
     body: true,
     method: 'POST',
     path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones',
+  },
+  {
+    body: false,
+    method: 'GET',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones',
+    queryParameters: ['page', 'pageSize'],
   },
   {
     body: false,

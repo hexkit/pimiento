@@ -130,11 +130,11 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
         skip: criteria.offset,
         take: criteria.limit,
         where: {
+          ...this.#buildNameWhere(criteria.nameLike),
+          ...(criteria.ids === undefined
+            ? {}
+            : { id: { in: [...criteria.ids] } }),
           fulfillment_set_id: criteria.fulfillmentSetId,
-          name: {
-            contains: escapeLikePattern(criteria.nameLike),
-            mode: 'insensitive',
-          },
         },
       });
     } catch (error: unknown) {
@@ -151,6 +151,17 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === FOREIGN_KEY_ERROR_CODE
     );
+  }
+
+  #buildNameWhere(nameLike: string | undefined): Prisma.ServiceZoneWhereInput {
+    return nameLike === undefined
+      ? {}
+      : {
+          name: {
+            contains: escapeLikePattern(nameLike),
+            mode: 'insensitive',
+          },
+        };
   }
 
   #toGeoZoneCreateManyInput(

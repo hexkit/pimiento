@@ -107,10 +107,10 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
         skip: criteria.offset,
         take: criteria.limit,
         where: {
-          name: {
-            contains: escapeLikePattern(criteria.nameLike),
-            mode: 'insensitive',
-          },
+          ...this.#buildNameWhere(criteria.nameLike),
+          ...(criteria.ids === undefined
+            ? {}
+            : { id: { in: [...criteria.ids] } }),
           store_id: criteria.storeId,
         },
       });
@@ -122,6 +122,19 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
       (fulfillmentSet: PrismaFulfillmentSet): FulfillmentSet =>
         this.#toFulfillmentSet(fulfillmentSet),
     );
+  }
+
+  #buildNameWhere(
+    nameLike: string | undefined,
+  ): Prisma.FulfillmentSetWhereInput {
+    return nameLike === undefined
+      ? {}
+      : {
+          name: {
+            contains: escapeLikePattern(nameLike),
+            mode: 'insensitive',
+          },
+        };
   }
 
   #toFulfillmentSet(fulfillmentSet: PrismaFulfillmentSet): FulfillmentSet {

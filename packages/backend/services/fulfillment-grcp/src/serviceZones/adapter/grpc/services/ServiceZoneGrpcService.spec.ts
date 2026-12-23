@@ -21,6 +21,7 @@ import {
   type CreateManyServiceZoneRequest,
   type DeleteManyServiceZoneRequest,
   type FindServiceZoneRequest,
+  type SearchGeoZonesRequest,
   type SearchServiceZonesRequest,
 } from '@pimiento/backend-fulfillment-grpc';
 
@@ -45,6 +46,7 @@ describe(ServiceZoneGrpcService, () => {
       | 'deleteMany'
       | 'find'
       | 'search'
+      | 'searchGeoZones'
     >
   >;
   let serviceZoneGrpcService: ServiceZoneGrpcService;
@@ -57,6 +59,7 @@ describe(ServiceZoneGrpcService, () => {
       deleteMany: vitest.fn(),
       find: vitest.fn(async (): Promise<ServiceZone[]> => []),
       search: vitest.fn(async (): Promise<ServiceZone[]> => []),
+      searchGeoZones: vitest.fn(),
     };
 
     serviceZoneGrpcService = new ServiceZoneGrpcService(
@@ -977,6 +980,7 @@ describe(ServiceZoneGrpcService, () => {
       beforeAll(async () => {
         requestFixture = {
           fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          ids: [],
           nameLike: 'Iber',
           storeId: STORE_ID_FIXTURE,
         };
@@ -999,6 +1003,7 @@ describe(ServiceZoneGrpcService, () => {
           serviceZoneManagementInputPortMock.search,
         ).toHaveBeenCalledExactlyOnceWith({
           fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          ids: undefined,
           nameLike: 'Iber',
           page: undefined,
           pageSize: undefined,
@@ -1009,6 +1014,103 @@ describe(ServiceZoneGrpcService, () => {
       it('should return the service zones', () => {
         expect(result).toStrictEqual({
           serviceZones: [SERVICE_ZONE_FIXTURE],
+        });
+      });
+    });
+  });
+
+  describe('.search', () => {
+    describe('having ids', () => {
+      beforeAll(async () => {
+        serviceZoneManagementInputPortMock.search.mockResolvedValueOnce([]);
+
+        await serviceZoneGrpcService.search({
+          request: {
+            fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+            ids: [SERVICE_ZONE_FIXTURE.id],
+            storeId: STORE_ID_FIXTURE,
+          },
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should search the service zones with those ids', () => {
+        expect(
+          serviceZoneManagementInputPortMock.search,
+        ).toHaveBeenCalledExactlyOnceWith({
+          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          ids: [SERVICE_ZONE_FIXTURE.id],
+          nameLike: undefined,
+          page: undefined,
+          pageSize: undefined,
+          storeId: STORE_ID_FIXTURE,
+        });
+      });
+    });
+  });
+
+  describe('.searchGeoZones', () => {
+    describe('having a page', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        const requestFixture: SearchGeoZonesRequest = {
+          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          page: 2,
+          pageSize: 20,
+          serviceZoneId: SERVICE_ZONE_FIXTURE.id,
+          storeId: STORE_ID_FIXTURE,
+        };
+        const geoZonesFixture: GeoZone[] = [
+          {
+            country_code: 'ES',
+            id: '20000000-0000-4000-8000-000000000002',
+            province_code: 'M',
+            serviceZone: SERVICE_ZONE_FIXTURE,
+            type: GeoZoneType.province,
+          },
+        ];
+
+        serviceZoneManagementInputPortMock.searchGeoZones.mockResolvedValueOnce(
+          geoZonesFixture,
+        );
+
+        result = await serviceZoneGrpcService.searchGeoZones({
+          request: requestFixture,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call serviceZoneManagementInputPort.searchGeoZones()', () => {
+        expect(
+          serviceZoneManagementInputPortMock.searchGeoZones,
+        ).toHaveBeenCalledExactlyOnceWith({
+          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
+          page: 2,
+          pageSize: 20,
+          serviceZoneId: SERVICE_ZONE_FIXTURE.id,
+          storeId: STORE_ID_FIXTURE,
+        });
+      });
+
+      it('should return the geo zones', () => {
+        expect(result).toStrictEqual({
+          geoZones: [
+            {
+              id: '20000000-0000-4000-8000-000000000002',
+              serviceZoneId: SERVICE_ZONE_FIXTURE.id,
+              zone: {
+                $case: 'province',
+                province: { countryCode: 'ES', provinceCode: 'M' },
+              },
+            },
+          ],
         });
       });
     });

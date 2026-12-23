@@ -1,0 +1,6 @@
+import { type StoreSection } from '../models/StoreSection.ts';
+
+export const storeSections: readonly StoreSection[] = [
+  { label: 'Overview', segment: undefined },
+  { label: 'Fulfillment sets', segment: 'fulfillment-sets' },
+];

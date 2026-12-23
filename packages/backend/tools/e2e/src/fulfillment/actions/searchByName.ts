@@ -8,7 +8,7 @@ export async function searchByName(
   name: string,
   operation: HttpOperation,
   pathParameters: FulfillmentPathParameters,
-  nameLike: string,
+  nameLike: string | undefined,
 ): Promise<RecordedHttpResponse> {
   const accessToken: string | undefined = world.resources.find(
     'authentication',
@@ -19,6 +19,6 @@ export async function searchByName(
     ...(accessToken === undefined ? {} : { accessToken }),
     operation,
     pathParameters: { ...pathParameters },
-    query: { nameLike },
+    ...(nameLike === undefined ? {} : { query: { nameLike } }),
   });
 }

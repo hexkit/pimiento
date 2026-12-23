@@ -1,13 +1,8 @@
 import { type Store, type StorePage } from '@pimiento/backend-http';
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  Store as StoreIcon,
-} from 'lucide-react';
+import { ArrowLeft, ChevronRight, Store as StoreIcon } from 'lucide-react';
 import Link from 'next/link';
 
-import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
+import { PageNavigation } from '../../common/components/PageNavigation.tsx';
 import { StoreCreationForm } from './StoreCreationForm.tsx';
 import { StoreNameSearch } from './StoreNameSearch.tsx';
 
@@ -84,38 +79,12 @@ export function StoreDirectory({
               ))}
             </ul>
           )}
-          {hasPreviousPage || hasNextPage ? (
-            <nav
-              aria-label="Store pages"
-              className="flex items-center justify-between gap-3 border-t border-stone-200 pt-4"
-            >
-              {hasPreviousPage ? (
-                <Link
-                  className={buildButtonClassName('secondary')}
-                  href={`/admin/stores?page=${String(storePage.page - 1)}`}
-                >
-                  <ChevronLeft aria-hidden className="size-4" />
-                  Previous
-                </Link>
-              ) : (
-                <span />
-              )}
-              <span className="text-sm text-stone-500">
-                Page {storePage.page}
-              </span>
-              {hasNextPage ? (
-                <Link
-                  className={buildButtonClassName('secondary')}
-                  href={`/admin/stores?page=${String(storePage.page + 1)}`}
-                >
-                  Next
-                  <ChevronRight aria-hidden className="size-4" />
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          ) : null}
+          <PageNavigation
+            hasNextPage={hasNextPage}
+            label="Store pages"
+            page={storePage.page}
+            path="/admin/stores"
+          />
         </section>
         <div className="space-y-6 self-start">
           <section

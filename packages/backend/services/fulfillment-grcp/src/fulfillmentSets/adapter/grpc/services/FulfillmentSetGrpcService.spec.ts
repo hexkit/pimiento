@@ -190,6 +190,7 @@ describe(FulfillmentSetGrpcService, () => {
 
       beforeAll(async () => {
         requestFixture = {
+          ids: [],
           nameLike: 'Pick',
           page: 2,
           pageSize: 5,
@@ -213,6 +214,7 @@ describe(FulfillmentSetGrpcService, () => {
         expect(
           fulfillmentSetManagementInputPortMock.search,
         ).toHaveBeenCalledExactlyOnceWith({
+          ids: undefined,
           nameLike: 'Pick',
           page: 2,
           pageSize: 5,

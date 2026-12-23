@@ -47,6 +47,7 @@ export type { ServiceZoneToCreate } from './serviceZones/application/models/Serv
 export type { ServiceZonesToCreate } from './serviceZones/application/models/ServiceZonesToCreate.js';
 export type { ZipGeoZoneToCreate } from './serviceZones/application/models/ZipGeoZoneToCreate.js';
 export { ServiceZoneFindQuery } from './serviceZones/application/models/ServiceZoneFindQuery.js';
+export { GeoZoneSearchQuery } from './serviceZones/application/models/GeoZoneSearchQuery.js';
 export { ServiceZoneSearchQuery } from './serviceZones/application/models/ServiceZoneSearchQuery.js';
 export { FulfillmentSearchQueryInvalidError } from './searches/application/models/FulfillmentSearchQueryInvalidError.js';
 export { ServiceZoneManagementInputPort } from './serviceZones/application/ports/ServiceZoneManagementInputPort.js';

@@ -14,6 +14,8 @@ import {
   type AddGeoZonesResponse,
   type DeleteGeoZoneRequest,
   type DeleteGeoZoneResponse,
+  type SearchGeoZonesRequest,
+  type SearchGeoZonesResponse,
   type ServiceZoneServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
@@ -34,6 +36,9 @@ interface ServiceZoneServiceClientMock {
   deleteGeoZone: Mock<
     GrpcUnaryMethod<DeleteGeoZoneRequest, DeleteGeoZoneResponse>
   >;
+  searchGeoZones: Mock<
+    GrpcUnaryMethod<SearchGeoZonesRequest, SearchGeoZonesResponse>
+  >;
 }
 
 describe(GeoZoneHttpController, () => {
@@ -46,6 +51,7 @@ describe(GeoZoneHttpController, () => {
     serviceZoneServiceClientMock = {
       addGeoZones: vitest.fn(),
       deleteGeoZone: vitest.fn(),
+      searchGeoZones: vitest.fn(),
     };
 
     geoZoneHttpController = new GeoZoneHttpController(
@@ -224,6 +230,106 @@ describe(GeoZoneHttpController, () => {
       });
 
       it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
+      });
+    });
+  });
+
+  describe('.searchGeoZones', () => {
+    describe.each<
+      [string, { page?: number; pageSize?: number }, number, number]
+    >([
+      ['no page and no page size', {}, 1, 10],
+      ['a page and a page size', { page: 3, pageSize: 50 }, 3, 50],
+    ])(
+      'having %s',
+      (
+        _: string,
+        parametersFixture: { page?: number; pageSize?: number },
+        expectedPage: number,
+        expectedPageSize: number,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            serviceZoneServiceClientMock.searchGeoZones.mockImplementationOnce(
+              answerGrpcUnaryWith({
+                geoZones: [FulfillmentFixtures.countryGeoZone],
+              }),
+            );
+
+            result = await geoZoneHttpController.searchGeoZones(
+              FulfillmentFixtures.anyFulfillmentSet.storeId,
+              FulfillmentFixtures.anyFulfillmentSet.id,
+              FulfillmentFixtures.anyServiceZone.id,
+              parametersFixture,
+            );
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call serviceZoneServiceClient.searchGeoZones() with the deadline', () => {
+            expect(
+              serviceZoneServiceClientMock.searchGeoZones,
+            ).toHaveBeenCalledExactlyOnceWith(
+              {
+                fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
+                page: expectedPage,
+                pageSize: expectedPageSize,
+                serviceZoneId: FulfillmentFixtures.anyServiceZone.id,
+                storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+              },
+              new Metadata(),
+              {
+                deadline:
+                  NOW_MILLISECONDS + FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+              },
+              expect.any(Function),
+            );
+          });
+
+          it('should return the GeoZonePage', () => {
+            expect(result).toStrictEqual({
+              items: [FulfillmentFixtures.httpCountryGeoZone],
+              page: expectedPage,
+              pageSize: expectedPageSize,
+            });
+          });
+        });
+      },
+    );
+
+    describe('when called, and serviceZoneServiceClient.searchGeoZones() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withServiceZoneNotFound;
+
+        serviceZoneServiceClientMock.searchGeoZones.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await geoZoneHttpController.searchGeoZones(
+            FulfillmentFixtures.anyFulfillmentSet.storeId,
+            FulfillmentFixtures.anyFulfillmentSet.id,
+            'not-a-uuid',
+            {},
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw the gRPC error', () => {
         expect(thrown).toBe(errorFixture);
       });
     });

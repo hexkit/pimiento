@@ -41,6 +41,11 @@ export const searchFulfillmentSetsOperation: HttpOperation = {
   path: FULFILLMENT_SETS_PATH,
 };
 
+export const searchGeoZonesOperation: HttpOperation = {
+  method: 'GET',
+  path: GEO_ZONES_PATH,
+};
+
 export const searchServiceZonesOperation: HttpOperation = {
   method: 'GET',
   path: SERVICE_ZONES_PATH,

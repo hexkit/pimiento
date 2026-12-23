@@ -34,7 +34,8 @@ const NOW_MILLISECONDS: number = 1_765_000_000_000;
 const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 interface PaginatedSearchFulfillmentSetsRequest {
-  nameLike: string;
+  ids: string[];
+  nameLike: string | undefined;
   page: number;
   pageSize: number;
   storeId: string;
@@ -241,9 +242,32 @@ describe(FulfillmentSetHttpController, () => {
       ]
     >([
       [
+        'no nameLike',
+        {},
+        {
+          ids: [],
+          nameLike: undefined,
+          page: 1,
+          pageSize: 10,
+          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+        },
+      ],
+      [
+        'two ids',
+        { ids: ['a', 'b'] },
+        {
+          ids: ['a', 'b'],
+          nameLike: undefined,
+          page: 1,
+          pageSize: 10,
+          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+        },
+      ],
+      [
         'a nameLike',
         { nameLike: 'Ship' },
         {
+          ids: [],
           nameLike: 'Ship',
           page: 1,
           pageSize: 10,
@@ -254,6 +278,7 @@ describe(FulfillmentSetHttpController, () => {
         'a nameLike, a page and a page size',
         { nameLike: 'Ship', page: 3, pageSize: 50 },
         {
+          ids: [],
           nameLike: 'Ship',
           page: 3,
           pageSize: 50,
