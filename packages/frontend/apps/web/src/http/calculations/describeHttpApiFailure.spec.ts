@@ -45,6 +45,7 @@ describe(describeHttpApiFailure, () => {
     ['fulfillment-set-not-found', 'We could not find that fulfillment set.'],
     ['service-zone-not-found', 'We could not find that service zone.'],
     ['geo-zone-not-found', 'We could not find that geo zone.'],
+    ['shipping-profile-not-found', 'We could not find that shipping profile.'],
     [
       'cannot-delete-current-user',
       'Something went wrong on our side. Please try again in a moment.',

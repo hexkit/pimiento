@@ -97,3 +97,44 @@ export const serviceZoneIdsParameterObject: OpenApi3Dot1ParameterObject = {
   ),
   style: 'form',
 };
+
+export const shippingProfileIdParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'The shipping profile identifier. One that the store has no shipping profile with, or that is not a UUID, answers 404 `shipping-profile-not-found`.',
+  in: 'path',
+  name: 'shippingProfileId',
+  required: true,
+  schema: {
+    type: 'string',
+  },
+};
+
+export const shippingProfileNameLikeParameterObject: OpenApi3Dot1ParameterObject =
+  {
+    description:
+      'Only shipping profiles whose name contains this text, ignoring case. At least 3 characters once trimmed. Leave it out to list every shipping profile of the store.',
+    in: 'query',
+    name: 'nameLike',
+    required: false,
+    schema: {
+      maxLength: MAXIMUM_NAME_LIKE_LENGTH,
+      minLength: MINIMUM_NAME_LIKE_LENGTH,
+      type: 'string',
+    },
+  };
+
+export const shippingProfileIdsParameterObject: OpenApi3Dot1ParameterObject = {
+  description: `Only shipping profiles with one of these identifiers, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?ids=a&ids=b\`. An identifier that is not a UUID matches no shipping profile.`,
+  explode: true,
+  in: 'query',
+  name: 'ids',
+  required: false,
+  schema: buildOneOrManyQuerySchema(
+    {
+      minLength: 1,
+      type: 'string',
+    },
+    MAXIMUM_IDS,
+  ),
+  style: 'form',
+};

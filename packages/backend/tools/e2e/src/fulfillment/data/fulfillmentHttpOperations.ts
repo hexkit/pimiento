@@ -5,6 +5,8 @@ const FULFILLMENT_SET_PATH: string = `${FULFILLMENT_SETS_PATH}/{fulfillmentSetId
 const SERVICE_ZONES_PATH: string = `${FULFILLMENT_SET_PATH}/service-zones`;
 const SERVICE_ZONE_PATH: string = `${SERVICE_ZONES_PATH}/{serviceZoneId}`;
 const GEO_ZONES_PATH: string = `${SERVICE_ZONE_PATH}/geo-zones`;
+const SHIPPING_PROFILES_PATH: string = '/v1/stores/{storeId}/shipping-profiles';
+const SHIPPING_PROFILE_PATH: string = `${SHIPPING_PROFILES_PATH}/{shippingProfileId}`;
 
 export const addGeoZonesOperation: HttpOperation = {
   method: 'POST',
@@ -49,4 +51,24 @@ export const searchGeoZonesOperation: HttpOperation = {
 export const searchServiceZonesOperation: HttpOperation = {
   method: 'GET',
   path: SERVICE_ZONES_PATH,
+};
+
+export const createShippingProfileOperation: HttpOperation = {
+  method: 'POST',
+  path: SHIPPING_PROFILES_PATH,
+};
+
+export const deleteShippingProfileOperation: HttpOperation = {
+  method: 'DELETE',
+  path: SHIPPING_PROFILE_PATH,
+};
+
+export const searchShippingProfilesOperation: HttpOperation = {
+  method: 'GET',
+  path: SHIPPING_PROFILES_PATH,
+};
+
+export const updateShippingProfileOperation: HttpOperation = {
+  method: 'PATCH',
+  path: SHIPPING_PROFILE_PATH,
 };

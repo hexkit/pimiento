@@ -98,14 +98,14 @@ export const storeConflictResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `store-name-already-used`: another store has exactly this name.',
 };
 
-export const fulfillmentSetCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+export const storeResourceCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
     description:
       'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted.',
   };
 
-export const fulfillmentSetSearchNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+export const storeResourceSearchNotFoundResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
     description:
@@ -130,6 +130,13 @@ export const geoZoneNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it. Code `fulfillment-set-not-found`: the store has no fulfillment set with this identifier, or an identifier is not a UUID. Code `service-zone-not-found`: the fulfillment set has no service zone with this identifier, or the identifier is not a UUID. Code `geo-zone-not-found`: the service zone has no geo zone with this identifier, or the identifier is not a UUID.',
 };
+
+export const shippingProfileNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `shipping-profile-not-found`: the store has no shipping profile with this identifier, or an identifier is not a UUID.',
+  };
 
 export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,

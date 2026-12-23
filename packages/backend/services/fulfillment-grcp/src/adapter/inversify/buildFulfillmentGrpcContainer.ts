@@ -23,6 +23,7 @@ import {
   FulfillmentPrismaContainerModule,
   FulfillmentSetContainerModule,
   ServiceZoneContainerModule,
+  ShippingProfileContainerModule,
   StoreDirectoryContainerModule,
   StoreEntityRefContainerModule,
   UuidContainerModule,
@@ -37,6 +38,7 @@ import { FulfillmentGrpcEnvContainerModule } from '../../env/adapter/inversify/m
 import { FulfillmentSetGrpcContainerModule } from '../../fulfillmentSets/adapter/inversify/modules/FulfillmentSetGrpcContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ServiceZoneGrpcContainerModule } from '../../serviceZones/adapter/inversify/modules/ServiceZoneGrpcContainerModule.js';
+import { ShippingProfileGrpcContainerModule } from '../../shippingProfiles/adapter/inversify/modules/ShippingProfileGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
 
@@ -71,6 +73,7 @@ export async function buildFulfillmentGrpcContainer(
     new StoreEntityRefContainerModule(),
     new FulfillmentSetContainerModule(),
     new ServiceZoneContainerModule(),
+    new ShippingProfileContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
@@ -94,6 +97,7 @@ export async function buildFulfillmentGrpcContainer(
   await container.loadAsync(
     new FulfillmentSetGrpcContainerModule(),
     new ServiceZoneGrpcContainerModule(),
+    new ShippingProfileGrpcContainerModule(),
   );
 
   return container;

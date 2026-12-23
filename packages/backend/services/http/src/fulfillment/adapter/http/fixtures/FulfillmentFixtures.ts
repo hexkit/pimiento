@@ -2,6 +2,7 @@ import {
   type FulfillmentSet,
   type GeoZone,
   type ServiceZone,
+  type ShippingProfile,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   type GeoZone as HttpGeoZone,
@@ -28,6 +29,18 @@ export class FulfillmentFixtures {
       fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
       id: '4b8d2f6a-1e3c-4d7f-9a2b-0c4e6f8a2b3d',
       name: 'Iberia',
+    };
+
+    return fixture;
+  }
+
+  public static get anyShippingProfile(): ShippingProfile {
+    const fixture: ShippingProfile = {
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      id: '9a3c7e1f-6d8b-4c2e-8f7a-5b9d1e3f7a8c',
+      name: 'Fragile',
+      storeId: StoreFixtures.any.id,
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     };
 
     return fixture;

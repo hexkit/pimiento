@@ -45,3 +45,18 @@ export {
   ZipGeoZone,
   ZipGeoZoneInclusionFilter,
 } from './generated/fulfillment/fulfillment/v1/service_zone.js';
+export {
+  CreateManyShippingProfileRequest,
+  CreateManyShippingProfileResponse,
+  CreateShippingProfile,
+  DeleteManyShippingProfileRequest,
+  DeleteManyShippingProfileResponse,
+  SearchShippingProfilesRequest,
+  SearchShippingProfilesResponse,
+  ShippingProfile,
+  ShippingProfileServiceClient,
+  type ShippingProfileServiceServer,
+  ShippingProfileServiceService,
+  UpdateShippingProfileRequest,
+  UpdateShippingProfileResponse,
+} from './generated/fulfillment/fulfillment/v1/shipping_profile.js';

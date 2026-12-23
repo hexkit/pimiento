@@ -17,6 +17,7 @@ import { FulfillmentGrpcEnvironmentService } from '../../env/application/service
 import { FulfillmentSetGrpcService } from '../../fulfillmentSets/adapter/grpc/services/FulfillmentSetGrpcService.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ServiceZoneGrpcService } from '../../serviceZones/adapter/grpc/services/ServiceZoneGrpcService.js';
+import { ShippingProfileGrpcService } from '../../shippingProfiles/adapter/grpc/services/ShippingProfileGrpcService.js';
 import { buildFulfillmentGrpcContainer } from './buildFulfillmentGrpcContainer.js';
 
 describe(buildFulfillmentGrpcContainer, () => {
@@ -68,6 +69,15 @@ describe(buildFulfillmentGrpcContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(ServiceZoneGrpcService);
       expect(secondBinding).toBe(firstBinding);
+    });
+
+    it('should bind ShippingProfileGrpcService as a singleton', () => {
+      const firstBinding: ShippingProfileGrpcService = container.get(
+        ShippingProfileGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(ShippingProfileGrpcService);
+      expect(container.get(ShippingProfileGrpcService)).toBe(firstBinding);
     });
 
     it('should bind the process command bus as a singleton', () => {

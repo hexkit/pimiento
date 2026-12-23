@@ -7,6 +7,8 @@ import {
   type Problem,
   type ServiceZone,
   type ServiceZonePage,
+  type ShippingProfile,
+  type ShippingProfilePage,
   type Store,
   type StoreManagerList,
   type StorePage,
@@ -23,6 +25,8 @@ export interface ContractBodyBySchemaName {
   Problem: Problem;
   ServiceZone: ServiceZone;
   ServiceZonePage: ServiceZonePage;
+  ShippingProfile: ShippingProfile;
+  ShippingProfilePage: ShippingProfilePage;
   Store: Store;
   StoreManagerList: StoreManagerList;
   StorePage: StorePage;

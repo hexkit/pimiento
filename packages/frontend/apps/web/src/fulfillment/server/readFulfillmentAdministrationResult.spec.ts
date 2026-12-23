@@ -41,6 +41,10 @@ describe(readFulfillmentAdministrationResult, () => {
       'a "service-zone-not-found" failure',
       { code: 'service-zone-not-found', isSuccess: false },
     ],
+    [
+      'a "shipping-profile-not-found" failure',
+      { code: 'shipping-profile-not-found', isSuccess: false },
+    ],
   ])('having %s', (_: string, failureFixture: HttpApiFailure) => {
     describe('when called', () => {
       let result: unknown;

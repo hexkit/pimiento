@@ -1,4 +1,4 @@
 export interface HttpOperation {
-  method: 'DELETE' | 'GET' | 'POST' | 'PUT';
+  method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
   path: string;
 }

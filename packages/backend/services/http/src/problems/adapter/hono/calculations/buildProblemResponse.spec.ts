@@ -50,6 +50,7 @@ describe(buildProblemResponse, () => {
     ['fulfillment-set-not-found', 404, 'Not Found'],
     ['service-zone-not-found', 404, 'Not Found'],
     ['geo-zone-not-found', 404, 'Not Found'],
+    ['shipping-profile-not-found', 404, 'Not Found'],
     ['user-not-found', 404, 'Not Found'],
     ['method-not-allowed', 405, 'Method Not Allowed'],
     ['email-already-used', 409, 'Conflict'],

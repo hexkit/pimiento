@@ -696,6 +696,72 @@
           }
         }
       },
+      "ShippingProfileCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "ShippingProfileUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "ShippingProfilePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ShippingProfile"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ShippingProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "storeId"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -736,6 +802,7 @@
               "fulfillment-set-not-found",
               "service-zone-not-found",
               "geo-zone-not-found",
+              "shipping-profile-not-found",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -764,7 +831,7 @@
     },
     {
       "name": "fulfillment",
-      "description": "Fulfillment sets of a store, their service zones, and the geo zones each service zone covers, managed by an admin or a manager of the store."
+      "description": "Fulfillment sets of a store, their service zones, the geo zones each service zone covers, and the shipping profiles of a store, managed by an admin or a manager of the store."
     }
   ]
 }

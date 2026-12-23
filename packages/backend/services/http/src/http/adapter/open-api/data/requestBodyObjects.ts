@@ -127,3 +127,27 @@ export const storeUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
   },
   required: true,
 };
+
+export const shippingProfileCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ShippingProfileCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const shippingProfileUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ShippingProfileUpdate',
+        },
+      },
+    },
+    required: true,
+  };

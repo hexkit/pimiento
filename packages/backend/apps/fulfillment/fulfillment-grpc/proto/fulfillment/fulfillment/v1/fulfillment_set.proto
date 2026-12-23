@@ -100,4 +100,7 @@ enum FulfillmentErrorReason {
   // 3166-1 alpha-2 code, or a province that is not an ISO 3166-2 subdivision
   // of that country.
   INVALID_GEO_ZONE_CODE = 9;
+  // NOT_FOUND: the store has no shipping profile with the identifier, or an
+  // identifier is not a UUID.
+  SHIPPING_PROFILE_NOT_FOUND = 10;
 }

@@ -24,6 +24,14 @@ describe(findGrpcProblemCode, () => {
       'fulfillment-set-not-found',
     ],
     [
+      'the SHIPPING_PROFILE_NOT_FOUND fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'SHIPPING_PROFILE_NOT_FOUND',
+      },
+      'shipping-profile-not-found',
+    ],
+    [
       'the STORE_DIRECTORY_UNAVAILABLE fulfillment reason',
       {
         domain: 'fulfillment.fulfillment.v1',

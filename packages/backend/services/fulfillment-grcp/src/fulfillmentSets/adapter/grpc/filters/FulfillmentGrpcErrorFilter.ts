@@ -16,6 +16,8 @@ import {
   InvalidGeoZoneCodeError,
   ServiceZoneNotFoundError,
   ServiceZonePersistenceUnavailableError,
+  ShippingProfileNotFoundError,
+  ShippingProfilePersistenceUnavailableError,
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
@@ -63,6 +65,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     reason: FulfillmentErrorReason.GEO_ZONE_NOT_FOUND,
   },
   {
+    code: GrpcStatusCode.NOT_FOUND,
+    details: 'shipping profile not found',
+    errorType: ShippingProfileNotFoundError,
+    reason: FulfillmentErrorReason.SHIPPING_PROFILE_NOT_FOUND,
+  },
+  {
     code: GrpcStatusCode.INVALID_ARGUMENT,
     details: 'invalid fulfillment search query',
     errorType: FulfillmentFindQueryInvalidError,
@@ -96,6 +104,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     code: GrpcStatusCode.UNAVAILABLE,
     details: 'fulfillment database unavailable',
     errorType: ServiceZonePersistenceUnavailableError,
+    reason: FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
+    details: 'fulfillment database unavailable',
+    errorType: ShippingProfilePersistenceUnavailableError,
     reason: FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE,
   },
   {
