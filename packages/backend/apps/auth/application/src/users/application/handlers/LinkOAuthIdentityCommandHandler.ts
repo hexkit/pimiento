@@ -10,6 +10,7 @@ import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js'
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
+import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import {
   type OAuthIdTokenOutputPort,
@@ -74,9 +75,15 @@ export class LinkOAuthIdentityCommandHandler {
     claims: OAuthIdTokenClaims,
   ): Promise<boolean> {
     const user: UserWithEmailVerification | null =
-      await this.#userPersistenceOutputPort.findByOAuthIdentity(
-        claims.issuer,
-        claims.subject,
+      await this.#userPersistenceOutputPort.findOne(
+        new UserFindQuery({
+          filters: {
+            oauthIdentity: {
+              issuer: claims.issuer,
+              subject: claims.subject,
+            },
+          },
+        }),
       );
 
     return user?.id === userId;

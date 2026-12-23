@@ -64,24 +64,27 @@ The input port sends `new CreateManyServiceZoneCommand(...)` through the command
 
 A query dispatched on the query bus is a class with `@Query`. Optional fields are constructor properties. Assign them as `T | undefined` so a missing value stays representable under `exactOptionalPropertyTypes`.
 
+An entity has one find query, `<Entity>FindQuery`, with one handler that answers an array. There is no search, list, or find-by-id query beside it. Its `filters` property holds the conditions an entity must meet, and everything else, such as `pagination`, sits beside `filters`. [Persistence ports](./hexagonal.md#persistence-ports) describes the rule.
+
 ```ts
 @Query({
   identifier: 'fulfillment.serviceZone.find',
 })
 export class ServiceZoneFindQuery {
-  public readonly ids: readonly string[] | undefined;
-  public readonly includeGeoZones: GeoZoneInclusionFilter | undefined;
+  public readonly filters: ServiceZoneFindFilters;
+  public readonly pagination: Pagination | undefined;
 
   constructor(
-    properties: Partial<ServiceZoneFindQuery>,
+    properties: Pick<ServiceZoneFindQuery, 'filters'> &
+      Partial<ServiceZoneFindQuery>,
   ) {
-    this.ids = properties.ids;
-    this.includeGeoZones = properties.includeGeoZones;
+    this.filters = properties.filters;
+    this.pagination = properties.pagination;
   }
 }
 ```
 
-The handler implements `CqrsQueryHandler<ServiceZoneFindQuery, ServiceZone[]>` and returns the port result:
+The handler implements `CqrsQueryHandler<ServiceZoneFindQuery, ServiceZone[]>`. It refuses an invalid query, normalizes the filters, answers `[]` when no identifier is left to look for, and returns the port result:
 
 ```ts
 @QueryHandler({
@@ -93,12 +96,29 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
   ServiceZone[]
 > {
   public async handle(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
-    return this.serviceZonePersistenceOutputPort.findMany(query);
+    if (!isValidFindQuery(query)) {
+      throw new FulfillmentFindQueryInvalidError();
+    }
+
+    const ids: string[] | undefined = filterUuids(query.filters.ids);
+
+    if (ids?.length === 0) {
+      return [];
+    }
+
+    return this.#serviceZonePersistenceOutputPort.findMany(
+      new ServiceZoneFindQuery({
+        filters: { ...query.filters, ids },
+        pagination: query.pagination,
+      }),
+    );
   }
 }
 ```
 
 Bind the query handler the same way as a command handler. The input port sends the query through the query bus. `ServiceZoneManagementInputPort.find` sends `ServiceZoneFindQuery`.
+
+A use case that reads inside a parent sends the find query of the parent first. `ServiceZoneManagementInputPort.findInFulfillmentSet` sends `FulfillmentSetFindQuery` with the set and store identifiers, fails with `FulfillmentSetNotFoundError` when it answers nothing, then sends `ServiceZoneFindQuery` with the set among its filters. It needs no query of its own.
 
 ## Identifiers
 

@@ -2,13 +2,15 @@ import 'reflect-metadata';
 
 import { Query } from '@inversifyjs/framework-cqrs';
 
+import { type AccessTokenFindFilters } from './AccessTokenFindFilters.js';
+
 @Query({
   identifier: 'auth.accessToken.find',
 })
 export class AccessTokenFindQuery {
-  public readonly token: string;
+  public readonly filters: AccessTokenFindFilters;
 
-  constructor(token: string) {
-    this.token = token;
+  constructor(properties: AccessTokenFindQuery) {
+    this.filters = properties.filters;
   }
 }

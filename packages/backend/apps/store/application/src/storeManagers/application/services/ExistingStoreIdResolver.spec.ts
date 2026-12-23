@@ -9,6 +9,7 @@ import {
 } from 'vitest';
 
 import { StoreFixtures } from '../../../stores/application/fixtures/StoreFixtures.js';
+import { StoreFindQuery } from '../../../stores/application/models/StoreFindQuery.js';
 import { StoreNotFoundError } from '../../../stores/application/models/StoreNotFoundError.js';
 import { type StorePersistenceOutputPort } from '../../../stores/application/ports/StorePersistenceOutputPort.js';
 import { ExistingStoreIdResolver } from './ExistingStoreIdResolver.js';
@@ -21,8 +22,8 @@ describe(ExistingStoreIdResolver, () => {
     storePersistenceOutputPortMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
-      findByIds: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       update: vitest.fn(),
     };
 
@@ -48,10 +49,8 @@ describe(ExistingStoreIdResolver, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call storePersistenceOutputPort.findByIds()', () => {
-          expect(
-            storePersistenceOutputPortMock.findByIds,
-          ).not.toHaveBeenCalled();
+        it('should not call storePersistenceOutputPort.findOne()', () => {
+          expect(storePersistenceOutputPortMock.findOne).not.toHaveBeenCalled();
         });
 
         it('should throw a StoreNotFoundError', () => {
@@ -65,9 +64,9 @@ describe(ExistingStoreIdResolver, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          storePersistenceOutputPortMock.findByIds.mockResolvedValueOnce([
+          storePersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             StoreFixtures.any,
-          ]);
+          );
 
           result = await existingStoreIdResolver.resolve(
             StoreFixtures.any.id.toUpperCase(),
@@ -78,10 +77,12 @@ describe(ExistingStoreIdResolver, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call storePersistenceOutputPort.findByIds() with the lowercase id', () => {
+        it('should call storePersistenceOutputPort.findOne() with the lowercase id', () => {
           expect(
-            storePersistenceOutputPortMock.findByIds,
-          ).toHaveBeenCalledExactlyOnceWith([StoreFixtures.any.id]);
+            storePersistenceOutputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith(
+            new StoreFindQuery({ filters: { ids: [StoreFixtures.any.id] } }),
+          );
         });
 
         it('should return the lowercase id', () => {
@@ -93,7 +94,7 @@ describe(ExistingStoreIdResolver, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          storePersistenceOutputPortMock.findByIds.mockResolvedValueOnce([]);
+          storePersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await existingStoreIdResolver.resolve(StoreFixtures.any.id);

@@ -12,6 +12,7 @@ import {
   type UserManagementInputPort,
   UserRole,
   type UserWithEmailVerification,
+  type UserFindQuery,
 } from '@pimiento/backend-auth-application';
 import {
   type AuthenticateWithOAuthRequest,
@@ -285,8 +286,12 @@ describe(UserGrpcService, () => {
   });
 
   describe('.search', () => {
-    describe.each<[string, SearchUsersRequest]>([
-      ['an empty request', { ids: [] }],
+    describe.each<[string, SearchUsersRequest, UserFindQuery]>([
+      [
+        'an empty request',
+        { ids: [] },
+        { filters: {}, pagination: { page: 1, pageSize: 10 } },
+      ],
       [
         'an emailLike, ids, a page and a page size',
         {
@@ -295,66 +300,72 @@ describe(UserGrpcService, () => {
           page: 2,
           pageSize: 20,
         },
+        {
+          filters: { emailLike: 'smith', ids: [UserFixtures.any.id] },
+          pagination: { page: 2, pageSize: 20 },
+        },
       ],
-    ])('having %s', (_: string, requestFixture: SearchUsersRequest) => {
-      describe('when called', () => {
-        let result: unknown;
+    ])(
+      'having %s',
+      (
+        _: string,
+        requestFixture: SearchUsersRequest,
+        expectedQuery: UserFindQuery,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
 
-        beforeAll(async () => {
-          userManagementInputPortMock.findMany.mockResolvedValueOnce([
-            UserFixtures.any,
-            UserFixtures.withOAuthIdentity,
-          ]);
+          beforeAll(async () => {
+            userManagementInputPortMock.findMany.mockResolvedValueOnce([
+              UserFixtures.any,
+              UserFixtures.withOAuthIdentity,
+            ]);
 
-          result = await userGrpcService.search({
-            request: requestFixture,
+            result = await userGrpcService.search({
+              request: requestFixture,
+            });
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call userManagementInputPort.findMany()', () => {
+            expect(
+              userManagementInputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the user messages', () => {
+            expect(result).toStrictEqual({
+              users: [
+                {
+                  email: UserFixtures.any.email,
+                  emailVerified: false,
+                  id: UserFixtures.any.id,
+                  identities: [],
+                  passwordSet: true,
+                  roles: ['member'],
+                },
+                {
+                  email: UserFixtures.withOAuthIdentity.email,
+                  emailVerified: true,
+                  id: UserFixtures.withOAuthIdentity.id,
+                  identities: [
+                    {
+                      issuer: 'https://accounts.google.com',
+                      subject: '110169484474386276334',
+                    },
+                  ],
+                  passwordSet: false,
+                  roles: ['member'],
+                },
+              ],
+            });
           });
         });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userManagementInputPort.findMany()', () => {
-          expect(
-            userManagementInputPortMock.findMany,
-          ).toHaveBeenCalledExactlyOnceWith({
-            emailLike: requestFixture.emailLike,
-            ids: requestFixture.ids,
-            page: requestFixture.page,
-            pageSize: requestFixture.pageSize,
-          });
-        });
-
-        it('should return the user messages', () => {
-          expect(result).toStrictEqual({
-            users: [
-              {
-                email: UserFixtures.any.email,
-                emailVerified: false,
-                id: UserFixtures.any.id,
-                identities: [],
-                passwordSet: true,
-                roles: ['member'],
-              },
-              {
-                email: UserFixtures.withOAuthIdentity.email,
-                emailVerified: true,
-                id: UserFixtures.withOAuthIdentity.id,
-                identities: [
-                  {
-                    issuer: 'https://accounts.google.com',
-                    subject: '110169484474386276334',
-                  },
-                ],
-                passwordSet: false,
-                roles: ['member'],
-              },
-            ],
-          });
-        });
-      });
-    });
+      },
+    );
 
     describe('having a request, and userManagementInputPort.findMany() rejects', () => {
       describe('when called', () => {

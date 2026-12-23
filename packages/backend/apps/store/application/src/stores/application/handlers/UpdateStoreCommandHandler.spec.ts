@@ -23,8 +23,8 @@ describe(UpdateStoreCommandHandler, () => {
     storePersistenceOutputPortMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
-      findByIds: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       update: vitest.fn(),
     };
 

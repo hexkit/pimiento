@@ -11,6 +11,8 @@ import {
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
 import { FulfillmentSetFixtures } from '../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
+import { FulfillmentSetFindQuery } from '../../../fulfillmentSets/application/models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetNotFoundError } from '../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
 import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
@@ -27,9 +29,10 @@ import { CreateManyServiceZoneCommand } from '../models/CreateManyServiceZoneCom
 import { DeleteGeoZoneCommand } from '../models/DeleteGeoZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
-import { GeoZoneSearchQuery } from '../models/GeoZoneSearchQuery.js';
+import { type GeoZonesToFind } from '../models/GeoZonesToFind.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
-import { ServiceZoneSearchQuery } from '../models/ServiceZoneSearchQuery.js';
+import { ServiceZoneNotFoundError } from '../models/ServiceZoneNotFoundError.js';
+import { type ServiceZonesToFind } from '../models/ServiceZonesToFind.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { ServiceZoneManagementInputPort } from './ServiceZoneManagementInputPort.js';
 
@@ -123,10 +126,12 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should find the geo zones by id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new GeoZoneFindQuery({
-              ids: [
-                GeoZoneFixtures.withTypeCountry.id,
-                GeoZoneFixtures.withTypeZip.id,
-              ],
+              filters: {
+                ids: [
+                  GeoZoneFixtures.withTypeCountry.id,
+                  GeoZoneFixtures.withTypeZip.id,
+                ],
+              },
             }),
           );
         });
@@ -415,10 +420,12 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should find the service zones by id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new ServiceZoneFindQuery({
-              ids: [
-                '10000000-0000-4000-8000-000000000001',
-                '10000000-0000-4000-8000-000000000002',
-              ],
+              filters: {
+                ids: [
+                  '10000000-0000-4000-8000-000000000001',
+                  '10000000-0000-4000-8000-000000000002',
+                ],
+              },
             }),
           );
         });
@@ -485,7 +492,9 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should find the service zone by id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new ServiceZoneFindQuery({
-              ids: ['10000000-0000-4000-8000-000000000001'],
+              filters: {
+                ids: ['10000000-0000-4000-8000-000000000001'],
+              },
             }),
           );
         });
@@ -532,7 +541,9 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should find service zones with an empty id list', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new ServiceZoneFindQuery({
-              ids: [],
+              filters: {
+                ids: [],
+              },
             }),
           );
         });
@@ -728,8 +739,11 @@ describe(ServiceZoneManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
 
           result = await serviceZoneManagementInputPort.find({
-            ids: ['10000000-0000-4000-8000-000000000001'],
-            includeGeoZones: includeGeoZonesFixture,
+            filters: {
+              ids: ['10000000-0000-4000-8000-000000000001'],
+              includeGeoZones: includeGeoZonesFixture,
+            },
+            pagination: undefined,
           });
         });
 
@@ -740,8 +754,10 @@ describe(ServiceZoneManagementInputPort, () => {
         it('should send a ServiceZoneFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new ServiceZoneFindQuery({
-              ids: ['10000000-0000-4000-8000-000000000001'],
-              includeGeoZones: includeGeoZonesFixture,
+              filters: {
+                ids: ['10000000-0000-4000-8000-000000000001'],
+                includeGeoZones: includeGeoZonesFixture,
+              },
             }),
           );
         });
@@ -756,14 +772,14 @@ describe(ServiceZoneManagementInputPort, () => {
       });
     });
 
-    describe('having no criteria', () => {
+    describe('having no filters', () => {
       describe('when called', () => {
-        let queryPropertiesFixture: Partial<ServiceZoneFindQuery>;
+        let queryPropertiesFixture: ServiceZoneFindQuery;
         let serviceZonesFixture: ServiceZone[];
         let result: unknown;
 
         beforeAll(async () => {
-          queryPropertiesFixture = {};
+          queryPropertiesFixture = { filters: {}, pagination: undefined };
           serviceZonesFixture = [];
 
           queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
@@ -794,87 +810,258 @@ describe(ServiceZoneManagementInputPort, () => {
     });
   });
 
-  describe('.search', () => {
-    describe('having a search', () => {
+  describe('.findGeoZones', () => {
+    describe('having a service zone', () => {
+      let propertiesFixture: GeoZonesToFind;
+
+      beforeAll(() => {
+        propertiesFixture = {
+          fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+          pagination: { page: 2, pageSize: 20 },
+          serviceZoneId: ServiceZoneFixtures.any.id,
+          storeId: FulfillmentSetFixtures.any.storeId,
+        };
+      });
+
       describe('when called', () => {
-        let propertiesFixture: ServiceZoneSearchQuery;
-        let serviceZonesFixture: ServiceZone[];
+        let geoZonesFixture: GeoZone[];
         let result: unknown;
 
         beforeAll(async () => {
-          propertiesFixture = {
-            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
-            ids: undefined,
-            nameLike: 'Iber',
-            page: undefined,
-            pageSize: undefined,
-            storeId: FulfillmentSetFixtures.any.storeId,
-          };
-          serviceZonesFixture = [ServiceZoneFixtures.any];
+          geoZonesFixture = [GeoZoneFixtures.withTypeCountry];
 
-          queryBusMock.send.mockResolvedValueOnce(serviceZonesFixture);
+          queryBusMock.send
+            .mockResolvedValueOnce([FulfillmentSetFixtures.any])
+            .mockResolvedValueOnce([ServiceZoneFixtures.any])
+            .mockResolvedValueOnce(geoZonesFixture);
 
           result =
-            await serviceZoneManagementInputPort.search(propertiesFixture);
+            await serviceZoneManagementInputPort.findGeoZones(
+              propertiesFixture,
+            );
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should send a ServiceZoneSearchQuery', () => {
-          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new ServiceZoneSearchQuery(propertiesFixture),
+        it('should find the fulfillment set in the store, then the service zone in the fulfillment set, then the geo zones', () => {
+          expect(queryBusMock.send).toHaveBeenCalledTimes(3);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new FulfillmentSetFindQuery({
+              filters: {
+                ids: [ServiceZoneFixtures.any.fulfillmentSetId],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
+            }),
+          );
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            2,
+            new ServiceZoneFindQuery({
+              filters: {
+                fulfillmentSetIds: [ServiceZoneFixtures.any.fulfillmentSetId],
+                ids: [ServiceZoneFixtures.any.id],
+              },
+            }),
+          );
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            3,
+            new GeoZoneFindQuery({
+              filters: { serviceZoneIds: [ServiceZoneFixtures.any.id] },
+              pagination: { page: 2, pageSize: 20 },
+            }),
           );
         });
 
-        it('should not send a command', () => {
-          expect(commandBusMock.send).not.toHaveBeenCalled();
+        it('should return the geo zones', () => {
+          expect(result).toBe(geoZonesFixture);
+        });
+      });
+
+      describe('when called, and the store has no such fulfillment set', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          try {
+            await serviceZoneManagementInputPort.findGeoZones(
+              propertiesFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not send the find query', () => {
+          expect(queryBusMock.send).toHaveBeenCalledTimes(1);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new FulfillmentSetFindQuery({
+              filters: {
+                ids: [ServiceZoneFixtures.any.fulfillmentSetId],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
+            }),
+          );
+        });
+
+        it('should throw a FulfillmentSetNotFoundError', () => {
+          expect(FulfillmentSetNotFoundError.is(thrown)).toBe(true);
+        });
+      });
+
+      describe('when called, and the fulfillment set has no such service zone', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([FulfillmentSetFixtures.any]);
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          try {
+            await serviceZoneManagementInputPort.findGeoZones(
+              propertiesFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not send the find query', () => {
+          expect(queryBusMock.send).toHaveBeenCalledTimes(2);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new FulfillmentSetFindQuery({
+              filters: {
+                ids: [ServiceZoneFixtures.any.fulfillmentSetId],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
+            }),
+          );
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            2,
+            new ServiceZoneFindQuery({
+              filters: {
+                fulfillmentSetIds: [ServiceZoneFixtures.any.fulfillmentSetId],
+                ids: [ServiceZoneFixtures.any.id],
+              },
+            }),
+          );
+        });
+
+        it('should throw a ServiceZoneNotFoundError', () => {
+          expect(ServiceZoneNotFoundError.is(thrown)).toBe(true);
+        });
+      });
+    });
+  });
+
+  describe('.findInFulfillmentSet', () => {
+    describe('having a fulfillment set', () => {
+      let propertiesFixture: ServiceZonesToFind;
+
+      beforeAll(() => {
+        propertiesFixture = {
+          filters: { nameLike: 'Iber' },
+          fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+          pagination: { page: 2, pageSize: 5 },
+          storeId: FulfillmentSetFixtures.any.storeId,
+        };
+      });
+
+      describe('when called', () => {
+        let serviceZonesFixture: ServiceZone[];
+        let result: unknown;
+
+        beforeAll(async () => {
+          serviceZonesFixture = [ServiceZoneFixtures.any];
+
+          queryBusMock.send
+            .mockResolvedValueOnce([FulfillmentSetFixtures.any])
+            .mockResolvedValueOnce(serviceZonesFixture);
+
+          result =
+            await serviceZoneManagementInputPort.findInFulfillmentSet(
+              propertiesFixture,
+            );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should find the fulfillment set in the store, then its service zones', () => {
+          expect(queryBusMock.send).toHaveBeenCalledTimes(2);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new FulfillmentSetFindQuery({
+              filters: {
+                ids: [ServiceZoneFixtures.any.fulfillmentSetId],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
+            }),
+          );
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            2,
+            new ServiceZoneFindQuery({
+              filters: {
+                fulfillmentSetIds: [ServiceZoneFixtures.any.fulfillmentSetId],
+                nameLike: 'Iber',
+              },
+              pagination: { page: 2, pageSize: 5 },
+            }),
+          );
         });
 
         it('should return the service zones', () => {
           expect(result).toBe(serviceZonesFixture);
         });
       });
-    });
-  });
 
-  describe('.searchGeoZones', () => {
-    describe('when called', () => {
-      let propertiesFixture: GeoZoneSearchQuery;
-      let geoZonesFixture: GeoZone[];
-      let result: unknown;
+      describe('when called, and the store has no such fulfillment set', () => {
+        let thrown: unknown;
 
-      beforeAll(async () => {
-        propertiesFixture = {
-          fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
-          page: 2,
-          pageSize: 20,
-          serviceZoneId: ServiceZoneFixtures.any.id,
-          storeId: FulfillmentSetFixtures.any.storeId,
-        };
-        geoZonesFixture = [GeoZoneFixtures.withTypeCountry];
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
 
-        queryBusMock.send.mockResolvedValueOnce(geoZonesFixture);
+          try {
+            await serviceZoneManagementInputPort.findInFulfillmentSet(
+              propertiesFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
 
-        result =
-          await serviceZoneManagementInputPort.searchGeoZones(
-            propertiesFixture,
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not send the find query', () => {
+          expect(queryBusMock.send).toHaveBeenCalledTimes(1);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new FulfillmentSetFindQuery({
+              filters: {
+                ids: [ServiceZoneFixtures.any.fulfillmentSetId],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
+            }),
           );
-      });
+        });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should send a GeoZoneSearchQuery', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new GeoZoneSearchQuery(propertiesFixture),
-        );
-      });
-
-      it('should return the geo zones', () => {
-        expect(result).toBe(geoZonesFixture);
+        it('should throw a FulfillmentSetNotFoundError', () => {
+          expect(FulfillmentSetNotFoundError.is(thrown)).toBe(true);
+        });
       });
     });
   });

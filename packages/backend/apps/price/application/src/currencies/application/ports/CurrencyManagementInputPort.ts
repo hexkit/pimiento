@@ -51,9 +51,11 @@ export class CurrencyManagementInputPort {
 
     return this.#queryBus.send<Currency[]>(
       new CurrencyFindQuery({
-        codes: command.currencies.map(
-          (currency: CreateCurrencyCommand): string => currency.code,
-        ),
+        filters: {
+          codes: command.currencies.map(
+            (currency: CreateCurrencyCommand): string => currency.code,
+          ),
+        },
       }),
     );
   }
@@ -62,9 +64,7 @@ export class CurrencyManagementInputPort {
     await this.#commandBus.send(new DeleteCurrencyCommand(id));
   }
 
-  public async find(
-    properties: Partial<CurrencyFindQuery>,
-  ): Promise<Currency[]> {
+  public async find(properties: CurrencyFindQuery): Promise<Currency[]> {
     return this.#queryBus.send<Currency[]>(new CurrencyFindQuery(properties));
   }
 
@@ -72,7 +72,9 @@ export class CurrencyManagementInputPort {
     this.#assertText(currency);
 
     const query: CurrencyFindQuery = new CurrencyFindQuery({
-      codes: [currency.code],
+      filters: {
+        codes: [currency.code],
+      },
     });
 
     await this.#commandBus.send(new UpdateCurrencyCommand(query, currency));

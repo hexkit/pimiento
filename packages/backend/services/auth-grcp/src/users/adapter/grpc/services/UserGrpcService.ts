@@ -28,6 +28,7 @@ import {
   type VerifyEmailRequest,
   type VerifyEmailResponse,
 } from '@pimiento/backend-auth-user-grpc';
+import { buildPagination } from '@pimiento/backend-common';
 import { inject } from 'inversify';
 
 import { buildUserMessage } from '../calculations/buildUserMessage.js';
@@ -154,10 +155,11 @@ export class UserGrpcService {
   }): Promise<SearchUsersResponse> {
     const users: UserWithEmailVerification[] =
       await this.#userManagementInputPort.findMany({
-        emailLike: call.request.emailLike,
-        ids: call.request.ids,
-        page: call.request.page,
-        pageSize: call.request.pageSize,
+        filters: {
+          emailLike: call.request.emailLike,
+          ids: call.request.ids.length === 0 ? undefined : call.request.ids,
+        },
+        pagination: buildPagination(call.request),
       });
 
     return {

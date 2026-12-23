@@ -5,14 +5,17 @@ import { type RedisClientType } from 'redis';
 
 import { withRedisCallTimeout } from '../../../../redis/adapter/calculations/withRedisCallTimeout.js';
 import { authRedisClientIdentifier } from '../../../../redis/adapter/inversify/models/authRedisClientIdentifier.js';
+import { type AccessTokenFindQuery } from '../../../application/models/AccessTokenFindQuery.js';
 import { type AccessTokenRecord } from '../../../application/models/AccessTokenRecord.js';
 import { AccessTokenStoreUnavailableError } from '../../../application/models/AccessTokenStoreUnavailableError.js';
 import { type AccessTokenPersistenceOutputPort } from '../../../application/ports/AccessTokenPersistenceOutputPort.js';
-
-const KEY_PREFIX: string = 'auth:access-token:';
+import { AccessTokenKeysFromFindFiltersBuilder } from '../builders/AccessTokenKeysFromFindFiltersBuilder.js';
+import { buildAccessTokenKey } from '../calculations/buildAccessTokenKey.js';
 
 @injectable()
 export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort {
+  readonly #accessTokenKeysBuilder: AccessTokenKeysFromFindFiltersBuilder =
+    new AccessTokenKeysFromFindFiltersBuilder();
   readonly #redisClient: RedisClientType;
 
   constructor(
@@ -22,12 +25,35 @@ export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort
     this.#redisClient = redisClient;
   }
 
-  public async find(tokenHash: string): Promise<AccessTokenRecord | null> {
-    const value: string | null = await this.#call(
-      this.#redisClient.get(this.#buildKey(tokenHash)),
+  public async findMany(
+    query: AccessTokenFindQuery,
+  ): Promise<AccessTokenRecord[]> {
+    const keys: string[] = this.#accessTokenKeysBuilder.build(query.filters);
+
+    if (keys.length === 0) {
+      return [];
+    }
+
+    const values: (string | null)[] = await this.#call(
+      this.#redisClient.mGet(keys),
     );
 
-    return value === null ? null : this.#parseRecord(value);
+    return values
+      .map((value: string | null): AccessTokenRecord | null =>
+        value === null ? null : this.#parseRecord(value),
+      )
+      .filter(
+        (record: AccessTokenRecord | null): record is AccessTokenRecord =>
+          record !== null,
+      );
+  }
+
+  public async findOne(
+    query: AccessTokenFindQuery,
+  ): Promise<AccessTokenRecord | null> {
+    const [record]: AccessTokenRecord[] = await this.findMany(query);
+
+    return record ?? null;
   }
 
   public async issue(
@@ -42,7 +68,7 @@ export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort
 
     await this.#call(
       this.#redisClient.set(
-        this.#buildKey(tokenHash),
+        buildAccessTokenKey(tokenHash),
         JSON.stringify(storedRecord),
         {
           expiration: {
@@ -55,11 +81,7 @@ export class AccessTokenRedisAdapter implements AccessTokenPersistenceOutputPort
   }
 
   public async revoke(tokenHash: string): Promise<void> {
-    await this.#call(this.#redisClient.del(this.#buildKey(tokenHash)));
-  }
-
-  #buildKey(tokenHash: string): string {
-    return `${KEY_PREFIX}${tokenHash}`;
+    await this.#call(this.#redisClient.del(buildAccessTokenKey(tokenHash)));
   }
 
   async #call<T>(promise: Promise<T>): Promise<T> {

@@ -28,7 +28,8 @@ describe(RemoveStoreManagerCommandHandler, () => {
     };
     storeManagerPersistenceOutputPortMock = {
       add: vitest.fn(),
-      findByStoreId: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       remove: vitest.fn(),
     };
 

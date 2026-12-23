@@ -21,7 +21,8 @@ describe(AddUserEntityRefsCommandHandler, () => {
   beforeAll(() => {
     userEntityRefPersistenceOutputPortMock = {
       add: vitest.fn(),
-      find: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       remove: vitest.fn(),
     };
 

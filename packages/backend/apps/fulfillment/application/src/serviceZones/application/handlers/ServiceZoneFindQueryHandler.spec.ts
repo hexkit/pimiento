@@ -8,7 +8,9 @@ import {
   vitest,
 } from 'vitest';
 
+import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
+import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import { type ServiceZonePersistenceOutputPort } from '../ports/ServiceZonePersistenceOutputPort.js';
 import { ServiceZoneFindQueryHandler } from './ServiceZoneFindQueryHandler.js';
@@ -22,7 +24,7 @@ describe(ServiceZoneFindQueryHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     serviceZoneFindQueryHandler = new ServiceZoneFindQueryHandler(
@@ -31,42 +33,164 @@ describe(ServiceZoneFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('when called', () => {
-      let queryFixture: ServiceZoneFindQuery;
-      let serviceZonesFixture: ServiceZone[];
-      let result: unknown;
-
-      beforeAll(async () => {
-        queryFixture = new ServiceZoneFindQuery({
-          ids: ['10000000-0000-4000-8000-000000000001'],
-        });
-        serviceZonesFixture = [
-          {
-            fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-            id: '10000000-0000-4000-8000-000000000001',
-            name: 'Iberia',
+    describe.each<[string, ServiceZoneFindQuery, ServiceZoneFindQuery]>([
+      [
+        'no filters',
+        new ServiceZoneFindQuery({ filters: {} }),
+        new ServiceZoneFindQuery({ filters: {} }),
+      ],
+      [
+        'ids and a pagination',
+        new ServiceZoneFindQuery({
+          filters: { ids: [ServiceZoneFixtures.any.id] },
+          pagination: { page: 2, pageSize: 5 },
+        }),
+        new ServiceZoneFindQuery({
+          filters: { ids: [ServiceZoneFixtures.any.id] },
+          pagination: { page: 2, pageSize: 5 },
+        }),
+      ],
+      [
+        'ids, one of them not a UUID',
+        new ServiceZoneFindQuery({
+          filters: { ids: ['not-a-uuid', ServiceZoneFixtures.any.id] },
+        }),
+        new ServiceZoneFindQuery({
+          filters: { ids: [ServiceZoneFixtures.any.id] },
+        }),
+      ],
+      [
+        'fulfillmentSetIds, one of them not a UUID',
+        new ServiceZoneFindQuery({
+          filters: {
+            fulfillmentSetIds: [
+              'not-a-uuid',
+              ServiceZoneFixtures.any.fulfillmentSetId,
+            ],
           },
-        ];
+        }),
+        new ServiceZoneFindQuery({
+          filters: {
+            fulfillmentSetIds: [ServiceZoneFixtures.any.fulfillmentSetId],
+          },
+        }),
+      ],
+      [
+        'a name surrounded by spaces',
+        new ServiceZoneFindQuery({ filters: { nameLike: '  Pick  ' } }),
+        new ServiceZoneFindQuery({ filters: { nameLike: 'Pick' } }),
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryFixture: ServiceZoneFindQuery,
+        expectedQuery: ServiceZoneFindQuery,
+      ) => {
+        describe('when called', () => {
+          let entitiesFixture: ServiceZone[];
+          let result: unknown;
 
-        serviceZonePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
+          beforeAll(async () => {
+            entitiesFixture = [ServiceZoneFixtures.any];
 
-        result = await serviceZoneFindQueryHandler.handle(queryFixture);
+            serviceZonePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+              entitiesFixture,
+            );
+
+            result = await serviceZoneFindQueryHandler.handle(queryFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call serviceZonePersistenceOutputPort.findMany()', () => {
+            expect(
+              serviceZonePersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the result', () => {
+            expect(result).toBe(entitiesFixture);
+          });
+        });
+      },
+    );
+
+    describe.each<[string, ServiceZoneFindQuery]>([
+      ['an empty id list', new ServiceZoneFindQuery({ filters: { ids: [] } })],
+      [
+        'only ids that are not UUIDs',
+        new ServiceZoneFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only fulfillmentSetIds that are not UUIDs',
+        new ServiceZoneFindQuery({
+          filters: { fulfillmentSetIds: ['not-a-uuid'] },
+        }),
+      ],
+    ])('having %s', (_: string, queryFixture: ServiceZoneFindQuery) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await serviceZoneFindQueryHandler.handle(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call serviceZonePersistenceOutputPort.findMany()', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
       });
+    });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+    describe.each<[string, ServiceZoneFindQuery]>([
+      [
+        'an invalid pagination',
+        new ServiceZoneFindQuery({
+          filters: {},
+          pagination: { page: 0, pageSize: 5 },
+        }),
+      ],
+      [
+        'a name of fewer than 3 characters',
+        new ServiceZoneFindQuery({ filters: { nameLike: 'Pi' } }),
+      ],
+    ])('having %s', (_: string, queryFixture: ServiceZoneFindQuery) => {
+      describe('when called', () => {
+        let thrown: unknown;
 
-      it('should call serviceZonePersistenceOutputPort.findMany()', () => {
-        expect(
-          serviceZonePersistenceOutputPortMock.findMany,
-        ).toHaveBeenCalledExactlyOnceWith(queryFixture);
-      });
+        beforeAll(async () => {
+          try {
+            await serviceZoneFindQueryHandler.handle(queryFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
 
-      it('should return the service zones', () => {
-        expect(result).toBe(serviceZonesFixture);
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a FulfillmentFindQueryInvalidError', () => {
+          expect(FulfillmentFindQueryInvalidError.is(thrown)).toBe(true);
+        });
+
+        it('should not call serviceZonePersistenceOutputPort.findMany()', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
       });
     });
   });

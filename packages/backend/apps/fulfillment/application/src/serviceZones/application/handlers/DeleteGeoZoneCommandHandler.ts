@@ -49,15 +49,17 @@ export class DeleteGeoZoneCommandHandler implements CqrsCommandHandler<DeleteGeo
       throw new GeoZoneNotFoundError();
     }
 
-    const geoZones: GeoZone[] =
-      await this.#geoZonePersistenceOutputPort.findMany(
+    const geoZone: GeoZone | null =
+      await this.#geoZonePersistenceOutputPort.findOne(
         new GeoZoneFindQuery({
-          ids: [command.id],
-          serviceZoneIds: [command.serviceZoneId],
+          filters: {
+            ids: [command.id],
+            serviceZoneIds: [command.serviceZoneId],
+          },
         }),
       );
 
-    if (geoZones.length === 0) {
+    if (geoZone === null) {
       throw new GeoZoneNotFoundError();
     }
 

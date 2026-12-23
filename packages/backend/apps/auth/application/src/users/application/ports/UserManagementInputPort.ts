@@ -24,7 +24,6 @@ import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationC
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { type OAuthIssuerSubject } from '../models/OAuthIssuerSubject.js';
 import { SetUserPasswordCommand } from '../models/SetUserPasswordCommand.js';
-import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserToCreateWithOAuthIdentity } from '../models/UserToCreateWithOAuthIdentity.js';
@@ -78,12 +77,17 @@ export class UserManagementInputPort {
     const { issuer, subject }: OAuthIssuerSubject =
       this.#idTokenClaimsReader.readIssuerAndSubject(idToken);
 
-    const user: UserWithEmailVerification | null =
-      await this.#queryBus.send<UserWithEmailVerification | null>(
-        new UserFindByOAuthIdentityQuery(issuer, subject),
-      );
+    const [user]: UserWithEmailVerification[] = await this.#queryBus.send<
+      UserWithEmailVerification[]
+    >(
+      new UserFindQuery({
+        filters: {
+          oauthIdentity: { issuer, subject },
+        },
+      }),
+    );
 
-    if (user === null) {
+    if (user === undefined) {
       throw new AuthenticationFailedError();
     }
 
@@ -142,23 +146,27 @@ export class UserManagementInputPort {
     await this.#commandBus.send(new DeleteManyUsersCommand(ids));
   }
 
-  public async find(
-    properties: Pick<Partial<UserFindQuery>, 'email' | 'id'>,
-  ): Promise<UserWithEmailVerification | null> {
+  public async find(properties: {
+    readonly email?: string | undefined;
+    readonly id?: string | undefined;
+  }): Promise<UserWithEmailVerification | null> {
     if (properties.email === undefined && properties.id === undefined) {
       return null;
     }
 
     const [user]: UserWithEmailVerification[] = await this.findMany({
-      email: properties.email,
-      id: properties.id,
+      filters: {
+        email: properties.email,
+        ids: properties.id === undefined ? undefined : [properties.id],
+      },
+      pagination: undefined,
     });
 
     return user ?? null;
   }
 
   public async findMany(
-    properties: Partial<UserFindQuery>,
+    properties: UserFindQuery,
   ): Promise<UserWithEmailVerification[]> {
     return this.#queryBus.send<UserWithEmailVerification[]>(
       new UserFindQuery(properties),

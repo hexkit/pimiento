@@ -13,8 +13,8 @@ import { AuthenticateWithPasswordQuery } from '../models/AuthenticateWithPasswor
 import { AuthenticationFailedError } from '../models/AuthenticationFailedError.js';
 import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
+import { type PasswordCredentialPersistenceOutputPort } from '../ports/PasswordCredentialPersistenceOutputPort.js';
 import { type PasswordHasherOutputPort } from '../ports/PasswordHasherOutputPort.js';
-import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
 import { AuthenticateWithPasswordQueryHandler } from './AuthenticateWithPasswordQueryHandler.js';
 
 const DUMMY_HASH_FIXTURE: string =
@@ -26,7 +26,7 @@ const WRONG_PASSWORD_FIXTURE: string = 'wrong horse battery staple';
 describe(AuthenticateWithPasswordQueryHandler, () => {
   let authenticateWithPasswordQueryHandler: AuthenticateWithPasswordQueryHandler;
   let passwordHasherOutputPortMock: Mocked<PasswordHasherOutputPort>;
-  let userPersistenceOutputPortMock: Mocked<UserPersistenceOutputPort>;
+  let passwordCredentialPersistenceOutputPortMock: Mocked<PasswordCredentialPersistenceOutputPort>;
 
   beforeAll(() => {
     passwordHasherOutputPortMock = {
@@ -34,28 +34,15 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
       hash: vitest.fn(),
       verify: vitest.fn(),
     };
-    userPersistenceOutputPortMock = {
-      createWithOAuthIdentity: vitest.fn(),
-      createWithPassword: vitest.fn(),
-      deleteMany: vitest.fn(),
-      find: vitest.fn(),
-      findByEmail: vitest.fn(),
-      findById: vitest.fn(),
-      findByOAuthIdentity: vitest.fn(),
-      findPasswordCredentialByEmail: vitest.fn(),
-      linkOAuthIdentity: vitest.fn(),
-      replaceEmailVerificationToken: vitest.fn(),
-      replacePasswordResetToken: vitest.fn(),
-      resetPassword: vitest.fn(),
-      setPassword: vitest.fn(),
-      takeOverWithOAuthIdentity: vitest.fn(),
-      verifyEmail: vitest.fn(),
+    passwordCredentialPersistenceOutputPortMock = {
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     authenticateWithPasswordQueryHandler =
       new AuthenticateWithPasswordQueryHandler(
+        passwordCredentialPersistenceOutputPortMock,
         passwordHasherOutputPortMock,
-        userPersistenceOutputPortMock,
       );
   });
 
@@ -68,7 +55,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         beforeAll(async () => {
           credentialFixture = UserFixtures.anyPasswordCredential;
 
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             credentialFixture,
           );
           passwordHasherOutputPortMock.verify.mockResolvedValueOnce(true);
@@ -85,10 +72,12 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findPasswordCredentialByEmail() with the normalized email', () => {
+        it('should call passwordCredentialPersistenceOutputPort.findOne() with the normalized email', () => {
           expect(
-            userPersistenceOutputPortMock.findPasswordCredentialByEmail,
-          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.any.email);
+            passwordCredentialPersistenceOutputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: { userEmail: UserFixtures.any.email },
+          });
         });
 
         it('should call passwordHasherOutputPort.verify()', () => {
@@ -118,7 +107,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         beforeAll(async () => {
           credentialFixture = UserFixtures.anyPasswordCredential;
 
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             credentialFixture,
           );
           passwordHasherOutputPortMock.verify.mockResolvedValueOnce(true);
@@ -155,7 +144,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             null,
           );
           passwordHasherOutputPortMock.dummyHash.mockReturnValueOnce(
@@ -205,7 +194,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             null,
           );
           passwordHasherOutputPortMock.dummyHash.mockReturnValueOnce(
@@ -229,12 +218,12 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findPasswordCredentialByEmail()', () => {
+        it('should call passwordCredentialPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findPasswordCredentialByEmail,
-          ).toHaveBeenCalledExactlyOnceWith(
-            UserFixtures.withPasswordSetFalse.email,
-          );
+            passwordCredentialPersistenceOutputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: { userEmail: UserFixtures.withPasswordSetFalse.email },
+          });
         });
 
         it('should call passwordHasherOutputPort.verify() with the dummy hash', () => {
@@ -257,7 +246,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.anyPasswordCredential,
           );
           passwordHasherOutputPortMock.verify.mockResolvedValueOnce(false);
@@ -302,7 +291,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withEmailVerifiedFalsePasswordCredential,
           );
           passwordHasherOutputPortMock.verify.mockResolvedValueOnce(true);
@@ -334,7 +323,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withEmailVerifiedFalsePasswordCredential,
           );
           passwordHasherOutputPortMock.verify.mockResolvedValueOnce(false);
@@ -383,9 +372,9 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userPersistenceOutputPort.findPasswordCredentialByEmail()', () => {
+        it('should not call passwordCredentialPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findPasswordCredentialByEmail,
+            passwordCredentialPersistenceOutputPortMock.findOne,
           ).not.toHaveBeenCalled();
         });
 
@@ -408,7 +397,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
     });
 
     describe('having an email and a password', () => {
-      describe('when called, and userPersistenceOutputPort.findPasswordCredentialByEmail() rejects', () => {
+      describe('when called, and passwordCredentialPersistenceOutputPort.findOne() rejects', () => {
         let errorFixture: Error;
         let result: unknown;
         let thrown: unknown;
@@ -416,7 +405,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         beforeAll(async () => {
           errorFixture = new Error('database unavailable');
 
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockRejectedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockRejectedValueOnce(
             errorFixture,
           );
 
@@ -449,7 +438,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.findPasswordCredentialByEmail() resolves a credential, and passwordHasherOutputPort.verify() rejects', () => {
+      describe('when called, and passwordCredentialPersistenceOutputPort.findOne() resolves a credential, and passwordHasherOutputPort.verify() rejects', () => {
         let errorFixture: Error;
         let result: unknown;
         let thrown: unknown;
@@ -457,7 +446,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         beforeAll(async () => {
           errorFixture = new Error('hasher failed');
 
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.anyPasswordCredential,
           );
           passwordHasherOutputPortMock.verify.mockRejectedValueOnce(
@@ -498,7 +487,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.findPasswordCredentialByEmail() resolves null, and passwordHasherOutputPort.verify() rejects', () => {
+      describe('when called, and passwordCredentialPersistenceOutputPort.findOne() resolves null, and passwordHasherOutputPort.verify() rejects', () => {
         let errorFixture: Error;
         let result: unknown;
         let thrown: unknown;
@@ -506,7 +495,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         beforeAll(async () => {
           errorFixture = new Error('hasher failed');
 
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail.mockResolvedValueOnce(
+          passwordCredentialPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             null,
           );
           passwordHasherOutputPortMock.dummyHash.mockReturnValueOnce(
@@ -558,7 +547,7 @@ describe(AuthenticateWithPasswordQueryHandler, () => {
         beforeAll(async () => {
           thrownList = [];
 
-          userPersistenceOutputPortMock.findPasswordCredentialByEmail
+          passwordCredentialPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(null)
             .mockResolvedValueOnce(UserFixtures.anyPasswordCredential);

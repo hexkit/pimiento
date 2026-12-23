@@ -14,7 +14,7 @@ import { userDirectoryOutputPortIdentifier } from '../../../../userDirectory/app
 import { userEntityRefPersistenceOutputPortIdentifier } from '../../../../userEntityRefs/application/ports/UserEntityRefPersistenceOutputPort.js';
 import { AddStoreManagerCommandHandler } from '../../../application/handlers/AddStoreManagerCommandHandler.js';
 import { RemoveStoreManagerCommandHandler } from '../../../application/handlers/RemoveStoreManagerCommandHandler.js';
-import { StoreManagerListQueryHandler } from '../../../application/handlers/StoreManagerListQueryHandler.js';
+import { StoreManagerFindQueryHandler } from '../../../application/handlers/StoreManagerFindQueryHandler.js';
 import { StoreManagerManagementInputPort } from '../../../application/ports/StoreManagerManagementInputPort.js';
 import {
   type StoreManagerPersistenceOutputPort,
@@ -50,8 +50,8 @@ describe(StoreManagerContainerModule, () => {
         container.bind(storePersistenceOutputPortIdentifier).toConstantValue({
           create: async (): Promise<void> => undefined,
           delete: async (): Promise<void> => undefined,
-          findByIds: async (): Promise<[]> => [],
-          search: async (): Promise<[]> => [],
+          findMany: async (): Promise<[]> => [],
+          findOne: async (): Promise<null> => null,
           update: async (): Promise<void> => undefined,
         });
         container.bind(userDirectoryOutputPortIdentifier).toConstantValue({
@@ -61,7 +61,8 @@ describe(StoreManagerContainerModule, () => {
           .bind(userEntityRefPersistenceOutputPortIdentifier)
           .toConstantValue({
             add: async (): Promise<string[]> => [],
-            find: async (): Promise<string[]> => [],
+            findMany: async (): Promise<string[]> => [],
+            findOne: async (): Promise<null> => null,
             remove: async (): Promise<void> => undefined,
           });
         container.load(new StoreManagerContainerModule());
@@ -70,7 +71,7 @@ describe(StoreManagerContainerModule, () => {
       it.each<[string, Newable<object>]>([
         ['AddStoreManagerCommandHandler', AddStoreManagerCommandHandler],
         ['RemoveStoreManagerCommandHandler', RemoveStoreManagerCommandHandler],
-        ['StoreManagerListQueryHandler', StoreManagerListQueryHandler],
+        ['StoreManagerFindQueryHandler', StoreManagerFindQueryHandler],
         ['StoreManagerManagementInputPort', StoreManagerManagementInputPort],
         ['ExistingStoreIdResolver', ExistingStoreIdResolver],
       ])(

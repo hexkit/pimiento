@@ -4,6 +4,9 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import { isValidFindQuery } from '../../../finds/application/calculations/isValidFindQuery.js';
+import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
+import { filterUuids } from '../../../uuid/domain/calculations/filterUuids.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
 import {
@@ -29,6 +32,29 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
   }
 
   public async handle(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
-    return this.#serviceZonePersistenceOutputPort.findMany(query);
+    if (!isValidFindQuery(query)) {
+      throw new FulfillmentFindQueryInvalidError();
+    }
+
+    const ids: string[] | undefined = filterUuids(query.filters.ids);
+    const fulfillmentSetIds: string[] | undefined = filterUuids(
+      query.filters.fulfillmentSetIds,
+    );
+
+    if (ids?.length === 0 || fulfillmentSetIds?.length === 0) {
+      return [];
+    }
+
+    return this.#serviceZonePersistenceOutputPort.findMany(
+      new ServiceZoneFindQuery({
+        filters: {
+          ...query.filters,
+          fulfillmentSetIds,
+          ids,
+          nameLike: query.filters.nameLike?.trim(),
+        },
+        pagination: query.pagination,
+      }),
+    );
   }
 }

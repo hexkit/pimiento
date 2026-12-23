@@ -23,7 +23,9 @@ function toUpdateCurrencyCommand(
 ): UpdateCurrencyCommand {
   return new UpdateCurrencyCommand(
     new CurrencyFindQuery({
-      codes: [currency.code],
+      filters: {
+        codes: [currency.code],
+      },
     }),
     currency,
   );
@@ -39,8 +41,8 @@ describe(UpdateCurrencyCommandHandler, () => {
     currencyPersistenceOutputPortMock = {
       createMany: vitest.fn(),
       delete: vitest.fn(),
-      findByCodes: vitest.fn(),
-      findById: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       update: vitest.fn(),
     };
 

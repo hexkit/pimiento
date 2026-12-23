@@ -10,9 +10,11 @@ import {
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { StoreNotFoundError } from '../../../../stores/application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../../stores/application/models/StorePersistenceUnavailableError.js';
+import { type StoreManagerFindQuery } from '../../../application/models/StoreManagerFindQuery.js';
 import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
 import { type StoreManagerPersistenceOutputPort } from '../../../application/ports/StoreManagerPersistenceOutputPort.js';
 import { type StoreManager } from '../../../domain/models/StoreManager.js';
+import { StoreManagerWhereInputFromFindFiltersBuilder } from '../builders/StoreManagerWhereInputFromFindFiltersBuilder.js';
 
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
 const STORE_FOREIGN_KEY: string = 'StoreManager_store_id_fkey';
@@ -44,6 +46,8 @@ function readForeignKeyIndex(
 @injectable()
 export class StoreManagerPersistencePrismaAdapter implements StoreManagerPersistenceOutputPort {
   readonly #prismaClient: PrismaClient;
+  readonly #storeManagerWhereInputBuilder: StoreManagerWhereInputFromFindFiltersBuilder =
+    new StoreManagerWhereInputFromFindFiltersBuilder();
 
   constructor(
     @injectPrismaClient
@@ -68,7 +72,7 @@ export class StoreManagerPersistencePrismaAdapter implements StoreManagerPersist
     }
   }
 
-  public async findByStoreId(storeId: string): Promise<StoreManager[]> {
+  public async findMany(query: StoreManagerFindQuery): Promise<StoreManager[]> {
     let rows: StoreManagerRow[];
 
     try {
@@ -78,9 +82,7 @@ export class StoreManagerPersistencePrismaAdapter implements StoreManagerPersist
           store_id: true,
           user_id: true,
         },
-        where: {
-          store_id: storeId,
-        },
+        where: this.#storeManagerWhereInputBuilder.build(query.filters),
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);
@@ -90,6 +92,14 @@ export class StoreManagerPersistencePrismaAdapter implements StoreManagerPersist
       storeId: row.store_id,
       userId: row.user_id,
     }));
+  }
+
+  public async findOne(
+    query: StoreManagerFindQuery,
+  ): Promise<StoreManager | null> {
+    const [storeManager]: StoreManager[] = await this.findMany(query);
+
+    return storeManager ?? null;
   }
 
   public async remove(storeManager: StoreManager): Promise<void> {

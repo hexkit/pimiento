@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
 import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
+import { buildPagination } from '@pimiento/backend-common';
 import {
   type Store,
   StoreManagementInputPort,
@@ -63,9 +64,12 @@ export class StoreGrpcService {
   public async find(call: {
     request: FindStoreRequest;
   }): Promise<FindStoreResponse> {
-    const stores: Store[] = await this.#storeManagementInputPort.findMany(
-      call.request.ids,
-    );
+    const stores: Store[] = await this.#storeManagementInputPort.findMany({
+      filters: {
+        ids: call.request.ids,
+      },
+      pagination: undefined,
+    });
 
     return {
       stores: stores.map((store: Store): StoreMessage =>
@@ -91,10 +95,11 @@ export class StoreGrpcService {
   public async search(call: {
     request: SearchStoresRequest;
   }): Promise<SearchStoresResponse> {
-    const stores: Store[] = await this.#storeManagementInputPort.search({
-      nameLike: call.request.nameLike,
-      page: call.request.page,
-      pageSize: call.request.pageSize,
+    const stores: Store[] = await this.#storeManagementInputPort.findMany({
+      filters: {
+        nameLike: call.request.nameLike,
+      },
+      pagination: buildPagination(call.request),
     });
 
     return {

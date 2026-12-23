@@ -9,7 +9,10 @@ import {
 } from '../../../../generated/prisma/client.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { StorePersistenceUnavailableError } from '../../../../stores/application/models/StorePersistenceUnavailableError.js';
+import { type UserEntityRefFindFilters } from '../../../application/models/UserEntityRefFindFilters.js';
+import { type UserEntityRefFindQuery } from '../../../application/models/UserEntityRefFindQuery.js';
 import { type UserEntityRefPersistenceOutputPort } from '../../../application/ports/UserEntityRefPersistenceOutputPort.js';
+import { UserEntityRefWhereInputFromFindFiltersBuilder } from '../builders/UserEntityRefWhereInputFromFindFiltersBuilder.js';
 
 const LOCK_KEY_PREFIX: string = 'user-entity-ref:';
 
@@ -20,6 +23,8 @@ interface UserEntityRefIdRow {
 @injectable()
 export class UserEntityRefPersistencePrismaAdapter implements UserEntityRefPersistenceOutputPort {
   readonly #prismaClient: PrismaClient;
+  readonly #userEntityRefWhereInputBuilder: UserEntityRefWhereInputFromFindFiltersBuilder =
+    new UserEntityRefWhereInputFromFindFiltersBuilder();
 
   constructor(
     @injectPrismaClient
@@ -38,16 +43,22 @@ export class UserEntityRefPersistencePrismaAdapter implements UserEntityRefPersi
 
           await transaction.$executeRaw`INSERT INTO "UserEntityRef" ("id") SELECT "candidate"."id" FROM unnest(${sortedIds}::uuid[]) AS "candidate"("id") WHERE NOT EXISTS (SELECT 1 FROM "UserEntityRefTombstone" WHERE "UserEntityRefTombstone"."id" = "candidate"."id") ON CONFLICT ("id") DO NOTHING`;
 
-          return this.#findIn(transaction, sortedIds);
+          return this.#findIn(transaction, { ids: sortedIds });
         },
       ),
     );
   }
 
-  public async find(ids: readonly string[]): Promise<string[]> {
+  public async findMany(query: UserEntityRefFindQuery): Promise<string[]> {
     return this.#run(async (): Promise<string[]> =>
-      this.#findIn(this.#prismaClient, this.#sortUnique(ids)),
+      this.#findIn(this.#prismaClient, query.filters),
     );
+  }
+
+  public async findOne(query: UserEntityRefFindQuery): Promise<string | null> {
+    const [id]: string[] = await this.findMany(query);
+
+    return id ?? null;
   }
 
   public async remove(ids: readonly string[]): Promise<void> {
@@ -61,11 +72,9 @@ export class UserEntityRefPersistencePrismaAdapter implements UserEntityRefPersi
           await transaction.$executeRaw`INSERT INTO "UserEntityRefTombstone" ("id") SELECT unnest(${sortedIds}::uuid[]) ON CONFLICT ("id") DO NOTHING`;
 
           await transaction.userEntityRef.deleteMany({
-            where: {
-              id: {
-                in: sortedIds,
-              },
-            },
+            where: this.#userEntityRefWhereInputBuilder.build({
+              ids: sortedIds,
+            }),
           });
         },
       ),
@@ -74,7 +83,7 @@ export class UserEntityRefPersistencePrismaAdapter implements UserEntityRefPersi
 
   async #findIn(
     client: Prisma.TransactionClient,
-    sortedIds: readonly string[],
+    filters: UserEntityRefFindFilters,
   ): Promise<string[]> {
     const rows: UserEntityRefIdRow[] = await client.userEntityRef.findMany({
       orderBy: {
@@ -83,11 +92,7 @@ export class UserEntityRefPersistencePrismaAdapter implements UserEntityRefPersi
       select: {
         id: true,
       },
-      where: {
-        id: {
-          in: [...sortedIds],
-        },
-      },
+      where: this.#userEntityRefWhereInputBuilder.build(filters),
     });
 
     return rows.map((row: UserEntityRefIdRow): string => row.id);

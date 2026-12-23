@@ -20,7 +20,6 @@ import { StoreFixtures } from '../../../application/fixtures/StoreFixtures.js';
 import { CreateStoreCommandHandler } from '../../../application/handlers/CreateStoreCommandHandler.js';
 import { DeleteStoreCommandHandler } from '../../../application/handlers/DeleteStoreCommandHandler.js';
 import { StoreFindQueryHandler } from '../../../application/handlers/StoreFindQueryHandler.js';
-import { StoreSearchQueryHandler } from '../../../application/handlers/StoreSearchQueryHandler.js';
 import { UpdateStoreCommandHandler } from '../../../application/handlers/UpdateStoreCommandHandler.js';
 import { CreateStoreCommand } from '../../../application/models/CreateStoreCommand.js';
 import { StoresCreatedEvent } from '../../../application/models/StoresCreatedEvent.js';
@@ -33,7 +32,7 @@ import {
   type StorePersistenceOutputPort,
   storePersistenceOutputPortIdentifier,
 } from '../../../application/ports/StorePersistenceOutputPort.js';
-import { StoreSearchQueryValidator } from '../../../application/services/StoreSearchQueryValidator.js';
+import { StoreFindQueryValidator } from '../../../application/services/StoreFindQueryValidator.js';
 import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import {
   type RecordedSend,
@@ -82,8 +81,7 @@ describe(StoreContainerModule, () => {
         ['UpdateStoreCommandHandler', UpdateStoreCommandHandler],
         ['DeleteStoreCommandHandler', DeleteStoreCommandHandler],
         ['StoreFindQueryHandler', StoreFindQueryHandler],
-        ['StoreSearchQueryHandler', StoreSearchQueryHandler],
-        ['StoreSearchQueryValidator', StoreSearchQueryValidator],
+        ['StoreFindQueryValidator', StoreFindQueryValidator],
         ['StoreManagementInputPort', StoreManagementInputPort],
         ['UuidV4Generator', UuidV4Generator],
       ])(

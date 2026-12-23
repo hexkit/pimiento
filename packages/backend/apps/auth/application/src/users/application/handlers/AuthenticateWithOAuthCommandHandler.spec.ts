@@ -17,6 +17,7 @@ import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUse
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
 import { OAuthProviderError } from '../models/OAuthProviderError.js';
+import { UserFindQuery } from '../models/UserFindQuery.js';
 import { type OAuthIdTokenOutputPort } from '../ports/OAuthIdTokenOutputPort.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
 import { AuthenticateWithOAuthCommandHandler } from './AuthenticateWithOAuthCommandHandler.js';
@@ -36,11 +37,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
-      findByEmail: vitest.fn(),
-      findById: vitest.fn(),
-      findByOAuthIdentity: vitest.fn(),
-      findPasswordCredentialByEmail: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
       replacePasswordResetToken: vitest.fn(),
@@ -100,10 +98,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           expect(thrown).toBe(providerErrorFixture);
         });
 
-        it('should not call userPersistenceOutputPort.findByOAuthIdentity()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.findOne()', () => {
+          expect(userPersistenceOutputPortMock.findOne).not.toHaveBeenCalled();
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -113,14 +109,14 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves a user', () => {
+      describe('when called, and the find by OAuth identity resolves a user', () => {
         let result: unknown;
 
         beforeAll(async () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withOAuthIdentity,
           );
 
@@ -132,19 +128,25 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne() with the pair', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: UserFixtures.anyIssuer,
+                  subject: UserFixtures.anySubject,
+                },
+              },
+            }),
           );
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
+        it('should not find a user by email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            1,
+          );
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -179,10 +181,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             claimsFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
@@ -197,10 +197,11 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).toHaveBeenCalledExactlyOnceWith(userFixture.email);
+        it('should call userPersistenceOutputPort.findOne() with the email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenNthCalledWith(
+            2,
+            new UserFindQuery({ filters: { email: userFixture.email } }),
+          );
         });
 
         it('should call userPersistenceOutputPort.linkOAuthIdentity() with the command identityId', () => {
@@ -240,10 +241,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
@@ -258,10 +257,11 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByEmail() with the lowercase email', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).toHaveBeenCalledExactlyOnceWith(userFixture.email);
+        it('should call userPersistenceOutputPort.findOne() with the lowercase email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenNthCalledWith(
+            2,
+            new UserFindQuery({ filters: { email: userFixture.email } }),
+          );
         });
 
         it('should call userPersistenceOutputPort.linkOAuthIdentity() for the lowercase user', () => {
@@ -297,10 +297,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockResolvedValueOnce(
@@ -337,9 +335,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.withEmailVerifiedFalseIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await authenticateWithOAuthCommandHandler.handle(commandFixture);
@@ -356,10 +352,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           expect(thrown).toBeInstanceOf(AuthenticationFailedError);
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
+        it('should not find a user by email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            1,
+          );
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -382,9 +378,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.withEmailUndefinedIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await authenticateWithOAuthCommandHandler.handle(commandFixture);
@@ -401,10 +395,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           expect(thrown).toBeInstanceOf(AuthenticationFailedError);
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
+        it('should not find a user by email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            1,
+          );
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -414,14 +408,14 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
         });
       });
 
-      describe('when called, and the claims have no email, and userPersistenceOutputPort.findByOAuthIdentity() resolves a user', () => {
+      describe('when called, and the claims have no email, and the find by OAuth identity resolves a user', () => {
         let result: unknown;
 
         beforeAll(async () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.withEmailUndefinedIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withOAuthIdentity,
           );
 
@@ -433,19 +427,25 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne() with the pair', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: UserFixtures.anyIssuer,
+                  subject: UserFixtures.anySubject,
+                },
+              },
+            }),
           );
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
+        it('should not find a user by email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            1,
+          );
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -472,9 +472,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.withEmailInvalidIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await authenticateWithOAuthCommandHandler.handle(commandFixture);
@@ -491,10 +489,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           expect(thrown).toBeInstanceOf(AuthenticationFailedError);
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
+        it('should not find a user by email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            1,
+          );
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -504,19 +502,17 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves an unverified user with the verified claim email', () => {
+      describe('when called, and the find by OAuth identity resolves an unverified user with the verified claim email', () => {
         let result: unknown;
 
         beforeAll(async () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            {
-              ...UserFixtures.withOAuthIdentity,
-              emailVerified: false,
-            },
-          );
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce({
+            ...UserFixtures.withOAuthIdentity,
+            emailVerified: false,
+          });
           userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockResolvedValueOnce(
             true,
           );
@@ -539,10 +535,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           });
         });
 
-        it('should not call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).not.toHaveBeenCalled();
+        it('should not find a user by email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            1,
+          );
         });
 
         it('should return undefined', () => {
@@ -573,7 +569,7 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           },
         ],
       ])(
-        'when called, and userPersistenceOutputPort.findByOAuthIdentity() resolves an unverified user, and the claims have %s',
+        'when called, and the find by OAuth identity resolves an unverified user, and the claims have %s',
         (_: string, claimsFixture: OAuthIdTokenClaims) => {
           let thrown: unknown;
 
@@ -581,12 +577,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
             oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
               claimsFixture,
             );
-            userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-              {
-                ...UserFixtures.withOAuthIdentity,
-                emailVerified: false,
-              },
-            );
+            userPersistenceOutputPortMock.findOne.mockResolvedValueOnce({
+              ...UserFixtures.withOAuthIdentity,
+              emailVerified: false,
+            });
 
             try {
               await authenticateWithOAuthCommandHandler.handle(commandFixture);
@@ -618,10 +612,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withEmailVerifiedFalse,
           );
           userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockResolvedValueOnce(
@@ -667,10 +659,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withEmailVerifiedFalse,
           );
           userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockResolvedValueOnce(
@@ -714,12 +704,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity
+          userPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.withEmailVerifiedFalse)
             .mockResolvedValueOnce(UserFixtures.withOAuthIdentity);
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            UserFixtures.withEmailVerifiedFalse,
-          );
           userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockRejectedValueOnce(
             new OAuthIdentityAlreadyUsedError(),
           );
@@ -751,15 +739,13 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity
+          userPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.withEmailVerifiedFalse)
             .mockResolvedValueOnce({
               ...UserFixtures.withOAuthIdentity,
               emailVerified: false,
             });
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            UserFixtures.withEmailVerifiedFalse,
-          );
           userPersistenceOutputPortMock.takeOverWithOAuthIdentity.mockRejectedValueOnce(
             new OAuthIdentityAlreadyUsedError(),
           );
@@ -787,10 +773,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce({
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce({
             ...UserFixtures.withOAuthIdentityOfAnotherSubject,
             emailVerified: false,
           });
@@ -817,17 +801,15 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.findByEmail() resolves null', () => {
+      describe('when called, and the find by email resolves null', () => {
         let thrown: unknown;
 
         beforeAll(async () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await authenticateWithOAuthCommandHandler.handle(commandFixture);
@@ -864,10 +846,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withOAuthIdentityOfAnotherSubject,
           );
 
@@ -900,10 +880,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withOAuthIdentity,
           );
 
@@ -915,10 +893,11 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByEmail()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByEmail,
-          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.any.email);
+        it('should call userPersistenceOutputPort.findOne() with the email', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenNthCalledWith(
+            2,
+            new UserFindQuery({ filters: { email: UserFixtures.any.email } }),
+          );
         });
 
         it('should not call userPersistenceOutputPort.linkOAuthIdentity()', () => {
@@ -945,12 +924,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity
+          userPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.any)
             .mockResolvedValueOnce(UserFixtures.withOAuthIdentity);
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            UserFixtures.any,
-          );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             new OAuthIdentityAlreadyUsedError(),
           );
@@ -963,19 +940,23 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity() twice', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenCalledTimes(2);
+        it('should call userPersistenceOutputPort.findOne() with the pair, the email, and the pair again', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            3,
+          );
         });
 
-        it('should re-read the pair with userPersistenceOutputPort.findByOAuthIdentity()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenNthCalledWith(
-            2,
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
+        it('should re-read the pair with userPersistenceOutputPort.findOne()', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenNthCalledWith(
+            3,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: UserFixtures.anyIssuer,
+                  subject: UserFixtures.anySubject,
+                },
+              },
+            }),
           );
         });
 
@@ -1000,12 +981,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity
+          userPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.any)
             .mockResolvedValueOnce(null);
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            UserFixtures.any,
-          );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
@@ -1021,10 +1000,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity() twice', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenCalledTimes(2);
+        it('should call userPersistenceOutputPort.findOne() with the pair, the email, and the pair again', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            3,
+          );
         });
 
         it('should throw AuthenticationFailedError', () => {
@@ -1043,12 +1022,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity
+          userPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.any)
             .mockResolvedValueOnce(UserFixtures.withOAuthIdentity);
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            UserFixtures.any,
-          );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             new OAuthIssuerAlreadyLinkedError(),
           );
@@ -1061,19 +1038,23 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity() twice', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenCalledTimes(2);
+        it('should call userPersistenceOutputPort.findOne() with the pair, the email, and the pair again', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            3,
+          );
         });
 
-        it('should re-read the pair with userPersistenceOutputPort.findByOAuthIdentity()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenNthCalledWith(
-            2,
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
+        it('should re-read the pair with userPersistenceOutputPort.findOne()', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenNthCalledWith(
+            3,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: UserFixtures.anyIssuer,
+                  subject: UserFixtures.anySubject,
+                },
+              },
+            }),
           );
         });
 
@@ -1092,12 +1073,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity
+          userPersistenceOutputPortMock.findOne
             .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(UserFixtures.any)
             .mockResolvedValueOnce(null);
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
-            UserFixtures.any,
-          );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
@@ -1113,10 +1092,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity() twice', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenCalledTimes(2);
+        it('should call userPersistenceOutputPort.findOne() with the pair, the email, and the pair again', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            3,
+          );
         });
 
         it('should throw AuthenticationFailedError', () => {
@@ -1138,10 +1117,8 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           oauthIdTokenOutputPortMock.verify.mockResolvedValueOnce(
             UserFixtures.anyIdTokenClaims,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
-          userPersistenceOutputPortMock.findByEmail.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.any,
           );
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
@@ -1159,10 +1136,10 @@ describe(AuthenticateWithOAuthCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity() once', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).toHaveBeenCalledTimes(1);
+        it('should call userPersistenceOutputPort.findOne() with the pair and the email only', () => {
+          expect(userPersistenceOutputPortMock.findOne).toHaveBeenCalledTimes(
+            2,
+          );
         });
 
         it('should reject with the link error', () => {

@@ -40,14 +40,15 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
     storeDirectoryOutputPortMock = {
       findExisting: vitest.fn(),
     };
     storeEntityRefPersistenceOutputPortMock = {
       add: vitest.fn(),
-      find: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       remove: vitest.fn(),
     };
 
@@ -76,7 +77,7 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
 
         it('should not find store entity refs', () => {
           expect(
-            storeEntityRefPersistenceOutputPortMock.find,
+            storeEntityRefPersistenceOutputPortMock.findMany,
           ).not.toHaveBeenCalled();
         });
 
@@ -118,7 +119,7 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
 
         it('should not find store entity refs', () => {
           expect(
-            storeEntityRefPersistenceOutputPortMock.find,
+            storeEntityRefPersistenceOutputPortMock.findMany,
           ).not.toHaveBeenCalled();
         });
 
@@ -135,9 +136,9 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          storeEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([
-            STORE_ID_FIXTURE,
-          ]);
+          storeEntityRefPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            [STORE_ID_FIXTURE],
+          );
 
           result = await createManyFulfillmentSetCommandHandler.handle(
             new CreateManyFulfillmentSetCommand([
@@ -153,8 +154,10 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
 
         it('should find the store entity ref once', () => {
           expect(
-            storeEntityRefPersistenceOutputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith([STORE_ID_FIXTURE]);
+            storeEntityRefPersistenceOutputPortMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: { ids: [STORE_ID_FIXTURE] },
+          });
         });
 
         it('should not ask the store directory', () => {
@@ -185,7 +188,7 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          storeEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce(
+          storeEntityRefPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
             [],
           );
           storeDirectoryOutputPortMock.findExisting.mockResolvedValueOnce([
@@ -237,7 +240,7 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          storeEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce(
+          storeEntityRefPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
             [],
           );
           storeDirectoryOutputPortMock.findExisting.mockResolvedValueOnce([]);
@@ -278,7 +281,7 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          storeEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce(
+          storeEntityRefPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
             [],
           );
           storeDirectoryOutputPortMock.findExisting.mockResolvedValueOnce([
@@ -319,7 +322,7 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
         beforeAll(async () => {
           directoryErrorFixture = new Error('store directory rejected');
 
-          storeEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce(
+          storeEntityRefPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
             [],
           );
           storeDirectoryOutputPortMock.findExisting.mockRejectedValueOnce(

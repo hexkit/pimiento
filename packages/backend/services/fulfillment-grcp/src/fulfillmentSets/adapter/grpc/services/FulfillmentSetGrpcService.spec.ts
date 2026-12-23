@@ -32,7 +32,7 @@ describe(FulfillmentSetGrpcService, () => {
   let fulfillmentSetManagementInputPortMock: Mocked<
     Pick<
       FulfillmentSetManagementInputPort,
-      'createMany' | 'deleteMany' | 'search'
+      'createMany' | 'deleteMany' | 'find'
     >
   >;
   let fulfillmentSetGrpcService: FulfillmentSetGrpcService;
@@ -41,7 +41,7 @@ describe(FulfillmentSetGrpcService, () => {
     fulfillmentSetManagementInputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
-      search: vitest.fn(),
+      find: vitest.fn(),
     };
 
     fulfillmentSetGrpcService = new FulfillmentSetGrpcService(
@@ -197,7 +197,7 @@ describe(FulfillmentSetGrpcService, () => {
           storeId: FULFILLMENT_SET_FIXTURE.storeId,
         };
 
-        fulfillmentSetManagementInputPortMock.search.mockResolvedValueOnce([
+        fulfillmentSetManagementInputPortMock.find.mockResolvedValueOnce([
           FULFILLMENT_SET_FIXTURE,
         ]);
 
@@ -210,15 +210,16 @@ describe(FulfillmentSetGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should search the fulfillment sets', () => {
+      it('should find the fulfillment sets', () => {
         expect(
-          fulfillmentSetManagementInputPortMock.search,
+          fulfillmentSetManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          ids: undefined,
-          nameLike: 'Pick',
-          page: 2,
-          pageSize: 5,
-          storeId: FULFILLMENT_SET_FIXTURE.storeId,
+          filters: {
+            ids: undefined,
+            nameLike: 'Pick',
+            storeIds: [FULFILLMENT_SET_FIXTURE.storeId],
+          },
+          pagination: { page: 2, pageSize: 5 },
         });
       });
 

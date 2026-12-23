@@ -31,7 +31,7 @@ describe(DeleteManyFulfillmentSetCommandHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     deleteManyFulfillmentSetCommandHandler =
@@ -69,8 +69,10 @@ describe(DeleteManyFulfillmentSetCommandHandler, () => {
             fulfillmentSetPersistenceOutputPortMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith(
             new FulfillmentSetFindQuery({
-              ids: commandFixture.ids,
-              storeIds: [commandFixture.storeId],
+              filters: {
+                ids: commandFixture.ids,
+                storeIds: [commandFixture.storeId],
+              },
             }),
           );
         });

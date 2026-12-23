@@ -10,7 +10,6 @@ import { CreateManyFulfillmentSetCommand } from '../../../application/models/Cre
 import { DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../../../application/models/FulfillmentSetFindQuery.js';
 import { FulfillmentSetPersistenceUnavailableError } from '../../../application/models/FulfillmentSetPersistenceUnavailableError.js';
-import { type FulfillmentSetSearchCriteria } from '../../../application/models/FulfillmentSetSearchCriteria.js';
 import { type FulfillmentSet } from '../../../domain/models/FulfillmentSet.js';
 import { FulfillmentSetPersistencePrismaAdapter } from './FulfillmentSetPersistencePrismaAdapter.js';
 
@@ -274,21 +273,25 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
     >([
       [
         'ids',
-        new FulfillmentSetFindQuery({ ids: [FulfillmentSetFixtures.any.id] }),
+        new FulfillmentSetFindQuery({
+          filters: { ids: [FulfillmentSetFixtures.any.id] },
+        }),
         { id: { in: [FulfillmentSetFixtures.any.id] } },
       ],
       [
         'ids and store ids',
         new FulfillmentSetFindQuery({
-          ids: [FulfillmentSetFixtures.any.id],
-          storeIds: [FulfillmentSetFixtures.any.storeId],
+          filters: {
+            ids: [FulfillmentSetFixtures.any.id],
+            storeIds: [FulfillmentSetFixtures.any.storeId],
+          },
         }),
         {
           id: { in: [FulfillmentSetFixtures.any.id] },
           store_id: { in: [FulfillmentSetFixtures.any.storeId] },
         },
       ],
-      ['no ids', new FulfillmentSetFindQuery({}), {}],
+      ['no ids', new FulfillmentSetFindQuery({ filters: {} }), {}],
     ])(
       'having %s',
       (
@@ -325,6 +328,7 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
 
           it('should call prismaClient.fulfillmentSet.findMany()', () => {
             expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+              orderBy: [{ name: 'asc' }, { id: 'asc' }],
               where: expectedWhere,
             });
           });
@@ -346,7 +350,9 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
           try {
             await fulfillmentSetPersistencePrismaAdapter.findMany(
               new FulfillmentSetFindQuery({
-                ids: [FulfillmentSetFixtures.any.id],
+                filters: {
+                  ids: [FulfillmentSetFixtures.any.id],
+                },
               }),
             );
           } catch (error: unknown) {
@@ -365,155 +371,89 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
         });
       });
     });
+
+    describe('having a pagination', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await fulfillmentSetPersistencePrismaAdapter.findMany(
+            new FulfillmentSetFindQuery({
+              filters: {},
+              pagination: { page: 3, pageSize: 20 },
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.fulfillmentSet.findMany() with the page', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 40,
+            take: 20,
+            where: {},
+          });
+        });
+      });
+    });
   });
 
-  describe('.search', () => {
-    describe('having no name', () => {
-      describe('when called', () => {
-        beforeAll(async () => {
-          findManyMock.mockResolvedValueOnce([]);
-
-          await fulfillmentSetPersistencePrismaAdapter.search({
-            ids: undefined,
-            limit: 10,
-            nameLike: undefined,
-            offset: 0,
-            storeId: FulfillmentSetFixtures.any.storeId,
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call prismaClient.fulfillmentSet.findMany() without a name filter', () => {
-          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: 0,
-            take: 10,
-            where: {
-              store_id: FulfillmentSetFixtures.any.storeId,
-            },
-          });
-        });
-      });
-    });
-
-    describe('having ids', () => {
-      describe('when called', () => {
-        beforeAll(async () => {
-          findManyMock.mockResolvedValueOnce([]);
-
-          await fulfillmentSetPersistencePrismaAdapter.search({
-            ids: [FulfillmentSetFixtures.any.id],
-            limit: 1,
-            nameLike: undefined,
-            offset: 0,
-            storeId: FulfillmentSetFixtures.any.storeId,
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call prismaClient.fulfillmentSet.findMany() with an id filter', () => {
-          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: 0,
-            take: 1,
-            where: {
-              id: { in: [FulfillmentSetFixtures.any.id] },
-              store_id: FulfillmentSetFixtures.any.storeId,
-            },
-          });
-        });
-      });
-    });
-
-    describe('having a name with LIKE wildcards', () => {
-      let criteriaFixture: FulfillmentSetSearchCriteria;
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let queryFixture: FulfillmentSetFindQuery;
 
       beforeAll(() => {
-        criteriaFixture = {
-          ids: undefined,
-          limit: 10,
-          nameLike: '50%_off',
-          offset: 20,
-          storeId: FulfillmentSetFixtures.any.storeId,
-        };
+        queryFixture = new FulfillmentSetFindQuery({
+          filters: { ids: [FulfillmentSetFixtures.any.id] },
+        });
       });
 
-      describe('when called', () => {
-        let fulfillmentSetFixture: FulfillmentSet;
+      describe('when called, and rows match', () => {
         let result: unknown;
 
         beforeAll(async () => {
-          fulfillmentSetFixture = FulfillmentSetFixtures.any;
-
           findManyMock.mockResolvedValueOnce([
             {
-              created_at: fulfillmentSetFixture.createdAt,
-              id: fulfillmentSetFixture.id,
-              name: fulfillmentSetFixture.name,
-              store_id: fulfillmentSetFixture.storeId,
-              updated_at: fulfillmentSetFixture.updatedAt,
+              created_at: FulfillmentSetFixtures.any.createdAt,
+              id: FulfillmentSetFixtures.any.id,
+              name: FulfillmentSetFixtures.any.name,
+              store_id: FulfillmentSetFixtures.any.storeId,
+              updated_at: FulfillmentSetFixtures.any.updatedAt,
             },
           ]);
 
           result =
-            await fulfillmentSetPersistencePrismaAdapter.search(
-              criteriaFixture,
-            );
+            await fulfillmentSetPersistencePrismaAdapter.findOne(queryFixture);
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should call prismaClient.fulfillmentSet.findMany()', () => {
-          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: 20,
-            take: 10,
-            where: {
-              name: {
-                contains: '50\\%\\_off',
-                mode: 'insensitive',
-              },
-              store_id: FulfillmentSetFixtures.any.storeId,
-            },
-          });
-        });
-
-        it('should return the fulfillment sets', () => {
-          expect(result).toStrictEqual([fulfillmentSetFixture]);
+        it('should return the first result', () => {
+          expect(result).toStrictEqual(FulfillmentSetFixtures.any);
         });
       });
 
-      describe('when called, and the database is unreachable', () => {
-        let thrown: unknown;
+      describe('when called, and no row matches', () => {
+        let result: unknown;
 
         beforeAll(async () => {
-          findManyMock.mockRejectedValueOnce(buildKnownRequestError('P1001'));
+          findManyMock.mockResolvedValueOnce([]);
 
-          try {
-            await fulfillmentSetPersistencePrismaAdapter.search(
-              criteriaFixture,
-            );
-          } catch (error: unknown) {
-            thrown = error;
-          }
+          result =
+            await fulfillmentSetPersistencePrismaAdapter.findOne(queryFixture);
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should throw a FulfillmentSetPersistenceUnavailableError', () => {
-          expect(FulfillmentSetPersistenceUnavailableError.is(thrown)).toBe(
-            true,
-          );
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });

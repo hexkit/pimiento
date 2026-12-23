@@ -20,7 +20,8 @@ describe(RevokeAccessTokenCommandHandler, () => {
 
   beforeAll(() => {
     accessTokenPersistenceOutputPortMock = {
-      find: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       issue: vitest.fn(),
       revoke: vitest.fn(),
     };

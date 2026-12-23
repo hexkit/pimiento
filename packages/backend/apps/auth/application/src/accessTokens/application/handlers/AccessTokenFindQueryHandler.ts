@@ -4,7 +4,6 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { AccessTokenService } from '../../domain/services/AccessTokenService.js';
 import { AccessTokenFindQuery } from '../models/AccessTokenFindQuery.js';
 import { type AccessTokenRecord } from '../models/AccessTokenRecord.js';
 import {
@@ -18,9 +17,8 @@ import {
 @injectable()
 export class AccessTokenFindQueryHandler implements CqrsQueryHandler<
   AccessTokenFindQuery,
-  AccessTokenRecord | null
+  AccessTokenRecord[]
 > {
-  readonly #accessTokenService: AccessTokenService = new AccessTokenService();
   readonly #accessTokenPersistenceOutputPort: AccessTokenPersistenceOutputPort;
 
   constructor(
@@ -32,13 +30,7 @@ export class AccessTokenFindQueryHandler implements CqrsQueryHandler<
 
   public async handle(
     query: AccessTokenFindQuery,
-  ): Promise<AccessTokenRecord | null> {
-    if (!this.#accessTokenService.isWellFormedToken(query.token)) {
-      return null;
-    }
-
-    return this.#accessTokenPersistenceOutputPort.find(
-      this.#accessTokenService.hashToken(query.token),
-    );
+  ): Promise<AccessTokenRecord[]> {
+    return this.#accessTokenPersistenceOutputPort.findMany(query);
   }
 }

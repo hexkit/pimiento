@@ -10,11 +10,14 @@ import {
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
+import { StoreFixtures } from '../../../stores/application/fixtures/StoreFixtures.js';
+import { StoreFindQuery } from '../../../stores/application/models/StoreFindQuery.js';
+import { StoreNotFoundError } from '../../../stores/application/models/StoreNotFoundError.js';
 import { type StoreManager } from '../../domain/models/StoreManager.js';
 import { StoreManagerFixtures } from '../fixtures/StoreManagerFixtures.js';
 import { AddStoreManagerCommand } from '../models/AddStoreManagerCommand.js';
 import { RemoveStoreManagerCommand } from '../models/RemoveStoreManagerCommand.js';
-import { StoreManagerListQuery } from '../models/StoreManagerListQuery.js';
+import { StoreManagerFindQuery } from '../models/StoreManagerFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { StoreManagerManagementInputPort } from './StoreManagerManagementInputPort.js';
 
@@ -44,10 +47,14 @@ describe(StoreManagerManagementInputPort, () => {
 
         beforeAll(async () => {
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce([
-            StoreManagerFixtures.withUserOther,
-            StoreManagerFixtures.any,
-          ]);
+          queryBusMock.send
+            .mockResolvedValueOnce([
+              { ...StoreFixtures.any, id: StoreManagerFixtures.any.storeId },
+            ])
+            .mockResolvedValueOnce([
+              StoreManagerFixtures.withUserOther,
+              StoreManagerFixtures.any,
+            ]);
 
           result = await storeManagerManagementInputPort.add(
             StoreManagerFixtures.withIdsUppercase,
@@ -68,10 +75,18 @@ describe(StoreManagerManagementInputPort, () => {
         });
 
         it('should call queryBus.send() to read the managers back', () => {
-          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new StoreManagerListQuery(
-              StoreManagerFixtures.withIdsUppercase.storeId,
-            ),
+          expect(queryBusMock.send).toHaveBeenCalledTimes(2);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new StoreFindQuery({
+              filters: { ids: [StoreManagerFixtures.withIdsUppercase.storeId] },
+            }),
+          );
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            2,
+            new StoreManagerFindQuery({
+              filters: { storeIds: [StoreManagerFixtures.any.storeId] },
+            }),
           );
         });
 
@@ -85,9 +100,11 @@ describe(StoreManagerManagementInputPort, () => {
 
         beforeAll(async () => {
           commandBusMock.send.mockResolvedValueOnce(undefined);
-          queryBusMock.send.mockResolvedValueOnce([
-            StoreManagerFixtures.withUserOther,
-          ]);
+          queryBusMock.send
+            .mockResolvedValueOnce([
+              { ...StoreFixtures.any, id: StoreManagerFixtures.any.storeId },
+            ])
+            .mockResolvedValueOnce([StoreManagerFixtures.withUserOther]);
 
           try {
             await storeManagerManagementInputPort.add(
@@ -151,7 +168,11 @@ describe(StoreManagerManagementInputPort, () => {
         beforeAll(async () => {
           managersFixture = [StoreManagerFixtures.any];
 
-          queryBusMock.send.mockResolvedValueOnce(managersFixture);
+          queryBusMock.send
+            .mockResolvedValueOnce([
+              { ...StoreFixtures.any, id: StoreManagerFixtures.any.storeId },
+            ])
+            .mockResolvedValueOnce(managersFixture);
 
           result = await storeManagerManagementInputPort.list(
             StoreManagerFixtures.any.storeId,
@@ -162,14 +183,56 @@ describe(StoreManagerManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call queryBus.send()', () => {
-          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new StoreManagerListQuery(StoreManagerFixtures.any.storeId),
+        it('should find the store, then its managers', () => {
+          expect(queryBusMock.send).toHaveBeenCalledTimes(2);
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            1,
+            new StoreFindQuery({
+              filters: { ids: [StoreManagerFixtures.any.storeId] },
+            }),
+          );
+          expect(queryBusMock.send).toHaveBeenNthCalledWith(
+            2,
+            new StoreManagerFindQuery({
+              filters: { storeIds: [StoreManagerFixtures.any.storeId] },
+            }),
           );
         });
 
         it('should return the managers', () => {
           expect(result).toBe(managersFixture);
+        });
+      });
+
+      describe('when called, and no store has it', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          try {
+            await storeManagerManagementInputPort.list(
+              StoreManagerFixtures.any.storeId,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not find managers', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new StoreFindQuery({
+              filters: { ids: [StoreManagerFixtures.any.storeId] },
+            }),
+          );
+        });
+
+        it('should throw a StoreNotFoundError', () => {
+          expect(StoreNotFoundError.is(thrown)).toBe(true);
         });
       });
     });

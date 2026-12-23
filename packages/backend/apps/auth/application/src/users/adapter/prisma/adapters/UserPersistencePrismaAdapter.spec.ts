@@ -7,9 +7,8 @@ import {
 import { UserFixtures } from '../../../application/fixtures/UserFixtures.js';
 import { OAuthIdentityAlreadyUsedError } from '../../../application/models/OAuthIdentityAlreadyUsedError.js';
 import { OAuthIssuerAlreadyLinkedError } from '../../../application/models/OAuthIssuerAlreadyLinkedError.js';
-import { type PasswordCredential } from '../../../application/models/PasswordCredential.js';
 import { UserEmailAlreadyUsedError } from '../../../application/models/UserEmailAlreadyUsedError.js';
-import { type UserFindCriteria } from '../../../application/models/UserFindCriteria.js';
+import { UserFindQuery } from '../../../application/models/UserFindQuery.js';
 import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
 import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
@@ -148,9 +147,7 @@ describe(UserPersistencePrismaAdapter, () => {
   let transactionUserUpdateMock: ReturnType<typeof vitest.fn>;
   let userCreateMock: ReturnType<typeof vitest.fn>;
   let queryRawMock: ReturnType<typeof vitest.fn>;
-  let userFindFirstMock: ReturnType<typeof vitest.fn>;
   let userFindManyMock: ReturnType<typeof vitest.fn>;
-  let userFindUniqueMock: ReturnType<typeof vitest.fn>;
   let userPersistencePrismaAdapter: UserPersistencePrismaAdapter;
   let userUpdateMock: ReturnType<typeof vitest.fn>;
 
@@ -170,9 +167,7 @@ describe(UserPersistencePrismaAdapter, () => {
     transactionUserUpdateMock = vitest.fn();
     queryRawMock = vitest.fn();
     userCreateMock = vitest.fn();
-    userFindFirstMock = vitest.fn();
     userFindManyMock = vitest.fn();
-    userFindUniqueMock = vitest.fn();
     userUpdateMock = vitest.fn();
 
     transactionClientMock = {
@@ -218,9 +213,7 @@ describe(UserPersistencePrismaAdapter, () => {
       },
       user: {
         create: userCreateMock,
-        findFirst: userFindFirstMock,
         findMany: userFindManyMock,
-        findUnique: userFindUniqueMock,
         update: userUpdateMock,
       },
     } as unknown as PrismaClient);
@@ -1728,122 +1721,20 @@ describe(UserPersistencePrismaAdapter, () => {
     });
   });
 
-  describe('.find', () => {
-    describe.each<[string, UserFindCriteria, unknown[]]>([
-      [
-        'no filters',
-        {
-          email: undefined,
-          emailLike: undefined,
-          id: undefined,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
-        [],
-      ],
-      [
-        'an id and an email',
-        {
-          email: UserFixtures.any.email,
-          emailLike: undefined,
-          id: UserFixtures.any.id,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
-        [{ id: UserFixtures.any.id }, { email: UserFixtures.any.email }],
-      ],
-      [
-        'ids and an emailLike',
-        {
-          email: undefined,
-          emailLike: 'smith',
-          id: undefined,
-          ids: [UserFixtures.any.id],
-          limit: 10,
-          offset: 0,
-        },
-        [
-          { id: { in: [UserFixtures.any.id] } },
-          { email: { contains: 'smith' } },
-        ],
-      ],
-      [
-        'an emailLike with LIKE special characters',
-        {
-          email: undefined,
-          emailLike: 'j_smith%',
-          id: undefined,
-          ids: undefined,
-          limit: 20,
-          offset: 40,
-        },
-        [{ email: { contains: 'j\\_smith\\%' } }],
-      ],
-    ])(
-      'having criteria with %s',
-      (
-        _: string,
-        criteriaFixture: UserFindCriteria,
-        expectedFilters: unknown[],
-      ) => {
-        describe('when called', () => {
-          let result: unknown;
-
-          beforeAll(async () => {
-            userFindManyMock.mockResolvedValueOnce([
-              userRow(UserFixtures.withOAuthIdentity, null),
-            ]);
-
-            result = await userPersistencePrismaAdapter.find(criteriaFixture);
-          });
-
-          afterAll(() => {
-            vitest.clearAllMocks();
-          });
-
-          it('should call user.findMany() ordered by email and paginated', () => {
-            expect(userFindManyMock).toHaveBeenCalledExactlyOnceWith({
-              include: USER_INCLUDE_FIXTURE,
-              orderBy: {
-                email: 'asc',
-              },
-              skip: criteriaFixture.offset,
-              take: criteriaFixture.limit,
-              where: {
-                AND: expectedFilters,
-              },
-            });
-          });
-
-          it('should return the users', () => {
-            expect(result).toStrictEqual([
-              {
-                ...UserFixtures.withOAuthIdentity,
-                passwordSet: false,
-              },
-            ]);
-          });
-        });
-      },
-    );
-  });
-
-  describe('.findById', () => {
-    describe('having a user id', () => {
-      describe('when called, and a user with a credential and an identity is found', () => {
+  describe('.findMany', () => {
+    describe('having ids', () => {
+      describe('when called', () => {
         let result: unknown;
-        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
-          userFixture = UserFixtures.withOAuthIdentity;
-          userFindUniqueMock.mockResolvedValueOnce(
-            userRow(userFixture, UserFixtures.anyPasswordHash),
-          );
+          userFindManyMock.mockResolvedValueOnce([
+            userRow(UserFixtures.withOAuthIdentity, null),
+          ]);
 
-          result = await userPersistencePrismaAdapter.findById(
-            UserFixtures.any.id,
+          result = await userPersistencePrismaAdapter.findMany(
+            new UserFindQuery({
+              filters: { ids: [UserFixtures.withOAuthIdentity.id] },
+            }),
           );
         });
 
@@ -1851,33 +1742,34 @@ describe(UserPersistencePrismaAdapter, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call user.findUnique() including identities and the credential', () => {
-          expect(userFindUniqueMock).toHaveBeenCalledExactlyOnceWith({
+        it('should call user.findMany() ordered by email', () => {
+          expect(userFindManyMock).toHaveBeenCalledExactlyOnceWith({
             include: USER_INCLUDE_FIXTURE,
+            orderBy: { email: 'asc' },
             where: {
-              id: UserFixtures.any.id,
+              AND: [{ id: { in: [UserFixtures.withOAuthIdentity.id] } }],
             },
           });
         });
 
-        it('should return the user with passwordSet and identities, and without the hash and timestamps', () => {
-          expect(result).toStrictEqual(userFixture);
+        it('should return the users', () => {
+          expect(result).toStrictEqual([
+            { ...UserFixtures.withOAuthIdentity, passwordSet: false },
+          ]);
         });
       });
+    });
 
-      describe('when called, and a user without a credential is found', () => {
-        let result: unknown;
-        let userFixture: UserWithCredentialVersion;
-
+    describe('having a pagination', () => {
+      describe('when called', () => {
         beforeAll(async () => {
-          userFixture = {
-            ...UserFixtures.withOAuthIdentity,
-            passwordSet: false,
-          };
-          userFindUniqueMock.mockResolvedValueOnce(userRow(userFixture, null));
+          userFindManyMock.mockResolvedValueOnce([]);
 
-          result = await userPersistencePrismaAdapter.findById(
-            UserFixtures.any.id,
+          await userPersistencePrismaAdapter.findMany(
+            new UserFindQuery({
+              filters: {},
+              pagination: { page: 3, pageSize: 20 },
+            }),
           );
         });
 
@@ -1885,292 +1777,59 @@ describe(UserPersistencePrismaAdapter, () => {
           vitest.clearAllMocks();
         });
 
-        it('should return the user with passwordSet false', () => {
-          expect(result).toStrictEqual(userFixture);
-        });
-      });
-
-      describe('when called, and no user is found', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userFindUniqueMock.mockResolvedValueOnce(null);
-
-          result = await userPersistencePrismaAdapter.findById(
-            UserFixtures.any.id,
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
+        it('should call user.findMany() with the page', () => {
+          expect(userFindManyMock).toHaveBeenCalledExactlyOnceWith({
+            include: USER_INCLUDE_FIXTURE,
+            orderBy: { email: 'asc' },
+            skip: 40,
+            take: 20,
+            where: { AND: [] },
+          });
         });
       });
     });
   });
 
-  describe('.findByEmail', () => {
-    describe('having an email', () => {
-      describe('when called, and a user with a credential and an identity is found', () => {
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let queryFixture: UserFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new UserFindQuery({
+          filters: { ids: [UserFixtures.withOAuthIdentity.id] },
+        });
+      });
+
+      describe('when called, and rows match', () => {
         let result: unknown;
-        let userFixture: UserWithCredentialVersion;
 
         beforeAll(async () => {
-          userFixture = UserFixtures.withOAuthIdentity;
-          userFindUniqueMock.mockResolvedValueOnce(
-            userRow(userFixture, UserFixtures.anyPasswordHash),
-          );
+          userFindManyMock.mockResolvedValueOnce([
+            userRow(
+              UserFixtures.withOAuthIdentity,
+              UserFixtures.anyPasswordHash,
+            ),
+          ]);
 
-          result = await userPersistencePrismaAdapter.findByEmail(
-            UserFixtures.any.email,
-          );
+          result = await userPersistencePrismaAdapter.findOne(queryFixture);
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should call user.findUnique() including identities and the credential', () => {
-          expect(userFindUniqueMock).toHaveBeenCalledExactlyOnceWith({
-            include: USER_INCLUDE_FIXTURE,
-            where: {
-              email: UserFixtures.any.email,
-            },
-          });
-        });
-
-        it('should return the user with passwordSet and identities, and without the hash and timestamps', () => {
-          expect(result).toStrictEqual(userFixture);
+        it('should return the first result', () => {
+          expect(result).toStrictEqual(UserFixtures.withOAuthIdentity);
         });
       });
 
-      describe('when called, and a user without a credential is found', () => {
-        let result: unknown;
-        let userFixture: UserWithCredentialVersion;
-
-        beforeAll(async () => {
-          userFixture = {
-            ...UserFixtures.withOAuthIdentity,
-            passwordSet: false,
-          };
-          userFindUniqueMock.mockResolvedValueOnce(userRow(userFixture, null));
-
-          result = await userPersistencePrismaAdapter.findByEmail(
-            UserFixtures.any.email,
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return the user with passwordSet false', () => {
-          expect(result).toStrictEqual(userFixture);
-        });
-      });
-
-      describe('when called, and no user is found', () => {
+      describe('when called, and no row matches', () => {
         let result: unknown;
 
         beforeAll(async () => {
-          userFindUniqueMock.mockResolvedValueOnce(null);
+          userFindManyMock.mockResolvedValueOnce([]);
 
-          result = await userPersistencePrismaAdapter.findByEmail(
-            UserFixtures.any.email,
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-  });
-
-  describe('.findByOAuthIdentity', () => {
-    describe('having an issuer and a subject', () => {
-      describe('when called, and a user with a credential and an identity is found', () => {
-        let result: unknown;
-        let userFixture: UserWithCredentialVersion;
-
-        beforeAll(async () => {
-          userFixture = UserFixtures.withOAuthIdentity;
-          userFindFirstMock.mockResolvedValueOnce(
-            userRow(userFixture, UserFixtures.anyPasswordHash),
-          );
-
-          result = await userPersistencePrismaAdapter.findByOAuthIdentity(
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call user.findUnique() including identities and the credential', () => {
-          expect(userFindFirstMock).toHaveBeenCalledExactlyOnceWith({
-            include: USER_INCLUDE_FIXTURE,
-            where: {
-              oauthIdentities: {
-                some: {
-                  issuer: UserFixtures.anyIssuer,
-                  subject: UserFixtures.anySubject,
-                },
-              },
-            },
-          });
-        });
-
-        it('should return the user with passwordSet and identities, and without the hash and timestamps', () => {
-          expect(result).toStrictEqual(userFixture);
-        });
-      });
-
-      describe('when called, and a user without a credential is found', () => {
-        let result: unknown;
-        let userFixture: UserWithCredentialVersion;
-
-        beforeAll(async () => {
-          userFixture = {
-            ...UserFixtures.withOAuthIdentity,
-            passwordSet: false,
-          };
-          userFindFirstMock.mockResolvedValueOnce(userRow(userFixture, null));
-
-          result = await userPersistencePrismaAdapter.findByOAuthIdentity(
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return the user with passwordSet false', () => {
-          expect(result).toStrictEqual(userFixture);
-        });
-      });
-
-      describe('when called, and no user is found', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userFindFirstMock.mockResolvedValueOnce(null);
-
-          result = await userPersistencePrismaAdapter.findByOAuthIdentity(
-            UserFixtures.anyIssuer,
-            UserFixtures.anySubject,
-          );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-  });
-
-  describe('.findPasswordCredentialByEmail', () => {
-    describe('having an email', () => {
-      describe('when called, and a user with a credential is found', () => {
-        let credentialFixture: PasswordCredential;
-        let result: unknown;
-
-        beforeAll(async () => {
-          credentialFixture = {
-            passwordHash: UserFixtures.anyPasswordHash,
-            user: UserFixtures.withOAuthIdentity,
-          };
-          transactionUserFindUniqueMock.mockResolvedValueOnce(
-            userRow(credentialFixture.user, credentialFixture.passwordHash),
-          );
-
-          result =
-            await userPersistencePrismaAdapter.findPasswordCredentialByEmail(
-              UserFixtures.any.email,
-            );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call $transaction() once with the repeatable read isolation level', () => {
-          expect(transactionMock).toHaveBeenCalledExactlyOnceWith(
-            expect.any(Function),
-            {
-              isolationLevel: 'RepeatableRead',
-            },
-          );
-        });
-
-        it('should call user.findUnique() once by email in the transaction, including identities and the credential', () => {
-          expect(transactionUserFindUniqueMock).toHaveBeenCalledExactlyOnceWith(
-            {
-              include: USER_INCLUDE_FIXTURE,
-              where: {
-                email: UserFixtures.any.email,
-              },
-            },
-          );
-        });
-
-        it('should not call user.findFirst()', () => {
-          expect(userFindFirstMock).not.toHaveBeenCalled();
-        });
-
-        it('should return the password hash and the user with its credential version', () => {
-          expect(result).toStrictEqual(credentialFixture);
-        });
-      });
-
-      describe('when called, and a user without a credential is found', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          transactionUserFindUniqueMock.mockResolvedValueOnce(
-            userRow(UserFixtures.withPasswordSetFalse, null),
-          );
-
-          result =
-            await userPersistencePrismaAdapter.findPasswordCredentialByEmail(
-              UserFixtures.any.email,
-            );
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-
-      describe('when called, and no user is found', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          transactionUserFindUniqueMock.mockResolvedValueOnce(null);
-
-          result =
-            await userPersistencePrismaAdapter.findPasswordCredentialByEmail(
-              UserFixtures.any.email,
-            );
+          result = await userPersistencePrismaAdapter.findOne(queryFixture);
         });
 
         afterAll(() => {

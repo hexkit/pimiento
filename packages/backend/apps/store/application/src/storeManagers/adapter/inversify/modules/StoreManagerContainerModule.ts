@@ -2,7 +2,7 @@ import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
 import { AddStoreManagerCommandHandler } from '../../../application/handlers/AddStoreManagerCommandHandler.js';
 import { RemoveStoreManagerCommandHandler } from '../../../application/handlers/RemoveStoreManagerCommandHandler.js';
-import { StoreManagerListQueryHandler } from '../../../application/handlers/StoreManagerListQueryHandler.js';
+import { StoreManagerFindQueryHandler } from '../../../application/handlers/StoreManagerFindQueryHandler.js';
 import { StoreManagerManagementInputPort } from '../../../application/ports/StoreManagerManagementInputPort.js';
 import { storeManagerPersistenceOutputPortIdentifier } from '../../../application/ports/StoreManagerPersistenceOutputPort.js';
 import { ExistingStoreIdResolver } from '../../../application/services/ExistingStoreIdResolver.js';
@@ -18,7 +18,7 @@ export class StoreManagerContainerModule extends ContainerModule {
         .toSelf()
         .inSingletonScope();
 
-      options.bind(StoreManagerListQueryHandler).toSelf().inSingletonScope();
+      options.bind(StoreManagerFindQueryHandler).toSelf().inSingletonScope();
 
       options.bind(StoreManagerManagementInputPort).toSelf().inSingletonScope();
 

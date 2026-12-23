@@ -8,6 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
+import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
 import { type GeoZone } from '../../domain/models/GeoZone.js';
 import { GeoZoneFixtures } from '../fixtures/GeoZoneFixtures.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
@@ -23,7 +24,7 @@ describe(GeoZoneFindQueryHandler, () => {
       createMany: vitest.fn(),
       delete: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     geoZoneFindQueryHandler = new GeoZoneFindQueryHandler(
@@ -32,22 +33,94 @@ describe(GeoZoneFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('having a query', () => {
+    describe.each<[string, GeoZoneFindQuery, GeoZoneFindQuery]>([
+      [
+        'no filters',
+        new GeoZoneFindQuery({ filters: {} }),
+        new GeoZoneFindQuery({ filters: {} }),
+      ],
+      [
+        'ids and a pagination',
+        new GeoZoneFindQuery({
+          filters: { ids: [GeoZoneFixtures.any.id] },
+          pagination: { page: 2, pageSize: 5 },
+        }),
+        new GeoZoneFindQuery({
+          filters: { ids: [GeoZoneFixtures.any.id] },
+          pagination: { page: 2, pageSize: 5 },
+        }),
+      ],
+      [
+        'ids, one of them not a UUID',
+        new GeoZoneFindQuery({
+          filters: { ids: ['not-a-uuid', GeoZoneFixtures.any.id] },
+        }),
+        new GeoZoneFindQuery({ filters: { ids: [GeoZoneFixtures.any.id] } }),
+      ],
+      [
+        'serviceZoneIds, one of them not a UUID',
+        new GeoZoneFindQuery({
+          filters: {
+            serviceZoneIds: ['not-a-uuid', GeoZoneFixtures.any.serviceZone.id],
+          },
+        }),
+        new GeoZoneFindQuery({
+          filters: { serviceZoneIds: [GeoZoneFixtures.any.serviceZone.id] },
+        }),
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryFixture: GeoZoneFindQuery,
+        expectedQuery: GeoZoneFindQuery,
+      ) => {
+        describe('when called', () => {
+          let entitiesFixture: GeoZone[];
+          let result: unknown;
+
+          beforeAll(async () => {
+            entitiesFixture = [GeoZoneFixtures.any];
+
+            geoZonePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+              entitiesFixture,
+            );
+
+            result = await geoZoneFindQueryHandler.handle(queryFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call geoZonePersistenceOutputPort.findMany()', () => {
+            expect(
+              geoZonePersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the result', () => {
+            expect(result).toBe(entitiesFixture);
+          });
+        });
+      },
+    );
+
+    describe.each<[string, GeoZoneFindQuery]>([
+      ['an empty id list', new GeoZoneFindQuery({ filters: { ids: [] } })],
+      [
+        'only ids that are not UUIDs',
+        new GeoZoneFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only serviceZoneIds that are not UUIDs',
+        new GeoZoneFindQuery({ filters: { serviceZoneIds: ['not-a-uuid'] } }),
+      ],
+    ])('having %s', (_: string, queryFixture: GeoZoneFindQuery) => {
       describe('when called', () => {
-        let geoZonesFixture: GeoZone[];
-        let queryFixture: GeoZoneFindQuery;
         let result: unknown;
 
         beforeAll(async () => {
-          geoZonesFixture = [GeoZoneFixtures.any];
-          queryFixture = new GeoZoneFindQuery({
-            ids: [GeoZoneFixtures.any.id],
-          });
-
-          geoZonePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
-            geoZonesFixture,
-          );
-
           result = await geoZoneFindQueryHandler.handle(queryFixture);
         });
 
@@ -55,14 +128,50 @@ describe(GeoZoneFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call geoZonePersistenceOutputPort.findMany()', () => {
+        it('should not call geoZonePersistenceOutputPort.findMany()', () => {
           expect(
             geoZonePersistenceOutputPortMock.findMany,
-          ).toHaveBeenCalledExactlyOnceWith(queryFixture);
+          ).not.toHaveBeenCalled();
         });
 
-        it('should return the geo zones', () => {
-          expect(result).toBe(geoZonesFixture);
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe.each<[string, GeoZoneFindQuery]>([
+      [
+        'an invalid pagination',
+        new GeoZoneFindQuery({
+          filters: {},
+          pagination: { page: 0, pageSize: 5 },
+        }),
+      ],
+    ])('having %s', (_: string, queryFixture: GeoZoneFindQuery) => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await geoZoneFindQueryHandler.handle(queryFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a FulfillmentFindQueryInvalidError', () => {
+          expect(FulfillmentFindQueryInvalidError.is(thrown)).toBe(true);
+        });
+
+        it('should not call geoZonePersistenceOutputPort.findMany()', () => {
+          expect(
+            geoZonePersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
         });
       });
     });

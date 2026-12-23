@@ -50,7 +50,6 @@ import { type SelfServicePasswordReset } from '../models/SelfServicePasswordRese
 import { type SelfServicePasswordResetRequest } from '../models/SelfServicePasswordResetRequest.js';
 import { TooManyAttemptsError } from '../models/TooManyAttemptsError.js';
 import { UserEmailAlreadyUsedError } from '../models/UserEmailAlreadyUsedError.js';
-import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
@@ -304,7 +303,9 @@ describe(UserSelfServiceInputPort, () => {
         it('should send a UserFindQuery for the generated id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -554,7 +555,9 @@ describe(UserSelfServiceInputPort, () => {
           it('should send a UserFindQuery for the email', () => {
             expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
               new UserFindQuery({
-                email: UserFixtures.any.email,
+                filters: {
+                  email: UserFixtures.any.email,
+                },
               }),
             );
           });
@@ -944,7 +947,9 @@ describe(UserSelfServiceInputPort, () => {
         it('should send a UserFindQuery for the email', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              email: UserFixtures.any.email,
+              filters: {
+                email: UserFixtures.any.email,
+              },
             }),
           );
         });
@@ -1157,7 +1162,9 @@ describe(UserSelfServiceInputPort, () => {
         it('should send a UserFindQuery for the generated user id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -1500,7 +1507,7 @@ describe(UserSelfServiceInputPort, () => {
             issuer: UserFixtures.anyIssuer,
             subject: UserFixtures.anySubject,
           });
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           result =
             await userSelfServiceInputPort.signInWithOAuth(credentialsFixture);
@@ -1535,12 +1542,16 @@ describe(UserSelfServiceInputPort, () => {
           ]);
         });
 
-        it('should send a UserFindByOAuthIdentityQuery', () => {
+        it('should send a UserFindQuery for the identity', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new UserFindByOAuthIdentityQuery(
-              UserFixtures.anyIssuer,
-              UserFixtures.anySubject,
-            ),
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: UserFixtures.anyIssuer,
+                  subject: UserFixtures.anySubject,
+                },
+              },
+            }),
           );
         });
 
@@ -1573,9 +1584,9 @@ describe(UserSelfServiceInputPort, () => {
             issuer: UserFixtures.anyIssuer,
             subject: UserFixtures.anySubject,
           });
-          queryBusMock.send.mockResolvedValueOnce(
+          queryBusMock.send.mockResolvedValueOnce([
             UserFixtures.withOAuthIdentity,
-          );
+          ]);
 
           thrown = await catchError(async () =>
             userSelfServiceInputPort.signInWithOAuth(credentialsFixture),
@@ -1592,7 +1603,7 @@ describe(UserSelfServiceInputPort, () => {
         });
       });
 
-      describe('when called, and the find by identity resolves null', () => {
+      describe('when called, and the find by identity resolves no users', () => {
         let thrown: unknown;
 
         beforeAll(async () => {
@@ -1604,7 +1615,7 @@ describe(UserSelfServiceInputPort, () => {
             issuer: UserFixtures.anyIssuer,
             subject: UserFixtures.anySubject,
           });
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           thrown = await catchError(async () =>
             userSelfServiceInputPort.signInWithOAuth(credentialsFixture),

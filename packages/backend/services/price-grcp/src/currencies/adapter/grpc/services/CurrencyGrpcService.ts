@@ -3,7 +3,6 @@ import 'reflect-metadata';
 import { RPC, Service } from '@inversifyjs/grpc-core';
 import {
   type Currency,
-  type CurrencyCodeFindQuery,
   CurrencyManagementInputPort,
   type CurrencyToCreate,
   type CurrencyToUpdate,
@@ -67,7 +66,12 @@ export class CurrencyGrpcService {
     request: FindCurrencyRequest;
   }): Promise<FindCurrencyResponse> {
     const currencies: Currency[] = await this.#currencyManagementInputPort.find(
-      this.#toCurrencyFindProperties(call.request),
+      {
+        filters: {
+          codes:
+            call.request.codes.length === 0 ? undefined : call.request.codes,
+        },
+      },
     );
 
     return {
@@ -92,18 +96,6 @@ export class CurrencyGrpcService {
 
     return {
       currency: this.#toCurrencyMessage(currency),
-    };
-  }
-
-  #toCurrencyFindProperties(
-    request: FindCurrencyRequest,
-  ): Partial<CurrencyCodeFindQuery> {
-    if (request.codes.length === 0) {
-      return {};
-    }
-
-    return {
-      codes: request.codes,
     };
   }
 

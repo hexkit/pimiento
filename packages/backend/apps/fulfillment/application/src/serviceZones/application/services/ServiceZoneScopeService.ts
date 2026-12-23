@@ -46,8 +46,10 @@ export class ServiceZoneScopeService {
     const fulfillmentSets: FulfillmentSet[] =
       await this.#fulfillmentSetPersistenceOutputPort.findMany(
         new FulfillmentSetFindQuery({
-          ids: fulfillmentSetIds,
-          storeIds: [storeId],
+          filters: {
+            ids: fulfillmentSetIds,
+            storeIds: [storeId],
+          },
         }),
       );
 
@@ -67,8 +69,10 @@ export class ServiceZoneScopeService {
     const serviceZones: ServiceZone[] =
       await this.#serviceZonePersistenceOutputPort.findMany(
         new ServiceZoneFindQuery({
-          fulfillmentSetIds: [fulfillmentSetId],
-          ids: serviceZoneIds,
+          filters: {
+            fulfillmentSetIds: [fulfillmentSetId],
+            ids: serviceZoneIds,
+          },
         }),
       );
 

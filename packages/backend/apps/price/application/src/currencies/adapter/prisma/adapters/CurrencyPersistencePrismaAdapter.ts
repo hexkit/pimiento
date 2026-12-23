@@ -11,7 +11,6 @@ import {
 import { type CreateCurrencyCommand } from '../../../application/models/CreateCurrencyCommand.js';
 import { type CreateManyCurrencyCommand } from '../../../application/models/CreateManyCurrencyCommand.js';
 import { CurrencyCodeAlreadyUsedError } from '../../../application/models/CurrencyCodeAlreadyUsedError.js';
-import { type CurrencyFindByIdQuery } from '../../../application/models/CurrencyFindByIdQuery.js';
 import { type CurrencyFindQuery } from '../../../application/models/CurrencyFindQuery.js';
 import { CurrencyNotFoundError } from '../../../application/models/CurrencyNotFoundError.js';
 import { CurrencySymbolAlreadyUsedError } from '../../../application/models/CurrencySymbolAlreadyUsedError.js';
@@ -19,6 +18,7 @@ import { type DeleteCurrencyCommand } from '../../../application/models/DeleteCu
 import { type UpdateCurrencyCommand } from '../../../application/models/UpdateCurrencyCommand.js';
 import { type CurrencyPersistenceOutputPort } from '../../../application/ports/CurrencyPersistenceOutputPort.js';
 import { type Currency } from '../../../domain/models/Currency.js';
+import { CurrencyWhereInputFromFindFiltersBuilder } from '../builders/CurrencyWhereInputFromFindFiltersBuilder.js';
 
 const CURRENCY_UNIQUE_CONSTRAINT_INDEXES = {
   code: 'Currency_code_key',
@@ -33,6 +33,8 @@ interface PersistenceErrorMapping {
 
 @injectable()
 export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutputPort {
+  readonly #currencyWhereInputBuilder: CurrencyWhereInputFromFindFiltersBuilder =
+    new CurrencyWhereInputFromFindFiltersBuilder();
   readonly #prismaClient: PrismaClient;
 
   constructor(
@@ -87,36 +89,25 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
     }
   }
 
-  public async findByCodes(query: CurrencyFindQuery): Promise<Currency[]> {
+  public async findMany(query: CurrencyFindQuery): Promise<Currency[]> {
     const rows: PrismaCurrency[] = await this.#prismaClient.currency.findMany({
-      where: this.#toWhereInput(query),
+      where: this.#currencyWhereInputBuilder.build(query.filters),
     });
 
     return rows.map((row: PrismaCurrency): Currency => this.#toCurrency(row));
   }
 
-  public async findById(
-    query: CurrencyFindByIdQuery,
-  ): Promise<Currency | null> {
-    const row: PrismaCurrency | null =
-      await this.#prismaClient.currency.findUnique({
-        where: {
-          id: query.id,
-        },
-      });
+  public async findOne(query: CurrencyFindQuery): Promise<Currency | null> {
+    const [currency]: Currency[] = await this.findMany(query);
 
-    if (row === null) {
-      return null;
-    }
-
-    return this.#toCurrency(row);
+    return currency ?? null;
   }
 
   public async update(command: UpdateCurrencyCommand): Promise<void> {
     try {
       await this.#prismaClient.currency.updateMany({
         data: this.#toCurrencyUpdateManyInput(command),
-        where: this.#toWhereInput(command.query),
+        where: this.#currencyWhereInputBuilder.build(command.query.filters),
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {
@@ -264,17 +255,5 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
     }
 
     return new Error('Currency persistence failed', { cause: error });
-  }
-
-  #toWhereInput(query: CurrencyFindQuery): Prisma.CurrencyWhereInput {
-    const where: Prisma.CurrencyWhereInput = {};
-
-    if (query.codes !== undefined) {
-      where.code = {
-        in: [...query.codes],
-      };
-    }
-
-    return where;
   }
 }

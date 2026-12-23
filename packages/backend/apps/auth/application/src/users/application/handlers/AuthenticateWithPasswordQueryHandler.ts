@@ -11,13 +11,13 @@ import { AuthenticationFailedError } from '../models/AuthenticationFailedError.j
 import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { type PasswordCredential } from '../models/PasswordCredential.js';
 import {
+  type PasswordCredentialPersistenceOutputPort,
+  passwordCredentialPersistenceOutputPortIdentifier,
+} from '../ports/PasswordCredentialPersistenceOutputPort.js';
+import {
   type PasswordHasherOutputPort,
   passwordHasherOutputPortIdentifier,
 } from '../ports/PasswordHasherOutputPort.js';
-import {
-  type UserPersistenceOutputPort,
-  userPersistenceOutputPortIdentifier,
-} from '../ports/UserPersistenceOutputPort.js';
 
 @QueryHandler({
   query: AuthenticateWithPasswordQuery,
@@ -28,17 +28,18 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
   UserWithCredentialVersion
 > {
   readonly #userService: UserService = new UserService();
+  readonly #passwordCredentialPersistenceOutputPort: PasswordCredentialPersistenceOutputPort;
   readonly #passwordHasherOutputPort: PasswordHasherOutputPort;
-  readonly #userPersistenceOutputPort: UserPersistenceOutputPort;
 
   constructor(
+    @inject(passwordCredentialPersistenceOutputPortIdentifier)
+    passwordCredentialPersistenceOutputPort: PasswordCredentialPersistenceOutputPort,
     @inject(passwordHasherOutputPortIdentifier)
     passwordHasherOutputPort: PasswordHasherOutputPort,
-    @inject(userPersistenceOutputPortIdentifier)
-    userPersistenceOutputPort: UserPersistenceOutputPort,
   ) {
+    this.#passwordCredentialPersistenceOutputPort =
+      passwordCredentialPersistenceOutputPort;
     this.#passwordHasherOutputPort = passwordHasherOutputPort;
-    this.#userPersistenceOutputPort = userPersistenceOutputPort;
   }
 
   public async handle(
@@ -54,9 +55,9 @@ export class AuthenticateWithPasswordQueryHandler implements CqrsQueryHandler<
     }
 
     const credential: PasswordCredential | null =
-      await this.#userPersistenceOutputPort.findPasswordCredentialByEmail(
-        email,
-      );
+      await this.#passwordCredentialPersistenceOutputPort.findOne({
+        filters: { userEmail: email },
+      });
 
     if (credential === null) {
       await this.#takeAsLongAsAWrongPassword(password);

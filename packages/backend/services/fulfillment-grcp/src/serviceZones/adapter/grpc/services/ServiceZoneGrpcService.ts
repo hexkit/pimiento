@@ -6,6 +6,7 @@ import {
   Service,
   UseErrorFilter,
 } from '@inversifyjs/grpc-core';
+import { buildPagination } from '@pimiento/backend-common';
 import {
   type CityGeoZone,
   type CityGeoZoneInclusionFilter,
@@ -13,6 +14,7 @@ import {
   type CountryGeoZone,
   type CountryGeoZoneInclusionFilter,
   type CountryGeoZoneToCreate,
+  type ServiceZoneFindFilters,
   ServiceZoneManagementInputPort,
   type GeoZone,
   type GeoZoneInclusionFilter,
@@ -148,9 +150,10 @@ export class ServiceZoneGrpcService {
     request: FindServiceZoneRequest;
   }): Promise<FindServiceZoneResponse> {
     const serviceZones: ServiceZone[] =
-      await this.#serviceZoneManagementInputPort.find(
-        this.#toServiceZoneFindProperties(call.request),
-      );
+      await this.#serviceZoneManagementInputPort.find({
+        filters: this.#toServiceZoneFindFilters(call.request),
+        pagination: undefined,
+      });
 
     return {
       serviceZones: serviceZones.map(
@@ -165,12 +168,13 @@ export class ServiceZoneGrpcService {
     request: SearchServiceZonesRequest;
   }): Promise<SearchServiceZonesResponse> {
     const serviceZones: ServiceZone[] =
-      await this.#serviceZoneManagementInputPort.search({
+      await this.#serviceZoneManagementInputPort.findInFulfillmentSet({
+        filters: {
+          ids: call.request.ids.length === 0 ? undefined : call.request.ids,
+          nameLike: call.request.nameLike,
+        },
         fulfillmentSetId: call.request.fulfillmentSetId,
-        ids: call.request.ids.length === 0 ? undefined : call.request.ids,
-        nameLike: call.request.nameLike,
-        page: call.request.page,
-        pageSize: call.request.pageSize,
+        pagination: buildPagination(call.request),
         storeId: call.request.storeId,
       });
 
@@ -187,10 +191,9 @@ export class ServiceZoneGrpcService {
     request: SearchGeoZonesRequest;
   }): Promise<SearchGeoZonesResponse> {
     const geoZones: GeoZone[] =
-      await this.#serviceZoneManagementInputPort.searchGeoZones({
+      await this.#serviceZoneManagementInputPort.findGeoZones({
         fulfillmentSetId: call.request.fulfillmentSetId,
-        page: call.request.page,
-        pageSize: call.request.pageSize,
+        pagination: buildPagination(call.request),
         serviceZoneId: call.request.serviceZoneId,
         storeId: call.request.storeId,
       });
@@ -355,26 +358,16 @@ export class ServiceZoneGrpcService {
     };
   }
 
-  #toServiceZoneFindProperties(request: FindServiceZoneRequest): {
-    ids?: readonly string[];
-    includeGeoZones?: GeoZoneInclusionFilter;
-  } {
-    const properties: {
-      ids?: readonly string[];
-      includeGeoZones?: GeoZoneInclusionFilter;
-    } = {};
-
-    if (request.ids.length > 0) {
-      properties.ids = request.ids;
-    }
-
-    if (request.includeGeoZones !== undefined) {
-      properties.includeGeoZones = this.#toGeoZoneInclusionFilter(
-        request.includeGeoZones,
-      );
-    }
-
-    return properties;
+  #toServiceZoneFindFilters(
+    request: FindServiceZoneRequest,
+  ): ServiceZoneFindFilters {
+    return {
+      ids: request.ids.length === 0 ? undefined : request.ids,
+      includeGeoZones:
+        request.includeGeoZones === undefined
+          ? undefined
+          : this.#toGeoZoneInclusionFilter(request.includeGeoZones),
+    };
   }
 
   #toServiceZoneMessage(serviceZone: ServiceZone): ServiceZoneMessage {

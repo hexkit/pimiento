@@ -15,7 +15,6 @@ import { CreateStoreCommand } from '../models/CreateStoreCommand.js';
 import { DeleteStoreCommand } from '../models/DeleteStoreCommand.js';
 import { StoreFindQuery } from '../models/StoreFindQuery.js';
 import { StoreNotFoundError } from '../models/StoreNotFoundError.js';
-import { StoreSearchQuery } from '../models/StoreSearchQuery.js';
 import { UpdateStoreCommand } from '../models/UpdateStoreCommand.js';
 import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { StoreManagementInputPort } from './StoreManagementInputPort.js';
@@ -70,7 +69,7 @@ describe(StoreManagementInputPort, () => {
 
       it('should call queryBus.send() with a StoreFindQuery for the new id', () => {
         expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new StoreFindQuery({ ids: [StoreFixtures.any.id] }),
+          new StoreFindQuery({ filters: { ids: [StoreFixtures.any.id] } }),
         );
       });
 
@@ -164,7 +163,9 @@ describe(StoreManagementInputPort, () => {
 
       it('should call queryBus.send() with a StoreFindQuery for the id', () => {
         expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new StoreFindQuery({ ids: [StoreFixtures.anyToUpdate.id] }),
+          new StoreFindQuery({
+            filters: { ids: [StoreFixtures.anyToUpdate.id] },
+          }),
         );
       });
 
@@ -233,10 +234,10 @@ describe(StoreManagementInputPort, () => {
           StoreFixtures.other,
         ]);
 
-        result = await storeManagementInputPort.findMany([
-          StoreFixtures.any.id,
-          StoreFixtures.other.id,
-        ]);
+        result = await storeManagementInputPort.findMany({
+          filters: { ids: [StoreFixtures.any.id, StoreFixtures.other.id] },
+          pagination: { page: 2, pageSize: 20 },
+        });
       });
 
       afterAll(() => {
@@ -246,40 +247,11 @@ describe(StoreManagementInputPort, () => {
       it('should call queryBus.send() with a StoreFindQuery', () => {
         expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
           new StoreFindQuery({
-            ids: [StoreFixtures.any.id, StoreFixtures.other.id],
+            filters: {
+              ids: [StoreFixtures.any.id, StoreFixtures.other.id],
+            },
+            pagination: { page: 2, pageSize: 20 },
           }),
-        );
-      });
-
-      it('should return the stores', () => {
-        expect(result).toStrictEqual([StoreFixtures.any, StoreFixtures.other]);
-      });
-    });
-  });
-
-  describe('.search', () => {
-    describe('when called', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce([
-          StoreFixtures.any,
-          StoreFixtures.other,
-        ]);
-
-        result = await storeManagementInputPort.search({
-          page: 2,
-          pageSize: 20,
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should call queryBus.send() with a StoreSearchQuery', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new StoreSearchQuery({ page: 2, pageSize: 20 }),
         );
       });
 
@@ -305,7 +277,7 @@ describe(StoreManagementInputPort, () => {
 
       it('should call queryBus.send() with a StoreFindQuery for the id', () => {
         expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new StoreFindQuery({ ids: [StoreFixtures.any.id] }),
+          new StoreFindQuery({ filters: { ids: [StoreFixtures.any.id] } }),
         );
       });
 

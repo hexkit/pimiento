@@ -1,24 +1,21 @@
 import 'reflect-metadata';
 
 import { Query } from '@inversifyjs/framework-cqrs';
+import { type Pagination } from '@pimiento/backend-common';
+
+import { type UserFindFilters } from './UserFindFilters.js';
 
 @Query({
   identifier: 'auth.user.find',
 })
 export class UserFindQuery {
-  public readonly email: string | undefined;
-  public readonly emailLike: string | undefined;
-  public readonly id: string | undefined;
-  public readonly ids: readonly string[] | undefined;
-  public readonly page: number | undefined;
-  public readonly pageSize: number | undefined;
+  public readonly filters: UserFindFilters;
+  public readonly pagination: Pagination | undefined;
 
-  constructor(properties: Partial<UserFindQuery>) {
-    this.email = properties.email;
-    this.emailLike = properties.emailLike;
-    this.id = properties.id;
-    this.ids = properties.ids;
-    this.page = properties.page;
-    this.pageSize = properties.pageSize;
+  constructor(
+    properties: Pick<UserFindQuery, 'filters'> & Partial<UserFindQuery>,
+  ) {
+    this.filters = properties.filters;
+    this.pagination = properties.pagination;
   }
 }

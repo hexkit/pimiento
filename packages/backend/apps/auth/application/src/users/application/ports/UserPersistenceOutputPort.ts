@@ -2,8 +2,7 @@ import { type ServiceIdentifier } from 'inversify';
 
 import { type OAuthIdentity } from '../../domain/models/OAuthIdentity.js';
 import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
-import { type PasswordCredential } from '../models/PasswordCredential.js';
-import { type UserFindCriteria } from '../models/UserFindCriteria.js';
+import { type UserFindQuery } from '../models/UserFindQuery.js';
 import { type UserWithOAuthIdentityToPersist } from '../models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../models/UserWithPasswordToPersist.js';
 
@@ -14,16 +13,8 @@ export interface UserPersistenceOutputPort {
   createWithOAuthIdentity(user: UserWithOAuthIdentityToPersist): Promise<void>;
   createWithPassword(user: UserWithPasswordToPersist): Promise<void>;
   deleteMany(ids: readonly string[]): Promise<string[]>;
-  find(criteria: UserFindCriteria): Promise<UserWithCredentialVersion[]>;
-  findByEmail(email: string): Promise<UserWithCredentialVersion | null>;
-  findById(id: string): Promise<UserWithCredentialVersion | null>;
-  findByOAuthIdentity(
-    issuer: string,
-    subject: string,
-  ): Promise<UserWithCredentialVersion | null>;
-  findPasswordCredentialByEmail(
-    email: string,
-  ): Promise<PasswordCredential | null>;
+  findMany(query: UserFindQuery): Promise<UserWithCredentialVersion[]>;
+  findOne(query: UserFindQuery): Promise<UserWithCredentialVersion | null>;
   linkOAuthIdentity(userId: string, identity: OAuthIdentity): Promise<void>;
   replaceEmailVerificationToken(
     userId: string,

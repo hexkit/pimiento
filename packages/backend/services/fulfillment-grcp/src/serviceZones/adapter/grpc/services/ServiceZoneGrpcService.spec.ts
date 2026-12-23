@@ -45,8 +45,8 @@ describe(ServiceZoneGrpcService, () => {
       | 'deleteGeoZone'
       | 'deleteMany'
       | 'find'
-      | 'search'
-      | 'searchGeoZones'
+      | 'findInFulfillmentSet'
+      | 'findGeoZones'
     >
   >;
   let serviceZoneGrpcService: ServiceZoneGrpcService;
@@ -58,8 +58,8 @@ describe(ServiceZoneGrpcService, () => {
       deleteGeoZone: vitest.fn(),
       deleteMany: vitest.fn(),
       find: vitest.fn(async (): Promise<ServiceZone[]> => []),
-      search: vitest.fn(async (): Promise<ServiceZone[]> => []),
-      searchGeoZones: vitest.fn(),
+      findGeoZones: vitest.fn(),
+      findInFulfillmentSet: vitest.fn(async (): Promise<ServiceZone[]> => []),
     };
 
     serviceZoneGrpcService = new ServiceZoneGrpcService(
@@ -696,10 +696,13 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should find service zones without criteria', () => {
+      it('should find service zones without filters', () => {
         expect(
           serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({});
+        ).toHaveBeenCalledExactlyOnceWith({
+          filters: {},
+          pagination: undefined,
+        });
       });
 
       it('should return the service zones', () => {
@@ -735,7 +738,10 @@ describe(ServiceZoneGrpcService, () => {
         expect(
           serviceZoneManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          ids: requestFixture.ids,
+          filters: {
+            ids: requestFixture.ids,
+          },
+          pagination: undefined,
         });
       });
 
@@ -777,10 +783,13 @@ describe(ServiceZoneGrpcService, () => {
         expect(
           serviceZoneManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          includeGeoZones: {
-            country_code: 'ES',
-            type: GeoZoneType.country,
+          filters: {
+            includeGeoZones: {
+              country_code: 'ES',
+              type: GeoZoneType.country,
+            },
           },
+          pagination: undefined,
         });
       });
 
@@ -823,11 +832,14 @@ describe(ServiceZoneGrpcService, () => {
         expect(
           serviceZoneManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          includeGeoZones: {
-            country_code: 'ES',
-            province_code: 'M',
-            type: GeoZoneType.province,
+          filters: {
+            includeGeoZones: {
+              country_code: 'ES',
+              province_code: 'M',
+              type: GeoZoneType.province,
+            },
           },
+          pagination: undefined,
         });
       });
 
@@ -871,12 +883,15 @@ describe(ServiceZoneGrpcService, () => {
         expect(
           serviceZoneManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          includeGeoZones: {
-            city: 'Madrid',
-            country_code: 'ES',
-            province_code: 'M',
-            type: GeoZoneType.city,
+          filters: {
+            includeGeoZones: {
+              city: 'Madrid',
+              country_code: 'ES',
+              province_code: 'M',
+              type: GeoZoneType.city,
+            },
           },
+          pagination: undefined,
         });
       });
 
@@ -921,13 +936,16 @@ describe(ServiceZoneGrpcService, () => {
         expect(
           serviceZoneManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          includeGeoZones: {
-            city: 'Madrid',
-            country_code: 'ES',
-            province_code: 'M',
-            type: GeoZoneType.zip,
-            zip: '28013',
+          filters: {
+            includeGeoZones: {
+              city: 'Madrid',
+              country_code: 'ES',
+              province_code: 'M',
+              type: GeoZoneType.zip,
+              zip: '28013',
+            },
           },
+          pagination: undefined,
         });
       });
 
@@ -985,9 +1003,9 @@ describe(ServiceZoneGrpcService, () => {
           storeId: STORE_ID_FIXTURE,
         };
 
-        serviceZoneManagementInputPortMock.search.mockResolvedValueOnce([
-          SERVICE_ZONE_FIXTURE,
-        ]);
+        serviceZoneManagementInputPortMock.findInFulfillmentSet.mockResolvedValueOnce(
+          [SERVICE_ZONE_FIXTURE],
+        );
 
         result = await serviceZoneGrpcService.search({
           request: requestFixture,
@@ -998,15 +1016,13 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should search the service zones', () => {
+      it('should find the service zones', () => {
         expect(
-          serviceZoneManagementInputPortMock.search,
+          serviceZoneManagementInputPortMock.findInFulfillmentSet,
         ).toHaveBeenCalledExactlyOnceWith({
+          filters: { ids: undefined, nameLike: 'Iber' },
           fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          ids: undefined,
-          nameLike: 'Iber',
-          page: undefined,
-          pageSize: undefined,
+          pagination: { page: 1, pageSize: 10 },
           storeId: STORE_ID_FIXTURE,
         });
       });
@@ -1017,12 +1033,12 @@ describe(ServiceZoneGrpcService, () => {
         });
       });
     });
-  });
 
-  describe('.search', () => {
     describe('having ids', () => {
       beforeAll(async () => {
-        serviceZoneManagementInputPortMock.search.mockResolvedValueOnce([]);
+        serviceZoneManagementInputPortMock.findInFulfillmentSet.mockResolvedValueOnce(
+          [],
+        );
 
         await serviceZoneGrpcService.search({
           request: {
@@ -1037,15 +1053,13 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should search the service zones with those ids', () => {
+      it('should find the service zones with those ids', () => {
         expect(
-          serviceZoneManagementInputPortMock.search,
+          serviceZoneManagementInputPortMock.findInFulfillmentSet,
         ).toHaveBeenCalledExactlyOnceWith({
+          filters: { ids: [SERVICE_ZONE_FIXTURE.id], nameLike: undefined },
           fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          ids: [SERVICE_ZONE_FIXTURE.id],
-          nameLike: undefined,
-          page: undefined,
-          pageSize: undefined,
+          pagination: { page: 1, pageSize: 10 },
           storeId: STORE_ID_FIXTURE,
         });
       });
@@ -1074,7 +1088,7 @@ describe(ServiceZoneGrpcService, () => {
           },
         ];
 
-        serviceZoneManagementInputPortMock.searchGeoZones.mockResolvedValueOnce(
+        serviceZoneManagementInputPortMock.findGeoZones.mockResolvedValueOnce(
           geoZonesFixture,
         );
 
@@ -1087,13 +1101,12 @@ describe(ServiceZoneGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call serviceZoneManagementInputPort.searchGeoZones()', () => {
+      it('should call serviceZoneManagementInputPort.findGeoZones()', () => {
         expect(
-          serviceZoneManagementInputPortMock.searchGeoZones,
+          serviceZoneManagementInputPortMock.findGeoZones,
         ).toHaveBeenCalledExactlyOnceWith({
           fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          page: 2,
-          pageSize: 20,
+          pagination: { page: 2, pageSize: 20 },
           serviceZoneId: SERVICE_ZONE_FIXTURE.id,
           storeId: STORE_ID_FIXTURE,
         });

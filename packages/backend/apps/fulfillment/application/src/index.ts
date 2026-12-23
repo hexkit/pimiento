@@ -5,8 +5,8 @@ export type { FulfillmentSet } from './fulfillmentSets/domain/models/Fulfillment
 export type { CreateFulfillmentSetCommand } from './fulfillmentSets/application/models/CreateFulfillmentSetCommand.js';
 export { CreateManyFulfillmentSetCommand } from './fulfillmentSets/application/models/CreateManyFulfillmentSetCommand.js';
 export { DeleteManyFulfillmentSetCommand } from './fulfillmentSets/application/models/DeleteManyFulfillmentSetCommand.js';
+export type { FulfillmentSetFindFilters } from './fulfillmentSets/application/models/FulfillmentSetFindFilters.js';
 export { FulfillmentSetFindQuery } from './fulfillmentSets/application/models/FulfillmentSetFindQuery.js';
-export { FulfillmentSetSearchQuery } from './fulfillmentSets/application/models/FulfillmentSetSearchQuery.js';
 export { FulfillmentSetNotFoundError } from './fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
 export { FulfillmentSetPersistenceUnavailableError } from './fulfillmentSets/application/models/FulfillmentSetPersistenceUnavailableError.js';
 export type { FulfillmentSetToCreate } from './fulfillmentSets/application/models/FulfillmentSetToCreate.js';
@@ -28,9 +28,11 @@ export type { ZipGeoZoneInclusionFilter } from './serviceZones/domain/models/Zip
 export type { AddGeoZoneCommand } from './serviceZones/application/models/AddGeoZoneCommand.js';
 export { AddGeoZonesCommand } from './serviceZones/application/models/AddGeoZonesCommand.js';
 export { DeleteGeoZoneCommand } from './serviceZones/application/models/DeleteGeoZoneCommand.js';
+export type { GeoZoneFindFilters } from './serviceZones/application/models/GeoZoneFindFilters.js';
 export { GeoZoneFindQuery } from './serviceZones/application/models/GeoZoneFindQuery.js';
 export { GeoZoneNotFoundError } from './serviceZones/application/models/GeoZoneNotFoundError.js';
 export type { GeoZonesToAdd } from './serviceZones/application/models/GeoZonesToAdd.js';
+export type { GeoZonesToFind } from './serviceZones/application/models/GeoZonesToFind.js';
 export { ServiceZoneNotFoundError } from './serviceZones/application/models/ServiceZoneNotFoundError.js';
 export { ServiceZonePersistenceUnavailableError } from './serviceZones/application/models/ServiceZonePersistenceUnavailableError.js';
 export { InvalidGeoZoneCodeError } from './serviceZones/application/models/InvalidGeoZoneCodeError.js';
@@ -45,11 +47,11 @@ export type { GeoZoneToCreate } from './serviceZones/application/models/GeoZoneT
 export type { ProvinceGeoCodeToCreate } from './serviceZones/application/models/ProvinceGeoCodeToCreate.js';
 export type { ServiceZoneToCreate } from './serviceZones/application/models/ServiceZoneToCreate.js';
 export type { ServiceZonesToCreate } from './serviceZones/application/models/ServiceZonesToCreate.js';
+export type { ServiceZonesToFind } from './serviceZones/application/models/ServiceZonesToFind.js';
 export type { ZipGeoZoneToCreate } from './serviceZones/application/models/ZipGeoZoneToCreate.js';
+export type { ServiceZoneFindFilters } from './serviceZones/application/models/ServiceZoneFindFilters.js';
 export { ServiceZoneFindQuery } from './serviceZones/application/models/ServiceZoneFindQuery.js';
-export { GeoZoneSearchQuery } from './serviceZones/application/models/GeoZoneSearchQuery.js';
-export { ServiceZoneSearchQuery } from './serviceZones/application/models/ServiceZoneSearchQuery.js';
-export { FulfillmentSearchQueryInvalidError } from './searches/application/models/FulfillmentSearchQueryInvalidError.js';
+export { FulfillmentFindQueryInvalidError } from './finds/application/models/FulfillmentFindQueryInvalidError.js';
 export { ServiceZoneManagementInputPort } from './serviceZones/application/ports/ServiceZoneManagementInputPort.js';
 export { ServiceZoneContainerModule } from './serviceZones/adapter/inversify/modules/ServiceZoneContainerModule.js';
 export { StoreDirectoryUnavailableError } from './storeDirectory/application/models/StoreDirectoryUnavailableError.js';

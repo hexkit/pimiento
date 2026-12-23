@@ -34,7 +34,8 @@ describe(AddStoreManagerCommandHandler, () => {
     };
     storeManagerPersistenceOutputPortMock = {
       add: vitest.fn(),
-      findByStoreId: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       remove: vitest.fn(),
     };
     userDirectoryOutputPortMock = {
@@ -42,7 +43,8 @@ describe(AddStoreManagerCommandHandler, () => {
     };
     userEntityRefPersistenceOutputPortMock = {
       add: vitest.fn(),
-      find: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       remove: vitest.fn(),
     };
 
@@ -92,7 +94,7 @@ describe(AddStoreManagerCommandHandler, () => {
 
         it('should not resolve the user', () => {
           expect(
-            userEntityRefPersistenceOutputPortMock.find,
+            userEntityRefPersistenceOutputPortMock.findOne,
           ).not.toHaveBeenCalled();
           expect(
             userDirectoryOutputPortMock.findExisting,
@@ -128,7 +130,7 @@ describe(AddStoreManagerCommandHandler, () => {
 
         it('should not look for a reference', () => {
           expect(
-            userEntityRefPersistenceOutputPortMock.find,
+            userEntityRefPersistenceOutputPortMock.findOne,
           ).not.toHaveBeenCalled();
         });
 
@@ -155,9 +157,9 @@ describe(AddStoreManagerCommandHandler, () => {
           existingStoreIdResolverMock.resolve.mockResolvedValueOnce(
             StoreManagerFixtures.any.storeId,
           );
-          userEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([
+          userEntityRefPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             StoreManagerFixtures.any.userId,
-          ]);
+          );
 
           result = await addStoreManagerCommandHandler.handle(commandFixture);
         });
@@ -174,10 +176,12 @@ describe(AddStoreManagerCommandHandler, () => {
           );
         });
 
-        it('should call userEntityRefPersistenceOutputPort.find() with the lowercase user id', () => {
+        it('should call userEntityRefPersistenceOutputPort.findOne() with the lowercase user id', () => {
           expect(
-            userEntityRefPersistenceOutputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith([StoreManagerFixtures.any.userId]);
+            userEntityRefPersistenceOutputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: { ids: [StoreManagerFixtures.any.userId] },
+          });
         });
 
         it('should not call auth', () => {
@@ -202,7 +206,9 @@ describe(AddStoreManagerCommandHandler, () => {
           existingStoreIdResolverMock.resolve.mockResolvedValueOnce(
             StoreManagerFixtures.any.storeId,
           );
-          userEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([]);
+          userEntityRefPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
           userDirectoryOutputPortMock.findExisting.mockResolvedValueOnce([
             StoreManagerFixtures.any.userId,
           ]);
@@ -243,7 +249,9 @@ describe(AddStoreManagerCommandHandler, () => {
           existingStoreIdResolverMock.resolve.mockResolvedValueOnce(
             StoreManagerFixtures.any.storeId,
           );
-          userEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([]);
+          userEntityRefPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
           userDirectoryOutputPortMock.findExisting.mockResolvedValueOnce([]);
 
           thrown = await handleCapturingError(commandFixture);
@@ -274,7 +282,9 @@ describe(AddStoreManagerCommandHandler, () => {
           existingStoreIdResolverMock.resolve.mockResolvedValueOnce(
             StoreManagerFixtures.any.storeId,
           );
-          userEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([]);
+          userEntityRefPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
           userDirectoryOutputPortMock.findExisting.mockResolvedValueOnce([
             StoreManagerFixtures.any.userId,
           ]);
@@ -308,7 +318,9 @@ describe(AddStoreManagerCommandHandler, () => {
           existingStoreIdResolverMock.resolve.mockResolvedValueOnce(
             StoreManagerFixtures.any.storeId,
           );
-          userEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([]);
+          userEntityRefPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
           userDirectoryOutputPortMock.findExisting.mockRejectedValueOnce(
             errorFixture,
           );
@@ -344,9 +356,9 @@ describe(AddStoreManagerCommandHandler, () => {
           existingStoreIdResolverMock.resolve.mockResolvedValueOnce(
             StoreManagerFixtures.any.storeId,
           );
-          userEntityRefPersistenceOutputPortMock.find.mockResolvedValueOnce([
+          userEntityRefPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             StoreManagerFixtures.any.userId,
-          ]);
+          );
           storeManagerPersistenceOutputPortMock.add.mockRejectedValueOnce(
             errorFixture,
           );

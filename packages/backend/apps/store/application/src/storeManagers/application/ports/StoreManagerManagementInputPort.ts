@@ -7,10 +7,13 @@ import {
 } from '@pimiento/backend-common';
 import { inject, injectable } from 'inversify';
 
+import { StoreFindQuery } from '../../../stores/application/models/StoreFindQuery.js';
+import { StoreNotFoundError } from '../../../stores/application/models/StoreNotFoundError.js';
+import { type Store } from '../../../stores/domain/models/Store.js';
 import { type StoreManager } from '../../domain/models/StoreManager.js';
 import { AddStoreManagerCommand } from '../models/AddStoreManagerCommand.js';
 import { RemoveStoreManagerCommand } from '../models/RemoveStoreManagerCommand.js';
-import { StoreManagerListQuery } from '../models/StoreManagerListQuery.js';
+import { StoreManagerFindQuery } from '../models/StoreManagerFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 
 @injectable()
@@ -46,8 +49,24 @@ export class StoreManagerManagementInputPort {
   }
 
   public async list(storeId: string): Promise<StoreManager[]> {
+    const [store]: Store[] = await this.#queryBus.send<Store[]>(
+      new StoreFindQuery({
+        filters: {
+          ids: [storeId],
+        },
+      }),
+    );
+
+    if (store === undefined) {
+      throw new StoreNotFoundError();
+    }
+
     return this.#queryBus.send<StoreManager[]>(
-      new StoreManagerListQuery(storeId),
+      new StoreManagerFindQuery({
+        filters: {
+          storeIds: [store.id],
+        },
+      }),
     );
   }
 

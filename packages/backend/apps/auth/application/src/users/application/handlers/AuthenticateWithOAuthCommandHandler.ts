@@ -13,6 +13,7 @@ import { EmailNotVerifiedError } from '../models/EmailNotVerifiedError.js';
 import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUsedError.js';
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
+import { UserFindQuery } from '../models/UserFindQuery.js';
 import {
   type OAuthIdTokenOutputPort,
   oauthIdTokenOutputPortIdentifier,
@@ -105,7 +106,9 @@ export class AuthenticateWithOAuthCommandHandler {
     }
 
     const user: UserWithEmailVerification | null =
-      await this.#userPersistenceOutputPort.findByEmail(email);
+      await this.#userPersistenceOutputPort.findOne(
+        new UserFindQuery({ filters: { email } }),
+      );
 
     if (user === null) {
       throw new AuthenticationFailedError();
@@ -117,9 +120,15 @@ export class AuthenticateWithOAuthCommandHandler {
   async #findLinkedUser(
     claims: OAuthIdTokenClaims,
   ): Promise<UserWithEmailVerification | null> {
-    return this.#userPersistenceOutputPort.findByOAuthIdentity(
-      claims.issuer,
-      claims.subject,
+    return this.#userPersistenceOutputPort.findOne(
+      new UserFindQuery({
+        filters: {
+          oauthIdentity: {
+            issuer: claims.issuer,
+            subject: claims.subject,
+          },
+        },
+      }),
     );
   }
 

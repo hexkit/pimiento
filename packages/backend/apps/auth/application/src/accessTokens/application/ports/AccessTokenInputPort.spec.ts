@@ -59,7 +59,7 @@ describe(AccessTokenInputPort, () => {
         userFixture = UserFixtures.any;
 
         queryBusMock.send
-          .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
+          .mockResolvedValueOnce([AccessTokenFixtures.anyRecord])
           .mockResolvedValueOnce([userFixture]);
 
         result = await accessTokenInputPort.authenticate(
@@ -73,10 +73,16 @@ describe(AccessTokenInputPort, () => {
 
       it('should find the token, then its user', () => {
         expect(queryBusMock.send.mock.calls).toStrictEqual([
-          [new AccessTokenFindQuery(AccessTokenFixtures.any)],
+          [
+            new AccessTokenFindQuery({
+              filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+            }),
+          ],
           [
             new UserFindQuery({
-              id: AccessTokenFixtures.anyRecord.userId,
+              filters: {
+                ids: [AccessTokenFixtures.anyRecord.userId],
+              },
             }),
           ],
         ]);
@@ -91,7 +97,7 @@ describe(AccessTokenInputPort, () => {
       let thrown: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(null);
+        queryBusMock.send.mockResolvedValueOnce([]);
 
         thrown = await catchError(async () =>
           accessTokenInputPort.authenticate(AccessTokenFixtures.any),
@@ -116,7 +122,7 @@ describe(AccessTokenInputPort, () => {
 
       beforeAll(async () => {
         queryBusMock.send
-          .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
+          .mockResolvedValueOnce([AccessTokenFixtures.anyRecord])
           .mockResolvedValueOnce([]);
 
         thrown = await catchError(async () =>
@@ -138,9 +144,9 @@ describe(AccessTokenInputPort, () => {
 
       beforeAll(async () => {
         queryBusMock.send
-          .mockResolvedValueOnce(
+          .mockResolvedValueOnce([
             AccessTokenFixtures.withCredentialVersionStaleRecord,
-          )
+          ])
           .mockResolvedValueOnce([UserFixtures.any]);
 
         thrown = await catchError(async () =>
@@ -154,6 +160,32 @@ describe(AccessTokenInputPort, () => {
 
       it('should throw AccessTokenInvalidError', () => {
         expect(thrown).toBeInstanceOf(AccessTokenInvalidError);
+      });
+    });
+
+    describe('having a malformed token', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          thrown = await catchError(async () =>
+            accessTokenInputPort.authenticate(
+              AccessTokenFixtures.withMalformedToken,
+            ),
+          );
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+
+        it('should throw AccessTokenInvalidError', () => {
+          expect(thrown).toBeInstanceOf(AccessTokenInvalidError);
+        });
       });
     });
   });
@@ -170,7 +202,7 @@ describe(AccessTokenInputPort, () => {
         };
 
         queryBusMock.send
-          .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
+          .mockResolvedValueOnce([AccessTokenFixtures.anyRecord])
           .mockResolvedValueOnce([userFixture]);
 
         result = await accessTokenInputPort.authenticateAdmin(
@@ -192,7 +224,7 @@ describe(AccessTokenInputPort, () => {
 
       beforeAll(async () => {
         queryBusMock.send
-          .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
+          .mockResolvedValueOnce([AccessTokenFixtures.anyRecord])
           .mockResolvedValueOnce([
             {
               ...UserFixtures.any,
@@ -218,7 +250,7 @@ describe(AccessTokenInputPort, () => {
       let thrown: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(null);
+        queryBusMock.send.mockResolvedValueOnce([]);
 
         thrown = await catchError(async () =>
           accessTokenInputPort.authenticateAdmin(AccessTokenFixtures.any),
@@ -241,7 +273,7 @@ describe(AccessTokenInputPort, () => {
 
       beforeAll(async () => {
         queryBusMock.send
-          .mockResolvedValueOnce(AccessTokenFixtures.anyRecord)
+          .mockResolvedValueOnce([AccessTokenFixtures.anyRecord])
           .mockResolvedValueOnce([UserFixtures.any]);
         commandBusMock.send.mockResolvedValueOnce(undefined);
 
@@ -267,7 +299,7 @@ describe(AccessTokenInputPort, () => {
       let thrown: unknown;
 
       beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce(null);
+        queryBusMock.send.mockResolvedValueOnce([]);
 
         thrown = await catchError(async () =>
           accessTokenInputPort.signOut(AccessTokenFixtures.any),
