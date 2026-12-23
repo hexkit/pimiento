@@ -18,9 +18,13 @@ import { type ServiceZonePersistenceOutputPort } from '../ports/ServiceZonePersi
 import { type ServiceZoneScopeService } from '../services/ServiceZoneScopeService.js';
 import { ServiceZoneSearchQueryHandler } from './ServiceZoneSearchQueryHandler.js';
 
-function buildQueryFixture(nameLike: string): ServiceZoneSearchQuery {
+function buildQueryFixture(
+  nameLike: string | undefined,
+  ids?: readonly string[],
+): ServiceZoneSearchQuery {
   return new ServiceZoneSearchQuery({
     fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+    ids,
     nameLike,
     page: 2,
     pageSize: 5,
@@ -89,6 +93,7 @@ describe(ServiceZoneSearchQueryHandler, () => {
             serviceZonePersistenceOutputPortMock.search,
           ).toHaveBeenCalledExactlyOnceWith({
             fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            ids: undefined,
             limit: 5,
             nameLike: 'Iber',
             offset: 5,
@@ -97,6 +102,97 @@ describe(ServiceZoneSearchQueryHandler, () => {
 
         it('should return the service zones', () => {
           expect(result).toBe(serviceZonesFixture);
+        });
+      });
+    });
+
+    describe('having ids', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          serviceZonePersistenceOutputPortMock.search.mockResolvedValueOnce([]);
+
+          await serviceZoneSearchQueryHandler.handle(
+            buildQueryFixture(undefined, [
+              ServiceZoneFixtures.any.id,
+              'not-a-uuid',
+            ]),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call serviceZonePersistenceOutputPort.search() with the UUIDs only', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.search,
+          ).toHaveBeenCalledExactlyOnceWith({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            ids: [ServiceZoneFixtures.any.id],
+            limit: 5,
+            nameLike: undefined,
+            offset: 5,
+          });
+        });
+      });
+    });
+
+    describe('having only ids that are not UUIDs', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await serviceZoneSearchQueryHandler.handle(
+            buildQueryFixture(undefined, ['not-a-uuid']),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should still check the fulfillment set belongs to the store', () => {
+          expect(
+            serviceZoneScopeServiceMock.assertFulfillmentSetsOfStore,
+          ).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not call serviceZonePersistenceOutputPort.search()', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.search,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return no service zones', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe('having no name', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          serviceZonePersistenceOutputPortMock.search.mockResolvedValueOnce([]);
+
+          await serviceZoneSearchQueryHandler.handle(
+            buildQueryFixture(undefined),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call serviceZonePersistenceOutputPort.search() without a name', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.search,
+          ).toHaveBeenCalledExactlyOnceWith({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            ids: undefined,
+            limit: 5,
+            nameLike: undefined,
+            offset: 5,
+          });
         });
       });
     });

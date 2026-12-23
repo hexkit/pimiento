@@ -236,6 +236,7 @@ describe(FulfillmentSetManagementInputPort, () => {
 
         beforeAll(async () => {
           propertiesFixture = {
+            ids: undefined,
             nameLike: 'Pick',
             page: 2,
             pageSize: 5,

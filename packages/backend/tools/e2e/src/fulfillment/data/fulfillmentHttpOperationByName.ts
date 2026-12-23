@@ -7,6 +7,7 @@ import {
   deleteGeoZoneOperation,
   deleteServiceZoneOperation,
   searchFulfillmentSetsOperation,
+  searchGeoZonesOperation,
   searchServiceZonesOperation,
 } from './fulfillmentHttpOperations.js';
 
@@ -18,6 +19,7 @@ export const fulfillmentHttpOperationByName: Readonly<
   'fulfillment set search': searchFulfillmentSetsOperation,
   'geo zone addition': addGeoZonesOperation,
   'geo zone deletion': deleteGeoZoneOperation,
+  'geo zone search': searchGeoZonesOperation,
   'service zone addition': addServiceZoneOperation,
   'service zone deletion': deleteServiceZoneOperation,
   'service zone search': searchServiceZonesOperation,

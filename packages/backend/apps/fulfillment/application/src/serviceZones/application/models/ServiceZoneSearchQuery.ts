@@ -9,13 +9,15 @@ import { type NameSearch } from '../../../searches/application/models/NameSearch
 })
 export class ServiceZoneSearchQuery implements NameSearch {
   public readonly fulfillmentSetId: string;
-  public readonly nameLike: string;
+  public readonly ids: readonly string[] | undefined;
+  public readonly nameLike: string | undefined;
   public readonly page: number | undefined;
   public readonly pageSize: number | undefined;
   public readonly storeId: string;
 
   constructor(properties: ServiceZoneSearchQuery) {
     this.fulfillmentSetId = properties.fulfillmentSetId;
+    this.ids = properties.ids;
     this.nameLike = properties.nameLike;
     this.page = properties.page;
     this.pageSize = properties.pageSize;

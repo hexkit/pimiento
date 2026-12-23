@@ -16,6 +16,7 @@ export type {
   GeoZoneAddition,
   GeoZoneCreation,
   GeoZoneList,
+  GeoZonePage,
   IdTokenCredentials,
   OAuthIdentity,
   PasswordCredentials,

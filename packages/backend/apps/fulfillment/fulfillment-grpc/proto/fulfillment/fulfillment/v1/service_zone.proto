@@ -20,10 +20,13 @@ service ServiceZoneService {
   // SERVICE_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyServiceZoneRequest) returns (DeleteManyServiceZoneResponse);
   rpc Find(FindServiceZoneRequest) returns (FindServiceZoneResponse);
-  // The service zones of the fulfillment set of the store whose name contains
-  // name_like, ignoring case, ordered by name, then by identifier, one page at
-  // a time. INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when name_like has
-  // fewer than 3 code points once trimmed, or page or page_size is not a
+  // The service zones of the fulfillment set of the store, or only those whose
+  // name contains name_like, ignoring case, when it is set, and whose
+  // identifier is one of ids, when it is not empty, ordered by name, then by
+  // identifier, one page at a time. Identifiers that are not UUIDs match
+  // nothing. INVALID_ARGUMENT with
+  // INVALID_FULFILLMENT_QUERY when a set name_like has fewer than 3 code points
+  // once trimmed, ids has more than 50 identifiers, or page or page_size is not a
   // natural number, or page_size is above 50. An unset page is 1 and an unset
   // page_size is 10. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND when the store
   // has no fulfillment set with the identifier, UNAVAILABLE with
@@ -38,6 +41,13 @@ service ServiceZoneService {
   // store. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND, SERVICE_ZONE_NOT_FOUND or
   // GEO_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteGeoZone(DeleteGeoZoneRequest) returns (DeleteGeoZoneResponse);
+  // The geo zones of the service zone of the fulfillment set of the store,
+  // oldest first, then by identifier, one page at a time. INVALID_ARGUMENT with
+  // INVALID_FULFILLMENT_QUERY when page or page_size is not a natural number,
+  // or page_size is above 50. An unset page is 1 and an unset page_size is 10.
+  // NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or SERVICE_ZONE_NOT_FOUND,
+  // UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc SearchGeoZones(SearchGeoZonesRequest) returns (SearchGeoZonesResponse);
 }
 
 message CreateManyServiceZoneRequest {
@@ -140,9 +150,10 @@ message FindServiceZoneResponse {
 message SearchServiceZonesRequest {
   string store_id = 1;
   string fulfillment_set_id = 2;
-  string name_like = 3;
+  optional string name_like = 3;
   optional uint32 page = 4;
   optional uint32 page_size = 5;
+  repeated string ids = 6;
 }
 
 message SearchServiceZonesResponse {
@@ -184,4 +195,16 @@ message GeoZone {
     CityGeoZone city = 5;
     ZipGeoZone zip = 6;
   }
+}
+
+message SearchGeoZonesRequest {
+  string store_id = 1;
+  string fulfillment_set_id = 2;
+  string service_zone_id = 3;
+  optional uint32 page = 4;
+  optional uint32 page_size = 5;
+}
+
+message SearchGeoZonesResponse {
+  repeated GeoZone geo_zones = 1;
 }

@@ -38,6 +38,7 @@ import {
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
+import { readOneOrManyQueryValues } from '../../../../http/adapter/http/calculations/readOneOrManyQueryValues.js';
 import {
   pageParameterObject,
   pageSizeParameterObject,
@@ -62,6 +63,7 @@ import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillme
 import {
   fulfillmentSetIdParameterObject,
   serviceZoneIdParameterObject,
+  serviceZoneIdsParameterObject,
   serviceZoneNameLikeParameterObject,
 } from '../../open-api/data/fulfillmentParameterObjects.js';
 import {
@@ -201,6 +203,7 @@ export class ServiceZoneHttpController {
   @OasParameter(storeIdParameterObject)
   @OasParameter(fulfillmentSetIdParameterObject)
   @OasParameter(serviceZoneNameLikeParameterObject)
+  @OasParameter(serviceZoneIdsParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, serviceZonePageResponseObject)
@@ -238,6 +241,7 @@ export class ServiceZoneHttpController {
       ),
       {
         fulfillmentSetId,
+        ids: readOneOrManyQueryValues(parameters.ids),
         nameLike: parameters.nameLike,
         page,
         pageSize,

@@ -7,6 +7,7 @@ import { inject, injectable } from 'inversify';
 import { buildSearchWindow } from '../../../searches/application/calculations/buildSearchWindow.js';
 import { isValidNameSearch } from '../../../searches/application/calculations/isValidNameSearch.js';
 import { FulfillmentSearchQueryInvalidError } from '../../../searches/application/models/FulfillmentSearchQueryInvalidError.js';
+import { isUuid } from '../../../uuid/domain/calculations/isUuid.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { ServiceZoneSearchQuery } from '../models/ServiceZoneSearchQuery.js';
 import {
@@ -46,10 +47,17 @@ export class ServiceZoneSearchQueryHandler implements CqrsQueryHandler<
       [query.fulfillmentSetId],
     );
 
+    const ids: string[] | undefined = query.ids?.filter(isUuid);
+
+    if (ids?.length === 0) {
+      return [];
+    }
+
     return this.#serviceZonePersistenceOutputPort.search({
       ...buildSearchWindow(query),
       fulfillmentSetId: query.fulfillmentSetId,
-      nameLike: query.nameLike.trim(),
+      ids,
+      nameLike: query.nameLike?.trim(),
     });
   }
 }

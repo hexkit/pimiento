@@ -1,5 +1,6 @@
-export interface NameSearch {
-  readonly nameLike: string;
-  readonly page: number | undefined;
-  readonly pageSize: number | undefined;
+import { type PageRequest } from './PageRequest.js';
+
+export interface NameSearch extends PageRequest {
+  readonly ids: readonly string[] | undefined;
+  readonly nameLike: string | undefined;
 }

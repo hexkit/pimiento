@@ -2,5 +2,6 @@ import { type SearchWindow } from '../../../searches/application/models/SearchWi
 
 export interface ServiceZoneSearchCriteria extends SearchWindow {
   fulfillmentSetId: string;
-  nameLike: string;
+  ids: readonly string[] | undefined;
+  nameLike: string | undefined;
 }

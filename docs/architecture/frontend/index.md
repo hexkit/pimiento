@@ -39,10 +39,11 @@ The features today are:
 | `catalog` | The landing page: hero, categories, featured products. Static data for now. |
 | `common` | Site chrome and UI primitives: header, footer, logo, buttons, fields, alerts. |
 | `environment` | Reads and validates the `PIMIENTO_WEB_*` variables at request time. |
+| `fulfillment` | Fulfillment administration under `/admin/stores/[storeId]/fulfillment-sets`: list, search, create and delete the fulfillment sets of a store; on a fulfillment set's page, its service zones; on a service zone's page, the areas (geo zones) it covers, added with country and region dropdowns. |
 | `http` | `postToHttpApi`, the forwarded client address, and the mapping from a problem `code` to a message. |
 | `redis` | The Redis client and the call timeout. |
 | `sessions` | The session store, the session cookie, the current session, and `runWithSessionToken` for calls made with its token. |
-| `stores` | Store administration under `/admin/stores`: list, create and delete stores, and add or remove managers found by email. |
+| `stores` | Store administration under `/admin/stores`: list, create and delete stores, add or remove managers found by email, and the store layout that every store section shares. |
 | `users` | Sign-up, sign-in, sign-out, email verification, password reset, account page. |
 
 ### Dependency direction
@@ -69,9 +70,17 @@ The backend's ports and container modules are not used here. Next.js has no comp
 
 The HTTP API decides who is an admin; the storefront never grants access on its own. The overview page reads the current user and answers 404 to anyone without the `admin` role. Every other admin page and Server Action calls the API with the session token through `runWithSessionToken`, and a page answers 404 when the API answers `forbidden`. An admin area runs on the storefront server, because its calls need the session token.
 
+### Store sections
+
+A store has many resources, so every page of one store sits under `/admin/stores/[storeId]` and shares its layout. The layout reads the store once, answers 404 the same way the pages do, and renders `StoreWorkspace`: the link back to all stores, the store header, and `StoreSectionNav`, one tab per entry of `stores/data/storeSections.ts`. The tab of the current path has `aria-current="page"`. Each section is a route of its own: `Overview` (managers and deletion) is the store page, and `Fulfillment sets` is `/admin/stores/[storeId]/fulfillment-sets`. Add a resource of a store as a feature folder, a route under `app/(shop)/admin/stores/[storeId]/`, and an entry in `storeSections`. A resource that belongs to another one nests its route under its parent's, as `fulfillment-sets/[fulfillmentSetId]/service-zones/[serviceZoneId]` does, and shows `FulfillmentBreadcrumbs` back up the chain; the section tab stays marked with `aria-current="true"` on those nested paths. A nested page reads its parents through their lists with an `ids` filter (`findFulfillmentSet`, `findServiceZone`), reads everything in one `runWithSessionToken` call joined by `combineHttpApiResults`, and answers 404 through `readFulfillmentAdministrationResult` when a parent is gone.
+
+The country and region dropdowns are `GeoOptionSelect`, a combobox that filters its options as the user types, ignoring case and accents, and submits each chosen code as a hidden input. Its options come from the [`iso-3166`](https://www.npmjs.com/package/iso-3166) package, the same one the fulfillment application validates codes with: `fulfillment/data/countryOptions.ts` lists the assigned countries, and `regionOptionsByCountry.ts` the ISO 3166-2 subdivisions of each, of every level, with the code the API expects (`M` for `ES-M`).
+
+A section that lists a resource reads one page from the API, shows `PageNavigation` from `common/components` (`?page=` links, with a next page only when the page is full), and offers a live search, a creation form and a two-step deletion beside the list. Its Server Actions call `revalidatePath` for the section's route, so the list shows the change.
+
 ### Live search
 
-A search that answers while the user types uses `LiveSearchField` from `common/components`, as the store manager and store name searches do. It searches only once the trimmed text has at least 3 characters, the minimum the HTTP API accepts for `emailLike` and `nameLike`. It also waits 250 ms after the last keystroke, and shows the first 5 matches. `useLiveSearch` drops the answer of any search that a later keystroke replaced, so an older answer never overwrites a newer one. Its `search` prop is a Server Action that takes the text and returns an `HttpApiResult` of the items. Pass the imported action itself, not an inline function: the hook searches again whenever `search` changes.
+A search that answers while the user types uses `LiveSearchField` from `common/components`, as the store manager, store name and fulfillment set name searches do. It searches only once the trimmed text has at least 3 characters, the minimum the HTTP API accepts for `emailLike` and `nameLike`. It also waits 250 ms after the last keystroke, and shows the first 5 matches. `useLiveSearch` drops the answer of any search that a later keystroke replaced, so an older answer never overwrites a newer one. Its `search` prop is a Server Action that takes the text and returns an `HttpApiResult` of the items. Pass the imported action itself, not an inline function: the hook searches again whenever `search` changes. A search scoped to a store binds the store id once with `useMemo(() => action.bind(null, storeId), [storeId])`, as `FulfillmentSetNameSearch` does.
 
 ## Configuration
 

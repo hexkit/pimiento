@@ -1,5 +1,6 @@
 export interface FulfillmentNameSearchParameters {
-  nameLike: string;
+  ids?: string | string[];
+  nameLike?: string;
   page?: number;
   pageSize?: number;
 }

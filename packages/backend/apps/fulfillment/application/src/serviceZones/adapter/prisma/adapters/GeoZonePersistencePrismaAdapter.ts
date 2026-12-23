@@ -14,6 +14,7 @@ import { type AddGeoZoneCommand } from '../../../application/models/AddGeoZoneCo
 import { type AddGeoZonesCommand } from '../../../application/models/AddGeoZonesCommand.js';
 import { type DeleteGeoZoneCommand } from '../../../application/models/DeleteGeoZoneCommand.js';
 import { type GeoZoneFindQuery } from '../../../application/models/GeoZoneFindQuery.js';
+import { type GeoZoneSearchCriteria } from '../../../application/models/GeoZoneSearchCriteria.js';
 import { ServiceZoneNotFoundError } from '../../../application/models/ServiceZoneNotFoundError.js';
 import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
 import { type GeoZonePersistenceOutputPort } from '../../../application/ports/GeoZonePersistenceOutputPort.js';
@@ -80,6 +81,30 @@ export class GeoZonePersistencePrismaAdapter implements GeoZonePersistenceOutput
           serviceZone: true,
         },
         where: this.#toGeoZoneWhereInput(query),
+      });
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
+
+    return geoZones.map((geoZone: PrismaGeoZoneWithServiceZone): GeoZone =>
+      this.#toGeoZone(geoZone),
+    );
+  }
+
+  public async search(criteria: GeoZoneSearchCriteria): Promise<GeoZone[]> {
+    let geoZones: PrismaGeoZoneWithServiceZone[];
+
+    try {
+      geoZones = await this.#prismaClient.geoZone.findMany({
+        include: {
+          serviceZone: true,
+        },
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        skip: criteria.offset,
+        take: criteria.limit,
+        where: {
+          service_zone_id: criteria.serviceZoneId,
+        },
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);

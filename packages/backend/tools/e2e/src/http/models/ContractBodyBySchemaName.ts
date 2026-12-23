@@ -3,6 +3,7 @@ import {
   type FulfillmentSet,
   type FulfillmentSetPage,
   type GeoZoneList,
+  type GeoZonePage,
   type Problem,
   type ServiceZone,
   type ServiceZonePage,
@@ -18,6 +19,7 @@ export interface ContractBodyBySchemaName {
   FulfillmentSet: FulfillmentSet;
   FulfillmentSetPage: FulfillmentSetPage;
   GeoZoneList: GeoZoneList;
+  GeoZonePage: GeoZonePage;
   Problem: Problem;
   ServiceZone: ServiceZone;
   ServiceZonePage: ServiceZonePage;

@@ -40,13 +40,16 @@ export class FulfillmentSetSearchQueryHandler implements CqrsQueryHandler<
       throw new FulfillmentSearchQueryInvalidError();
     }
 
-    if (!isUuid(query.storeId)) {
+    const ids: string[] | undefined = query.ids?.filter(isUuid);
+
+    if (!isUuid(query.storeId) || ids?.length === 0) {
       return [];
     }
 
     return this.#fulfillmentSetPersistenceOutputPort.search({
       ...buildSearchWindow(query),
-      nameLike: query.nameLike.trim(),
+      ids,
+      nameLike: query.nameLike?.trim(),
       storeId: query.storeId,
     });
   }

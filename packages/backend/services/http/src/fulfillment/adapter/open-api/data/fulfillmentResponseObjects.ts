@@ -49,6 +49,18 @@ export const deletedGeoZoneResponseObject: OpenApi3Dot1ResponseObject = {
   description: 'The geo zone is deleted. No body is returned.',
 };
 
+export const geoZonePageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/GeoZonePage',
+      },
+    },
+  },
+  description:
+    'One page of the geo zones of the service zone, oldest first, then by identifier, with the page and the page size it was read with. A page past the last geo zone has no items.',
+};
+
 export const fulfillmentSetPageResponseObject: OpenApi3Dot1ResponseObject = {
   content: {
     'application/json': {

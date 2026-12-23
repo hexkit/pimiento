@@ -48,6 +48,8 @@ import {
   type GeoZoneInclusionFilter as GeoZoneInclusionFilterMessage,
   type ProvinceGeoCode as ProvinceGeoCodeMessage,
   type ProvinceGeoCodeInclusionFilter as ProvinceGeoCodeInclusionFilterMessage,
+  type SearchGeoZonesRequest,
+  type SearchGeoZonesResponse,
   type SearchServiceZonesRequest,
   type SearchServiceZonesResponse,
   type ServiceZone as ServiceZoneMessage,
@@ -165,6 +167,7 @@ export class ServiceZoneGrpcService {
     const serviceZones: ServiceZone[] =
       await this.#serviceZoneManagementInputPort.search({
         fulfillmentSetId: call.request.fulfillmentSetId,
+        ids: call.request.ids.length === 0 ? undefined : call.request.ids,
         nameLike: call.request.nameLike,
         page: call.request.page,
         pageSize: call.request.pageSize,
@@ -175,6 +178,26 @@ export class ServiceZoneGrpcService {
       serviceZones: serviceZones.map(
         (serviceZone: ServiceZone): ServiceZoneMessage =>
           this.#toServiceZoneMessage(serviceZone),
+      ),
+    };
+  }
+
+  @RPC('searchGeoZones')
+  public async searchGeoZones(call: {
+    request: SearchGeoZonesRequest;
+  }): Promise<SearchGeoZonesResponse> {
+    const geoZones: GeoZone[] =
+      await this.#serviceZoneManagementInputPort.searchGeoZones({
+        fulfillmentSetId: call.request.fulfillmentSetId,
+        page: call.request.page,
+        pageSize: call.request.pageSize,
+        serviceZoneId: call.request.serviceZoneId,
+        storeId: call.request.storeId,
+      });
+
+    return {
+      geoZones: geoZones.map((geoZone: GeoZone): GeoZoneMessage =>
+        this.#toGeoZoneMessage(geoZone),
       ),
     };
   }

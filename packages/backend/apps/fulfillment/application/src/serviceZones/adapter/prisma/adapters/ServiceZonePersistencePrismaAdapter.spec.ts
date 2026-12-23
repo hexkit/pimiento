@@ -1076,12 +1076,76 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
   });
 
   describe('.search', () => {
+    describe('having no name', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await serviceZonePersistencePrismaAdapter.search({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            ids: undefined,
+            limit: 10,
+            nameLike: undefined,
+            offset: 0,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.serviceZone.findMany() without a name filter', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 0,
+            take: 10,
+            where: {
+              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
+            },
+          });
+        });
+      });
+    });
+
+    describe('having ids', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await serviceZonePersistencePrismaAdapter.search({
+            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+            ids: [ServiceZoneFixtures.any.id],
+            limit: 1,
+            nameLike: undefined,
+            offset: 0,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.serviceZone.findMany() with an id filter', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 0,
+            take: 1,
+            where: {
+              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
+              id: { in: [ServiceZoneFixtures.any.id] },
+            },
+          });
+        });
+      });
+    });
+
     describe('having a name with LIKE wildcards', () => {
       let criteriaFixture: ServiceZoneSearchCriteria;
 
       beforeAll(() => {
         criteriaFixture = {
           fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
+          ids: undefined,
           limit: 10,
           nameLike: '50%_off',
           offset: 20,

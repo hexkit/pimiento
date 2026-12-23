@@ -562,6 +562,48 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('GeoZonePage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('GeoZonePage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of geo zones',
+        {
+          items: [
+            {
+              countryCode: 'ES',
+              id: '20000000-0000-4000-8000-000000000001',
+              serviceZoneId: '10000000-0000-4000-8000-000000000001',
+              type: 'country',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 2, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no items', { page: 1, pageSize: 10 }, false],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('Authentication schema', () => {
     let validate: ValidateFunction;
 
