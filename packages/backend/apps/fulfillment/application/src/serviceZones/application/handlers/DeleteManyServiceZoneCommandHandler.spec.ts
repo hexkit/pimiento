@@ -37,7 +37,7 @@ describe(DeleteManyServiceZoneCommandHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
     serviceZoneScopeServiceMock = {
       assertFulfillmentSetsOfStore: vitest.fn(),

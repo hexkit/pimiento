@@ -11,7 +11,6 @@ import { CreateManyServiceZoneCommand } from '../../../application/models/Create
 import { DeleteManyServiceZoneCommand } from '../../../application/models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneFindQuery } from '../../../application/models/ServiceZoneFindQuery.js';
 import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
-import { type ServiceZoneSearchCriteria } from '../../../application/models/ServiceZoneSearchCriteria.js';
 import { type CityGeoZone } from '../../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../../domain/models/CountryGeoZone.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
@@ -637,12 +636,14 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          ids: ['10000000-0000-4000-8000-000000000001'],
-          includeGeoZones: {
-            city: 'Madrid',
-            country_code: 'ES',
-            province_code: 'M',
-            type: GeoZoneType.city,
+          filters: {
+            ids: ['10000000-0000-4000-8000-000000000001'],
+            includeGeoZones: {
+              city: 'Madrid',
+              country_code: 'ES',
+              province_code: 'M',
+              type: GeoZoneType.city,
+            },
           },
         });
       });
@@ -671,6 +672,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query service zones whose geo zones include Madrid', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               geoZones: {
                 some: {
@@ -721,9 +723,11 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          includeGeoZones: {
-            country_code: 'ES',
-            type: GeoZoneType.country,
+          filters: {
+            includeGeoZones: {
+              country_code: 'ES',
+              type: GeoZoneType.country,
+            },
           },
         });
       });
@@ -739,6 +743,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query country geo zones for Spain', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               geoZones: {
                 some: {
@@ -763,10 +768,12 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          includeGeoZones: {
-            country_code: 'ES',
-            province_code: 'M',
-            type: GeoZoneType.province,
+          filters: {
+            includeGeoZones: {
+              country_code: 'ES',
+              province_code: 'M',
+              type: GeoZoneType.province,
+            },
           },
         });
       });
@@ -782,6 +789,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query country and province geo zones for Madrid', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               geoZones: {
                 some: {
@@ -811,12 +819,14 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          includeGeoZones: {
-            city: 'Madrid',
-            country_code: 'ES',
-            province_code: 'M',
-            type: GeoZoneType.zip,
-            zip: '28013',
+          filters: {
+            includeGeoZones: {
+              city: 'Madrid',
+              country_code: 'ES',
+              province_code: 'M',
+              type: GeoZoneType.zip,
+              zip: '28013',
+            },
           },
         });
       });
@@ -832,6 +842,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query geo zones that include Sol, including zip equality', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               geoZones: {
                 some: {
@@ -874,7 +885,9 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          ids: ['10000000-0000-4000-8000-000000000001'],
+          filters: {
+            ids: ['10000000-0000-4000-8000-000000000001'],
+          },
         });
       });
 
@@ -889,6 +902,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query service zones by id without a geo zone filter', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               id: {
                 in: ['10000000-0000-4000-8000-000000000001'],
@@ -906,7 +920,9 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          ids: [],
+          filters: {
+            ids: [],
+          },
         });
       });
 
@@ -921,6 +937,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query service zones with an empty id list', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               id: {
                 in: [],
@@ -937,7 +954,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
       let queryFixture: ServiceZoneFindQuery;
 
       beforeAll(() => {
-        queryFixture = new ServiceZoneFindQuery({});
+        queryFixture = new ServiceZoneFindQuery({ filters: {} });
       });
 
       describe('when called', () => {
@@ -951,6 +968,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query service zones without an id or geo zone filter', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {},
           };
 
@@ -964,8 +982,10 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
       beforeAll(() => {
         queryFixture = new ServiceZoneFindQuery({
-          fulfillmentSetIds: ['30000000-0000-4000-8000-000000000001'],
-          ids: ['10000000-0000-4000-8000-000000000001'],
+          filters: {
+            fulfillmentSetIds: ['30000000-0000-4000-8000-000000000001'],
+            ids: ['10000000-0000-4000-8000-000000000001'],
+          },
         });
       });
 
@@ -980,6 +1000,7 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should query service zones by id within the fulfillment sets', () => {
           const expected: Prisma.ServiceZoneFindManyArgs = {
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
             where: {
               fulfillment_set_id: {
                 in: ['30000000-0000-4000-8000-000000000001'],
@@ -1013,6 +1034,92 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
         it('should throw a ServiceZonePersistenceUnavailableError', () => {
           expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
+        });
+      });
+    });
+
+    describe('having a pagination', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await serviceZonePersistencePrismaAdapter.findMany(
+            new ServiceZoneFindQuery({
+              filters: {},
+              pagination: { page: 3, pageSize: 20 },
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call prismaClient.serviceZone.findMany() with the page', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: 40,
+            take: 20,
+            where: {},
+          });
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let queryFixture: ServiceZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new ServiceZoneFindQuery({
+          filters: { ids: [ServiceZoneFixtures.any.id] },
+        });
+      });
+
+      describe('when called, and rows match', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([
+            {
+              created_at: new Date('2026-01-01T00:00:00.000Z'),
+              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
+              id: ServiceZoneFixtures.any.id,
+              name: ServiceZoneFixtures.any.name,
+              updated_at: new Date('2026-01-02T00:00:00.000Z'),
+            },
+          ]);
+
+          result =
+            await serviceZonePersistencePrismaAdapter.findOne(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return the first result', () => {
+          expect(result).toStrictEqual(ServiceZoneFixtures.any);
+        });
+      });
+
+      describe('when called, and no row matches', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          result =
+            await serviceZonePersistencePrismaAdapter.findOne(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });
@@ -1059,152 +1166,6 @@ describe(ServiceZonePersistencePrismaAdapter, () => {
 
           try {
             await call();
-          } catch (error: unknown) {
-            thrown = error;
-          }
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should throw a ServiceZonePersistenceUnavailableError', () => {
-          expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
-        });
-      });
-    });
-  });
-
-  describe('.search', () => {
-    describe('having no name', () => {
-      describe('when called', () => {
-        beforeAll(async () => {
-          findManyMock.mockResolvedValueOnce([]);
-
-          await serviceZonePersistencePrismaAdapter.search({
-            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
-            ids: undefined,
-            limit: 10,
-            nameLike: undefined,
-            offset: 0,
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call prismaClient.serviceZone.findMany() without a name filter', () => {
-          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: 0,
-            take: 10,
-            where: {
-              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
-            },
-          });
-        });
-      });
-    });
-
-    describe('having ids', () => {
-      describe('when called', () => {
-        beforeAll(async () => {
-          findManyMock.mockResolvedValueOnce([]);
-
-          await serviceZonePersistencePrismaAdapter.search({
-            fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
-            ids: [ServiceZoneFixtures.any.id],
-            limit: 1,
-            nameLike: undefined,
-            offset: 0,
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call prismaClient.serviceZone.findMany() with an id filter', () => {
-          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: 0,
-            take: 1,
-            where: {
-              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
-              id: { in: [ServiceZoneFixtures.any.id] },
-            },
-          });
-        });
-      });
-    });
-
-    describe('having a name with LIKE wildcards', () => {
-      let criteriaFixture: ServiceZoneSearchCriteria;
-
-      beforeAll(() => {
-        criteriaFixture = {
-          fulfillmentSetId: ServiceZoneFixtures.any.fulfillmentSetId,
-          ids: undefined,
-          limit: 10,
-          nameLike: '50%_off',
-          offset: 20,
-        };
-      });
-
-      describe('when called', () => {
-        let serviceZoneFixture: ServiceZone;
-        let result: unknown;
-
-        beforeAll(async () => {
-          serviceZoneFixture = ServiceZoneFixtures.any;
-
-          findManyMock.mockResolvedValueOnce([
-            {
-              created_at: new Date('2026-12-01T00:00:00.000Z'),
-              fulfillment_set_id: serviceZoneFixture.fulfillmentSetId,
-              id: serviceZoneFixture.id,
-              name: serviceZoneFixture.name,
-              updated_at: new Date('2026-12-01T00:00:00.000Z'),
-            },
-          ]);
-
-          result =
-            await serviceZonePersistencePrismaAdapter.search(criteriaFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call prismaClient.serviceZone.findMany()', () => {
-          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: 20,
-            take: 10,
-            where: {
-              fulfillment_set_id: ServiceZoneFixtures.any.fulfillmentSetId,
-              name: {
-                contains: '50\\%\\_off',
-                mode: 'insensitive',
-              },
-            },
-          });
-        });
-
-        it('should return the service zones', () => {
-          expect(result).toStrictEqual([serviceZoneFixture]);
-        });
-      });
-
-      describe('when called, and the database is unreachable', () => {
-        let thrown: unknown;
-
-        beforeAll(async () => {
-          findManyMock.mockRejectedValueOnce(buildUnreachableDatabaseError());
-
-          try {
-            await serviceZonePersistencePrismaAdapter.search(criteriaFixture);
           } catch (error: unknown) {
             thrown = error;
           }

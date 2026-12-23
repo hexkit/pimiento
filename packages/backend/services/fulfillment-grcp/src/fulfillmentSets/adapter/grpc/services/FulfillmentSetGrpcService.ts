@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
 import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
+import { buildPagination } from '@pimiento/backend-common';
 import {
   type FulfillmentSet,
   FulfillmentSetManagementInputPort,
@@ -72,12 +73,13 @@ export class FulfillmentSetGrpcService {
     request: SearchFulfillmentSetsRequest;
   }): Promise<SearchFulfillmentSetsResponse> {
     const fulfillmentSets: FulfillmentSet[] =
-      await this.#fulfillmentSetManagementInputPort.search({
-        ids: call.request.ids.length === 0 ? undefined : call.request.ids,
-        nameLike: call.request.nameLike,
-        page: call.request.page,
-        pageSize: call.request.pageSize,
-        storeId: call.request.storeId,
+      await this.#fulfillmentSetManagementInputPort.find({
+        filters: {
+          ids: call.request.ids.length === 0 ? undefined : call.request.ids,
+          nameLike: call.request.nameLike,
+          storeIds: [call.request.storeId],
+        },
+        pagination: buildPagination(call.request),
       });
 
     return {

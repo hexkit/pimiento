@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import { inject, injectable } from 'inversify';
 
+import { StoreFindQuery } from '../../../stores/application/models/StoreFindQuery.js';
 import { StoreNotFoundError } from '../../../stores/application/models/StoreNotFoundError.js';
 import {
   type StorePersistenceOutputPort,
@@ -30,11 +31,15 @@ export class ExistingStoreIdResolver {
       throw new StoreNotFoundError();
     }
 
-    const stores: Store[] = await this.#storePersistenceOutputPort.findByIds([
-      normalizedStoreId,
-    ]);
+    const store: Store | null = await this.#storePersistenceOutputPort.findOne(
+      new StoreFindQuery({
+        filters: {
+          ids: [normalizedStoreId],
+        },
+      }),
+    );
 
-    if (stores.length === 0) {
+    if (store === null) {
       throw new StoreNotFoundError();
     }
 

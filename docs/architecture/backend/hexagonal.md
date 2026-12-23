@@ -18,6 +18,7 @@ src/<feature>/
   application/handlers/
   application/ports/
   adapter/prisma/adapters/
+  adapter/prisma/builders/
   adapter/inversify/modules/
 ```
 
@@ -35,8 +36,11 @@ export interface ServiceZonePersistenceOutputPort {
   createMany(command: CreateManyServiceZoneCommand): Promise<void>;
   deleteMany(command: DeleteManyServiceZoneCommand): Promise<void>;
   findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]>;
+  findOne(query: ServiceZoneFindQuery): Promise<ServiceZone | null>;
 }
 ```
+
+A persistence port reads with `findMany` and `findOne` and nothing else, as [persistence ports](#persistence-ports) describes.
 
 A driving adapter calls an input port. It does not use the command bus, the query bus, or an event bus. Put the input port under `application/ports` and name it `InputPort`. An input port the application fulfills is that class. The class sends a command, a query, or a command and then a query when the caller needs the saved state. A feature can have an input port and an output port at the same time.
 
@@ -44,15 +48,46 @@ A driving adapter calls an input port. It does not use the command bus, the quer
 
 ```ts
 public async find(
-  properties: Partial<ServiceZoneFindQuery>,
+  properties: ServiceZoneFindQuery,
 ): Promise<ServiceZone[]> {
-  return this.queryBus.send<ServiceZone[]>(
+  return this.#queryBus.send<ServiceZone[]>(
     new ServiceZoneFindQuery(properties),
   );
 }
 ```
 
 Port methods speak in domain and application types. Prisma types stay inside the Prisma adapter.
+
+### Persistence ports
+
+A persistence port has exactly two find methods:
+
+| Method | Takes | Answers |
+| --- | --- | --- |
+| `findMany` | the find query of the entity | every match, as an array |
+| `findOne` | the same find query | the first result of `findMany`, or `null` |
+
+There is no third one. Never add `search`, `list`, `findById`, `findByIds`, or `findBy<Anything>`: a new way to look an entity up is a new optional filter, not a new method.
+
+Each entity has one find query, `<Entity>FindQuery`, and both methods take it. The query separates what matches from how the result is read:
+
+- `filters` is a `<Entity>FindFilters` interface. It holds only the conditions an entity must meet. All the filters present must hold, an `undefined` filter does not restrict, and an empty list matches nothing.
+- Pagination, sorting, and any other option are properties of the query beside `filters`, never inside it. `pagination` is the `Pagination` of `@pimiento/backend-common`, and `undefined` reads every match.
+
+```ts
+export interface ServiceZoneFindFilters {
+  readonly fulfillmentSetIds?: readonly string[] | undefined;
+  readonly ids?: readonly string[] | undefined;
+  readonly includeGeoZones?: GeoZoneInclusionFilter | undefined;
+  readonly nameLike?: string | undefined;
+}
+```
+
+Filters over an identifier are lists (`ids`, `storeIds`), so reading one entity and reading several use the same filter. A filter is required, not optional, when a read without it makes no sense, such as `ids` for an [entity reference](./entity-references.md) or `tokenHashes` for an access token.
+
+A port answers one entity. When a read answers something else, that is another entity with its own port, find query, and filters: auth reads a password hash through `PasswordCredentialPersistenceOutputPort`, not through an extra method of `UserPersistenceOutputPort`.
+
+The rule covers every store, not only PostgreSQL: `AccessTokenPersistenceOutputPort`, which Redis implements, has the same two methods. It does not cover ports that are not persistence, such as `StoreDirectoryOutputPort`, which asks another service.
 
 ## Adapters
 
@@ -62,6 +97,8 @@ An adapter is `@injectable()` and implements the port. Infrastructure clients ar
 @injectable()
 export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersistenceOutputPort {
   readonly #prismaClient: PrismaClient;
+  readonly #serviceZoneWhereInputBuilder: ServiceZoneWhereInputFromFindFiltersBuilder =
+    new ServiceZoneWhereInputFromFindFiltersBuilder();
 
   constructor(
     @injectPrismaClient
@@ -83,10 +120,60 @@ export class ServiceZonePersistencePrismaAdapter implements ServiceZonePersisten
   }
 
   public async findMany(query: ServiceZoneFindQuery): Promise<ServiceZone[]> {
-    // Query infrastructure and map the rows back to domain models.
+    const serviceZones: PrismaServiceZone[] =
+      await this.#prismaClient.serviceZone.findMany({
+        ...buildPageArgs(query.pagination),
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        where: this.#serviceZoneWhereInputBuilder.build(query.filters),
+      });
+
+    return serviceZones.map((serviceZone: PrismaServiceZone): ServiceZone =>
+      this.#toServiceZone(serviceZone),
+    );
+  }
+
+  public async findOne(
+    query: ServiceZoneFindQuery,
+  ): Promise<ServiceZone | null> {
+    const [serviceZone]: ServiceZone[] = await this.findMany(query);
+
+    return serviceZone ?? null;
   }
 }
 ```
+
+`findOne` always delegates to `findMany`. It never builds a query of its own.
+
+### Filter builders
+
+One builder per entity turns the filters into the criteria of the infrastructure. It implements `Builder` from `@pimiento/backend-patterns`, lives in `adapter/prisma/builders`, and is named `<Entity>WhereInputFromFindFiltersBuilder`:
+
+```ts
+export class ServiceZoneWhereInputFromFindFiltersBuilder implements Builder<
+  Prisma.ServiceZoneWhereInput,
+  [ServiceZoneFindFilters]
+> {
+  public build(filters: ServiceZoneFindFilters): Prisma.ServiceZoneWhereInput {
+    const where: Prisma.ServiceZoneWhereInput = {};
+
+    if (filters.ids !== undefined) {
+      where.id = {
+        in: [...filters.ids],
+      };
+    }
+
+    // One block per filter.
+
+    return where;
+  }
+}
+```
+
+The builder receives the filters, not the query, because filters mean the same in a read and in a write. An update or a delete that selects rows by filters uses the same builder: `CurrencyPersistencePrismaAdapter.update` builds its `where` from `command.query.filters`, and the entity reference adapters delete with theirs. Filters with nothing set match every row, so a write must always set at least one.
+
+`buildPageArgs` in `src/prisma/adapter/calculations` turns the pagination into `skip` and `take`. A paginated read needs a total order, so the adapter ends `orderBy` with a unique column.
+
+To add a filter, add an optional property to `<Entity>FindFilters` and a block to the builder. The port, the query, the handler's signature, and the adapter stay as they are.
 
 The container binds the port symbol to the adapter:
 

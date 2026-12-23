@@ -91,7 +91,9 @@ export class CreateManyFulfillmentSetCommandHandler implements CqrsCommandHandle
 
   async #resolveStoreEntityRefs(storeIds: readonly string[]): Promise<void> {
     const referencedIds: string[] =
-      await this.#storeEntityRefPersistenceOutputPort.find(storeIds);
+      await this.#storeEntityRefPersistenceOutputPort.findMany({
+        filters: { ids: storeIds },
+      });
     const unreferencedIds: string[] = storeIds.filter(
       (storeId: string): boolean => !referencedIds.includes(storeId),
     );

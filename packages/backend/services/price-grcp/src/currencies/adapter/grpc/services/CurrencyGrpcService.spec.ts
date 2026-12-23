@@ -244,7 +244,9 @@ describe(CurrencyGrpcService, () => {
         expect(
           currencyManagementInputPortMock.find,
         ).toHaveBeenCalledExactlyOnceWith({
-          codes: requestFixture.codes,
+          filters: {
+            codes: requestFixture.codes,
+          },
         });
       });
 
@@ -281,10 +283,10 @@ describe(CurrencyGrpcService, () => {
         vitest.clearAllMocks();
       });
 
-      it('should find the currencies without criteria', () => {
+      it('should find the currencies without filters', () => {
         expect(
           currencyManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({});
+        ).toHaveBeenCalledExactlyOnceWith({ filters: {} });
       });
 
       it('should return no currencies', () => {

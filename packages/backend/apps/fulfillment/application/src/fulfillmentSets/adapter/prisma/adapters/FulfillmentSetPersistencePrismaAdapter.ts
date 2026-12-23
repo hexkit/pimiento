@@ -8,7 +8,7 @@ import {
   Prisma,
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
-import { escapeLikePattern } from '../../../../prisma/adapter/calculations/escapeLikePattern.js';
+import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
 import { type CreateFulfillmentSetCommand } from '../../../application/models/CreateFulfillmentSetCommand.js';
@@ -16,14 +16,16 @@ import { type CreateManyFulfillmentSetCommand } from '../../../application/model
 import { type DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
 import { type FulfillmentSetFindQuery } from '../../../application/models/FulfillmentSetFindQuery.js';
 import { FulfillmentSetPersistenceUnavailableError } from '../../../application/models/FulfillmentSetPersistenceUnavailableError.js';
-import { type FulfillmentSetSearchCriteria } from '../../../application/models/FulfillmentSetSearchCriteria.js';
 import { type FulfillmentSetPersistenceOutputPort } from '../../../application/ports/FulfillmentSetPersistenceOutputPort.js';
 import { type FulfillmentSet } from '../../../domain/models/FulfillmentSet.js';
+import { FulfillmentSetWhereInputFromFindFiltersBuilder } from '../builders/FulfillmentSetWhereInputFromFindFiltersBuilder.js';
 
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
 
 @injectable()
 export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPersistenceOutputPort {
+  readonly #fulfillmentSetWhereInputBuilder: FulfillmentSetWhereInputFromFindFiltersBuilder =
+    new FulfillmentSetWhereInputFromFindFiltersBuilder();
   readonly #prismaClient: PrismaClient;
 
   constructor(
@@ -84,35 +86,9 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
 
     try {
       fulfillmentSets = await this.#prismaClient.fulfillmentSet.findMany({
-        where: this.#toFulfillmentSetWhereInput(query),
-      });
-    } catch (error: unknown) {
-      throw this.#toPersistenceError(error);
-    }
-
-    return fulfillmentSets.map(
-      (fulfillmentSet: PrismaFulfillmentSet): FulfillmentSet =>
-        this.#toFulfillmentSet(fulfillmentSet),
-    );
-  }
-
-  public async search(
-    criteria: FulfillmentSetSearchCriteria,
-  ): Promise<FulfillmentSet[]> {
-    let fulfillmentSets: PrismaFulfillmentSet[];
-
-    try {
-      fulfillmentSets = await this.#prismaClient.fulfillmentSet.findMany({
+        ...buildPageArgs(query.pagination),
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
-        skip: criteria.offset,
-        take: criteria.limit,
-        where: {
-          ...this.#buildNameWhere(criteria.nameLike),
-          ...(criteria.ids === undefined
-            ? {}
-            : { id: { in: [...criteria.ids] } }),
-          store_id: criteria.storeId,
-        },
+        where: this.#fulfillmentSetWhereInputBuilder.build(query.filters),
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);
@@ -124,17 +100,12 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
     );
   }
 
-  #buildNameWhere(
-    nameLike: string | undefined,
-  ): Prisma.FulfillmentSetWhereInput {
-    return nameLike === undefined
-      ? {}
-      : {
-          name: {
-            contains: escapeLikePattern(nameLike),
-            mode: 'insensitive',
-          },
-        };
+  public async findOne(
+    query: FulfillmentSetFindQuery,
+  ): Promise<FulfillmentSet | null> {
+    const [fulfillmentSet]: FulfillmentSet[] = await this.findMany(query);
+
+    return fulfillmentSet ?? null;
   }
 
   #toFulfillmentSet(fulfillmentSet: PrismaFulfillmentSet): FulfillmentSet {
@@ -145,26 +116,6 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
       storeId: fulfillmentSet.store_id,
       updatedAt: fulfillmentSet.updated_at,
     };
-  }
-
-  #toFulfillmentSetWhereInput(
-    query: FulfillmentSetFindQuery,
-  ): Prisma.FulfillmentSetWhereInput {
-    const where: Prisma.FulfillmentSetWhereInput = {};
-
-    if (query.ids !== undefined) {
-      where.id = {
-        in: [...query.ids],
-      };
-    }
-
-    if (query.storeIds !== undefined) {
-      where.store_id = {
-        in: [...query.storeIds],
-      };
-    }
-
-    return where;
   }
 
   #toPersistenceError(error: unknown): unknown {

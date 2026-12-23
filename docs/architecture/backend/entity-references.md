@@ -80,7 +80,7 @@ model StoreManager {
 
 The application reaches both tables through one output port, `<Entity>EntityRefPersistenceOutputPort`:
 
-- `find(ids)` returns the identifiers that have a reference.
+- `findMany({ filters: { ids } })` returns the identifiers that have a reference, and `findOne` the first of them or `null`, like every [persistence port](./hexagonal.md#persistence-ports).
 - `add(ids)` records a reference for each identifier without a tombstone, keeps an existing one unchanged, and returns the identifiers that have a reference afterwards.
 - `remove(ids)` records a tombstone for each identifier and deletes its reference, and with it every dependent row.
 
@@ -98,7 +98,7 @@ The listener runs as many instances as any other service, all consuming the same
 
 A write that needs a reference, such as making a user a store manager, resolves the identifier first:
 
-1. `find([id])`. A reference exists: go to step 4.
+1. `findOne({ filters: { ids: [id] } })`. A reference exists: go to step 4.
 2. Ask the owner's gRPC service, through an output port the application declares (`UserDirectoryOutputPort`), which of the identifiers exist. The owner does not have it: fail with the missing-entity failure.
 3. `add([id])`. The result lacks the identifier, because a tombstone appeared since step 2: fail with the missing-entity failure.
 4. Write the dependent row. A foreign key violation on the reference means the entity was deleted since step 1 or step 3: fail with the missing-entity failure.
@@ -114,7 +114,7 @@ sequenceDiagram
   participant Owner as Owner gRPC
   participant Dependent as Dependent port
 
-  Handler->>Refs: find([id])
+  Handler->>Refs: findOne(ids: [id])
   alt no reference
     Handler->>Owner: Search(ids: [id])
     alt owner has no such entity

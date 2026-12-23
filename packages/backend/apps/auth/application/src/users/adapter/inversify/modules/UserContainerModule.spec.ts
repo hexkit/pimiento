@@ -36,7 +36,6 @@ import { IssuePasswordResetCommandHandler } from '../../../application/handlers/
 import { LinkOAuthIdentityCommandHandler } from '../../../application/handlers/LinkOAuthIdentityCommandHandler.js';
 import { ResetPasswordCommandHandler } from '../../../application/handlers/ResetPasswordCommandHandler.js';
 import { SetUserPasswordCommandHandler } from '../../../application/handlers/SetUserPasswordCommandHandler.js';
-import { UserFindByOAuthIdentityQueryHandler } from '../../../application/handlers/UserFindByOAuthIdentityQueryHandler.js';
 import { UserFindQueryHandler } from '../../../application/handlers/UserFindQueryHandler.js';
 import { VerifyEmailCommandHandler } from '../../../application/handlers/VerifyEmailCommandHandler.js';
 import { CreateUserWithPasswordCommand } from '../../../application/models/CreateUserWithPasswordCommand.js';
@@ -51,6 +50,10 @@ import {
   type OAuthNonceOutputPort,
   oauthNonceOutputPortIdentifier,
 } from '../../../application/ports/OAuthNonceOutputPort.js';
+import {
+  type PasswordCredentialPersistenceOutputPort,
+  passwordCredentialPersistenceOutputPortIdentifier,
+} from '../../../application/ports/PasswordCredentialPersistenceOutputPort.js';
 import {
   type PasswordHasherOutputPort,
   passwordHasherOutputPortIdentifier,
@@ -83,6 +86,7 @@ import { UserEventCqrsAdapter } from '../../cqrs/adapters/UserEventCqrsAdapter.j
 import { OAuthProviderHttpClient } from '../../http/services/OAuthProviderHttpClient.js';
 import { OAuthIdTokenJoseAdapter } from '../../jose/adapters/OAuthIdTokenJoseAdapter.js';
 import { PasswordHasherNodeAdapter } from '../../node/adapters/PasswordHasherNodeAdapter.js';
+import { PasswordCredentialPersistencePrismaAdapter } from '../../prisma/adapters/PasswordCredentialPersistencePrismaAdapter.js';
 import { UserPersistencePrismaAdapter } from '../../prisma/adapters/UserPersistencePrismaAdapter.js';
 import { OAuthNonceRedisAdapter } from '../../redis/adapters/OAuthNonceRedisAdapter.js';
 import { SelfServiceAttemptRedisAdapter } from '../../redis/adapters/SelfServiceAttemptRedisAdapter.js';
@@ -219,19 +223,6 @@ describe(UserContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should bind UserFindByOAuthIdentityQueryHandler as a singleton', () => {
-        const firstBinding: UserFindByOAuthIdentityQueryHandler = container.get(
-          UserFindByOAuthIdentityQueryHandler,
-        );
-        const secondBinding: UserFindByOAuthIdentityQueryHandler =
-          container.get(UserFindByOAuthIdentityQueryHandler);
-
-        expect(firstBinding).toBeInstanceOf(
-          UserFindByOAuthIdentityQueryHandler,
-        );
-        expect(secondBinding).toBe(firstBinding);
-      });
-
       it('should bind UserFindQueryHandler as a singleton', () => {
         const firstBinding: UserFindQueryHandler =
           container.get(UserFindQueryHandler);
@@ -328,6 +319,18 @@ describe(UserContainerModule, () => {
         );
 
         expect(firstBinding).toBeInstanceOf(OAuthProviderRedisCache);
+        expect(secondBinding).toBe(firstBinding);
+      });
+
+      it('should bind passwordCredentialPersistenceOutputPortIdentifier as a singleton', () => {
+        const firstBinding: PasswordCredentialPersistenceOutputPort =
+          container.get(passwordCredentialPersistenceOutputPortIdentifier);
+        const secondBinding: PasswordCredentialPersistenceOutputPort =
+          container.get(passwordCredentialPersistenceOutputPortIdentifier);
+
+        expect(firstBinding).toBeInstanceOf(
+          PasswordCredentialPersistencePrismaAdapter,
+        );
         expect(secondBinding).toBe(firstBinding);
       });
 

@@ -29,7 +29,6 @@ import { EmailVerificationTokenInvalidError } from '../models/EmailVerificationT
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
 import { LinkOAuthIdentityCommand } from '../models/LinkOAuthIdentityCommand.js';
 import { SetUserPasswordCommand } from '../models/SetUserPasswordCommand.js';
-import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserToCreateWithOAuthIdentity } from '../models/UserToCreateWithOAuthIdentity.js';
@@ -171,7 +170,9 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery for the generated id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -226,7 +227,9 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery for the generated id after the command resolves', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -530,7 +533,9 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery for the user id, not the identity id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -642,7 +647,9 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery for the user id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -754,7 +761,9 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery for the user id, not the identity id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -790,7 +799,9 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery for the supplied user id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              id: userFixture.id,
+              filters: {
+                ids: [userFixture.id],
+              },
             }),
           );
         });
@@ -959,7 +970,7 @@ describe(UserManagementInputPort, () => {
             issuer: UserFixtures.anyIssuer,
             subject: UserFixtures.anySubject,
           });
-          queryBusMock.send.mockResolvedValueOnce(userFixture);
+          queryBusMock.send.mockResolvedValueOnce([userFixture]);
 
           const resultPromise: Promise<UserWithEmailVerification> =
             userManagementInputPort.authenticateWithOAuth(
@@ -1010,12 +1021,16 @@ describe(UserManagementInputPort, () => {
           );
         });
 
-        it('should send a UserFindByOAuthIdentityQuery', () => {
+        it('should send a UserFindQuery for the identity', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new UserFindByOAuthIdentityQuery(
-              UserFixtures.anyIssuer,
-              UserFixtures.anySubject,
-            ),
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: UserFixtures.anyIssuer,
+                  subject: UserFixtures.anySubject,
+                },
+              },
+            }),
           );
         });
 
@@ -1024,7 +1039,7 @@ describe(UserManagementInputPort, () => {
         });
       });
 
-      describe('when called, and the find by identity resolves null', () => {
+      describe('when called, and the find by identity resolves no users', () => {
         let thrown: unknown;
 
         beforeAll(async () => {
@@ -1036,7 +1051,7 @@ describe(UserManagementInputPort, () => {
             issuer: UserFixtures.anyIssuer,
             subject: UserFixtures.anySubject,
           });
-          queryBusMock.send.mockResolvedValueOnce(null);
+          queryBusMock.send.mockResolvedValueOnce([]);
 
           try {
             await userManagementInputPort.authenticateWithOAuth(
@@ -1135,7 +1150,7 @@ describe(UserManagementInputPort, () => {
   describe('.find', () => {
     describe('having an email and an id', () => {
       describe('when called', () => {
-        let propertiesFixture: Pick<Partial<UserFindQuery>, 'email' | 'id'>;
+        let propertiesFixture: { email: string; id: string };
         let userFixture: UserWithEmailVerification;
         let result: unknown;
 
@@ -1158,8 +1173,10 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              email: propertiesFixture.email,
-              id: propertiesFixture.id,
+              filters: {
+                email: propertiesFixture.email,
+                ids: [propertiesFixture.id],
+              },
             }),
           );
         });
@@ -1189,8 +1206,10 @@ describe(UserManagementInputPort, () => {
         it('should send a UserFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new UserFindQuery({
-              email: undefined,
-              id: UserFixtures.any.id,
+              filters: {
+                email: undefined,
+                ids: [UserFixtures.any.id],
+              },
             }),
           );
         });
@@ -1227,15 +1246,14 @@ describe(UserManagementInputPort, () => {
   describe('.findMany', () => {
     describe('having find properties', () => {
       describe('when called', () => {
-        let propertiesFixture: Partial<UserFindQuery>;
+        let propertiesFixture: UserFindQuery;
         let usersFixture: UserWithEmailVerification[];
         let result: unknown;
 
         beforeAll(async () => {
           propertiesFixture = {
-            emailLike: 'smith',
-            page: 2,
-            pageSize: 20,
+            filters: { emailLike: 'smith' },
+            pagination: { page: 2, pageSize: 20 },
           };
           usersFixture = [UserFixtures.any];
 

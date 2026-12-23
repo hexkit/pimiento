@@ -21,7 +21,8 @@ describe(AccessTokenFindQueryHandler, () => {
 
   beforeAll(() => {
     accessTokenPersistenceOutputPortMock = {
-      find: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       issue: vitest.fn(),
       revoke: vitest.fn(),
     };
@@ -32,22 +33,24 @@ describe(AccessTokenFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('having a well formed token', () => {
+    describe('having a token hash', () => {
       let queryFixture: AccessTokenFindQuery;
 
       beforeAll(() => {
-        queryFixture = new AccessTokenFindQuery(AccessTokenFixtures.any);
+        queryFixture = new AccessTokenFindQuery({
+          filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+        });
       });
 
-      describe('when called, and accessTokenPersistenceOutputPort.find() resolves a record', () => {
-        let recordFixture: AccessTokenRecord;
+      describe('when called, and accessTokenPersistenceOutputPort.findMany() resolves records', () => {
+        let recordsFixture: AccessTokenRecord[];
         let result: unknown;
 
         beforeAll(async () => {
-          recordFixture = AccessTokenFixtures.anyRecord;
+          recordsFixture = [AccessTokenFixtures.anyRecord];
 
-          accessTokenPersistenceOutputPortMock.find.mockResolvedValueOnce(
-            recordFixture,
+          accessTokenPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            recordsFixture,
           );
 
           result = await accessTokenFindQueryHandler.handle(queryFixture);
@@ -57,43 +60,25 @@ describe(AccessTokenFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call accessTokenPersistenceOutputPort.find() with the hash', () => {
+        it('should call accessTokenPersistenceOutputPort.findMany() with the query', () => {
           expect(
-            accessTokenPersistenceOutputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith(AccessTokenFixtures.anyHash);
+            accessTokenPersistenceOutputPortMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith(queryFixture);
         });
 
-        it('should return the record', () => {
-          expect(result).toBe(recordFixture);
-        });
-      });
-
-      describe('when called, and accessTokenPersistenceOutputPort.find() resolves null', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          accessTokenPersistenceOutputPortMock.find.mockResolvedValueOnce(null);
-
-          result = await accessTokenFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
+        it('should return the records', () => {
+          expect(result).toBe(recordsFixture);
         });
       });
 
-      describe('when called, and accessTokenPersistenceOutputPort.find() rejects', () => {
+      describe('when called, and accessTokenPersistenceOutputPort.findMany() rejects', () => {
         let storeErrorFixture: AccessTokenStoreUnavailableError;
         let thrown: unknown;
 
         beforeAll(async () => {
           storeErrorFixture = new AccessTokenStoreUnavailableError();
 
-          accessTokenPersistenceOutputPortMock.find.mockRejectedValueOnce(
+          accessTokenPersistenceOutputPortMock.findMany.mockRejectedValueOnce(
             storeErrorFixture,
           );
 
@@ -110,38 +95,6 @@ describe(AccessTokenFindQueryHandler, () => {
 
         it('should reject with the store error', () => {
           expect(thrown).toBe(storeErrorFixture);
-        });
-      });
-    });
-
-    describe('having a malformed token', () => {
-      let queryFixture: AccessTokenFindQuery;
-
-      beforeAll(() => {
-        queryFixture = new AccessTokenFindQuery(
-          AccessTokenFixtures.withMalformedToken,
-        );
-      });
-
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          result = await accessTokenFindQueryHandler.handle(queryFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should not call accessTokenPersistenceOutputPort.find()', () => {
-          expect(
-            accessTokenPersistenceOutputPortMock.find,
-          ).not.toHaveBeenCalled();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
         });
       });
     });

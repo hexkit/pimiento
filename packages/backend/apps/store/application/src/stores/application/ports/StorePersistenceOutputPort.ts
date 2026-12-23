@@ -1,7 +1,7 @@
 import { type ServiceIdentifier } from 'inversify';
 
 import { type Store } from '../../domain/models/Store.js';
-import { type StoreSearchCriteria } from '../models/StoreSearchCriteria.js';
+import { type StoreFindQuery } from '../models/StoreFindQuery.js';
 
 export const storePersistenceOutputPortIdentifier: ServiceIdentifier<StorePersistenceOutputPort> =
   Symbol.for('store.StorePersistenceOutputPort');
@@ -9,7 +9,7 @@ export const storePersistenceOutputPortIdentifier: ServiceIdentifier<StorePersis
 export interface StorePersistenceOutputPort {
   create(store: Store): Promise<void>;
   delete(id: string): Promise<void>;
-  findByIds(ids: readonly string[]): Promise<Store[]>;
-  search(criteria: StoreSearchCriteria): Promise<Store[]>;
+  findMany(query: StoreFindQuery): Promise<Store[]>;
+  findOne(query: StoreFindQuery): Promise<Store | null>;
   update(store: Store): Promise<void>;
 }

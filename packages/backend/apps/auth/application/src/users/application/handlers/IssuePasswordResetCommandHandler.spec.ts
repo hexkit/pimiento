@@ -37,11 +37,8 @@ describe(IssuePasswordResetCommandHandler, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
-      findByEmail: vitest.fn(),
-      findById: vitest.fn(),
-      findByOAuthIdentity: vitest.fn(),
-      findPasswordCredentialByEmail: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
       replacePasswordResetToken: vitest.fn(),
@@ -123,8 +120,8 @@ describe(IssuePasswordResetCommandHandler, () => {
           );
         });
 
-        it('should not call userPersistenceOutputPort.findById()', () => {
-          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.findOne()', () => {
+          expect(userPersistenceOutputPortMock.findOne).not.toHaveBeenCalled();
         });
 
         it('should return undefined', () => {

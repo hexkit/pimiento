@@ -9,6 +9,7 @@ import { EmailLinkTokenService } from '../../domain/services/EmailLinkTokenServi
 import { UserService } from '../../domain/services/UserService.js';
 import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
+import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import {
   type UserPersistenceOutputPort,
@@ -39,7 +40,9 @@ export class IssueEmailVerificationCommandHandler {
     }
 
     const user: UserWithEmailVerification | null =
-      await this.#userPersistenceOutputPort.findById(command.userId);
+      await this.#userPersistenceOutputPort.findOne(
+        new UserFindQuery({ filters: { ids: [command.userId] } }),
+      );
 
     if (user === null) {
       throw new UserNotFoundError();

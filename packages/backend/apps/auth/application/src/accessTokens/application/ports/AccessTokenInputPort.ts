@@ -11,6 +11,7 @@ import { UserFindQuery } from '../../../users/application/models/UserFindQuery.j
 import { UserRole } from '../../../users/domain/models/UserRole.js';
 import { type UserWithCredentialVersion } from '../../../users/domain/models/UserWithCredentialVersion.js';
 import { type UserWithEmailVerification } from '../../../users/domain/models/UserWithEmailVerification.js';
+import { AccessTokenService } from '../../domain/services/AccessTokenService.js';
 import { AccessForbiddenError } from '../models/AccessForbiddenError.js';
 import { AccessTokenFindQuery } from '../models/AccessTokenFindQuery.js';
 import { AccessTokenInvalidError } from '../models/AccessTokenInvalidError.js';
@@ -19,6 +20,7 @@ import { RevokeAccessTokenCommand } from '../models/RevokeAccessTokenCommand.js'
 
 @injectable()
 export class AccessTokenInputPort {
+  readonly #accessTokenService: AccessTokenService = new AccessTokenService();
   readonly #commandBus: CommandBus;
   readonly #queryBus: QueryBus;
 
@@ -35,12 +37,21 @@ export class AccessTokenInputPort {
   public async authenticate(
     accessToken: string,
   ): Promise<UserWithEmailVerification> {
-    const record: AccessTokenRecord | null =
-      await this.#queryBus.send<AccessTokenRecord | null>(
-        new AccessTokenFindQuery(accessToken),
-      );
+    if (!this.#accessTokenService.isWellFormedToken(accessToken)) {
+      throw new AccessTokenInvalidError();
+    }
 
-    if (record === null) {
+    const [record]: AccessTokenRecord[] = await this.#queryBus.send<
+      AccessTokenRecord[]
+    >(
+      new AccessTokenFindQuery({
+        filters: {
+          tokenHashes: [this.#accessTokenService.hashToken(accessToken)],
+        },
+      }),
+    );
+
+    if (record === undefined) {
       throw new AccessTokenInvalidError();
     }
 
@@ -48,7 +59,9 @@ export class AccessTokenInputPort {
       UserWithCredentialVersion[]
     >(
       new UserFindQuery({
-        id: record.userId,
+        filters: {
+          ids: [record.userId],
+        },
       }),
     );
 

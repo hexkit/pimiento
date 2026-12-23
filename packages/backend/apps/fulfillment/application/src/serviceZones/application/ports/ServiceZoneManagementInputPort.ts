@@ -7,6 +7,9 @@ import {
 } from '@pimiento/backend-common';
 import { inject, injectable } from 'inversify';
 
+import { FulfillmentSetFindQuery } from '../../../fulfillmentSets/application/models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetNotFoundError } from '../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
+import { type FulfillmentSet } from '../../../fulfillmentSets/domain/models/FulfillmentSet.js';
 import { UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type CityGeoZone } from '../../domain/models/CityGeoZone.js';
 import { type CountryGeoZone } from '../../domain/models/CountryGeoZone.js';
@@ -25,13 +28,14 @@ import { type CreateServiceZoneCommand } from '../models/CreateServiceZoneComman
 import { DeleteGeoZoneCommand } from '../models/DeleteGeoZoneCommand.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
-import { GeoZoneSearchQuery } from '../models/GeoZoneSearchQuery.js';
 import { type GeoZonesToAdd } from '../models/GeoZonesToAdd.js';
+import { type GeoZonesToFind } from '../models/GeoZonesToFind.js';
 import { type GeoZoneToCreate } from '../models/GeoZoneToCreate.js';
 import { type ProvinceGeoCodeToCreate } from '../models/ProvinceGeoCodeToCreate.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
-import { ServiceZoneSearchQuery } from '../models/ServiceZoneSearchQuery.js';
+import { ServiceZoneNotFoundError } from '../models/ServiceZoneNotFoundError.js';
 import { type ServiceZonesToCreate } from '../models/ServiceZonesToCreate.js';
+import { type ServiceZonesToFind } from '../models/ServiceZonesToFind.js';
 import { type ServiceZoneToCreate } from '../models/ServiceZoneToCreate.js';
 import { type ZipGeoZoneToCreate } from '../models/ZipGeoZoneToCreate.js';
 
@@ -75,9 +79,11 @@ export class ServiceZoneManagementInputPort {
 
     const addedGeoZones: GeoZone[] = await this.#queryBus.send<GeoZone[]>(
       new GeoZoneFindQuery({
-        ids: command.geoZones.map(
-          (geoZone: AddGeoZoneCommand): string => geoZone.id,
-        ),
+        filters: {
+          ids: command.geoZones.map(
+            (geoZone: AddGeoZoneCommand): string => geoZone.id,
+          ),
+        },
       }),
     );
 
@@ -94,9 +100,11 @@ export class ServiceZoneManagementInputPort {
 
     return this.#queryBus.send<ServiceZone[]>(
       new ServiceZoneFindQuery({
-        ids: command.serviceZones.map(
-          (serviceZone: CreateServiceZoneCommand): string => serviceZone.id,
-        ),
+        filters: {
+          ids: command.serviceZones.map(
+            (serviceZone: CreateServiceZoneCommand): string => serviceZone.id,
+          ),
+        },
       }),
     );
   }
@@ -111,26 +119,87 @@ export class ServiceZoneManagementInputPort {
     await this.#commandBus.send(new DeleteManyServiceZoneCommand(properties));
   }
 
-  public async find(
-    properties: Partial<ServiceZoneFindQuery>,
-  ): Promise<ServiceZone[]> {
+  public async find(properties: ServiceZoneFindQuery): Promise<ServiceZone[]> {
     return this.#queryBus.send<ServiceZone[]>(
       new ServiceZoneFindQuery(properties),
     );
   }
 
-  public async search(
-    properties: ServiceZoneSearchQuery,
-  ): Promise<ServiceZone[]> {
-    return this.#queryBus.send<ServiceZone[]>(
-      new ServiceZoneSearchQuery(properties),
+  public async findGeoZones(geoZones: GeoZonesToFind): Promise<GeoZone[]> {
+    await this.#assertFulfillmentSetOfStore(
+      geoZones.storeId,
+      geoZones.fulfillmentSetId,
+    );
+    await this.#assertServiceZoneOfFulfillmentSet(
+      geoZones.fulfillmentSetId,
+      geoZones.serviceZoneId,
+    );
+
+    return this.#queryBus.send<GeoZone[]>(
+      new GeoZoneFindQuery({
+        filters: {
+          serviceZoneIds: [geoZones.serviceZoneId],
+        },
+        pagination: geoZones.pagination,
+      }),
     );
   }
 
-  public async searchGeoZones(
-    properties: GeoZoneSearchQuery,
-  ): Promise<GeoZone[]> {
-    return this.#queryBus.send<GeoZone[]>(new GeoZoneSearchQuery(properties));
+  public async findInFulfillmentSet(
+    serviceZones: ServiceZonesToFind,
+  ): Promise<ServiceZone[]> {
+    await this.#assertFulfillmentSetOfStore(
+      serviceZones.storeId,
+      serviceZones.fulfillmentSetId,
+    );
+
+    return this.find({
+      filters: {
+        ...serviceZones.filters,
+        fulfillmentSetIds: [serviceZones.fulfillmentSetId],
+      },
+      pagination: serviceZones.pagination,
+    });
+  }
+
+  async #assertFulfillmentSetOfStore(
+    storeId: string,
+    fulfillmentSetId: string,
+  ): Promise<void> {
+    const fulfillmentSets: FulfillmentSet[] = await this.#queryBus.send<
+      FulfillmentSet[]
+    >(
+      new FulfillmentSetFindQuery({
+        filters: {
+          ids: [fulfillmentSetId],
+          storeIds: [storeId],
+        },
+      }),
+    );
+
+    if (fulfillmentSets.length === 0) {
+      throw new FulfillmentSetNotFoundError();
+    }
+  }
+
+  async #assertServiceZoneOfFulfillmentSet(
+    fulfillmentSetId: string,
+    serviceZoneId: string,
+  ): Promise<void> {
+    const serviceZones: ServiceZone[] = await this.#queryBus.send<
+      ServiceZone[]
+    >(
+      new ServiceZoneFindQuery({
+        filters: {
+          fulfillmentSetIds: [fulfillmentSetId],
+          ids: [serviceZoneId],
+        },
+      }),
+    );
+
+    if (serviceZones.length === 0) {
+      throw new ServiceZoneNotFoundError();
+    }
   }
 
   #orderLike(

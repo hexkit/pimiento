@@ -51,7 +51,7 @@ describe(AddGeoZonesCommandHandler, () => {
       createMany: vitest.fn(),
       delete: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
     serviceZoneScopeServiceMock = {
       assertFulfillmentSetsOfStore: vitest.fn(),

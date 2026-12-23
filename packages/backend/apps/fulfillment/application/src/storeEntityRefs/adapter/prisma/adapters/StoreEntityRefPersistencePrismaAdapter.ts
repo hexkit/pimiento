@@ -8,8 +8,11 @@ import {
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
+import { type StoreEntityRefFindFilters } from '../../../application/models/StoreEntityRefFindFilters.js';
+import { type StoreEntityRefFindQuery } from '../../../application/models/StoreEntityRefFindQuery.js';
 import { StoreEntityRefPersistenceUnavailableError } from '../../../application/models/StoreEntityRefPersistenceUnavailableError.js';
 import { type StoreEntityRefPersistenceOutputPort } from '../../../application/ports/StoreEntityRefPersistenceOutputPort.js';
+import { StoreEntityRefWhereInputFromFindFiltersBuilder } from '../builders/StoreEntityRefWhereInputFromFindFiltersBuilder.js';
 
 const LOCK_KEY_PREFIX: string = 'store-entity-ref:';
 
@@ -20,6 +23,8 @@ interface StoreEntityRefIdRow {
 @injectable()
 export class StoreEntityRefPersistencePrismaAdapter implements StoreEntityRefPersistenceOutputPort {
   readonly #prismaClient: PrismaClient;
+  readonly #storeEntityRefWhereInputBuilder: StoreEntityRefWhereInputFromFindFiltersBuilder =
+    new StoreEntityRefWhereInputFromFindFiltersBuilder();
 
   constructor(
     @injectPrismaClient
@@ -38,16 +43,22 @@ export class StoreEntityRefPersistencePrismaAdapter implements StoreEntityRefPer
 
           await transaction.$executeRaw`INSERT INTO "StoreEntityRef" ("id") SELECT "candidate"."id" FROM unnest(${sortedIds}::uuid[]) AS "candidate"("id") WHERE NOT EXISTS (SELECT 1 FROM "StoreEntityRefTombstone" WHERE "StoreEntityRefTombstone"."id" = "candidate"."id") ON CONFLICT ("id") DO NOTHING`;
 
-          return this.#findIn(transaction, sortedIds);
+          return this.#findIn(transaction, { ids: sortedIds });
         },
       ),
     );
   }
 
-  public async find(ids: readonly string[]): Promise<string[]> {
+  public async findMany(query: StoreEntityRefFindQuery): Promise<string[]> {
     return this.#run(async (): Promise<string[]> =>
-      this.#findIn(this.#prismaClient, this.#sortUnique(ids)),
+      this.#findIn(this.#prismaClient, query.filters),
     );
+  }
+
+  public async findOne(query: StoreEntityRefFindQuery): Promise<string | null> {
+    const [id]: string[] = await this.findMany(query);
+
+    return id ?? null;
   }
 
   public async remove(ids: readonly string[]): Promise<void> {
@@ -61,11 +72,9 @@ export class StoreEntityRefPersistencePrismaAdapter implements StoreEntityRefPer
           await transaction.$executeRaw`INSERT INTO "StoreEntityRefTombstone" ("id") SELECT unnest(${sortedIds}::uuid[]) ON CONFLICT ("id") DO NOTHING`;
 
           await transaction.storeEntityRef.deleteMany({
-            where: {
-              id: {
-                in: sortedIds,
-              },
-            },
+            where: this.#storeEntityRefWhereInputBuilder.build({
+              ids: sortedIds,
+            }),
           });
         },
       ),
@@ -74,7 +83,7 @@ export class StoreEntityRefPersistencePrismaAdapter implements StoreEntityRefPer
 
   async #findIn(
     client: Prisma.TransactionClient,
-    sortedIds: readonly string[],
+    filters: StoreEntityRefFindFilters,
   ): Promise<string[]> {
     const rows: StoreEntityRefIdRow[] = await client.storeEntityRef.findMany({
       orderBy: {
@@ -83,11 +92,7 @@ export class StoreEntityRefPersistencePrismaAdapter implements StoreEntityRefPer
       select: {
         id: true,
       },
-      where: {
-        id: {
-          in: [...sortedIds],
-        },
-      },
+      where: this.#storeEntityRefWhereInputBuilder.build(filters),
     });
 
     return rows.map((row: StoreEntityRefIdRow): string => row.id);

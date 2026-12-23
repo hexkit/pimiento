@@ -8,14 +8,15 @@ import {
   type PrismaClient,
   type Store as PrismaStore,
 } from '../../../../generated/prisma/client.js';
+import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
+import { type StoreFindQuery } from '../../../application/models/StoreFindQuery.js';
 import { StoreNameAlreadyUsedError } from '../../../application/models/StoreNameAlreadyUsedError.js';
 import { StoreNotFoundError } from '../../../application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../application/models/StorePersistenceUnavailableError.js';
-import { type StoreSearchCriteria } from '../../../application/models/StoreSearchCriteria.js';
 import { type StorePersistenceOutputPort } from '../../../application/ports/StorePersistenceOutputPort.js';
 import { type Store } from '../../../domain/models/Store.js';
-import { escapeLikePattern } from '../calculations/escapeLikePattern.js';
+import { StoreWhereInputFromFindFiltersBuilder } from '../builders/StoreWhereInputFromFindFiltersBuilder.js';
 
 const NOT_FOUND_ERROR_CODE: string = 'P2025';
 const UNIQUE_CONSTRAINT_ERROR_CODE: string = 'P2002';
@@ -28,6 +29,8 @@ interface PersistenceErrorMapping {
 @injectable()
 export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort {
   readonly #prismaClient: PrismaClient;
+  readonly #storeWhereInputBuilder: StoreWhereInputFromFindFiltersBuilder =
+    new StoreWhereInputFromFindFiltersBuilder();
 
   constructor(
     @injectPrismaClient
@@ -67,16 +70,14 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
     }
   }
 
-  public async findByIds(ids: readonly string[]): Promise<Store[]> {
+  public async findMany(query: StoreFindQuery): Promise<Store[]> {
     let rows: PrismaStore[];
 
     try {
       rows = await this.#prismaClient.store.findMany({
-        where: {
-          id: {
-            in: [...ids],
-          },
-        },
+        ...buildPageArgs(query.pagination),
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        where: this.#storeWhereInputBuilder.build(query.filters),
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error, {
@@ -88,24 +89,10 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
     return rows.map((row: PrismaStore): Store => this.#toStore(row));
   }
 
-  public async search(criteria: StoreSearchCriteria): Promise<Store[]> {
-    let rows: PrismaStore[];
+  public async findOne(query: StoreFindQuery): Promise<Store | null> {
+    const [store]: Store[] = await this.findMany(query);
 
-    try {
-      rows = await this.#prismaClient.store.findMany({
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
-        skip: criteria.offset,
-        take: criteria.limit,
-        where: this.#buildSearchFilter(criteria),
-      });
-    } catch (error: unknown) {
-      throw this.#toPersistenceError(error, {
-        notFound: false,
-        uniqueName: false,
-      });
-    }
-
-    return rows.map((row: PrismaStore): Store => this.#toStore(row));
+    return store ?? null;
   }
 
   public async update(store: Store): Promise<void> {
@@ -124,17 +111,6 @@ export class StorePersistencePrismaAdapter implements StorePersistenceOutputPort
         uniqueName: true,
       });
     }
-  }
-
-  #buildSearchFilter(criteria: StoreSearchCriteria): Prisma.StoreWhereInput {
-    return criteria.nameLike === undefined
-      ? {}
-      : {
-          name: {
-            contains: escapeLikePattern(criteria.nameLike),
-            mode: 'insensitive',
-          },
-        };
   }
 
   #toPersistenceError(

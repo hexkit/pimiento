@@ -60,7 +60,9 @@ describe.skipIf(!hasDatabaseUrl)(UserEntityRefPersistencePrismaAdapter, () => {
 
       it('should leave no reference to any removed user', async () => {
         await expect(
-          userEntityRefPersistencePrismaAdapter.find(userIds),
+          userEntityRefPersistencePrismaAdapter.findMany({
+            filters: { ids: userIds },
+          }),
         ).resolves.toStrictEqual([]);
       });
 

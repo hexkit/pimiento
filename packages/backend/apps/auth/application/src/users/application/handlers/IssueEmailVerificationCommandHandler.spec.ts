@@ -11,6 +11,7 @@ import {
 import { UserFixtures } from '../fixtures/UserFixtures.js';
 import { EmailAlreadyVerifiedError } from '../models/EmailAlreadyVerifiedError.js';
 import { IssueEmailVerificationCommand } from '../models/IssueEmailVerificationCommand.js';
+import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
 import { IssueEmailVerificationCommandHandler } from './IssueEmailVerificationCommandHandler.js';
@@ -38,11 +39,8 @@ describe(IssueEmailVerificationCommandHandler, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
-      findByEmail: vitest.fn(),
-      findById: vitest.fn(),
-      findByOAuthIdentity: vitest.fn(),
-      findPasswordCredentialByEmail: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
       replacePasswordResetToken: vitest.fn(),
@@ -80,8 +78,8 @@ describe(IssueEmailVerificationCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userPersistenceOutputPort.findById()', () => {
-          expect(userPersistenceOutputPortMock.findById).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.findOne()', () => {
+          expect(userPersistenceOutputPortMock.findOne).not.toHaveBeenCalled();
         });
 
         it('should throw UserNotFoundError', () => {
@@ -95,7 +93,7 @@ describe(IssueEmailVerificationCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(null);
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           thrown = await rejectionOf(
             issueEmailVerificationCommandHandler.handle(
@@ -128,7 +126,7 @@ describe(IssueEmailVerificationCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.any,
           );
 
@@ -163,7 +161,7 @@ describe(IssueEmailVerificationCommandHandler, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          userPersistenceOutputPortMock.findById.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.withEmailVerifiedFalse,
           );
           userPersistenceOutputPortMock.replaceEmailVerificationToken.mockResolvedValueOnce(
@@ -182,10 +180,12 @@ describe(IssueEmailVerificationCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findById()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findById,
-          ).toHaveBeenCalledExactlyOnceWith(UserFixtures.any.id);
+            userPersistenceOutputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith(
+            new UserFindQuery({ filters: { ids: [UserFixtures.any.id] } }),
+          );
         });
 
         it('should call userPersistenceOutputPort.replaceEmailVerificationToken() with the token hash and an expiry 24 hours later', () => {

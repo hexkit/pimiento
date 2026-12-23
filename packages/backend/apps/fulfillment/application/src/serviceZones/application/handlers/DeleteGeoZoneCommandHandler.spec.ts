@@ -37,7 +37,7 @@ describe(DeleteGeoZoneCommandHandler, () => {
       createMany: vitest.fn(),
       delete: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
     serviceZoneScopeServiceMock = {
       assertFulfillmentSetsOfStore: vitest.fn(),
@@ -61,9 +61,9 @@ describe(DeleteGeoZoneCommandHandler, () => {
         beforeAll(async () => {
           commandFixture = buildCommandFixture(GeoZoneFixtures.any.id);
 
-          geoZonePersistenceOutputPortMock.findMany.mockResolvedValueOnce([
+          geoZonePersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             GeoZoneFixtures.any,
-          ]);
+          );
 
           result = await deleteGeoZoneCommandHandler.handle(commandFixture);
         });
@@ -92,11 +92,13 @@ describe(DeleteGeoZoneCommandHandler, () => {
 
         it('should find the geo zone within the service zone', () => {
           expect(
-            geoZonePersistenceOutputPortMock.findMany,
+            geoZonePersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
             new GeoZoneFindQuery({
-              ids: [GeoZoneFixtures.any.id],
-              serviceZoneIds: [ServiceZoneFixtures.any.id],
+              filters: {
+                ids: [GeoZoneFixtures.any.id],
+                serviceZoneIds: [ServiceZoneFixtures.any.id],
+              },
             }),
           );
         });
@@ -188,7 +190,7 @@ describe(DeleteGeoZoneCommandHandler, () => {
         let thrown: unknown;
 
         beforeAll(async () => {
-          geoZonePersistenceOutputPortMock.findMany.mockResolvedValueOnce([]);
+          geoZonePersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await deleteGeoZoneCommandHandler.handle(
@@ -237,9 +239,9 @@ describe(DeleteGeoZoneCommandHandler, () => {
           expect(GeoZoneNotFoundError.is(thrown)).toBe(true);
         });
 
-        it('should not call geoZonePersistenceOutputPort.findMany()', () => {
+        it('should not call geoZonePersistenceOutputPort.findOne()', () => {
           expect(
-            geoZonePersistenceOutputPortMock.findMany,
+            geoZonePersistenceOutputPortMock.findOne,
           ).not.toHaveBeenCalled();
         });
       });

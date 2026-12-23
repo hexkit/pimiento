@@ -5,11 +5,11 @@ export { StorePrismaContainerModule } from './prisma/adapter/inversify/modules/S
 export type { Store } from './stores/domain/models/Store.js';
 export { CreateStoreCommand } from './stores/application/models/CreateStoreCommand.js';
 export { DeleteStoreCommand } from './stores/application/models/DeleteStoreCommand.js';
+export type { StoreFindFilters } from './stores/application/models/StoreFindFilters.js';
 export { StoreFindQuery } from './stores/application/models/StoreFindQuery.js';
 export { StoreInvalidError } from './stores/application/models/StoreInvalidError.js';
 export { StoreNameAlreadyUsedError } from './stores/application/models/StoreNameAlreadyUsedError.js';
-export { StoreSearchQuery } from './stores/application/models/StoreSearchQuery.js';
-export { StoreSearchQueryInvalidError } from './stores/application/models/StoreSearchQueryInvalidError.js';
+export { StoreFindQueryInvalidError } from './stores/application/models/StoreFindQueryInvalidError.js';
 export { StoreNotFoundError } from './stores/application/models/StoreNotFoundError.js';
 export { StorePersistenceUnavailableError } from './stores/application/models/StorePersistenceUnavailableError.js';
 export type { StoreToCreate } from './stores/application/models/StoreToCreate.js';
@@ -20,7 +20,8 @@ export { StoreContainerModule } from './stores/adapter/inversify/modules/StoreCo
 export type { StoreManager } from './storeManagers/domain/models/StoreManager.js';
 export { AddStoreManagerCommand } from './storeManagers/application/models/AddStoreManagerCommand.js';
 export { RemoveStoreManagerCommand } from './storeManagers/application/models/RemoveStoreManagerCommand.js';
-export { StoreManagerListQuery } from './storeManagers/application/models/StoreManagerListQuery.js';
+export type { StoreManagerFindFilters } from './storeManagers/application/models/StoreManagerFindFilters.js';
+export { StoreManagerFindQuery } from './storeManagers/application/models/StoreManagerFindQuery.js';
 export { UserNotFoundError } from './storeManagers/application/models/UserNotFoundError.js';
 export { StoreManagerManagementInputPort } from './storeManagers/application/ports/StoreManagerManagementInputPort.js';
 export { StoreManagerContainerModule } from './storeManagers/adapter/inversify/modules/StoreManagerContainerModule.js';

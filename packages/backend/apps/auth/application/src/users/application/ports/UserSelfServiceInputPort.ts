@@ -41,7 +41,6 @@ import { type SelfServiceIdTokenCredentials } from '../models/SelfServiceIdToken
 import { type SelfServicePasswordCredentials } from '../models/SelfServicePasswordCredentials.js';
 import { type SelfServicePasswordReset } from '../models/SelfServicePasswordReset.js';
 import { type SelfServicePasswordResetRequest } from '../models/SelfServicePasswordResetRequest.js';
-import { UserFindByOAuthIdentityQuery } from '../models/UserFindByOAuthIdentityQuery.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { VerifyEmailCommand } from '../models/VerifyEmailCommand.js';
@@ -111,12 +110,17 @@ export class UserSelfServiceInputPort {
     const { issuer, subject }: OAuthIssuerSubject =
       this.#idTokenClaimsReader.readIssuerAndSubject(credentials.idToken);
 
-    const user: UserWithCredentialVersion | null =
-      await this.#queryBus.send<UserWithCredentialVersion | null>(
-        new UserFindByOAuthIdentityQuery(issuer, subject),
-      );
+    const [user]: UserWithCredentialVersion[] = await this.#queryBus.send<
+      UserWithCredentialVersion[]
+    >(
+      new UserFindQuery({
+        filters: {
+          oauthIdentity: { issuer, subject },
+        },
+      }),
+    );
 
-    if (user === null) {
+    if (user === undefined) {
       throw new AuthenticationFailedError();
     }
 
@@ -213,7 +217,9 @@ export class UserSelfServiceInputPort {
       UserWithEmailVerification[]
     >(
       new UserFindQuery({
-        email: request.email,
+        filters: {
+          email: request.email,
+        },
       }),
     );
 
@@ -246,7 +252,9 @@ export class UserSelfServiceInputPort {
       UserWithEmailVerification[]
     >(
       new UserFindQuery({
-        email: request.email,
+        filters: {
+          email: request.email,
+        },
       }),
     );
 
@@ -313,7 +321,9 @@ export class UserSelfServiceInputPort {
       UserWithEmailVerification[]
     >(
       new UserFindQuery({
-        id,
+        filters: {
+          ids: [id],
+        },
       }),
     );
 

@@ -28,13 +28,13 @@ describe(ServiceZoneScopeService, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
     serviceZonePersistenceOutputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     serviceZoneScopeService = new ServiceZoneScopeService(
@@ -68,8 +68,10 @@ describe(ServiceZoneScopeService, () => {
             fulfillmentSetPersistenceOutputPortMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith(
             new FulfillmentSetFindQuery({
-              ids: [FulfillmentSetFixtures.any.id],
-              storeIds: [FulfillmentSetFixtures.any.storeId],
+              filters: {
+                ids: [FulfillmentSetFixtures.any.id],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
             }),
           );
         });
@@ -177,8 +179,10 @@ describe(ServiceZoneScopeService, () => {
             serviceZonePersistenceOutputPortMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith(
             new ServiceZoneFindQuery({
-              fulfillmentSetIds: [ServiceZoneFixtures.any.fulfillmentSetId],
-              ids: [ServiceZoneFixtures.any.id],
+              filters: {
+                fulfillmentSetIds: [ServiceZoneFixtures.any.fulfillmentSetId],
+                ids: [ServiceZoneFixtures.any.id],
+              },
             }),
           );
         });

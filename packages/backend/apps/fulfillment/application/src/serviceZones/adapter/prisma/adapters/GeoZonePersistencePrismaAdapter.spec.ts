@@ -301,15 +301,17 @@ describe(GeoZonePersistencePrismaAdapter, () => {
       [
         'ids and service zone ids',
         new GeoZoneFindQuery({
-          ids: [GeoZoneFixtures.any.id],
-          serviceZoneIds: [ServiceZoneFixtures.any.id],
+          filters: {
+            ids: [GeoZoneFixtures.any.id],
+            serviceZoneIds: [ServiceZoneFixtures.any.id],
+          },
         }),
         {
           id: { in: [GeoZoneFixtures.any.id] },
           service_zone_id: { in: [ServiceZoneFixtures.any.id] },
         },
       ],
-      ['no criteria', new GeoZoneFindQuery({}), {}],
+      ['no criteria', new GeoZoneFindQuery({ filters: {} }), {}],
     ])(
       'having %s',
       (
@@ -346,6 +348,7 @@ describe(GeoZonePersistencePrismaAdapter, () => {
               include: {
                 serviceZone: true,
               },
+              orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
               where: expectedWhere,
             });
           });
@@ -371,7 +374,7 @@ describe(GeoZonePersistencePrismaAdapter, () => {
 
           try {
             await geoZonePersistencePrismaAdapter.findMany(
-              new GeoZoneFindQuery({}),
+              new GeoZoneFindQuery({ filters: {} }),
             );
           } catch (error: unknown) {
             thrown = error;
@@ -400,7 +403,7 @@ describe(GeoZonePersistencePrismaAdapter, () => {
 
           try {
             await geoZonePersistencePrismaAdapter.findMany(
-              new GeoZoneFindQuery({}),
+              new GeoZoneFindQuery({ filters: {} }),
             );
           } catch (error: unknown) {
             thrown = error;
@@ -416,74 +419,82 @@ describe(GeoZonePersistencePrismaAdapter, () => {
         });
       });
     });
-  });
 
-  describe('.search', () => {
-    describe('having search criteria', () => {
+    describe('having a pagination', () => {
       describe('when called', () => {
-        let geoZonesFixture: GeoZone[];
-        let result: unknown;
-
         beforeAll(async () => {
-          geoZonesFixture = [GeoZoneFixtures.withTypeCountry];
+          findManyMock.mockResolvedValueOnce([]);
 
-          findManyMock.mockResolvedValueOnce(
-            geoZonesFixture.map(buildGeoZoneRow),
+          await geoZonePersistencePrismaAdapter.findMany(
+            new GeoZoneFindQuery({
+              filters: {},
+              pagination: { page: 3, pageSize: 20 },
+            }),
           );
-
-          result = await geoZonePersistencePrismaAdapter.search({
-            limit: 20,
-            offset: 40,
-            serviceZoneId: ServiceZoneFixtures.any.id,
-          });
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should call prismaClient.geoZone.findMany()', () => {
+        it('should call prismaClient.geoZone.findMany() with the page', () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
-            include: {
-              serviceZone: true,
-            },
+            include: { serviceZone: true },
             orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
             skip: 40,
             take: 20,
-            where: {
-              service_zone_id: ServiceZoneFixtures.any.id,
-            },
+            where: {},
           });
         });
+      });
+    });
+  });
 
-        it('should return the geo zones', () => {
-          expect(result).toStrictEqual(geoZonesFixture);
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let queryFixture: GeoZoneFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new GeoZoneFindQuery({
+          filters: { ids: [GeoZoneFixtures.any.id] },
         });
       });
 
-      describe('when called, and the database is unreachable', () => {
-        let thrown: unknown;
+      describe('when called, and rows match', () => {
+        let result: unknown;
 
         beforeAll(async () => {
-          findManyMock.mockRejectedValueOnce(buildKnownRequestError('P1001'));
+          findManyMock.mockResolvedValueOnce([
+            buildGeoZoneRow(GeoZoneFixtures.any),
+          ]);
 
-          try {
-            await geoZonePersistencePrismaAdapter.search({
-              limit: 20,
-              offset: 0,
-              serviceZoneId: ServiceZoneFixtures.any.id,
-            });
-          } catch (error: unknown) {
-            thrown = error;
-          }
+          result = await geoZonePersistencePrismaAdapter.findOne(queryFixture);
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should throw a ServiceZonePersistenceUnavailableError', () => {
-          expect(ServiceZonePersistenceUnavailableError.is(thrown)).toBe(true);
+        it('should return the first result', () => {
+          expect(result).toStrictEqual(GeoZoneFixtures.any);
+        });
+      });
+
+      describe('when called, and no row matches', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          result = await geoZonePersistencePrismaAdapter.findOne(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });

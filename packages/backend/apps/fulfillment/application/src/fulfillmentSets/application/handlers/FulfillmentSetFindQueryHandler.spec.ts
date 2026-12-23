@@ -8,6 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
+import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
 import { type FulfillmentSet } from '../../domain/models/FulfillmentSet.js';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
@@ -23,7 +24,7 @@ describe(FulfillmentSetFindQueryHandler, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
-      search: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     fulfillmentSetFindQueryHandler = new FulfillmentSetFindQueryHandler(
@@ -32,36 +33,160 @@ describe(FulfillmentSetFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('when called', () => {
-      let queryFixture: FulfillmentSetFindQuery;
-      let fulfillmentSetsFixture: FulfillmentSet[];
-      let result: unknown;
+    describe.each<[string, FulfillmentSetFindQuery, FulfillmentSetFindQuery]>([
+      [
+        'no filters',
+        new FulfillmentSetFindQuery({ filters: {} }),
+        new FulfillmentSetFindQuery({ filters: {} }),
+      ],
+      [
+        'ids and a pagination',
+        new FulfillmentSetFindQuery({
+          filters: { ids: [FulfillmentSetFixtures.any.id] },
+          pagination: { page: 2, pageSize: 5 },
+        }),
+        new FulfillmentSetFindQuery({
+          filters: { ids: [FulfillmentSetFixtures.any.id] },
+          pagination: { page: 2, pageSize: 5 },
+        }),
+      ],
+      [
+        'ids, one of them not a UUID',
+        new FulfillmentSetFindQuery({
+          filters: { ids: ['not-a-uuid', FulfillmentSetFixtures.any.id] },
+        }),
+        new FulfillmentSetFindQuery({
+          filters: { ids: [FulfillmentSetFixtures.any.id] },
+        }),
+      ],
+      [
+        'storeIds, one of them not a UUID',
+        new FulfillmentSetFindQuery({
+          filters: {
+            storeIds: ['not-a-uuid', FulfillmentSetFixtures.any.storeId],
+          },
+        }),
+        new FulfillmentSetFindQuery({
+          filters: { storeIds: [FulfillmentSetFixtures.any.storeId] },
+        }),
+      ],
+      [
+        'a name surrounded by spaces',
+        new FulfillmentSetFindQuery({ filters: { nameLike: '  Pick  ' } }),
+        new FulfillmentSetFindQuery({ filters: { nameLike: 'Pick' } }),
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryFixture: FulfillmentSetFindQuery,
+        expectedQuery: FulfillmentSetFindQuery,
+      ) => {
+        describe('when called', () => {
+          let entitiesFixture: FulfillmentSet[];
+          let result: unknown;
 
-      beforeAll(async () => {
-        queryFixture = new FulfillmentSetFindQuery({
-          ids: [FulfillmentSetFixtures.any.id],
+          beforeAll(async () => {
+            entitiesFixture = [FulfillmentSetFixtures.any];
+
+            fulfillmentSetPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+              entitiesFixture,
+            );
+
+            result = await fulfillmentSetFindQueryHandler.handle(queryFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call fulfillmentSetPersistenceOutputPort.findMany()', () => {
+            expect(
+              fulfillmentSetPersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the result', () => {
+            expect(result).toBe(entitiesFixture);
+          });
         });
-        fulfillmentSetsFixture = [FulfillmentSetFixtures.any];
+      },
+    );
 
-        fulfillmentSetPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
-          fulfillmentSetsFixture,
-        );
+    describe.each<[string, FulfillmentSetFindQuery]>([
+      [
+        'an empty id list',
+        new FulfillmentSetFindQuery({ filters: { ids: [] } }),
+      ],
+      [
+        'only ids that are not UUIDs',
+        new FulfillmentSetFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only storeIds that are not UUIDs',
+        new FulfillmentSetFindQuery({ filters: { storeIds: ['not-a-uuid'] } }),
+      ],
+    ])('having %s', (_: string, queryFixture: FulfillmentSetFindQuery) => {
+      describe('when called', () => {
+        let result: unknown;
 
-        result = await fulfillmentSetFindQueryHandler.handle(queryFixture);
+        beforeAll(async () => {
+          result = await fulfillmentSetFindQueryHandler.handle(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call fulfillmentSetPersistenceOutputPort.findMany()', () => {
+          expect(
+            fulfillmentSetPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
       });
+    });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+    describe.each<[string, FulfillmentSetFindQuery]>([
+      [
+        'an invalid pagination',
+        new FulfillmentSetFindQuery({
+          filters: {},
+          pagination: { page: 0, pageSize: 5 },
+        }),
+      ],
+      [
+        'a name of fewer than 3 characters',
+        new FulfillmentSetFindQuery({ filters: { nameLike: 'Pi' } }),
+      ],
+    ])('having %s', (_: string, queryFixture: FulfillmentSetFindQuery) => {
+      describe('when called', () => {
+        let thrown: unknown;
 
-      it('should call fulfillmentSetPersistenceOutputPort.findMany()', () => {
-        expect(
-          fulfillmentSetPersistenceOutputPortMock.findMany,
-        ).toHaveBeenCalledExactlyOnceWith(queryFixture);
-      });
+        beforeAll(async () => {
+          try {
+            await fulfillmentSetFindQueryHandler.handle(queryFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
 
-      it('should return the fulfillment sets', () => {
-        expect(result).toBe(fulfillmentSetsFixture);
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a FulfillmentFindQueryInvalidError', () => {
+          expect(FulfillmentFindQueryInvalidError.is(thrown)).toBe(true);
+        });
+
+        it('should not call fulfillmentSetPersistenceOutputPort.findMany()', () => {
+          expect(
+            fulfillmentSetPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
       });
     });
   });

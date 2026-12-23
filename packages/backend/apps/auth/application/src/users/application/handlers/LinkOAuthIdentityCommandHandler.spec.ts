@@ -15,6 +15,7 @@ import { OAuthIdentityAlreadyUsedError } from '../models/OAuthIdentityAlreadyUse
 import { type OAuthIdTokenClaims } from '../models/OAuthIdTokenClaims.js';
 import { OAuthIssuerAlreadyLinkedError } from '../models/OAuthIssuerAlreadyLinkedError.js';
 import { OAuthProviderError } from '../models/OAuthProviderError.js';
+import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserNotFoundError } from '../models/UserNotFoundError.js';
 import { type OAuthIdTokenOutputPort } from '../ports/OAuthIdTokenOutputPort.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -33,11 +34,8 @@ describe(LinkOAuthIdentityCommandHandler, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
-      findByEmail: vitest.fn(),
-      findById: vitest.fn(),
-      findByOAuthIdentity: vitest.fn(),
-      findPasswordCredentialByEmail: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
       replacePasswordResetToken: vitest.fn(),
@@ -137,7 +135,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findOne() resolves the same user', () => {
         let result: unknown;
 
         beforeAll(async () => {
@@ -147,7 +145,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             new OAuthIdentityAlreadyUsedError(),
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             UserFixtures.any,
           );
 
@@ -286,7 +284,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findOne() resolves the same user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
         let userFixture: UserWithCredentialVersion;
@@ -303,7 +301,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
 
@@ -314,12 +312,18 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            claimsFixture.issuer,
-            claimsFixture.subject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: claimsFixture.issuer,
+                  subject: claimsFixture.subject,
+                },
+              },
+            }),
           );
         });
 
@@ -328,7 +332,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves another user', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findOne() resolves another user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
         let userFixture: UserWithCredentialVersion;
@@ -348,7 +352,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
 
@@ -363,12 +367,18 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            claimsFixture.issuer,
-            claimsFixture.subject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: claimsFixture.issuer,
+                  subject: claimsFixture.subject,
+                },
+              },
+            }),
           );
         });
 
@@ -377,7 +387,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves null', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIdentityAlreadyUsedError, and userPersistenceOutputPort.findOne() resolves null', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIdentityAlreadyUsedError;
         let thrown: unknown;
@@ -392,9 +402,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await linkOAuthIdentityCommandHandler.handle(commandFixture);
@@ -407,12 +415,18 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            claimsFixture.issuer,
-            claimsFixture.subject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: claimsFixture.issuer,
+                  subject: claimsFixture.subject,
+                },
+              },
+            }),
           );
         });
 
@@ -421,7 +435,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves the same user', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findOne() resolves the same user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
         let userFixture: UserWithCredentialVersion;
@@ -438,7 +452,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
 
@@ -449,12 +463,18 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            claimsFixture.issuer,
-            claimsFixture.subject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: claimsFixture.issuer,
+                  subject: claimsFixture.subject,
+                },
+              },
+            }),
           );
         });
 
@@ -463,7 +483,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves another user', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findOne() resolves another user', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
         let userFixture: UserWithCredentialVersion;
@@ -483,7 +503,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
             userFixture,
           );
 
@@ -498,12 +518,18 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            claimsFixture.issuer,
-            claimsFixture.subject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: claimsFixture.issuer,
+                  subject: claimsFixture.subject,
+                },
+              },
+            }),
           );
         });
 
@@ -512,7 +538,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
         });
       });
 
-      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findByOAuthIdentity() resolves null', () => {
+      describe('when called, and userPersistenceOutputPort.linkOAuthIdentity() rejects with OAuthIssuerAlreadyLinkedError, and userPersistenceOutputPort.findOne() resolves null', () => {
         let claimsFixture: OAuthIdTokenClaims;
         let linkErrorFixture: OAuthIssuerAlreadyLinkedError;
         let thrown: unknown;
@@ -527,9 +553,7 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           userPersistenceOutputPortMock.linkOAuthIdentity.mockRejectedValueOnce(
             linkErrorFixture,
           );
-          userPersistenceOutputPortMock.findByOAuthIdentity.mockResolvedValueOnce(
-            null,
-          );
+          userPersistenceOutputPortMock.findOne.mockResolvedValueOnce(null);
 
           try {
             await linkOAuthIdentityCommandHandler.handle(commandFixture);
@@ -542,12 +566,18 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userPersistenceOutputPort.findByOAuthIdentity()', () => {
+        it('should call userPersistenceOutputPort.findOne()', () => {
           expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
+            userPersistenceOutputPortMock.findOne,
           ).toHaveBeenCalledExactlyOnceWith(
-            claimsFixture.issuer,
-            claimsFixture.subject,
+            new UserFindQuery({
+              filters: {
+                oauthIdentity: {
+                  issuer: claimsFixture.issuer,
+                  subject: claimsFixture.subject,
+                },
+              },
+            }),
           );
         });
 
@@ -585,10 +615,8 @@ describe(LinkOAuthIdentityCommandHandler, () => {
           expect(thrown).toBe(linkErrorFixture);
         });
 
-        it('should not call userPersistenceOutputPort.findByOAuthIdentity()', () => {
-          expect(
-            userPersistenceOutputPortMock.findByOAuthIdentity,
-          ).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.findOne()', () => {
+          expect(userPersistenceOutputPortMock.findOne).not.toHaveBeenCalled();
         });
       });
     });

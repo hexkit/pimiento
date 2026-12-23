@@ -15,8 +15,7 @@ import { Container } from 'inversify';
 
 import { CurrencyFixtures } from '../../../application/fixtures/CurrencyFixtures.js';
 import { CreateManyCurrencyCommandHandler } from '../../../application/handlers/CreateManyCurrencyCommandHandler.js';
-import { CurrencyCodeFindQueryHandler } from '../../../application/handlers/CurrencyCodeFindQueryHandler.js';
-import { CurrencyFindByIdQueryHandler } from '../../../application/handlers/CurrencyFindByIdQueryHandler.js';
+import { CurrencyFindQueryHandler } from '../../../application/handlers/CurrencyFindQueryHandler.js';
 import { DeleteCurrencyCommandHandler } from '../../../application/handlers/DeleteCurrencyCommandHandler.js';
 import { UpdateCurrencyCommandHandler } from '../../../application/handlers/UpdateCurrencyCommandHandler.js';
 import { CreateManyCurrencyCommand } from '../../../application/models/CreateManyCurrencyCommand.js';
@@ -95,27 +94,15 @@ describe(CurrencyContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should bind CurrencyCodeFindQueryHandler as a singleton', () => {
-        const firstBinding: CurrencyCodeFindQueryHandler = container.get(
-          CurrencyCodeFindQueryHandler,
+      it('should bind CurrencyFindQueryHandler as a singleton', () => {
+        const firstBinding: CurrencyFindQueryHandler = container.get(
+          CurrencyFindQueryHandler,
         );
-        const secondBinding: CurrencyCodeFindQueryHandler = container.get(
-          CurrencyCodeFindQueryHandler,
-        );
-
-        expect(firstBinding).toBeInstanceOf(CurrencyCodeFindQueryHandler);
-        expect(secondBinding).toBe(firstBinding);
-      });
-
-      it('should bind CurrencyFindByIdQueryHandler as a singleton', () => {
-        const firstBinding: CurrencyFindByIdQueryHandler = container.get(
-          CurrencyFindByIdQueryHandler,
-        );
-        const secondBinding: CurrencyFindByIdQueryHandler = container.get(
-          CurrencyFindByIdQueryHandler,
+        const secondBinding: CurrencyFindQueryHandler = container.get(
+          CurrencyFindQueryHandler,
         );
 
-        expect(firstBinding).toBeInstanceOf(CurrencyFindByIdQueryHandler);
+        expect(firstBinding).toBeInstanceOf(CurrencyFindQueryHandler);
         expect(secondBinding).toBe(firstBinding);
       });
 

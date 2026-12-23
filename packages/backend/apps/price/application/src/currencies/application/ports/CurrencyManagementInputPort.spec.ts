@@ -26,7 +26,9 @@ function toUpdateCurrencyCommand(
 ): UpdateCurrencyCommand {
   return new UpdateCurrencyCommand(
     new CurrencyFindQuery({
-      codes: [currency.code],
+      filters: {
+        codes: [currency.code],
+      },
     }),
     currency,
   );
@@ -344,7 +346,9 @@ describe(CurrencyManagementInputPort, () => {
         it('should find the currency by code', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [currencyFixture.code],
+              filters: {
+                codes: [currencyFixture.code],
+              },
             }),
           );
         });
@@ -490,7 +494,9 @@ describe(CurrencyManagementInputPort, () => {
         it('should find the currencies by code', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [usdFixture.code, euroFixture.code],
+              filters: {
+                codes: [usdFixture.code, euroFixture.code],
+              },
             }),
           );
         });
@@ -532,7 +538,9 @@ describe(CurrencyManagementInputPort, () => {
         it('should find currencies with an empty code list', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [],
+              filters: {
+                codes: [],
+              },
             }),
           );
         });
@@ -842,7 +850,9 @@ describe(CurrencyManagementInputPort, () => {
         it('should find the currency by code', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [currencyFixture.code],
+              filters: {
+                codes: [currencyFixture.code],
+              },
             }),
           );
         });
@@ -891,7 +901,9 @@ describe(CurrencyManagementInputPort, () => {
         it('should find the currency by code', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [currencyFixture.code],
+              filters: {
+                codes: [currencyFixture.code],
+              },
             }),
           );
         });
@@ -1108,7 +1120,9 @@ describe(CurrencyManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
           result = await currencyManagementInputPort.find({
-            codes: [CurrencyFixtures.any.code],
+            filters: {
+              codes: [CurrencyFixtures.any.code],
+            },
           });
         });
 
@@ -1116,10 +1130,12 @@ describe(CurrencyManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CurrencyCodeFindQuery', () => {
+        it('should send a CurrencyFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [CurrencyFixtures.any.code],
+              filters: {
+                codes: [CurrencyFixtures.any.code],
+              },
             }),
           );
         });
@@ -1152,7 +1168,9 @@ describe(CurrencyManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
           result = await currencyManagementInputPort.find({
-            codes: codesFixture,
+            filters: {
+              codes: codesFixture,
+            },
           });
         });
 
@@ -1160,10 +1178,12 @@ describe(CurrencyManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CurrencyCodeFindQuery for those codes', () => {
+        it('should send a CurrencyFindQuery for those codes', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: codesFixture,
+              filters: {
+                codes: codesFixture,
+              },
             }),
           );
         });
@@ -1181,16 +1201,16 @@ describe(CurrencyManagementInputPort, () => {
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([]);
 
-          result = await currencyManagementInputPort.find({});
+          result = await currencyManagementInputPort.find({ filters: {} });
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CurrencyCodeFindQuery without codes', () => {
+        it('should send a CurrencyFindQuery without codes', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new CurrencyFindQuery({}),
+            new CurrencyFindQuery({ filters: {} }),
           );
         });
 
@@ -1210,7 +1230,9 @@ describe(CurrencyManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce([]);
 
           result = await currencyManagementInputPort.find({
-            codes: [codeFixture],
+            filters: {
+              codes: [codeFixture],
+            },
           });
         });
 
@@ -1218,10 +1240,12 @@ describe(CurrencyManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CurrencyCodeFindQuery', () => {
+        it('should send a CurrencyFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [codeFixture],
+              filters: {
+                codes: [codeFixture],
+              },
             }),
           );
         });
@@ -1242,7 +1266,9 @@ describe(CurrencyManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce([]);
 
           result = await currencyManagementInputPort.find({
-            codes: [codeFixture],
+            filters: {
+              codes: [codeFixture],
+            },
           });
         });
 
@@ -1250,10 +1276,12 @@ describe(CurrencyManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CurrencyCodeFindQuery', () => {
+        it('should send a CurrencyFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CurrencyFindQuery({
-              codes: [codeFixture],
+              filters: {
+                codes: [codeFixture],
+              },
             }),
           );
         });
@@ -1274,7 +1302,9 @@ describe(CurrencyManagementInputPort, () => {
 
         try {
           await currencyManagementInputPort.find({
-            codes: [CurrencyFixtures.any.code],
+            filters: {
+              codes: [CurrencyFixtures.any.code],
+            },
           });
         } catch (error: unknown) {
           thrown = error;

@@ -52,8 +52,10 @@ export class DeleteManyFulfillmentSetCommandHandler implements CqrsCommandHandle
     const fulfillmentSets: FulfillmentSet[] =
       await this.#fulfillmentSetPersistenceOutputPort.findMany(
         new FulfillmentSetFindQuery({
-          ids: command.ids,
-          storeIds: [command.storeId],
+          filters: {
+            ids: command.ids,
+            storeIds: [command.storeId],
+          },
         }),
       );
 

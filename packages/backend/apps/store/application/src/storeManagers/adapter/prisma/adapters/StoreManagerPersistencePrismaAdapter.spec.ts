@@ -7,10 +7,11 @@ import {
 import { StoreNotFoundError } from '../../../../stores/application/models/StoreNotFoundError.js';
 import { StorePersistenceUnavailableError } from '../../../../stores/application/models/StorePersistenceUnavailableError.js';
 import { StoreManagerFixtures } from '../../../application/fixtures/StoreManagerFixtures.js';
+import { StoreManagerFindQuery } from '../../../application/models/StoreManagerFindQuery.js';
 import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
 import { StoreManagerPersistencePrismaAdapter } from './StoreManagerPersistencePrismaAdapter.js';
 
-type AdapterMethod = 'add' | 'findByStoreId' | 'remove';
+type AdapterMethod = 'add' | 'findMany' | 'remove';
 
 function knownRequestError(
   code: string,
@@ -46,9 +47,11 @@ describe(StoreManagerPersistencePrismaAdapter, () => {
         return storeManagerPersistencePrismaAdapter.add(
           StoreManagerFixtures.any,
         );
-      case 'findByStoreId':
-        return storeManagerPersistencePrismaAdapter.findByStoreId(
-          StoreManagerFixtures.any.storeId,
+      case 'findMany':
+        return storeManagerPersistencePrismaAdapter.findMany(
+          new StoreManagerFindQuery({
+            filters: { storeIds: [StoreManagerFixtures.any.storeId] },
+          }),
         );
       case 'remove':
         return storeManagerPersistencePrismaAdapter.remove(
@@ -61,7 +64,7 @@ describe(StoreManagerPersistencePrismaAdapter, () => {
     switch (method) {
       case 'add':
         return createManyMock;
-      case 'findByStoreId':
+      case 'findMany':
         return findManyMock;
       case 'remove':
         return deleteManyMock;
@@ -188,8 +191,8 @@ describe(StoreManagerPersistencePrismaAdapter, () => {
     });
   });
 
-  describe('.findByStoreId', () => {
-    describe('having a store id', () => {
+  describe('.findMany', () => {
+    describe('having store ids', () => {
       describe('when called', () => {
         let result: unknown;
 
@@ -201,7 +204,7 @@ describe(StoreManagerPersistencePrismaAdapter, () => {
             },
           ]);
 
-          result = await callAdapter('findByStoreId');
+          result = await callAdapter('findMany');
         });
 
         afterAll(() => {
@@ -212,12 +215,67 @@ describe(StoreManagerPersistencePrismaAdapter, () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
             orderBy: [{ created_at: 'asc' }, { user_id: 'asc' }],
             select: { store_id: true, user_id: true },
-            where: { store_id: StoreManagerFixtures.any.storeId },
+            where: { store_id: { in: [StoreManagerFixtures.any.storeId] } },
           });
         });
 
         it('should return the managers', () => {
           expect(result).toStrictEqual([StoreManagerFixtures.any]);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let queryFixture: StoreManagerFindQuery;
+
+      beforeAll(() => {
+        queryFixture = new StoreManagerFindQuery({
+          filters: { storeIds: [StoreManagerFixtures.any.storeId] },
+        });
+      });
+
+      describe('when called, and rows match', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([
+            {
+              store_id: StoreManagerFixtures.any.storeId,
+              user_id: StoreManagerFixtures.any.userId,
+            },
+          ]);
+
+          result =
+            await storeManagerPersistencePrismaAdapter.findOne(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return the first result', () => {
+          expect(result).toStrictEqual(StoreManagerFixtures.any);
+        });
+      });
+
+      describe('when called, and no row matches', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          result =
+            await storeManagerPersistencePrismaAdapter.findOne(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });
@@ -254,7 +312,7 @@ describe(StoreManagerPersistencePrismaAdapter, () => {
     });
   });
 
-  describe.each<[AdapterMethod]>([['add'], ['findByStoreId'], ['remove']])(
+  describe.each<[AdapterMethod]>([['add'], ['findMany'], ['remove']])(
     '.%s',
     (method: AdapterMethod) => {
       describe('when called, and the database is unreachable', () => {

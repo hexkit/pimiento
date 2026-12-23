@@ -108,7 +108,7 @@ describe(StoreEntityRefPersistencePrismaAdapter, () => {
     });
   });
 
-  describe('.find', () => {
+  describe('.findMany', () => {
     describe('having ids', () => {
       describe('when called', () => {
         let result: unknown;
@@ -116,9 +116,9 @@ describe(StoreEntityRefPersistencePrismaAdapter, () => {
         beforeAll(async () => {
           findManyMock.mockResolvedValueOnce([{ id: STORE_ID_FIXTURE }]);
 
-          result = await storeEntityRefPersistencePrismaAdapter.find([
-            STORE_ID_FIXTURE,
-          ]);
+          result = await storeEntityRefPersistencePrismaAdapter.findMany({
+            filters: { ids: [STORE_ID_FIXTURE] },
+          });
         });
 
         afterAll(() => {
@@ -136,6 +136,50 @@ describe(StoreEntityRefPersistencePrismaAdapter, () => {
 
         it('should return the ids that have a reference', () => {
           expect(result).toStrictEqual([STORE_ID_FIXTURE]);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having ids', () => {
+      describe('when called, and a reference exists', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([{ id: STORE_ID_FIXTURE }]);
+
+          result = await storeEntityRefPersistencePrismaAdapter.findOne({
+            filters: { ids: [STORE_ID_FIXTURE] },
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return the id', () => {
+          expect(result).toBe(STORE_ID_FIXTURE);
+        });
+      });
+
+      describe('when called, and no reference exists', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          result = await storeEntityRefPersistencePrismaAdapter.findOne({
+            filters: { ids: [STORE_ID_FIXTURE] },
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });
@@ -183,9 +227,36 @@ describe(StoreEntityRefPersistencePrismaAdapter, () => {
     });
   });
 
-  describe.each<['add' | 'find' | 'remove']>([['add'], ['find'], ['remove']])(
-    '.%s',
-    (method: 'add' | 'find' | 'remove') => {
+  describe.each<
+    [string, () => Promise<unknown>, () => ReturnType<typeof vitest.fn>]
+  >([
+    [
+      '.add',
+      async (): Promise<unknown> =>
+        storeEntityRefPersistencePrismaAdapter.add([STORE_ID_FIXTURE]),
+      (): ReturnType<typeof vitest.fn> => transactionMock,
+    ],
+    [
+      '.findMany',
+      async (): Promise<unknown> =>
+        storeEntityRefPersistencePrismaAdapter.findMany({
+          filters: { ids: [STORE_ID_FIXTURE] },
+        }),
+      (): ReturnType<typeof vitest.fn> => findManyMock,
+    ],
+    [
+      '.remove',
+      async (): Promise<unknown> =>
+        storeEntityRefPersistencePrismaAdapter.remove([STORE_ID_FIXTURE]),
+      (): ReturnType<typeof vitest.fn> => transactionMock,
+    ],
+  ])(
+    '%s',
+    (
+      _: string,
+      call: () => Promise<unknown>,
+      getClientMock: () => ReturnType<typeof vitest.fn>,
+    ) => {
       describe('when called, and the database is unreachable', () => {
         let errorFixture: Prisma.PrismaClientKnownRequestError;
         let thrown: unknown;
@@ -196,15 +267,10 @@ describe(StoreEntityRefPersistencePrismaAdapter, () => {
             { clientVersion: '7.10.1', code: 'P1001' },
           );
 
-          (method === 'find'
-            ? findManyMock
-            : transactionMock
-          ).mockRejectedValueOnce(errorFixture);
+          getClientMock().mockRejectedValueOnce(errorFixture);
 
           try {
-            await storeEntityRefPersistencePrismaAdapter[method]([
-              STORE_ID_FIXTURE,
-            ]);
+            await call();
           } catch (error: unknown) {
             thrown = error;
           }
@@ -228,15 +294,10 @@ describe(StoreEntityRefPersistencePrismaAdapter, () => {
         beforeAll(async () => {
           errorFixture = new Error('unexpected');
 
-          (method === 'find'
-            ? findManyMock
-            : transactionMock
-          ).mockRejectedValueOnce(errorFixture);
+          getClientMock().mockRejectedValueOnce(errorFixture);
 
           try {
-            await storeEntityRefPersistencePrismaAdapter[method]([
-              STORE_ID_FIXTURE,
-            ]);
+            await call();
           } catch (error: unknown) {
             thrown = error;
           }

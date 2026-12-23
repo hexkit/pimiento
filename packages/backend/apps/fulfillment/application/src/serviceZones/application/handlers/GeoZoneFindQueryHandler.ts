@@ -4,6 +4,9 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import { isValidFindQuery } from '../../../finds/application/calculations/isValidFindQuery.js';
+import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
+import { filterUuids } from '../../../uuid/domain/calculations/filterUuids.js';
 import { type GeoZone } from '../../domain/models/GeoZone.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
 import {
@@ -29,6 +32,28 @@ export class GeoZoneFindQueryHandler implements CqrsQueryHandler<
   }
 
   public async handle(query: GeoZoneFindQuery): Promise<GeoZone[]> {
-    return this.#geoZonePersistenceOutputPort.findMany(query);
+    if (!isValidFindQuery(query)) {
+      throw new FulfillmentFindQueryInvalidError();
+    }
+
+    const ids: string[] | undefined = filterUuids(query.filters.ids);
+    const serviceZoneIds: string[] | undefined = filterUuids(
+      query.filters.serviceZoneIds,
+    );
+
+    if (ids?.length === 0 || serviceZoneIds?.length === 0) {
+      return [];
+    }
+
+    return this.#geoZonePersistenceOutputPort.findMany(
+      new GeoZoneFindQuery({
+        filters: {
+          ...query.filters,
+          ids,
+          serviceZoneIds,
+        },
+        pagination: query.pagination,
+      }),
+    );
   }
 }

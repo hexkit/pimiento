@@ -1,5 +1,6 @@
 export { AccessTokenContainerModule } from './accessTokens/adapter/inversify/modules/AccessTokenContainerModule.js';
 export { AccessForbiddenError } from './accessTokens/application/models/AccessForbiddenError.js';
+export type { AccessTokenFindFilters } from './accessTokens/application/models/AccessTokenFindFilters.js';
 export { AccessTokenFindQuery } from './accessTokens/application/models/AccessTokenFindQuery.js';
 export { AccessTokenInvalidError } from './accessTokens/application/models/AccessTokenInvalidError.js';
 export { AccessTokenStoreUnavailableError } from './accessTokens/application/models/AccessTokenStoreUnavailableError.js';
@@ -50,7 +51,7 @@ export type { SelfServicePasswordResetRequest } from './users/application/models
 export { SetUserPasswordCommand } from './users/application/models/SetUserPasswordCommand.js';
 export { TooManyAttemptsError } from './users/application/models/TooManyAttemptsError.js';
 export { UserEmailAlreadyUsedError } from './users/application/models/UserEmailAlreadyUsedError.js';
-export { UserFindByOAuthIdentityQuery } from './users/application/models/UserFindByOAuthIdentityQuery.js';
+export type { UserFindFilters } from './users/application/models/UserFindFilters.js';
 export { UserFindQuery } from './users/application/models/UserFindQuery.js';
 export { UserFindQueryInvalidError } from './users/application/models/UserFindQueryInvalidError.js';
 export { UserInvalidError } from './users/application/models/UserInvalidError.js';

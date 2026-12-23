@@ -10,7 +10,6 @@ import {
 
 import { type UserWithCredentialVersion } from '../../domain/models/UserWithCredentialVersion.js';
 import { UserFixtures } from '../fixtures/UserFixtures.js';
-import { type UserFindCriteria } from '../models/UserFindCriteria.js';
 import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserFindQueryInvalidError } from '../models/UserFindQueryInvalidError.js';
 import { type UserPersistenceOutputPort } from '../ports/UserPersistenceOutputPort.js';
@@ -20,6 +19,8 @@ import { UserFindQueryHandler } from './UserFindQueryHandler.js';
 const EMAIL_IN_ANOTHER_CASE_FIXTURE: string = ' JSmith@Example.com ';
 const EMAIL_LIKE_IN_ANOTHER_CASE_FIXTURE: string = ' SMITH ';
 const NORMALIZED_EMAIL_LIKE_FIXTURE: string = 'smith';
+
+type UserFindQueryProperties = ConstructorParameters<typeof UserFindQuery>[0];
 
 describe(UserFindQueryHandler, () => {
   let userFindQueryHandler: UserFindQueryHandler;
@@ -31,11 +32,8 @@ describe(UserFindQueryHandler, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
-      findByEmail: vitest.fn(),
-      findById: vitest.fn(),
-      findByOAuthIdentity: vitest.fn(),
-      findPasswordCredentialByEmail: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       replaceEmailVerificationToken: vitest.fn(),
       replacePasswordResetToken: vitest.fn(),
@@ -57,99 +55,57 @@ describe(UserFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe.each<[string, Partial<UserFindQuery>, UserFindCriteria]>([
-      [
-        'an id',
-        { id: UserFixtures.any.id },
-        {
-          email: undefined,
-          emailLike: undefined,
-          id: UserFixtures.any.id,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
-      ],
+    describe.each<[string, UserFindQueryProperties, UserFindQueryProperties]>([
+      ['no filters', { filters: {} }, { filters: {} }],
       [
         'an email in another case',
-        { email: EMAIL_IN_ANOTHER_CASE_FIXTURE },
-        {
-          email: UserFixtures.any.email,
-          emailLike: undefined,
-          id: undefined,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
+        { filters: { email: EMAIL_IN_ANOTHER_CASE_FIXTURE } },
+        { filters: { email: UserFixtures.any.email } },
       ],
       [
         'an emailLike in another case',
-        { emailLike: EMAIL_LIKE_IN_ANOTHER_CASE_FIXTURE },
-        {
-          email: undefined,
-          emailLike: NORMALIZED_EMAIL_LIKE_FIXTURE,
-          id: undefined,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
-      ],
-      [
-        'page 3 and page size 20',
-        { page: 3, pageSize: 20 },
-        {
-          email: undefined,
-          emailLike: undefined,
-          id: undefined,
-          ids: undefined,
-          limit: 20,
-          offset: 40,
-        },
+        { filters: { emailLike: EMAIL_LIKE_IN_ANOTHER_CASE_FIXTURE } },
+        { filters: { emailLike: NORMALIZED_EMAIL_LIKE_FIXTURE } },
       ],
       [
         'ids in another case, with a malformed one',
         {
-          ids: [UserFixtures.withIdUppercase, UserFixtures.withIdMalformed],
+          filters: {
+            ids: [UserFixtures.withIdUppercase, UserFixtures.withIdMalformed],
+          },
+        },
+        { filters: { ids: [UserFixtures.any.id] } },
+      ],
+      [
+        'an OAuth identity',
+        {
+          filters: {
+            oauthIdentity: {
+              issuer: UserFixtures.anyIssuer,
+              subject: UserFixtures.anySubject,
+            },
+          },
         },
         {
-          email: undefined,
-          emailLike: undefined,
-          id: undefined,
-          ids: [UserFixtures.any.id],
-          limit: 10,
-          offset: 0,
+          filters: {
+            oauthIdentity: {
+              issuer: UserFixtures.anyIssuer,
+              subject: UserFixtures.anySubject,
+            },
+          },
         },
       ],
       [
-        'an empty ids list',
-        { ids: [] },
-        {
-          email: undefined,
-          emailLike: undefined,
-          id: undefined,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
-      ],
-      [
-        'no criteria',
-        {},
-        {
-          email: undefined,
-          emailLike: undefined,
-          id: undefined,
-          ids: undefined,
-          limit: 10,
-          offset: 0,
-        },
+        'a pagination',
+        { filters: {}, pagination: { page: 3, pageSize: 20 } },
+        { filters: {}, pagination: { page: 3, pageSize: 20 } },
       ],
     ])(
       'having %s',
       (
         _: string,
-        propertiesFixture: Partial<UserFindQuery>,
-        expectedCriteria: UserFindCriteria,
+        propertiesFixture: UserFindQueryProperties,
+        expectedProperties: UserFindQueryProperties,
       ) => {
         let queryFixture: UserFindQuery;
 
@@ -157,14 +113,14 @@ describe(UserFindQueryHandler, () => {
           queryFixture = new UserFindQuery(propertiesFixture);
         });
 
-        describe('when called, and userPersistenceOutputPort.find() resolves users', () => {
+        describe('when called, and userPersistenceOutputPort.findMany() resolves users', () => {
           let usersFixture: UserWithCredentialVersion[];
           let result: unknown;
 
           beforeAll(async () => {
             usersFixture = [UserFixtures.any];
 
-            userPersistenceOutputPortMock.find.mockResolvedValueOnce(
+            userPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
               usersFixture,
             );
 
@@ -181,10 +137,12 @@ describe(UserFindQueryHandler, () => {
             ).toHaveBeenCalledExactlyOnceWith(queryFixture);
           });
 
-          it('should call userPersistenceOutputPort.find()', () => {
+          it('should call userPersistenceOutputPort.findMany()', () => {
             expect(
-              userPersistenceOutputPortMock.find,
-            ).toHaveBeenCalledExactlyOnceWith(expectedCriteria);
+              userPersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(
+              new UserFindQuery(expectedProperties),
+            );
           });
 
           it('should return the users', () => {
@@ -194,13 +152,22 @@ describe(UserFindQueryHandler, () => {
       },
     );
 
-    describe.each<[string, Partial<UserFindQuery>]>([
+    describe.each<[string, UserFindQueryProperties]>([
       [
-        'a malformed id',
-        { email: UserFixtures.any.email, id: UserFixtures.withIdMalformed },
+        'a malformed id with an email',
+        {
+          filters: {
+            email: UserFixtures.any.email,
+            ids: [UserFixtures.withIdMalformed],
+          },
+        },
       ],
-      ['only malformed ids', { ids: [UserFixtures.withIdMalformed] }],
-    ])('having %s', (_: string, propertiesFixture: Partial<UserFindQuery>) => {
+      ['an empty ids list', { filters: { ids: [] } }],
+      [
+        'only malformed ids',
+        { filters: { ids: [UserFixtures.withIdMalformed] } },
+      ],
+    ])('having %s', (_: string, propertiesFixture: UserFindQueryProperties) => {
       let queryFixture: UserFindQuery;
 
       beforeAll(() => {
@@ -218,8 +185,8 @@ describe(UserFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userPersistenceOutputPort.find()', () => {
-          expect(userPersistenceOutputPortMock.find).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.findMany()', () => {
+          expect(userPersistenceOutputPortMock.findMany).not.toHaveBeenCalled();
         });
 
         it('should return no users', () => {
@@ -233,7 +200,9 @@ describe(UserFindQueryHandler, () => {
 
       beforeAll(() => {
         queryFixture = new UserFindQuery({
-          emailLike: 'sm',
+          filters: {
+            emailLike: 'sm',
+          },
         });
       });
 
@@ -261,8 +230,8 @@ describe(UserFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userPersistenceOutputPort.find()', () => {
-          expect(userPersistenceOutputPortMock.find).not.toHaveBeenCalled();
+        it('should not call userPersistenceOutputPort.findMany()', () => {
+          expect(userPersistenceOutputPortMock.findMany).not.toHaveBeenCalled();
         });
 
         it('should throw the validator error', () => {

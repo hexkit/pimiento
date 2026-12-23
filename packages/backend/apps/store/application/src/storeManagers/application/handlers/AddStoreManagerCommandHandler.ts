@@ -70,10 +70,12 @@ export class AddStoreManagerCommandHandler implements CqrsCommandHandler<AddStor
   }
 
   async #resolveUserEntityRef(userId: string): Promise<void> {
-    const referencedIds: string[] =
-      await this.#userEntityRefPersistenceOutputPort.find([userId]);
+    const referencedId: string | null =
+      await this.#userEntityRefPersistenceOutputPort.findOne({
+        filters: { ids: [userId] },
+      });
 
-    if (referencedIds.includes(userId)) {
+    if (referencedId !== null) {
       return;
     }
 

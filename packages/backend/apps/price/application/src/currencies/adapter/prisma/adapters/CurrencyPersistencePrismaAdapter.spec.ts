@@ -7,7 +7,6 @@ import {
 import { CurrencyFixtures } from '../../../application/fixtures/CurrencyFixtures.js';
 import { CreateManyCurrencyCommand } from '../../../application/models/CreateManyCurrencyCommand.js';
 import { CurrencyCodeAlreadyUsedError } from '../../../application/models/CurrencyCodeAlreadyUsedError.js';
-import { CurrencyFindByIdQuery } from '../../../application/models/CurrencyFindByIdQuery.js';
 import { CurrencyFindQuery } from '../../../application/models/CurrencyFindQuery.js';
 import { CurrencyNotFoundError } from '../../../application/models/CurrencyNotFoundError.js';
 import { CurrencySymbolAlreadyUsedError } from '../../../application/models/CurrencySymbolAlreadyUsedError.js';
@@ -68,7 +67,9 @@ function toUpdateCurrencyCommand(
 ): UpdateCurrencyCommand {
   return new UpdateCurrencyCommand(
     new CurrencyFindQuery({
-      codes: [currency.code],
+      filters: {
+        codes: [currency.code],
+      },
     }),
     currency,
   );
@@ -79,14 +80,12 @@ describe(CurrencyPersistencePrismaAdapter, () => {
   let currencyPersistencePrismaAdapter: CurrencyPersistencePrismaAdapter;
   let deleteMock: ReturnType<typeof vitest.fn>;
   let findManyMock: ReturnType<typeof vitest.fn>;
-  let findUniqueMock: ReturnType<typeof vitest.fn>;
   let updateManyMock: ReturnType<typeof vitest.fn>;
 
   beforeAll(() => {
     createManyMock = vitest.fn();
     deleteMock = vitest.fn();
     findManyMock = vitest.fn();
-    findUniqueMock = vitest.fn();
     updateManyMock = vitest.fn();
 
     currencyPersistencePrismaAdapter = new CurrencyPersistencePrismaAdapter({
@@ -94,7 +93,6 @@ describe(CurrencyPersistencePrismaAdapter, () => {
         createMany: createManyMock,
         delete: deleteMock,
         findMany: findManyMock,
-        findUnique: findUniqueMock,
         updateMany: updateManyMock,
       },
     } as unknown as PrismaClient);
@@ -765,7 +763,7 @@ describe(CurrencyPersistencePrismaAdapter, () => {
     });
   });
 
-  describe('.findByCodes', () => {
+  describe('.findMany', () => {
     describe('having one code', () => {
       describe('when called, and a row is found', () => {
         let currencyFixture: Currency;
@@ -775,12 +773,14 @@ describe(CurrencyPersistencePrismaAdapter, () => {
         beforeAll(async () => {
           currencyFixture = CurrencyFixtures.any;
           queryFixture = new CurrencyFindQuery({
-            codes: [currencyFixture.code],
+            filters: {
+              codes: [currencyFixture.code],
+            },
           });
           findManyMock.mockResolvedValueOnce([currencyRow(currencyFixture)]);
 
           result =
-            await currencyPersistencePrismaAdapter.findByCodes(queryFixture);
+            await currencyPersistencePrismaAdapter.findMany(queryFixture);
         });
 
         afterAll(() => {
@@ -815,16 +815,18 @@ describe(CurrencyPersistencePrismaAdapter, () => {
             CurrencyFixtures.withCodeUppercase,
           ];
           queryFixture = new CurrencyFindQuery({
-            codes: currenciesFixture.map(
-              (currency: Currency): string => currency.code,
-            ),
+            filters: {
+              codes: currenciesFixture.map(
+                (currency: Currency): string => currency.code,
+              ),
+            },
           });
           findManyMock.mockResolvedValueOnce(
             currenciesFixture.map(currencyRow),
           );
 
           result =
-            await currencyPersistencePrismaAdapter.findByCodes(queryFixture);
+            await currencyPersistencePrismaAdapter.findMany(queryFixture);
         });
 
         afterAll(() => {
@@ -852,10 +854,10 @@ describe(CurrencyPersistencePrismaAdapter, () => {
         let queryFixture: CurrencyFindQuery;
 
         beforeAll(async () => {
-          queryFixture = new CurrencyFindQuery({});
+          queryFixture = new CurrencyFindQuery({ filters: {} });
           findManyMock.mockResolvedValueOnce([]);
 
-          await currencyPersistencePrismaAdapter.findByCodes(queryFixture);
+          await currencyPersistencePrismaAdapter.findMany(queryFixture);
         });
 
         afterAll(() => {
@@ -877,12 +879,14 @@ describe(CurrencyPersistencePrismaAdapter, () => {
 
         beforeAll(async () => {
           queryFixture = new CurrencyFindQuery({
-            codes: [],
+            filters: {
+              codes: [],
+            },
           });
           findManyMock.mockResolvedValueOnce([]);
 
           result =
-            await currencyPersistencePrismaAdapter.findByCodes(queryFixture);
+            await currencyPersistencePrismaAdapter.findMany(queryFixture);
         });
 
         afterAll(() => {
@@ -906,54 +910,52 @@ describe(CurrencyPersistencePrismaAdapter, () => {
     });
   });
 
-  describe('.findById', () => {
-    describe('when called, and a row is found', () => {
-      let currencyFixture: Currency;
-      let queryFixture: CurrencyFindByIdQuery;
-      let result: unknown;
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let queryFixture: CurrencyFindQuery;
 
-      beforeAll(async () => {
-        currencyFixture = CurrencyFixtures.any;
-        queryFixture = new CurrencyFindByIdQuery(currencyFixture.id);
-        findUniqueMock.mockResolvedValueOnce(currencyRow(currencyFixture));
-
-        result = await currencyPersistencePrismaAdapter.findById(queryFixture);
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should call currency.findUnique() by id', () => {
-        expect(findUniqueMock).toHaveBeenCalledExactlyOnceWith({
-          where: {
-            id: queryFixture.id,
-          },
+      beforeAll(() => {
+        queryFixture = new CurrencyFindQuery({
+          filters: { ids: [CurrencyFixtures.any.id] },
         });
       });
 
-      it('should return the currency without timestamps', () => {
-        expect(result).toStrictEqual(currencyFixture);
+      describe('when called, and rows match', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([
+            currencyRow(CurrencyFixtures.any),
+          ]);
+
+          result = await currencyPersistencePrismaAdapter.findOne(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return the first result', () => {
+          expect(result).toStrictEqual(CurrencyFixtures.any);
+        });
       });
-    });
 
-    describe('when called, and no row is found', () => {
-      let queryFixture: CurrencyFindByIdQuery;
-      let result: unknown;
+      describe('when called, and no row matches', () => {
+        let result: unknown;
 
-      beforeAll(async () => {
-        queryFixture = new CurrencyFindByIdQuery(CurrencyFixtures.any.id);
-        findUniqueMock.mockResolvedValueOnce(null);
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
 
-        result = await currencyPersistencePrismaAdapter.findById(queryFixture);
-      });
+          result = await currencyPersistencePrismaAdapter.findOne(queryFixture);
+        });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
 
-      it('should return null', () => {
-        expect(result).toBeNull();
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
       });
     });
   });

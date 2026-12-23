@@ -60,7 +60,9 @@ describe.skipIf(!hasDatabaseUrl)(StoreEntityRefPersistencePrismaAdapter, () => {
 
       it('should leave no reference to any removed store', async () => {
         await expect(
-          storeEntityRefPersistencePrismaAdapter.find(storeIds),
+          storeEntityRefPersistencePrismaAdapter.findMany({
+            filters: { ids: storeIds },
+          }),
         ).resolves.toStrictEqual([]);
       });
 

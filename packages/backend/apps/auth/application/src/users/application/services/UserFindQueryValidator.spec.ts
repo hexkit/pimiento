@@ -4,6 +4,8 @@ import { UserFindQuery } from '../models/UserFindQuery.js';
 import { UserFindQueryInvalidError } from '../models/UserFindQueryInvalidError.js';
 import { UserFindQueryValidator } from './UserFindQueryValidator.js';
 
+type UserFindQueryProperties = ConstructorParameters<typeof UserFindQuery>[0];
+
 describe(UserFindQueryValidator, () => {
   let userFindQueryValidator: UserFindQueryValidator;
 
@@ -12,20 +14,29 @@ describe(UserFindQueryValidator, () => {
   });
 
   describe('.validate', () => {
-    describe.each<[string, Partial<UserFindQuery>]>([
-      ['no criteria', {}],
-      ['an emailLike of 3 code points', { emailLike: 'smi' }],
-      ['an emailLike of 3 astral code points', { emailLike: '😀😀😀' }],
+    describe.each<[string, UserFindQueryProperties]>([
+      ['no filters', { filters: {} }],
+      ['an emailLike of 3 code points', { filters: { emailLike: 'smi' } }],
+      [
+        'an emailLike of 3 astral code points',
+        { filters: { emailLike: '😀😀😀' } },
+      ],
       [
         'an emailLike of 3 code points within white space',
-        { emailLike: ' smi ' },
+        { filters: { emailLike: ' smi ' } },
       ],
-      ['page 1 and page size 1', { page: 1, pageSize: 1 }],
-      ['page size 50', { pageSize: 50 }],
-      ['page 1000', { page: 1000 }],
-      ['no ids', { ids: [] }],
-      ['50 ids', { ids: Array.from({ length: 50 }, (): string => 'id') }],
-    ])('having %s', (_: string, propertiesFixture: Partial<UserFindQuery>) => {
+      [
+        'page 1 and page size 1',
+        { filters: {}, pagination: { page: 1, pageSize: 1 } },
+      ],
+      ['page size 50', { filters: {}, pagination: { page: 1, pageSize: 50 } }],
+      ['page 1000', { filters: {}, pagination: { page: 1000, pageSize: 10 } }],
+      ['no ids', { filters: { ids: [] } }],
+      [
+        '50 ids',
+        { filters: { ids: Array.from({ length: 50 }, (): string => 'id') } },
+      ],
+    ])('having %s', (_: string, propertiesFixture: UserFindQueryProperties) => {
       describe('when called', () => {
         let result: unknown;
 
@@ -41,23 +52,44 @@ describe(UserFindQueryValidator, () => {
       });
     });
 
-    describe.each<[string, Partial<UserFindQuery>]>([
-      ['an emailLike of 2 code points', { emailLike: 'sm' }],
-      ['an empty emailLike', { emailLike: '' }],
+    describe.each<[string, UserFindQueryProperties]>([
+      ['an emailLike of 2 code points', { filters: { emailLike: 'sm' } }],
+      ['an empty emailLike', { filters: { emailLike: '' } }],
       [
         'an emailLike of 2 code points within white space',
-        { emailLike: '  sm  ' },
+        { filters: { emailLike: '  sm  ' } },
       ],
-      ['page 0', { page: 0 }],
-      ['a negative page', { page: -1 }],
-      ['a fractional page', { page: 1.5 }],
-      ['a NaN page', { page: Number.NaN }],
-      ['an unsafe page', { page: Number.MAX_SAFE_INTEGER + 1 }],
-      ['page size 0', { pageSize: 0 }],
-      ['page size 51', { pageSize: 51 }],
-      ['a fractional page size', { pageSize: 2.5 }],
-      ['51 ids', { ids: Array.from({ length: 51 }, (): string => 'id') }],
-    ])('having %s', (_: string, propertiesFixture: Partial<UserFindQuery>) => {
+      ['page 0', { filters: {}, pagination: { page: 0, pageSize: 10 } }],
+      [
+        'a negative page',
+        { filters: {}, pagination: { page: -1, pageSize: 10 } },
+      ],
+      [
+        'a fractional page',
+        { filters: {}, pagination: { page: 1.5, pageSize: 10 } },
+      ],
+      [
+        'a NaN page',
+        { filters: {}, pagination: { page: Number.NaN, pageSize: 10 } },
+      ],
+      [
+        'an unsafe page',
+        {
+          filters: {},
+          pagination: { page: Number.MAX_SAFE_INTEGER + 1, pageSize: 10 },
+        },
+      ],
+      ['page size 0', { filters: {}, pagination: { page: 1, pageSize: 0 } }],
+      ['page size 51', { filters: {}, pagination: { page: 1, pageSize: 51 } }],
+      [
+        'a fractional page size',
+        { filters: {}, pagination: { page: 1, pageSize: 2.5 } },
+      ],
+      [
+        '51 ids',
+        { filters: { ids: Array.from({ length: 51 }, (): string => 'id') } },
+      ],
+    ])('having %s', (_: string, propertiesFixture: UserFindQueryProperties) => {
       describe('when called', () => {
         let result: unknown;
 

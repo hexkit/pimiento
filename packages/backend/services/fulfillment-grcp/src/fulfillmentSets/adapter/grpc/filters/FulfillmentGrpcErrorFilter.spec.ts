@@ -15,7 +15,7 @@ import {
 } from '@inversifyjs/grpc-core';
 import { type Logger } from '@inversifyjs/logger';
 import {
-  FulfillmentSearchQueryInvalidError,
+  FulfillmentFindQueryInvalidError,
   FulfillmentSetNotFoundError,
   FulfillmentSetPersistenceUnavailableError,
   GeoZoneNotFoundError,
@@ -85,8 +85,8 @@ describe(FulfillmentGrpcErrorFilter, () => {
         FulfillmentErrorReason.GEO_ZONE_NOT_FOUND,
       ],
       [
-        'a FulfillmentSearchQueryInvalidError',
-        new FulfillmentSearchQueryInvalidError(),
+        'a FulfillmentFindQueryInvalidError',
+        new FulfillmentFindQueryInvalidError(),
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid fulfillment search query',
         FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY,

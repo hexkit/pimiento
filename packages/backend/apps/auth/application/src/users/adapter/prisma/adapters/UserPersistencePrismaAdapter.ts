@@ -9,21 +9,22 @@ import {
   type PasswordResetToken as PrismaPasswordResetToken,
   Prisma,
   type PrismaClient,
-  type UserRole as PrismaUserRole,
 } from '../../../../generated/prisma/client.js';
+import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { OAuthIdentityAlreadyUsedError } from '../../../application/models/OAuthIdentityAlreadyUsedError.js';
 import { OAuthIssuerAlreadyLinkedError } from '../../../application/models/OAuthIssuerAlreadyLinkedError.js';
-import { type PasswordCredential } from '../../../application/models/PasswordCredential.js';
 import { UserEmailAlreadyUsedError } from '../../../application/models/UserEmailAlreadyUsedError.js';
-import { type UserFindCriteria } from '../../../application/models/UserFindCriteria.js';
+import { type UserFindQuery } from '../../../application/models/UserFindQuery.js';
 import { UserNotFoundError } from '../../../application/models/UserNotFoundError.js';
 import { type UserWithOAuthIdentityToPersist } from '../../../application/models/UserWithOAuthIdentityToPersist.js';
 import { type UserWithPasswordToPersist } from '../../../application/models/UserWithPasswordToPersist.js';
 import { type UserPersistenceOutputPort } from '../../../application/ports/UserPersistenceOutputPort.js';
 import { type OAuthIdentity } from '../../../domain/models/OAuthIdentity.js';
-import { UserRole } from '../../../domain/models/UserRole.js';
 import { type UserWithCredentialVersion } from '../../../domain/models/UserWithCredentialVersion.js';
-import { escapeLikePattern } from '../calculations/escapeLikePattern.js';
+import { UserFromUserRowBuilder } from '../builders/UserFromUserRowBuilder.js';
+import { UserWhereInputFromFindFiltersBuilder } from '../builders/UserWhereInputFromFindFiltersBuilder.js';
+import { USER_INCLUDE } from '../data/userInclude.js';
+import { type UserRow } from '../models/UserRow.js';
 
 type UniqueConstraint = 'email' | 'issuerSubject' | 'userIssuer';
 
@@ -44,28 +45,12 @@ const UNIQUE_CONSTRAINTS: Readonly<
   },
 };
 
-const USER_INCLUDE: {
-  oauthIdentities: { orderBy: { issuer: 'asc' } };
-  passwordCredential: true;
-} = {
-  oauthIdentities: {
-    orderBy: {
-      issuer: 'asc',
-    },
-  },
-  passwordCredential: true,
-};
-
-type UserRow = Prisma.UserGetPayload<{ include: typeof USER_INCLUDE }>;
-
-const USER_ROLES: Readonly<Record<PrismaUserRole, UserRole>> = {
-  admin: UserRole.admin,
-  member: UserRole.member,
-};
-
 @injectable()
 export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
   readonly #prismaClient: PrismaClient;
+  readonly #userBuilder: UserFromUserRowBuilder = new UserFromUserRowBuilder();
+  readonly #userWhereInputBuilder: UserWhereInputFromFindFiltersBuilder =
+    new UserWhereInputFromFindFiltersBuilder();
 
   constructor(
     @injectPrismaClient
@@ -127,93 +112,29 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     return rows.map((row: { id: string }): string => row.id);
   }
 
-  public async find(
-    criteria: UserFindCriteria,
+  public async findMany(
+    query: UserFindQuery,
   ): Promise<UserWithCredentialVersion[]> {
     const rows: UserRow[] = await this.#prismaClient.user.findMany({
+      ...buildPageArgs(query.pagination),
       include: USER_INCLUDE,
       orderBy: {
         email: 'asc',
       },
-      skip: criteria.offset,
-      take: criteria.limit,
-      where: {
-        AND: this.#buildUserFilters(criteria),
-      },
+      where: this.#userWhereInputBuilder.build(query.filters),
     });
 
     return rows.map((row: UserRow): UserWithCredentialVersion =>
-      this.#toUser(row),
+      this.#userBuilder.build(row),
     );
   }
 
-  public async findByEmail(
-    email: string,
+  public async findOne(
+    query: UserFindQuery,
   ): Promise<UserWithCredentialVersion | null> {
-    const row: UserRow | null = await this.#prismaClient.user.findUnique({
-      include: USER_INCLUDE,
-      where: {
-        email,
-      },
-    });
+    const [user]: UserWithCredentialVersion[] = await this.findMany(query);
 
-    return row === null ? null : this.#toUser(row);
-  }
-
-  public async findById(id: string): Promise<UserWithCredentialVersion | null> {
-    const row: UserRow | null = await this.#prismaClient.user.findUnique({
-      include: USER_INCLUDE,
-      where: {
-        id,
-      },
-    });
-
-    return row === null ? null : this.#toUser(row);
-  }
-
-  public async findByOAuthIdentity(
-    issuer: string,
-    subject: string,
-  ): Promise<UserWithCredentialVersion | null> {
-    const row: UserRow | null = await this.#prismaClient.user.findFirst({
-      include: USER_INCLUDE,
-      where: {
-        oauthIdentities: {
-          some: {
-            issuer,
-            subject,
-          },
-        },
-      },
-    });
-
-    return row === null ? null : this.#toUser(row);
-  }
-
-  public async findPasswordCredentialByEmail(
-    email: string,
-  ): Promise<PasswordCredential | null> {
-    const row: UserRow | null = await this.#prismaClient.$transaction(
-      async (transaction: Prisma.TransactionClient): Promise<UserRow | null> =>
-        transaction.user.findUnique({
-          include: USER_INCLUDE,
-          where: {
-            email,
-          },
-        }),
-      {
-        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-      },
-    );
-
-    if (row?.passwordCredential === null || row === null) {
-      return null;
-    }
-
-    return {
-      passwordHash: row.passwordCredential.passwordHash,
-      user: this.#toUser(row),
-    };
+    return user ?? null;
   }
 
   public async linkOAuthIdentity(
@@ -472,19 +393,6 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     );
   }
 
-  #buildUserFilters(criteria: UserFindCriteria): Prisma.UserWhereInput[] {
-    return [
-      ...(criteria.id === undefined ? [] : [{ id: criteria.id }]),
-      ...(criteria.ids === undefined
-        ? []
-        : [{ id: { in: [...criteria.ids] } }]),
-      ...(criteria.email === undefined ? [] : [{ email: criteria.email }]),
-      ...(criteria.emailLike === undefined
-        ? []
-        : [{ email: { contains: escapeLikePattern(criteria.emailLike) } }]),
-    ];
-  }
-
   #isStringArray(value: unknown): value is readonly string[] {
     return (
       Array.isArray(value) &&
@@ -596,14 +504,6 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     return constraint;
   }
 
-  #toOAuthIdentity(row: PrismaOAuthIdentity): OAuthIdentity {
-    return {
-      id: row.id,
-      issuer: row.issuer,
-      subject: row.subject,
-    };
-  }
-
   #toPersistenceError(error: unknown): Error {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') {
@@ -630,22 +530,5 @@ export class UserPersistencePrismaAdapter implements UserPersistenceOutputPort {
     }
 
     return new Error('User persistence failed', { cause: error });
-  }
-
-  #toUser(row: UserRow): UserWithCredentialVersion {
-    return {
-      credentialVersion: row.credentialVersion,
-      email: row.email,
-      emailVerified: row.emailVerified,
-      id: row.id,
-      oauthIdentities: row.oauthIdentities.map(
-        (identity: PrismaOAuthIdentity): OAuthIdentity =>
-          this.#toOAuthIdentity(identity),
-      ),
-      passwordSet: row.passwordCredential !== null,
-      roles: row.roles.map(
-        (role: PrismaUserRole): UserRole => USER_ROLES[role],
-      ),
-    };
   }
 }

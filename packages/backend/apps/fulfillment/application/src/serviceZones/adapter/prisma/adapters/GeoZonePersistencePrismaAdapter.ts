@@ -9,18 +9,19 @@ import {
   type PrismaClient,
   type ServiceZone as PrismaServiceZone,
 } from '../../../../generated/prisma/client.js';
+import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { type AddGeoZoneCommand } from '../../../application/models/AddGeoZoneCommand.js';
 import { type AddGeoZonesCommand } from '../../../application/models/AddGeoZonesCommand.js';
 import { type DeleteGeoZoneCommand } from '../../../application/models/DeleteGeoZoneCommand.js';
 import { type GeoZoneFindQuery } from '../../../application/models/GeoZoneFindQuery.js';
-import { type GeoZoneSearchCriteria } from '../../../application/models/GeoZoneSearchCriteria.js';
 import { ServiceZoneNotFoundError } from '../../../application/models/ServiceZoneNotFoundError.js';
 import { ServiceZonePersistenceUnavailableError } from '../../../application/models/ServiceZonePersistenceUnavailableError.js';
 import { type GeoZonePersistenceOutputPort } from '../../../application/ports/GeoZonePersistenceOutputPort.js';
 import { type GeoZone } from '../../../domain/models/GeoZone.js';
 import { GeoZoneType } from '../../../domain/models/GeoZoneType.js';
 import { type ServiceZone } from '../../../domain/models/ServiceZone.js';
+import { GeoZoneWhereInputFromFindFiltersBuilder } from '../builders/GeoZoneWhereInputFromFindFiltersBuilder.js';
 
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
 
@@ -30,6 +31,8 @@ type PrismaGeoZoneWithServiceZone = PrismaGeoZone & {
 
 @injectable()
 export class GeoZonePersistencePrismaAdapter implements GeoZonePersistenceOutputPort {
+  readonly #geoZoneWhereInputBuilder: GeoZoneWhereInputFromFindFiltersBuilder =
+    new GeoZoneWhereInputFromFindFiltersBuilder();
   readonly #prismaClient: PrismaClient;
 
   constructor(
@@ -80,7 +83,9 @@ export class GeoZonePersistencePrismaAdapter implements GeoZonePersistenceOutput
         include: {
           serviceZone: true,
         },
-        where: this.#toGeoZoneWhereInput(query),
+        ...buildPageArgs(query.pagination),
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        where: this.#geoZoneWhereInputBuilder.build(query.filters),
       });
     } catch (error: unknown) {
       throw this.#toPersistenceError(error);
@@ -91,28 +96,10 @@ export class GeoZonePersistencePrismaAdapter implements GeoZonePersistenceOutput
     );
   }
 
-  public async search(criteria: GeoZoneSearchCriteria): Promise<GeoZone[]> {
-    let geoZones: PrismaGeoZoneWithServiceZone[];
+  public async findOne(query: GeoZoneFindQuery): Promise<GeoZone | null> {
+    const [geoZone]: GeoZone[] = await this.findMany(query);
 
-    try {
-      geoZones = await this.#prismaClient.geoZone.findMany({
-        include: {
-          serviceZone: true,
-        },
-        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-        skip: criteria.offset,
-        take: criteria.limit,
-        where: {
-          service_zone_id: criteria.serviceZoneId,
-        },
-      });
-    } catch (error: unknown) {
-      throw this.#toPersistenceError(error);
-    }
-
-    return geoZones.map((geoZone: PrismaGeoZoneWithServiceZone): GeoZone =>
-      this.#toGeoZone(geoZone),
-    );
+    return geoZone ?? null;
   }
 
   #requireColumn(value: string | null, column: string): string {
@@ -217,24 +204,6 @@ export class GeoZonePersistencePrismaAdapter implements GeoZonePersistenceOutput
           zip: geoZone.zip,
         };
     }
-  }
-
-  #toGeoZoneWhereInput(query: GeoZoneFindQuery): Prisma.GeoZoneWhereInput {
-    const where: Prisma.GeoZoneWhereInput = {};
-
-    if (query.ids !== undefined) {
-      where.id = {
-        in: [...query.ids],
-      };
-    }
-
-    if (query.serviceZoneIds !== undefined) {
-      where.service_zone_id = {
-        in: [...query.serviceZoneIds],
-      };
-    }
-
-    return where;
   }
 
   #toPersistenceError(error: unknown): unknown {

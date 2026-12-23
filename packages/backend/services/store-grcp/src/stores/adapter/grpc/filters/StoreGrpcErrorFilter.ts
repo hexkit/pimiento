@@ -14,7 +14,7 @@ import {
   StoreNameAlreadyUsedError,
   StoreNotFoundError,
   StorePersistenceUnavailableError,
-  StoreSearchQueryInvalidError,
+  StoreFindQueryInvalidError,
   UserDirectoryUnavailableError,
   UserNotFoundError,
 } from '@pimiento/backend-store-application';
@@ -72,7 +72,7 @@ export class StoreGrpcErrorFilter implements ErrorFilter {
       );
     }
 
-    if (StoreSearchQueryInvalidError.is(error)) {
+    if (StoreFindQueryInvalidError.is(error)) {
       return this.#buildReasonedGrpcError(
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid store query',

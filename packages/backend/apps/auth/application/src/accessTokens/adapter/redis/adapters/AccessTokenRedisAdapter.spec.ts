@@ -11,6 +11,7 @@ import {
 import { type RedisClientType } from 'redis';
 
 import { AccessTokenFixtures } from '../../../application/fixtures/AccessTokenFixtures.js';
+import { AccessTokenFindQuery } from '../../../application/models/AccessTokenFindQuery.js';
 import { AccessTokenStoreUnavailableError } from '../../../application/models/AccessTokenStoreUnavailableError.js';
 import { AccessTokenRedisAdapter } from './AccessTokenRedisAdapter.js';
 
@@ -45,12 +46,12 @@ async function catchTimedOutError(
 
 describe(AccessTokenRedisAdapter, () => {
   let accessTokenRedisAdapter: AccessTokenRedisAdapter;
-  let redisClientMock: Mocked<Pick<RedisClientType, 'del' | 'get' | 'set'>>;
+  let redisClientMock: Mocked<Pick<RedisClientType, 'del' | 'mGet' | 'set'>>;
 
   beforeAll(() => {
     redisClientMock = {
       del: vitest.fn(),
-      get: vitest.fn(),
+      mGet: vitest.fn(),
       set: vitest.fn(),
     };
 
@@ -59,17 +60,19 @@ describe(AccessTokenRedisAdapter, () => {
     );
   });
 
-  describe('.find', () => {
-    describe('when called, and redisClient.get() answers a record', () => {
+  describe('.findMany', () => {
+    describe('when called, and redisClient.mGet() answers a record', () => {
       let result: unknown;
 
       beforeAll(async () => {
-        redisClientMock.get.mockResolvedValueOnce(
+        redisClientMock.mGet.mockResolvedValueOnce([
           JSON.stringify(AccessTokenFixtures.anyRecord),
-        );
+        ]);
 
-        result = await accessTokenRedisAdapter.find(
-          AccessTokenFixtures.anyHash,
+        result = await accessTokenRedisAdapter.findMany(
+          new AccessTokenFindQuery({
+            filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+          }),
         );
       });
 
@@ -77,23 +80,27 @@ describe(AccessTokenRedisAdapter, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call redisClient.get() with the token key', () => {
-        expect(redisClientMock.get).toHaveBeenCalledExactlyOnceWith(TOKEN_KEY);
+      it('should call redisClient.mGet() with the token keys', () => {
+        expect(redisClientMock.mGet).toHaveBeenCalledExactlyOnceWith([
+          TOKEN_KEY,
+        ]);
       });
 
-      it('should return the record', () => {
-        expect(result).toStrictEqual(AccessTokenFixtures.anyRecord);
+      it('should return the records', () => {
+        expect(result).toStrictEqual([AccessTokenFixtures.anyRecord]);
       });
     });
 
-    describe('when called, and redisClient.get() answers null', () => {
+    describe('when called, and redisClient.mGet() answers null', () => {
       let result: unknown;
 
       beforeAll(async () => {
-        redisClientMock.get.mockResolvedValueOnce(null);
+        redisClientMock.mGet.mockResolvedValueOnce([null]);
 
-        result = await accessTokenRedisAdapter.find(
-          AccessTokenFixtures.anyHash,
+        result = await accessTokenRedisAdapter.findMany(
+          new AccessTokenFindQuery({
+            filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+          }),
         );
       });
 
@@ -101,8 +108,8 @@ describe(AccessTokenRedisAdapter, () => {
         vitest.clearAllMocks();
       });
 
-      it('should return null', () => {
-        expect(result).toBeNull();
+      it('should return no records', () => {
+        expect(result).toStrictEqual([]);
       });
     });
 
@@ -115,15 +122,17 @@ describe(AccessTokenRedisAdapter, () => {
         '{"credentialVersion":1.5,"userId":"20000000-0000-4000-8000-000000000001"}',
       ],
     ])(
-      'when called, and redisClient.get() answers %s',
+      'when called, and redisClient.mGet() answers %s',
       (_: string, valueFixture: string) => {
         let result: unknown;
 
         beforeAll(async () => {
-          redisClientMock.get.mockResolvedValueOnce(valueFixture);
+          redisClientMock.mGet.mockResolvedValueOnce([valueFixture]);
 
-          result = await accessTokenRedisAdapter.find(
-            AccessTokenFixtures.anyHash,
+          result = await accessTokenRedisAdapter.findMany(
+            new AccessTokenFindQuery({
+              filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+            }),
           );
         });
 
@@ -131,20 +140,24 @@ describe(AccessTokenRedisAdapter, () => {
           vitest.clearAllMocks();
         });
 
-        it('should return null', () => {
-          expect(result).toBeNull();
+        it('should return no records', () => {
+          expect(result).toStrictEqual([]);
         });
       },
     );
 
-    describe('when called, and redisClient.get() rejects', () => {
+    describe('when called, and redisClient.mGet() rejects', () => {
       let thrown: unknown;
 
       beforeAll(async () => {
-        redisClientMock.get.mockRejectedValueOnce(new Error('offline'));
+        redisClientMock.mGet.mockRejectedValueOnce(new Error('offline'));
 
         thrown = await catchError(async () =>
-          accessTokenRedisAdapter.find(AccessTokenFixtures.anyHash),
+          accessTokenRedisAdapter.findMany(
+            new AccessTokenFindQuery({
+              filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+            }),
+          ),
         );
       });
 
@@ -157,16 +170,20 @@ describe(AccessTokenRedisAdapter, () => {
       });
     });
 
-    describe('when called, and redisClient.get() does not answer in time', () => {
+    describe('when called, and redisClient.mGet() does not answer in time', () => {
       let thrown: unknown;
 
       beforeAll(async () => {
         vitest.useFakeTimers();
 
-        redisClientMock.get.mockReturnValueOnce(buildPendingPromise());
+        redisClientMock.mGet.mockReturnValueOnce(buildPendingPromise());
 
         thrown = await catchTimedOutError(async () =>
-          accessTokenRedisAdapter.find(AccessTokenFixtures.anyHash),
+          accessTokenRedisAdapter.findMany(
+            new AccessTokenFindQuery({
+              filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+            }),
+          ),
         );
       });
 
@@ -177,6 +194,78 @@ describe(AccessTokenRedisAdapter, () => {
 
       it('should throw AccessTokenStoreUnavailableError', () => {
         expect(thrown).toBeInstanceOf(AccessTokenStoreUnavailableError);
+      });
+    });
+
+    describe('having no token hashes', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await accessTokenRedisAdapter.findMany(
+            new AccessTokenFindQuery({ filters: { tokenHashes: [] } }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call redisClient.mGet()', () => {
+          expect(redisClientMock.mGet).not.toHaveBeenCalled();
+        });
+
+        it('should return no records', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('when called, and redisClient.mGet() answers a record', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.mGet.mockResolvedValueOnce([
+          JSON.stringify(AccessTokenFixtures.anyRecord),
+        ]);
+
+        result = await accessTokenRedisAdapter.findOne(
+          new AccessTokenFindQuery({
+            filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return the record', () => {
+        expect(result).toStrictEqual(AccessTokenFixtures.anyRecord);
+      });
+    });
+
+    describe('when called, and redisClient.mGet() answers null', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        redisClientMock.mGet.mockResolvedValueOnce([null]);
+
+        result = await accessTokenRedisAdapter.findOne(
+          new AccessTokenFindQuery({
+            filters: { tokenHashes: [AccessTokenFixtures.anyHash] },
+          }),
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should return null', () => {
+        expect(result).toBeNull();
       });
     });
   });

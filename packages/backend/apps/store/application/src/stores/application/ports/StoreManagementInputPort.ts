@@ -12,7 +12,6 @@ import { CreateStoreCommand } from '../models/CreateStoreCommand.js';
 import { DeleteStoreCommand } from '../models/DeleteStoreCommand.js';
 import { StoreFindQuery } from '../models/StoreFindQuery.js';
 import { StoreNotFoundError } from '../models/StoreNotFoundError.js';
-import { StoreSearchQuery } from '../models/StoreSearchQuery.js';
 import { type StoreToCreate } from '../models/StoreToCreate.js';
 import { type StoreToUpdate } from '../models/StoreToUpdate.js';
 import { UpdateStoreCommand } from '../models/UpdateStoreCommand.js';
@@ -50,7 +49,10 @@ export class StoreManagementInputPort {
   }
 
   public async findById(id: string): Promise<Store> {
-    const stores: Store[] = await this.findMany([id]);
+    const stores: Store[] = await this.findMany({
+      filters: { ids: [id] },
+      pagination: undefined,
+    });
     const store: Store | undefined = stores.at(0);
 
     if (store === undefined) {
@@ -60,12 +62,8 @@ export class StoreManagementInputPort {
     return store;
   }
 
-  public async findMany(ids: readonly string[]): Promise<Store[]> {
-    return this.#queryBus.send<Store[]>(new StoreFindQuery({ ids }));
-  }
-
-  public async search(properties: Partial<StoreSearchQuery>): Promise<Store[]> {
-    return this.#queryBus.send<Store[]>(new StoreSearchQuery(properties));
+  public async findMany(properties: StoreFindQuery): Promise<Store[]> {
+    return this.#queryBus.send<Store[]>(new StoreFindQuery(properties));
   }
 
   public async update(store: StoreToUpdate): Promise<Store> {

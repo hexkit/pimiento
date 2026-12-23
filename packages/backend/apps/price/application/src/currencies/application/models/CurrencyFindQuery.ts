@@ -2,13 +2,15 @@ import 'reflect-metadata';
 
 import { Query } from '@inversifyjs/framework-cqrs';
 
+import { type CurrencyFindFilters } from './CurrencyFindFilters.js';
+
 @Query({
   identifier: 'price.currency.find',
 })
 export class CurrencyFindQuery {
-  public readonly codes: readonly string[] | undefined;
+  public readonly filters: CurrencyFindFilters;
 
-  constructor(properties: Partial<CurrencyFindQuery>) {
-    this.codes = properties.codes;
+  constructor(properties: CurrencyFindQuery) {
+    this.filters = properties.filters;
   }
 }

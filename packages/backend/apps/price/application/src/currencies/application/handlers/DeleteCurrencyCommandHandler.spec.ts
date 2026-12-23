@@ -21,8 +21,8 @@ describe(DeleteCurrencyCommandHandler, () => {
     currencyPersistenceOutputPortMock = {
       createMany: vitest.fn(),
       delete: vitest.fn(),
-      findByCodes: vitest.fn(),
-      findById: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       update: vitest.fn(),
     };
 

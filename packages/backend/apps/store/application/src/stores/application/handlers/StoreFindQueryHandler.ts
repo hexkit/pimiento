@@ -11,6 +11,7 @@ import {
   type StorePersistenceOutputPort,
   storePersistenceOutputPortIdentifier,
 } from '../ports/StorePersistenceOutputPort.js';
+import { StoreFindQueryValidator } from '../services/StoreFindQueryValidator.js';
 
 @QueryHandler({
   query: StoreFindQuery,
@@ -21,23 +22,40 @@ export class StoreFindQueryHandler implements CqrsQueryHandler<
   Store[]
 > {
   readonly #storeService: StoreService = new StoreService();
+  readonly #storeFindQueryValidator: StoreFindQueryValidator;
   readonly #storePersistenceOutputPort: StorePersistenceOutputPort;
 
   constructor(
     @inject(storePersistenceOutputPortIdentifier)
     storePersistenceOutputPort: StorePersistenceOutputPort,
+    @inject(StoreFindQueryValidator)
+    storeFindQueryValidator: StoreFindQueryValidator,
   ) {
+    this.#storeFindQueryValidator = storeFindQueryValidator;
     this.#storePersistenceOutputPort = storePersistenceOutputPort;
   }
 
   public async handle(query: StoreFindQuery): Promise<Store[]> {
-    const ids: string[] = this.#normalizeIds(query.ids);
+    this.#storeFindQueryValidator.validate(query);
 
-    if (ids.length === 0) {
+    const ids: string[] | undefined =
+      query.filters.ids === undefined
+        ? undefined
+        : this.#normalizeIds(query.filters.ids);
+
+    if (ids?.length === 0) {
       return [];
     }
 
-    return this.#storePersistenceOutputPort.findByIds(ids);
+    return this.#storePersistenceOutputPort.findMany(
+      new StoreFindQuery({
+        filters: {
+          ids,
+          nameLike: query.filters.nameLike?.trim(),
+        },
+        pagination: query.pagination,
+      }),
+    );
   }
 
   #normalizeIds(ids: readonly string[]): string[] {

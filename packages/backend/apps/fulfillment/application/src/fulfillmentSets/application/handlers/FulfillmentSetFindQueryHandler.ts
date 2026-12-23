@@ -4,6 +4,9 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import { isValidFindQuery } from '../../../finds/application/calculations/isValidFindQuery.js';
+import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
+import { filterUuids } from '../../../uuid/domain/calculations/filterUuids.js';
 import { type FulfillmentSet } from '../../domain/models/FulfillmentSet.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
 import {
@@ -32,6 +35,27 @@ export class FulfillmentSetFindQueryHandler implements CqrsQueryHandler<
   public async handle(
     query: FulfillmentSetFindQuery,
   ): Promise<FulfillmentSet[]> {
-    return this.#fulfillmentSetPersistenceOutputPort.findMany(query);
+    if (!isValidFindQuery(query)) {
+      throw new FulfillmentFindQueryInvalidError();
+    }
+
+    const ids: string[] | undefined = filterUuids(query.filters.ids);
+    const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
+
+    if (ids?.length === 0 || storeIds?.length === 0) {
+      return [];
+    }
+
+    return this.#fulfillmentSetPersistenceOutputPort.findMany(
+      new FulfillmentSetFindQuery({
+        filters: {
+          ...query.filters,
+          ids,
+          nameLike: query.filters.nameLike?.trim(),
+          storeIds,
+        },
+        pagination: query.pagination,
+      }),
+    );
   }
 }

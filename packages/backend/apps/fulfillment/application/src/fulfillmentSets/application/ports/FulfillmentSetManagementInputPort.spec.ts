@@ -16,7 +16,6 @@ import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.js';
 import { CreateManyFulfillmentSetCommand } from '../models/CreateManyFulfillmentSetCommand.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
-import { FulfillmentSetSearchQuery } from '../models/FulfillmentSetSearchQuery.js';
 import { FulfillmentSetManagementInputPort } from './FulfillmentSetManagementInputPort.js';
 
 describe(FulfillmentSetManagementInputPort, () => {
@@ -98,7 +97,9 @@ describe(FulfillmentSetManagementInputPort, () => {
         it('should find the fulfillment sets by id', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new FulfillmentSetFindQuery({
-              ids: [shippingFixture.id, pickupFixture.id],
+              filters: {
+                ids: [shippingFixture.id, pickupFixture.id],
+              },
             }),
           );
         });
@@ -173,7 +174,9 @@ describe(FulfillmentSetManagementInputPort, () => {
         it('should find fulfillment sets with an empty id list', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new FulfillmentSetFindQuery({
-              ids: [],
+              filters: {
+                ids: [],
+              },
             }),
           );
         });
@@ -227,36 +230,36 @@ describe(FulfillmentSetManagementInputPort, () => {
     });
   });
 
-  describe('.search', () => {
-    describe('having a search', () => {
+  describe('.find', () => {
+    describe('having a query', () => {
       describe('when called', () => {
-        let propertiesFixture: FulfillmentSetSearchQuery;
+        let propertiesFixture: FulfillmentSetFindQuery;
         let fulfillmentSetsFixture: FulfillmentSet[];
         let result: unknown;
 
         beforeAll(async () => {
           propertiesFixture = {
-            ids: undefined,
-            nameLike: 'Pick',
-            page: 2,
-            pageSize: 5,
-            storeId: FulfillmentSetFixtures.any.storeId,
+            filters: {
+              nameLike: 'Pick',
+              storeIds: [FulfillmentSetFixtures.any.storeId],
+            },
+            pagination: { page: 2, pageSize: 5 },
           };
           fulfillmentSetsFixture = [FulfillmentSetFixtures.withNamePickup];
 
           queryBusMock.send.mockResolvedValueOnce(fulfillmentSetsFixture);
 
           result =
-            await fulfillmentSetManagementInputPort.search(propertiesFixture);
+            await fulfillmentSetManagementInputPort.find(propertiesFixture);
         });
 
         afterAll(() => {
           vitest.clearAllMocks();
         });
 
-        it('should send a FulfillmentSetSearchQuery', () => {
+        it('should send a FulfillmentSetFindQuery', () => {
           expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new FulfillmentSetSearchQuery(propertiesFixture),
+            new FulfillmentSetFindQuery(propertiesFixture),
           );
         });
 

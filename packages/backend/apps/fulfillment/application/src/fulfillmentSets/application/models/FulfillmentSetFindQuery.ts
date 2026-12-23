@@ -1,16 +1,22 @@
 import 'reflect-metadata';
 
 import { Query } from '@inversifyjs/framework-cqrs';
+import { type Pagination } from '@pimiento/backend-common';
+
+import { type FulfillmentSetFindFilters } from './FulfillmentSetFindFilters.js';
 
 @Query({
   identifier: 'fulfillment.fulfillmentSet.find',
 })
 export class FulfillmentSetFindQuery {
-  public readonly ids: readonly string[] | undefined;
-  public readonly storeIds: readonly string[] | undefined;
+  public readonly filters: FulfillmentSetFindFilters;
+  public readonly pagination: Pagination | undefined;
 
-  constructor(properties: Partial<FulfillmentSetFindQuery>) {
-    this.ids = properties.ids;
-    this.storeIds = properties.storeIds;
+  constructor(
+    properties: Pick<FulfillmentSetFindQuery, 'filters'> &
+      Partial<FulfillmentSetFindQuery>,
+  ) {
+    this.filters = properties.filters;
+    this.pagination = properties.pagination;
   }
 }

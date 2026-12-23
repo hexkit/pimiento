@@ -13,7 +13,6 @@ import { type CreateFulfillmentSetCommand } from '../models/CreateFulfillmentSet
 import { CreateManyFulfillmentSetCommand } from '../models/CreateManyFulfillmentSetCommand.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
-import { FulfillmentSetSearchQuery } from '../models/FulfillmentSetSearchQuery.js';
 import { type FulfillmentSetToCreate } from '../models/FulfillmentSetToCreate.js';
 
 @injectable()
@@ -55,10 +54,12 @@ export class FulfillmentSetManagementInputPort {
 
     return this.#queryBus.send<FulfillmentSet[]>(
       new FulfillmentSetFindQuery({
-        ids: command.fulfillmentSets.map(
-          (fulfillmentSet: CreateFulfillmentSetCommand): string =>
-            fulfillmentSet.id,
-        ),
+        filters: {
+          ids: command.fulfillmentSets.map(
+            (fulfillmentSet: CreateFulfillmentSetCommand): string =>
+              fulfillmentSet.id,
+          ),
+        },
       }),
     );
   }
@@ -71,11 +72,11 @@ export class FulfillmentSetManagementInputPort {
     );
   }
 
-  public async search(
-    properties: FulfillmentSetSearchQuery,
+  public async find(
+    properties: FulfillmentSetFindQuery,
   ): Promise<FulfillmentSet[]> {
     return this.#queryBus.send<FulfillmentSet[]>(
-      new FulfillmentSetSearchQuery(properties),
+      new FulfillmentSetFindQuery(properties),
     );
   }
 }
