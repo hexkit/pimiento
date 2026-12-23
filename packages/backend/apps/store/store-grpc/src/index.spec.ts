@@ -19,9 +19,8 @@ describe(StoreServiceClient, () => {
       it.each<[keyof typeof StoreServiceService, string]>([
         ['create', '/store.store.v1.StoreService/Create'],
         ['delete', '/store.store.v1.StoreService/Delete'],
-        ['find', '/store.store.v1.StoreService/Find'],
-        ['get', '/store.store.v1.StoreService/Get'],
-        ['search', '/store.store.v1.StoreService/Search'],
+        ['findMany', '/store.store.v1.StoreService/FindMany'],
+        ['findOne', '/store.store.v1.StoreService/FindOne'],
         ['update', '/store.store.v1.StoreService/Update'],
       ])('should expose %s', (method, path: string) => {
         expect(StoreServiceClient.service[method].path).toBe(path);
@@ -51,7 +50,8 @@ describe(StoreManagerServiceClient, () => {
 
       it.each<[keyof typeof StoreManagerServiceService, string]>([
         ['add', '/store.store.v1.StoreManagerService/Add'],
-        ['list', '/store.store.v1.StoreManagerService/List'],
+        ['findMany', '/store.store.v1.StoreManagerService/FindMany'],
+        ['findOne', '/store.store.v1.StoreManagerService/FindOne'],
         ['remove', '/store.store.v1.StoreManagerService/Remove'],
       ])('should expose %s', (method, path: string) => {
         expect(StoreManagerServiceClient.service[method].path).toBe(path);

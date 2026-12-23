@@ -44,17 +44,27 @@ A persistence port reads with `findMany` and `findOne` and nothing else, as [per
 
 A driving adapter calls an input port. It does not use the command bus, the query bus, or an event bus. Put the input port under `application/ports` and name it `InputPort`. An input port the application fulfills is that class. The class sends a command, a query, or a command and then a query when the caller needs the saved state. A feature can have an input port and an output port at the same time.
 
-`ServiceZoneManagementInputPort.find` is the application method a driving adapter calls. The method sends `ServiceZoneFindQuery` on the query bus:
+An input port reads an entity with the same two methods as a [persistence port](#persistence-ports), `findMany` and `findOne`, both over the entity's one find query. `ServiceZoneManagementInputPort.findMany` sends `ServiceZoneFindQuery` on the query bus, and `findOne` answers its first result:
 
 ```ts
-public async find(
+public async findMany(
   properties: ServiceZoneFindQuery,
 ): Promise<ServiceZone[]> {
   return this.#queryBus.send<ServiceZone[]>(
     new ServiceZoneFindQuery(properties),
   );
 }
+
+public async findOne(
+  properties: ServiceZoneFindQuery,
+): Promise<ServiceZone | null> {
+  const [serviceZone]: ServiceZone[] = await this.findMany(properties);
+
+  return serviceZone ?? null;
+}
 ```
+
+A read of another entity goes in that entity's own input port, such as `GeoZoneManagementInputPort` beside `ServiceZoneManagementInputPort`. The [gRPC services](./grpc.md#reads) expose the same two reads.
 
 Port methods speak in domain and application types. Prisma types stay inside the Prisma adapter.
 
@@ -80,6 +90,7 @@ export interface ServiceZoneFindFilters {
   readonly ids?: readonly string[] | undefined;
   readonly includeGeoZones?: GeoZoneInclusionFilter | undefined;
   readonly nameLike?: string | undefined;
+  readonly storeIds?: readonly string[] | undefined;
 }
 ```
 

@@ -4,6 +4,7 @@ import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import { buildPagination } from '@pimiento/backend-common';
 import {
   type FulfillmentSet,
+  type FulfillmentSetFindQuery,
   FulfillmentSetManagementInputPort,
   type FulfillmentSetToCreate,
 } from '@pimiento/backend-fulfillment-application';
@@ -14,10 +15,12 @@ import {
   type DeleteManyFulfillmentSetRequest,
   type DeleteManyFulfillmentSetResponse,
   type FulfillmentSet as FulfillmentSetMessage,
+  type FulfillmentSetFindQuery as FulfillmentSetFindQueryMessage,
   FulfillmentSetServiceService,
-  type SearchFulfillmentSetsRequest,
-  type SearchFulfillmentSetsResponse,
+  type FindManyFulfillmentSetResponse,
+  type FindOneFulfillmentSetResponse,
 } from '@pimiento/backend-fulfillment-grpc';
+import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import { inject } from 'inversify';
 
 import { FulfillmentGrpcErrorFilter } from '../filters/FulfillmentGrpcErrorFilter.js';
@@ -68,25 +71,54 @@ export class FulfillmentSetGrpcService {
     return {};
   }
 
-  @RPC('search')
-  public async search(call: {
-    request: SearchFulfillmentSetsRequest;
-  }): Promise<SearchFulfillmentSetsResponse> {
+  @RPC('findMany')
+  public async findMany(call: {
+    request: FulfillmentSetFindQueryMessage;
+  }): Promise<FindManyFulfillmentSetResponse> {
     const fulfillmentSets: FulfillmentSet[] =
-      await this.#fulfillmentSetManagementInputPort.find({
-        filters: {
-          ids: call.request.ids.length === 0 ? undefined : call.request.ids,
-          nameLike: call.request.nameLike,
-          storeIds: [call.request.storeId],
-        },
-        pagination: buildPagination(call.request),
-      });
+      await this.#fulfillmentSetManagementInputPort.findMany(
+        this.#toFulfillmentSetFindQuery(call.request),
+      );
 
     return {
       fulfillmentSets: fulfillmentSets.map(
         (fulfillmentSet: FulfillmentSet): FulfillmentSetMessage =>
           this.#toFulfillmentSetMessage(fulfillmentSet),
       ),
+    };
+  }
+
+  @RPC('findOne')
+  public async findOne(call: {
+    request: FulfillmentSetFindQueryMessage;
+  }): Promise<FindOneFulfillmentSetResponse> {
+    const fulfillmentSet: FulfillmentSet | null =
+      await this.#fulfillmentSetManagementInputPort.findOne(
+        this.#toFulfillmentSetFindQuery(call.request),
+      );
+
+    if (fulfillmentSet === null) {
+      return {};
+    }
+
+    return {
+      fulfillmentSet: this.#toFulfillmentSetMessage(fulfillmentSet),
+    };
+  }
+
+  #toFulfillmentSetFindQuery(
+    query: FulfillmentSetFindQueryMessage,
+  ): FulfillmentSetFindQuery {
+    return {
+      filters: {
+        ids: readRepeatedFilter(query.filters?.ids),
+        nameLike: query.filters?.nameLike,
+        storeIds: readRepeatedFilter(query.filters?.storeIds),
+      },
+      pagination:
+        query.pagination === undefined
+          ? undefined
+          : buildPagination(query.pagination),
     };
   }
 

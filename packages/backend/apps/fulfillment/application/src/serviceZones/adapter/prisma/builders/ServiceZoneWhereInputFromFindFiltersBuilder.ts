@@ -40,6 +40,14 @@ export class ServiceZoneWhereInputFromFindFiltersBuilder implements Builder<
       };
     }
 
+    if (filters.storeIds !== undefined) {
+      where.fulfillmentSet = {
+        store_id: {
+          in: [...filters.storeIds],
+        },
+      };
+    }
+
     return where;
   }
 

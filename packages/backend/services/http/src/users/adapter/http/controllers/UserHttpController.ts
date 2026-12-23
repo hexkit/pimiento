@@ -26,7 +26,8 @@ import {
 import {
   AccessTokenServiceClient,
   type AuthenticateResponse,
-  type SearchUsersResponse,
+  type FindManyUserResponse,
+  type FindOneUserResponse,
   type SignUpWithOAuthIdentityResponse,
   type SignUpWithPasswordResponse,
   type User,
@@ -91,7 +92,6 @@ import { buildHttpUser } from '../calculations/buildHttpUser.js';
 import { AdminUserGuard } from '../guards/AdminUserGuard.js';
 import { type UserSearchParameters } from '../models/UserSearchParameters.js';
 
-const SINGLE_USER_PAGE_SIZE: number = 1;
 const USER_ID_PARAMETER: string = 'userId';
 const USERS_TAG: string = 'users';
 
@@ -161,13 +161,13 @@ export class UserHttpController {
       throw new ProblemError('cannot-delete-current-user');
     }
 
-    const search: SearchUsersResponse = await callGrpcUnary(
-      this.#userServiceClient.search.bind(this.#userServiceClient),
-      { ids: [lowercaseUserId], pageSize: SINGLE_USER_PAGE_SIZE },
+    const response: FindOneUserResponse = await callGrpcUnary(
+      this.#userServiceClient.findOne.bind(this.#userServiceClient),
+      { filters: { ids: [lowercaseUserId] } },
       AUTH_GRPC_TIMEOUT_MILLISECONDS,
     );
 
-    if (search.users.length === 0) {
+    if (response.user === undefined) {
       throw new ProblemError('user-not-found');
     }
 
@@ -248,13 +248,14 @@ export class UserHttpController {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const response: SearchUsersResponse = await callGrpcUnary(
-      this.#userServiceClient.search.bind(this.#userServiceClient),
+    const response: FindManyUserResponse = await callGrpcUnary(
+      this.#userServiceClient.findMany.bind(this.#userServiceClient),
       {
-        emailLike: parameters.emailLike,
-        ids: readOneOrManyQueryValues(parameters.ids),
-        page,
-        pageSize,
+        filters: {
+          emailLike: parameters.emailLike,
+          ids: readOneOrManyQueryValues(parameters.ids),
+        },
+        pagination: { page, pageSize },
       },
       AUTH_GRPC_TIMEOUT_MILLISECONDS,
     );

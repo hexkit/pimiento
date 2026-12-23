@@ -1109,7 +1109,7 @@ describe(CurrencyManagementInputPort, () => {
     });
   });
 
-  describe('.find', () => {
+  describe('.findMany', () => {
     describe('having one code', () => {
       describe('when called, and the query returns currencies', () => {
         let currenciesFixture: Currency[];
@@ -1119,7 +1119,7 @@ describe(CurrencyManagementInputPort, () => {
           currenciesFixture = [CurrencyFixtures.any];
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
-          result = await currencyManagementInputPort.find({
+          result = await currencyManagementInputPort.findMany({
             filters: {
               codes: [CurrencyFixtures.any.code],
             },
@@ -1167,7 +1167,7 @@ describe(CurrencyManagementInputPort, () => {
           ];
           queryBusMock.send.mockResolvedValueOnce(currenciesFixture);
 
-          result = await currencyManagementInputPort.find({
+          result = await currencyManagementInputPort.findMany({
             filters: {
               codes: codesFixture,
             },
@@ -1201,7 +1201,7 @@ describe(CurrencyManagementInputPort, () => {
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([]);
 
-          result = await currencyManagementInputPort.find({ filters: {} });
+          result = await currencyManagementInputPort.findMany({ filters: {} });
         });
 
         afterAll(() => {
@@ -1229,7 +1229,7 @@ describe(CurrencyManagementInputPort, () => {
           codeFixture = CurrencyFixtures.withCodeUppercase.code;
           queryBusMock.send.mockResolvedValueOnce([]);
 
-          result = await currencyManagementInputPort.find({
+          result = await currencyManagementInputPort.findMany({
             filters: {
               codes: [codeFixture],
             },
@@ -1265,7 +1265,7 @@ describe(CurrencyManagementInputPort, () => {
           codeFixture = CurrencyFixtures.withCodeOfRejectedLength.code;
           queryBusMock.send.mockResolvedValueOnce([]);
 
-          result = await currencyManagementInputPort.find({
+          result = await currencyManagementInputPort.findMany({
             filters: {
               codes: [codeFixture],
             },
@@ -1301,7 +1301,7 @@ describe(CurrencyManagementInputPort, () => {
         queryBusMock.send.mockRejectedValueOnce(queryErrorFixture);
 
         try {
-          await currencyManagementInputPort.find({
+          await currencyManagementInputPort.findMany({
             filters: {
               codes: [CurrencyFixtures.any.code],
             },
@@ -1317,6 +1317,60 @@ describe(CurrencyManagementInputPort, () => {
 
       it('should reject with the query error', () => {
         expect(thrown).toBe(queryErrorFixture);
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let propertiesFixture: CurrencyFindQuery;
+
+      beforeAll(() => {
+        propertiesFixture = new CurrencyFindQuery({
+          filters: { codes: [CurrencyFixtures.any.code] },
+        });
+      });
+
+      describe('when called, and the query answers an entity', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([CurrencyFixtures.any]);
+
+          result = await currencyManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send the CurrencyFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            propertiesFixture,
+          );
+        });
+
+        it('should return the first entity', () => {
+          expect(result).toStrictEqual(CurrencyFixtures.any);
+        });
+      });
+
+      describe('when called, and the query answers nothing', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          result = await currencyManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
       });
     });
   });

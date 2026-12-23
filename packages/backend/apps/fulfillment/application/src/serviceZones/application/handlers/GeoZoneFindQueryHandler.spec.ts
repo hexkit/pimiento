@@ -9,6 +9,7 @@ import {
 } from 'vitest';
 
 import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
+import { FulfillmentSetFixtures } from '../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { type GeoZone } from '../../domain/models/GeoZone.js';
 import { GeoZoneFixtures } from '../fixtures/GeoZoneFixtures.js';
 import { GeoZoneFindQuery } from '../models/GeoZoneFindQuery.js';
@@ -56,6 +57,35 @@ describe(GeoZoneFindQueryHandler, () => {
           filters: { ids: ['not-a-uuid', GeoZoneFixtures.any.id] },
         }),
         new GeoZoneFindQuery({ filters: { ids: [GeoZoneFixtures.any.id] } }),
+      ],
+      [
+        'fulfillmentSetIds, one of them not a UUID',
+        new GeoZoneFindQuery({
+          filters: {
+            fulfillmentSetIds: [
+              'not-a-uuid',
+              GeoZoneFixtures.any.serviceZone.fulfillmentSetId,
+            ],
+          },
+        }),
+        new GeoZoneFindQuery({
+          filters: {
+            fulfillmentSetIds: [
+              GeoZoneFixtures.any.serviceZone.fulfillmentSetId,
+            ],
+          },
+        }),
+      ],
+      [
+        'storeIds, one of them not a UUID',
+        new GeoZoneFindQuery({
+          filters: {
+            storeIds: ['not-a-uuid', FulfillmentSetFixtures.any.storeId],
+          },
+        }),
+        new GeoZoneFindQuery({
+          filters: { storeIds: [FulfillmentSetFixtures.any.storeId] },
+        }),
       ],
       [
         'serviceZoneIds, one of them not a UUID',
@@ -111,6 +141,16 @@ describe(GeoZoneFindQueryHandler, () => {
       [
         'only ids that are not UUIDs',
         new GeoZoneFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only fulfillmentSetIds that are not UUIDs',
+        new GeoZoneFindQuery({
+          filters: { fulfillmentSetIds: ['not-a-uuid'] },
+        }),
+      ],
+      [
+        'only storeIds that are not UUIDs',
+        new GeoZoneFindQuery({ filters: { storeIds: ['not-a-uuid'] } }),
       ],
       [
         'only serviceZoneIds that are not UUIDs',

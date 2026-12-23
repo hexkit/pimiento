@@ -5,8 +5,12 @@ import {
   FulfillmentErrorReason,
   FulfillmentSetServiceClient,
   FulfillmentSetServiceService,
+  GeoZoneServiceClient,
+  GeoZoneServiceService,
   ServiceZoneServiceClient,
   ServiceZoneServiceService,
+  ShippingProfileServiceClient,
+  ShippingProfileServiceService,
 } from './index.js';
 
 describe(FulfillmentSetServiceClient, () => {
@@ -27,7 +31,14 @@ describe(FulfillmentSetServiceClient, () => {
           'deleteMany',
           '/fulfillment.fulfillment.v1.FulfillmentSetService/DeleteMany',
         ],
-        ['search', '/fulfillment.fulfillment.v1.FulfillmentSetService/Search'],
+        [
+          'findMany',
+          '/fulfillment.fulfillment.v1.FulfillmentSetService/FindMany',
+        ],
+        [
+          'findOne',
+          '/fulfillment.fulfillment.v1.FulfillmentSetService/FindOne',
+        ],
       ])('should expose %s', (method: string, path: string) => {
         expect(
           FulfillmentSetServiceClient.service[
@@ -75,8 +86,8 @@ describe(ServiceZoneServiceClient, () => {
           'deleteMany',
           '/fulfillment.fulfillment.v1.ServiceZoneService/DeleteMany',
         ],
-        ['find', '/fulfillment.fulfillment.v1.ServiceZoneService/Find'],
-        ['search', '/fulfillment.fulfillment.v1.ServiceZoneService/Search'],
+        ['findMany', '/fulfillment.fulfillment.v1.ServiceZoneService/FindMany'],
+        ['findOne', '/fulfillment.fulfillment.v1.ServiceZoneService/FindOne'],
       ])('should expose %s', (method: string, path: string) => {
         expect(
           ServiceZoneServiceClient.service[
@@ -92,6 +103,77 @@ describe(ServiceZoneServiceClient, () => {
       it('should name the service zone service', () => {
         expect(ServiceZoneServiceClient.serviceName).toBe(
           'fulfillment.fulfillment.v1.ServiceZoneService',
+        );
+      });
+    });
+  });
+});
+
+describe(GeoZoneServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the GeoZoneService definition', () => {
+        expect(GeoZoneServiceClient.service).toBe(GeoZoneServiceService);
+      });
+
+      it.each<[keyof typeof GeoZoneServiceService, string]>([
+        ['findMany', '/fulfillment.fulfillment.v1.GeoZoneService/FindMany'],
+        ['findOne', '/fulfillment.fulfillment.v1.GeoZoneService/FindOne'],
+      ])('should expose %s', (method, path: string) => {
+        expect(GeoZoneServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the geo zone service', () => {
+        expect(GeoZoneServiceClient.serviceName).toBe(
+          'fulfillment.fulfillment.v1.GeoZoneService',
+        );
+      });
+    });
+  });
+});
+
+describe(ShippingProfileServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the ShippingProfileService definition', () => {
+        expect(ShippingProfileServiceClient.service).toBe(
+          ShippingProfileServiceService,
+        );
+      });
+
+      it.each<[keyof typeof ShippingProfileServiceService, string]>([
+        [
+          'createMany',
+          '/fulfillment.fulfillment.v1.ShippingProfileService/CreateMany',
+        ],
+        [
+          'deleteMany',
+          '/fulfillment.fulfillment.v1.ShippingProfileService/DeleteMany',
+        ],
+        [
+          'findMany',
+          '/fulfillment.fulfillment.v1.ShippingProfileService/FindMany',
+        ],
+        [
+          'findOne',
+          '/fulfillment.fulfillment.v1.ShippingProfileService/FindOne',
+        ],
+        ['update', '/fulfillment.fulfillment.v1.ShippingProfileService/Update'],
+      ])('should expose %s', (method, path: string) => {
+        expect(ShippingProfileServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the shipping profile service', () => {
+        expect(ShippingProfileServiceClient.serviceName).toBe(
+          'fulfillment.fulfillment.v1.ShippingProfileService',
         );
       });
     });

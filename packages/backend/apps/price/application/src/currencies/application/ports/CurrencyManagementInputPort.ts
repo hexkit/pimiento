@@ -64,8 +64,16 @@ export class CurrencyManagementInputPort {
     await this.#commandBus.send(new DeleteCurrencyCommand(id));
   }
 
-  public async find(properties: CurrencyFindQuery): Promise<Currency[]> {
+  public async findMany(properties: CurrencyFindQuery): Promise<Currency[]> {
     return this.#queryBus.send<Currency[]>(new CurrencyFindQuery(properties));
+  }
+
+  public async findOne(
+    properties: CurrencyFindQuery,
+  ): Promise<Currency | null> {
+    const [currency]: Currency[] = await this.findMany(properties);
+
+    return currency ?? null;
   }
 
   public async update(currency: CurrencyToUpdate): Promise<Currency | null> {

@@ -41,7 +41,13 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
       query.filters.fulfillmentSetIds,
     );
 
-    if (ids?.length === 0 || fulfillmentSetIds?.length === 0) {
+    const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
+
+    if (
+      ids?.length === 0 ||
+      fulfillmentSetIds?.length === 0 ||
+      storeIds?.length === 0
+    ) {
       return [];
     }
 
@@ -52,6 +58,7 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
           fulfillmentSetIds,
           ids,
           nameLike: query.filters.nameLike?.trim(),
+          storeIds,
         },
         pagination: query.pagination,
       }),

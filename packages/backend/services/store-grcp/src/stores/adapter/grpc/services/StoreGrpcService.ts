@@ -2,8 +2,10 @@ import 'reflect-metadata';
 
 import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import { buildPagination } from '@pimiento/backend-common';
+import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
   type Store,
+  type StoreFindQuery,
   StoreManagementInputPort,
 } from '@pimiento/backend-store-application';
 import {
@@ -11,13 +13,10 @@ import {
   type CreateStoreResponse,
   type DeleteStoreRequest,
   type DeleteStoreResponse,
-  type FindStoreRequest,
-  type FindStoreResponse,
-  type GetStoreRequest,
-  type GetStoreResponse,
-  type SearchStoresRequest,
-  type SearchStoresResponse,
+  type FindManyStoreResponse,
+  type FindOneStoreResponse,
   type Store as StoreMessage,
+  type StoreFindQuery as StoreFindQueryMessage,
   StoreServiceService,
   type UpdateStoreRequest,
   type UpdateStoreResponse,
@@ -60,52 +59,35 @@ export class StoreGrpcService {
     return {};
   }
 
-  @RPC('find')
-  public async find(call: {
-    request: FindStoreRequest;
-  }): Promise<FindStoreResponse> {
-    const stores: Store[] = await this.#storeManagementInputPort.findMany({
-      filters: {
-        ids: call.request.ids,
-      },
-      pagination: undefined,
-    });
-
-    return {
-      stores: stores.map((store: Store): StoreMessage =>
-        this.#toStoreMessage(store),
-      ),
-    };
-  }
-
-  @RPC('get')
-  public async get(call: {
-    request: GetStoreRequest;
-  }): Promise<GetStoreResponse> {
-    const store: Store = await this.#storeManagementInputPort.findById(
-      call.request.id,
+  @RPC('findMany')
+  public async findMany(call: {
+    request: StoreFindQueryMessage;
+  }): Promise<FindManyStoreResponse> {
+    const stores: Store[] = await this.#storeManagementInputPort.findMany(
+      this.#toStoreFindQuery(call.request),
     );
 
     return {
-      store: this.#toStoreMessage(store),
-    };
-  }
-
-  @RPC('search')
-  public async search(call: {
-    request: SearchStoresRequest;
-  }): Promise<SearchStoresResponse> {
-    const stores: Store[] = await this.#storeManagementInputPort.findMany({
-      filters: {
-        nameLike: call.request.nameLike,
-      },
-      pagination: buildPagination(call.request),
-    });
-
-    return {
       stores: stores.map((store: Store): StoreMessage =>
         this.#toStoreMessage(store),
       ),
+    };
+  }
+
+  @RPC('findOne')
+  public async findOne(call: {
+    request: StoreFindQueryMessage;
+  }): Promise<FindOneStoreResponse> {
+    const store: Store | null = await this.#storeManagementInputPort.findOne(
+      this.#toStoreFindQuery(call.request),
+    );
+
+    if (store === null) {
+      return {};
+    }
+
+    return {
+      store: this.#toStoreMessage(store),
     };
   }
 
@@ -120,6 +102,19 @@ export class StoreGrpcService {
 
     return {
       store: this.#toStoreMessage(store),
+    };
+  }
+
+  #toStoreFindQuery(query: StoreFindQueryMessage): StoreFindQuery {
+    return {
+      filters: {
+        ids: readRepeatedFilter(query.filters?.ids),
+        nameLike: query.filters?.nameLike,
+      },
+      pagination:
+        query.pagination === undefined
+          ? undefined
+          : buildPagination(query.pagination),
     };
   }
 

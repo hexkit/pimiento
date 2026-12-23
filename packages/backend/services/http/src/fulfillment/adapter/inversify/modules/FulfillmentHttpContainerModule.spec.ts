@@ -5,6 +5,7 @@ import 'reflect-metadata';
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
 import {
   FulfillmentSetServiceClient,
+  GeoZoneServiceClient,
   ServiceZoneServiceClient,
   ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
@@ -22,6 +23,7 @@ import { FulfillmentHttpContainerModule } from './FulfillmentHttpContainerModule
 const {
   createInsecureMock,
   fulfillmentSetServiceClientMock,
+  geoZoneServiceClientMock,
   insecureCredentialsFixture,
   serviceZoneServiceClientMock,
   shippingProfileServiceClientMock,
@@ -32,6 +34,9 @@ const {
     createInsecureMock: vitest.fn(() => insecureCredentials),
     fulfillmentSetServiceClientMock: vitest.fn(
       function FulfillmentSetServiceClient(): void {},
+    ),
+    geoZoneServiceClientMock: vitest.fn(
+      function GeoZoneServiceClient(): void {},
     ),
     insecureCredentialsFixture: insecureCredentials,
     serviceZoneServiceClientMock: vitest.fn(
@@ -56,6 +61,8 @@ vitest.mock(
     ...(await importOriginal()),
     FulfillmentSetServiceClient:
       fulfillmentSetServiceClientMock as unknown as typeof FulfillmentSetServiceClient,
+    GeoZoneServiceClient:
+      geoZoneServiceClientMock as unknown as typeof GeoZoneServiceClient,
     ServiceZoneServiceClient:
       serviceZoneServiceClientMock as unknown as typeof ServiceZoneServiceClient,
     ShippingProfileServiceClient:
@@ -77,6 +84,7 @@ describe(FulfillmentHttpContainerModule, () => {
         container.load(new FulfillmentHttpContainerModule());
 
         container.get(FulfillmentSetServiceClient);
+        container.get(GeoZoneServiceClient);
         container.get(ServiceZoneServiceClient);
         container.get(ShippingProfileServiceClient);
       });
@@ -88,6 +96,13 @@ describe(FulfillmentHttpContainerModule, () => {
 
       it('should build one fulfillment set client for the fulfillment gRPC address with insecure credentials', () => {
         expect(fulfillmentSetServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.fulfillmentGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
+      it('should build one geo zone client for the fulfillment gRPC address with insecure credentials', () => {
+        expect(geoZoneServiceClientMock).toHaveBeenCalledExactlyOnceWith(
           HttpEnvironmentFixtures.any.fulfillmentGrpcAddress,
           insecureCredentialsFixture,
         );
@@ -111,6 +126,7 @@ describe(FulfillmentHttpContainerModule, () => {
 
       it.each<[string, Newable<object>]>([
         ['FulfillmentSetServiceClient', FulfillmentSetServiceClient],
+        ['GeoZoneServiceClient', GeoZoneServiceClient],
         ['ServiceZoneServiceClient', ServiceZoneServiceClient],
         ['ShippingProfileServiceClient', ShippingProfileServiceClient],
         ['FulfillmentSetHttpController', FulfillmentSetHttpController],

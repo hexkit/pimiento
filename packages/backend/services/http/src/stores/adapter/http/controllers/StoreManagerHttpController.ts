@@ -21,9 +21,10 @@ import {
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import { type StoreManagerList } from '@pimiento/backend-http';
 import {
-  type ListStoreManagersResponse,
+  type FindManyStoreManagerResponse,
   type StoreManager,
   StoreManagerServiceClient,
+  StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
@@ -38,6 +39,7 @@ import {
   storeServiceUnavailableResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import { AdminUserGuard } from '../../../../users/adapter/http/guards/AdminUserGuard.js';
+import { findStoreOrThrow } from '../../grpc/calculations/findStoreOrThrow.js';
 import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeoutMilliseconds.js';
 import {
   managerUserIdParameterObject,
@@ -56,12 +58,16 @@ const USER_ID_PARAMETER: string = 'userId';
 @Controller('/v1/stores/:storeId/managers')
 export class StoreManagerHttpController {
   readonly #storeManagerServiceClient: StoreManagerServiceClient;
+  readonly #storeServiceClient: StoreServiceClient;
 
   constructor(
     @inject(StoreManagerServiceClient)
     storeManagerServiceClient: StoreManagerServiceClient,
+    @inject(StoreServiceClient)
+    storeServiceClient: StoreServiceClient,
   ) {
     this.#storeManagerServiceClient = storeManagerServiceClient;
+    this.#storeServiceClient = storeServiceClient;
   }
 
   @OasOperationId('addStoreManager')
@@ -130,13 +136,17 @@ export class StoreManagerHttpController {
   public async listStoreManagers(
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
   ): Promise<StoreManagerList> {
-    const response: ListStoreManagersResponse = await callGrpcUnary(
-      this.#storeManagerServiceClient.list.bind(
+    const response: FindManyStoreManagerResponse = await callGrpcUnary(
+      this.#storeManagerServiceClient.findMany.bind(
         this.#storeManagerServiceClient,
       ),
-      { storeId },
+      { filters: { storeIds: [storeId], userIds: [] } },
       STORE_GRPC_TIMEOUT_MILLISECONDS,
     );
+
+    if (response.managers.length === 0) {
+      await findStoreOrThrow(this.#storeServiceClient, storeId);
+    }
 
     return {
       managers: response.managers.map(

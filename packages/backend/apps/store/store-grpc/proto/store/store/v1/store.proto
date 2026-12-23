@@ -11,14 +11,16 @@ service StoreService {
   // Deletes the store and every manager of it. NOT_FOUND with
   // STORE_NOT_FOUND, UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
   rpc Delete(DeleteStoreRequest) returns (DeleteStoreResponse);
-  rpc Find(FindStoreRequest) returns (FindStoreResponse);
-  rpc Get(GetStoreRequest) returns (GetStoreResponse);
-  // Stores ordered by name, then by identifier, one page at a time, matching
-  // name_like when set. INVALID_ARGUMENT with INVALID_STORE_QUERY when
-  // name_like has fewer than 3 code points once trimmed, or page or page_size
-  // is not a natural number, or page_size is above 50. An unset page is 1 and
-  // an unset page_size is 10. UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
-  rpc Search(SearchStoresRequest) returns (SearchStoresResponse);
+  // The stores that meet every filter, ordered by name, then by identifier.
+  // INVALID_ARGUMENT with INVALID_STORE_QUERY when name_like has fewer than 3
+  // code points once trimmed, or a set pagination has a page or page_size that
+  // is not a natural number, or a page_size above 50. UNAVAILABLE with
+  // STORE_DATABASE_UNAVAILABLE.
+  rpc FindMany(StoreFindQuery) returns (FindManyStoreResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any store. Fails like FindMany.
+  rpc FindOne(StoreFindQuery) returns (FindOneStoreResponse);
   rpc Update(UpdateStoreRequest) returns (UpdateStoreResponse);
 }
 
@@ -36,32 +38,34 @@ message DeleteStoreRequest {
 
 message DeleteStoreResponse {}
 
-message FindStoreRequest {
+// All the filters that are set must hold. An empty list is not set.
+message StoreFindFilters {
+  // Matches only these store identifiers. Entries that are not UUIDs match no
+  // store.
   repeated string ids = 1;
+  // Matches stores whose name contains this text, ignoring case.
+  optional string name_like = 2;
 }
 
-message FindStoreResponse {
-  repeated Store stores = 1;
+message StoreFindQuery {
+  StoreFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
 }
 
-message GetStoreRequest {
-  string id = 1;
-}
-
-message GetStoreResponse {
-  Store store = 1;
-}
-
-message SearchStoresRequest {
+// Reads one page. An unset page is 1 and an unset page_size is 10.
+message Pagination {
   optional uint32 page = 1;
   optional uint32 page_size = 2;
-  // Matches stores whose name contains this text, ignoring case.
-  // INVALID_STORE_QUERY when it has fewer than 3 code points once trimmed.
-  optional string name_like = 3;
 }
 
-message SearchStoresResponse {
+message FindManyStoreResponse {
   repeated Store stores = 1;
+}
+
+message FindOneStoreResponse {
+  // Unset when no store matches.
+  Store store = 1;
 }
 
 message UpdateStoreRequest {
@@ -94,6 +98,7 @@ enum StoreErrorReason {
   // UNAVAILABLE: the user is not known to the store and auth cannot be
   // reached to resolve it. Retry later.
   USER_DIRECTORY_UNAVAILABLE = 6;
-  // INVALID_ARGUMENT: the page or the page size of a search is out of range.
+  // INVALID_ARGUMENT: the name, the page, or the page size of a find query is
+  // out of range.
   INVALID_STORE_QUERY = 7;
 }

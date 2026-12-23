@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import {
+  type UserFindQuery,
   UserManagementInputPort,
   type UserWithEmailVerification,
 } from '@pimiento/backend-auth-application';
@@ -16,19 +17,19 @@ import {
   type CreateWithPasswordResponse,
   type DeleteManyUsersRequest,
   type DeleteManyUsersResponse,
-  type FindUserRequest,
-  type FindUserResponse,
+  type FindManyUserResponse,
+  type FindOneUserResponse,
   type LinkOAuthIdentityRequest,
   type LinkOAuthIdentityResponse,
-  type SearchUsersRequest,
-  type SearchUsersResponse,
   type SetPasswordRequest,
   type SetPasswordResponse,
+  type UserFindQuery as UserFindQueryMessage,
   UserServiceService,
   type VerifyEmailRequest,
   type VerifyEmailResponse,
 } from '@pimiento/backend-auth-user-grpc';
 import { buildPagination } from '@pimiento/backend-common';
+import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import { inject } from 'inversify';
 
 import { buildUserMessage } from '../calculations/buildUserMessage.js';
@@ -115,15 +116,28 @@ export class UserGrpcService {
     return {};
   }
 
-  @RPC('find')
-  public async find(call: {
-    request: FindUserRequest;
-  }): Promise<FindUserResponse> {
+  @RPC('findMany')
+  public async findMany(call: {
+    request: UserFindQueryMessage;
+  }): Promise<FindManyUserResponse> {
+    const users: UserWithEmailVerification[] =
+      await this.#userManagementInputPort.findMany(
+        this.#toUserFindQuery(call.request),
+      );
+
+    return {
+      users: users.map(buildUserMessage),
+    };
+  }
+
+  @RPC('findOne')
+  public async findOne(call: {
+    request: UserFindQueryMessage;
+  }): Promise<FindOneUserResponse> {
     const user: UserWithEmailVerification | null =
-      await this.#userManagementInputPort.find({
-        email: call.request.email,
-        id: call.request.id,
-      });
+      await this.#userManagementInputPort.findOne(
+        this.#toUserFindQuery(call.request),
+      );
 
     if (user === null) {
       return {};
@@ -149,24 +163,6 @@ export class UserGrpcService {
     };
   }
 
-  @RPC('search')
-  public async search(call: {
-    request: SearchUsersRequest;
-  }): Promise<SearchUsersResponse> {
-    const users: UserWithEmailVerification[] =
-      await this.#userManagementInputPort.findMany({
-        filters: {
-          emailLike: call.request.emailLike,
-          ids: call.request.ids.length === 0 ? undefined : call.request.ids,
-        },
-        pagination: buildPagination(call.request),
-      });
-
-    return {
-      users: users.map(buildUserMessage),
-    };
-  }
-
   @RPC('setPassword')
   public async setPassword(call: {
     request: SetPasswordRequest;
@@ -189,5 +185,19 @@ export class UserGrpcService {
     await this.#userManagementInputPort.verifyEmail(call.request.token);
 
     return {};
+  }
+
+  #toUserFindQuery(query: UserFindQueryMessage): UserFindQuery {
+    return {
+      filters: {
+        email: query.filters?.email,
+        emailLike: query.filters?.emailLike,
+        ids: readRepeatedFilter(query.filters?.ids),
+      },
+      pagination:
+        query.pagination === undefined
+          ? undefined
+          : buildPagination(query.pagination),
+    };
   }
 }

@@ -1147,102 +1147,6 @@ describe(UserManagementInputPort, () => {
     });
   });
 
-  describe('.find', () => {
-    describe('having an email and an id', () => {
-      describe('when called', () => {
-        let propertiesFixture: { email: string; id: string };
-        let userFixture: UserWithEmailVerification;
-        let result: unknown;
-
-        beforeAll(async () => {
-          userFixture = UserFixtures.any;
-          propertiesFixture = {
-            email: userFixture.email,
-            id: userFixture.id,
-          };
-
-          queryBusMock.send.mockResolvedValueOnce([userFixture]);
-
-          result = await userManagementInputPort.find(propertiesFixture);
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should send a UserFindQuery', () => {
-          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new UserFindQuery({
-              filters: {
-                email: propertiesFixture.email,
-                ids: [propertiesFixture.id],
-              },
-            }),
-          );
-        });
-
-        it('should return the first user', () => {
-          expect(result).toBe(userFixture);
-        });
-      });
-    });
-
-    describe('having an id', () => {
-      describe('when called, and queryBus.send() resolves no users', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          queryBusMock.send.mockResolvedValueOnce([]);
-
-          result = await userManagementInputPort.find({
-            id: UserFixtures.any.id,
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should send a UserFindQuery', () => {
-          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new UserFindQuery({
-              filters: {
-                email: undefined,
-                ids: [UserFixtures.any.id],
-              },
-            }),
-          );
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-
-    describe('having no email and no id', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          result = await userManagementInputPort.find({});
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should not call queryBus.send()', () => {
-          expect(queryBusMock.send).not.toHaveBeenCalled();
-        });
-
-        it('should return null', () => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-  });
-
   describe('.findMany', () => {
     describe('having find properties', () => {
       describe('when called', () => {
@@ -1274,6 +1178,60 @@ describe(UserManagementInputPort, () => {
 
         it('should return the query result', () => {
           expect(result).toBe(usersFixture);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let propertiesFixture: UserFindQuery;
+
+      beforeAll(() => {
+        propertiesFixture = new UserFindQuery({
+          filters: { ids: [UserFixtures.any.id] },
+        });
+      });
+
+      describe('when called, and the query answers an entity', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([UserFixtures.any]);
+
+          result = await userManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send the UserFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            propertiesFixture,
+          );
+        });
+
+        it('should return the first entity', () => {
+          expect(result).toStrictEqual(UserFixtures.any);
+        });
+      });
+
+      describe('when called, and the query answers nothing', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          result = await userManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });

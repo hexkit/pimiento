@@ -116,7 +116,7 @@ export class ServiceZoneFindQueryHandler implements CqrsQueryHandler<
 }
 ```
 
-Bind the query handler the same way as a command handler. The input port sends the query through the query bus. `ServiceZoneManagementInputPort.find` sends `ServiceZoneFindQuery`.
+Bind the query handler the same way as a command handler. The input port sends the query through the query bus. `ServiceZoneManagementInputPort.findMany` sends `ServiceZoneFindQuery`.
 
 A use case that reads inside a parent sends the find query of the parent first. `ServiceZoneManagementInputPort.findInFulfillmentSet` sends `FulfillmentSetFindQuery` with the set and store identifiers, fails with `FulfillmentSetNotFoundError` when it answers nothing, then sends `ServiceZoneFindQuery` with the set among its filters. It needs no query of its own.
 

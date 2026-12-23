@@ -28,7 +28,7 @@ import {
   type CreateManyFulfillmentSetResponse,
   type FulfillmentSet as FulfillmentSetMessage,
   FulfillmentSetServiceClient,
-  type SearchFulfillmentSetsResponse,
+  type FindManyFulfillmentSetResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
@@ -229,16 +229,17 @@ export class FulfillmentSetHttpController {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const response: SearchFulfillmentSetsResponse = await callGrpcUnary(
-      this.#fulfillmentSetServiceClient.search.bind(
+    const response: FindManyFulfillmentSetResponse = await callGrpcUnary(
+      this.#fulfillmentSetServiceClient.findMany.bind(
         this.#fulfillmentSetServiceClient,
       ),
       {
-        ids: readOneOrManyQueryValues(parameters.ids),
-        nameLike: parameters.nameLike,
-        page,
-        pageSize,
-        storeId,
+        filters: {
+          ids: readOneOrManyQueryValues(parameters.ids),
+          nameLike: parameters.nameLike,
+          storeIds: [storeId],
+        },
+        pagination: { page, pageSize },
       },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );

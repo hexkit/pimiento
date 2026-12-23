@@ -42,6 +42,32 @@ describe(StoreManagerFindQueryHandler, () => {
           filters: { storeIds: [StoreManagerFixtures.any.storeId] },
         }),
       ],
+      [
+        'no filters',
+        new StoreManagerFindQuery({ filters: {} }),
+        new StoreManagerFindQuery({ filters: {} }),
+      ],
+      [
+        'uppercase and malformed store ids and user ids',
+        new StoreManagerFindQuery({
+          filters: {
+            storeIds: [
+              'not-a-uuid',
+              StoreManagerFixtures.withIdsUppercase.storeId,
+            ],
+            userIds: [
+              'not-a-uuid',
+              StoreManagerFixtures.withIdsUppercase.userId,
+            ],
+          },
+        }),
+        new StoreManagerFindQuery({
+          filters: {
+            storeIds: [StoreManagerFixtures.any.storeId],
+            userIds: [StoreManagerFixtures.any.userId],
+          },
+        }),
+      ],
     ])(
       'having %s',
       (
@@ -79,5 +105,38 @@ describe(StoreManagerFindQueryHandler, () => {
         });
       },
     );
+
+    describe.each<[string, StoreManagerFindQuery]>([
+      [
+        'only store ids that are not UUIDs',
+        new StoreManagerFindQuery({ filters: { storeIds: ['not-a-uuid'] } }),
+      ],
+      [
+        'only user ids that are not UUIDs',
+        new StoreManagerFindQuery({ filters: { userIds: ['not-a-uuid'] } }),
+      ],
+    ])('having %s', (_: string, queryFixture: StoreManagerFindQuery) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await storeManagerFindQueryHandler.handle(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call storeManagerPersistenceOutputPort.findMany()', () => {
+          expect(
+            storeManagerPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
   });
 });

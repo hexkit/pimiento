@@ -30,7 +30,7 @@ import {
   type ShippingProfile as ShippingProfileMessage,
   ShippingProfileServiceClient,
   type UpdateShippingProfileResponse,
-  type SearchShippingProfilesResponse,
+  type FindManyShippingProfileResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
@@ -236,16 +236,17 @@ export class ShippingProfileHttpController {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const response: SearchShippingProfilesResponse = await callGrpcUnary(
-      this.#shippingProfileServiceClient.search.bind(
+    const response: FindManyShippingProfileResponse = await callGrpcUnary(
+      this.#shippingProfileServiceClient.findMany.bind(
         this.#shippingProfileServiceClient,
       ),
       {
-        ids: readOneOrManyQueryValues(parameters.ids),
-        nameLike: parameters.nameLike,
-        page,
-        pageSize,
-        storeId,
+        filters: {
+          ids: readOneOrManyQueryValues(parameters.ids),
+          nameLike: parameters.nameLike,
+          storeIds: [storeId],
+        },
+        pagination: { page, pageSize },
       },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );

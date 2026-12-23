@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { type ServiceError, status } from '@grpc/grpc-js';
 import {
-  type FindStoreResponse,
+  type FindManyStoreResponse,
   type StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 
@@ -12,9 +12,9 @@ import { StoreDirectoryGrpcAdapter } from './StoreDirectoryGrpcAdapter.js';
 const STORE_ID_FIXTURE: string = '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b';
 const OTHER_STORE_ID_FIXTURE: string = 'd7c3a1f4-58e2-4b6a-9c0d-1e2f3a4b5c6d';
 
-type FindCallback = (
+type FindManyCallback = (
   error: ServiceError | null,
-  response: FindStoreResponse | undefined,
+  response: FindManyStoreResponse | undefined,
 ) => void;
 
 function buildServiceError(code: status): ServiceError {
@@ -26,18 +26,40 @@ function buildServiceError(code: status): ServiceError {
 }
 
 describe(StoreDirectoryGrpcAdapter, () => {
-  let findMock: ReturnType<typeof vitest.fn>;
+  let findManyMock: ReturnType<typeof vitest.fn>;
   let storeDirectoryGrpcAdapter: StoreDirectoryGrpcAdapter;
 
   beforeAll(() => {
-    findMock = vitest.fn();
+    findManyMock = vitest.fn();
 
     storeDirectoryGrpcAdapter = new StoreDirectoryGrpcAdapter({
-      find: findMock,
+      findMany: findManyMock,
     } as unknown as StoreServiceClient);
   });
 
   describe('.findExisting', () => {
+    describe('having no ids', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await storeDirectoryGrpcAdapter.findExisting([]);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the service', () => {
+          expect(findManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
     describe('having two ids', () => {
       describe('when called, and the find answers one store', () => {
         let result: unknown;
@@ -46,12 +68,12 @@ describe(StoreDirectoryGrpcAdapter, () => {
         beforeAll(async () => {
           startedAt = Date.now();
 
-          findMock.mockImplementationOnce(
+          findManyMock.mockImplementationOnce(
             (
               _request: unknown,
               _metadata: unknown,
               _options: unknown,
-              callback: FindCallback,
+              callback: FindManyCallback,
             ): object => {
               callback(null, {
                 stores: [
@@ -77,15 +99,19 @@ describe(StoreDirectoryGrpcAdapter, () => {
         });
 
         it('should find by the ids with a 5-second deadline', () => {
-          expect(findMock).toHaveBeenCalledExactlyOnceWith(
-            { ids: [STORE_ID_FIXTURE, OTHER_STORE_ID_FIXTURE] },
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(
+            { filters: { ids: [STORE_ID_FIXTURE, OTHER_STORE_ID_FIXTURE] } },
             expect.anything(),
             { deadline: expect.any(Number) },
             expect.any(Function),
           );
 
           const [, , options]: [unknown, unknown, { deadline: number }] =
-            findMock.mock.calls[0] as [unknown, unknown, { deadline: number }];
+            findManyMock.mock.calls[0] as [
+              unknown,
+              unknown,
+              { deadline: number },
+            ];
 
           expect(options.deadline - startedAt).toBeGreaterThanOrEqual(5000);
           expect(options.deadline - startedAt).toBeLessThan(6000);
@@ -109,12 +135,12 @@ describe(StoreDirectoryGrpcAdapter, () => {
           beforeAll(async () => {
             errorFixture = buildServiceError(code);
 
-            findMock.mockImplementationOnce(
+            findManyMock.mockImplementationOnce(
               (
                 _request: unknown,
                 _metadata: unknown,
                 _options: unknown,
-                callback: FindCallback,
+                callback: FindManyCallback,
               ): object => {
                 callback(errorFixture, undefined);
 

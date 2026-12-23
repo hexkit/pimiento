@@ -5,7 +5,12 @@ package price.currency.v1;
 service CurrencyService {
   rpc CreateMany(CreateManyCurrencyRequest) returns (CreateManyCurrencyResponse);
   rpc Delete(DeleteCurrencyRequest) returns (DeleteCurrencyResponse);
-  rpc Find(FindCurrencyRequest) returns (FindCurrencyResponse);
+  // The currencies that meet every filter.
+  rpc FindMany(CurrencyFindQuery) returns (FindManyCurrencyResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any currency. Fails like FindMany.
+  rpc FindOne(CurrencyFindQuery) returns (FindOneCurrencyResponse);
   rpc Update(UpdateCurrencyRequest) returns (UpdateCurrencyResponse);
 }
 
@@ -31,12 +36,22 @@ message DeleteCurrencyRequest {
 
 message DeleteCurrencyResponse {}
 
-message FindCurrencyRequest {
+// All the filters that are set must hold. An empty list is not set.
+message CurrencyFindFilters {
   repeated string codes = 1;
 }
 
-message FindCurrencyResponse {
+message CurrencyFindQuery {
+  CurrencyFindFilters filters = 1;
+}
+
+message FindManyCurrencyResponse {
   repeated Currency currencies = 1;
+}
+
+message FindOneCurrencyResponse {
+  // Unset when no currency matches.
+  Currency currency = 1;
 }
 
 message UpdateCurrencyRequest {

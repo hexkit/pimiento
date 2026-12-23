@@ -16,6 +16,7 @@ import { type Container } from 'inversify';
 import { FulfillmentGrpcEnvironmentService } from '../../env/application/services/FulfillmentGrpcEnvironmentService.js';
 import { FulfillmentSetGrpcService } from '../../fulfillmentSets/adapter/grpc/services/FulfillmentSetGrpcService.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { GeoZoneGrpcService } from '../../serviceZones/adapter/grpc/services/GeoZoneGrpcService.js';
 import { ServiceZoneGrpcService } from '../../serviceZones/adapter/grpc/services/ServiceZoneGrpcService.js';
 import { ShippingProfileGrpcService } from '../../shippingProfiles/adapter/grpc/services/ShippingProfileGrpcService.js';
 import { buildFulfillmentGrpcContainer } from './buildFulfillmentGrpcContainer.js';
@@ -57,6 +58,14 @@ describe(buildFulfillmentGrpcContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(FulfillmentSetGrpcService);
       expect(container.get(FulfillmentSetGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind GeoZoneGrpcService as a singleton', () => {
+      const firstBinding: GeoZoneGrpcService =
+        container.get(GeoZoneGrpcService);
+
+      expect(firstBinding).toBeInstanceOf(GeoZoneGrpcService);
+      expect(container.get(GeoZoneGrpcService)).toBe(firstBinding);
     });
 
     it('should bind ServiceZoneGrpcService as a singleton', () => {

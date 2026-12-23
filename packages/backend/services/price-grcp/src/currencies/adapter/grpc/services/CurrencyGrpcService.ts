@@ -1,22 +1,25 @@
 import 'reflect-metadata';
 
 import { RPC, Service } from '@inversifyjs/grpc-core';
+import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
   type Currency,
+  type CurrencyFindQuery,
   CurrencyManagementInputPort,
   type CurrencyToCreate,
   type CurrencyToUpdate,
 } from '@pimiento/backend-price-application';
 import {
   type Currency as CurrencyMessage,
+  type CurrencyFindQuery as CurrencyFindQueryMessage,
   type CreateCurrency,
   type CreateManyCurrencyRequest,
   type CreateManyCurrencyResponse,
   CurrencyServiceService,
   type DeleteCurrencyRequest,
   type DeleteCurrencyResponse,
-  type FindCurrencyRequest,
-  type FindCurrencyResponse,
+  type FindManyCurrencyResponse,
+  type FindOneCurrencyResponse,
   type UpdateCurrencyRequest,
   type UpdateCurrencyResponse,
 } from '@pimiento/backend-price-currency-grpc';
@@ -61,23 +64,37 @@ export class CurrencyGrpcService {
     return {};
   }
 
-  @RPC('find')
-  public async find(call: {
-    request: FindCurrencyRequest;
-  }): Promise<FindCurrencyResponse> {
-    const currencies: Currency[] = await this.#currencyManagementInputPort.find(
-      {
-        filters: {
-          codes:
-            call.request.codes.length === 0 ? undefined : call.request.codes,
-        },
-      },
-    );
+  @RPC('findMany')
+  public async findMany(call: {
+    request: CurrencyFindQueryMessage;
+  }): Promise<FindManyCurrencyResponse> {
+    const currencies: Currency[] =
+      await this.#currencyManagementInputPort.findMany(
+        this.#toCurrencyFindQuery(call.request),
+      );
 
     return {
       currencies: currencies.map((currency: Currency): CurrencyMessage =>
         this.#toCurrencyMessage(currency),
       ),
+    };
+  }
+
+  @RPC('findOne')
+  public async findOne(call: {
+    request: CurrencyFindQueryMessage;
+  }): Promise<FindOneCurrencyResponse> {
+    const currency: Currency | null =
+      await this.#currencyManagementInputPort.findOne(
+        this.#toCurrencyFindQuery(call.request),
+      );
+
+    if (currency === null) {
+      return {};
+    }
+
+    return {
+      currency: this.#toCurrencyMessage(currency),
     };
   }
 
@@ -96,6 +113,14 @@ export class CurrencyGrpcService {
 
     return {
       currency: this.#toCurrencyMessage(currency),
+    };
+  }
+
+  #toCurrencyFindQuery(query: CurrencyFindQueryMessage): CurrencyFindQuery {
+    return {
+      filters: {
+        codes: readRepeatedFilter(query.filters?.codes),
+      },
     };
   }
 

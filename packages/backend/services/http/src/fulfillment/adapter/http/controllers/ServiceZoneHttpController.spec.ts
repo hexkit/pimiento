@@ -14,8 +14,11 @@ import {
   type CreateManyServiceZoneResponse,
   type DeleteManyServiceZoneRequest,
   type DeleteManyServiceZoneResponse,
-  type SearchServiceZonesRequest,
-  type SearchServiceZonesResponse,
+  type FindManyServiceZoneResponse,
+  type FindOneFulfillmentSetResponse,
+  type FulfillmentSetFindQuery,
+  type FulfillmentSetServiceClient,
+  type ServiceZoneFindQuery,
   type ServiceZoneServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
@@ -26,6 +29,7 @@ import {
   failGrpcUnaryWith,
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { FulfillmentFixtures } from '../fixtures/FulfillmentFixtures.js';
 import { type FulfillmentNameSearchParameters } from '../models/FulfillmentNameSearchParameters.js';
 import { ServiceZoneHttpController } from './ServiceZoneHttpController.js';
@@ -33,13 +37,23 @@ import { ServiceZoneHttpController } from './ServiceZoneHttpController.js';
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
-interface PaginatedSearchServiceZonesRequest {
-  fulfillmentSetId: string;
-  ids: string[];
-  nameLike: string | undefined;
-  page: number;
-  pageSize: number;
-  storeId: string;
+interface PaginatedServiceZoneFindQuery {
+  filters: {
+    fulfillmentSetIds: string[];
+    ids: string[];
+    nameLike: string | undefined;
+    storeIds: string[];
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
+}
+
+interface FulfillmentSetServiceClientMock {
+  findOne: Mock<
+    GrpcUnaryMethod<FulfillmentSetFindQuery, FindOneFulfillmentSetResponse>
+  >;
 }
 
 interface ServiceZoneServiceClientMock {
@@ -49,25 +63,30 @@ interface ServiceZoneServiceClientMock {
   deleteMany: Mock<
     GrpcUnaryMethod<DeleteManyServiceZoneRequest, DeleteManyServiceZoneResponse>
   >;
-  search: Mock<
-    GrpcUnaryMethod<SearchServiceZonesRequest, SearchServiceZonesResponse>
+  findMany: Mock<
+    GrpcUnaryMethod<ServiceZoneFindQuery, FindManyServiceZoneResponse>
   >;
 }
 
 describe(ServiceZoneHttpController, () => {
+  let fulfillmentSetServiceClientMock: FulfillmentSetServiceClientMock;
   let serviceZoneServiceClientMock: ServiceZoneServiceClientMock;
   let serviceZoneHttpController: ServiceZoneHttpController;
 
   beforeAll(() => {
     vitest.useFakeTimers({ now: NOW_MILLISECONDS });
 
+    fulfillmentSetServiceClientMock = {
+      findOne: vitest.fn(),
+    };
     serviceZoneServiceClientMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
     };
 
     serviceZoneHttpController = new ServiceZoneHttpController(
+      fulfillmentSetServiceClientMock as unknown as FulfillmentSetServiceClient,
       serviceZoneServiceClientMock as unknown as ServiceZoneServiceClient,
     );
   });
@@ -237,70 +256,71 @@ describe(ServiceZoneHttpController, () => {
 
   describe('.searchServiceZones', () => {
     describe.each<
-      [
-        string,
-        FulfillmentNameSearchParameters,
-        PaginatedSearchServiceZonesRequest,
-      ]
+      [string, FulfillmentNameSearchParameters, PaginatedServiceZoneFindQuery]
     >([
       [
         'no nameLike',
         {},
         {
-          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
-          ids: [],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+            ids: [],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'one id',
         { ids: 'a' },
         {
-          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
-          ids: ['a'],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+            ids: ['a'],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'two ids',
         { ids: ['a', 'b'] },
         {
-          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
-          ids: ['a', 'b'],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+            ids: ['a', 'b'],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'a nameLike',
         { nameLike: 'Iber' },
         {
-          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
-          ids: [],
-          nameLike: 'Iber',
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+            ids: [],
+            nameLike: 'Iber',
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'a nameLike, a page and a page size',
         { nameLike: 'Iber', page: 2, pageSize: 5 },
         {
-          fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
-          ids: [],
-          nameLike: 'Iber',
-          page: 2,
-          pageSize: 5,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+            ids: [],
+            nameLike: 'Iber',
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 2, pageSize: 5 },
         },
       ],
     ])(
@@ -308,13 +328,13 @@ describe(ServiceZoneHttpController, () => {
       (
         _: string,
         parametersFixture: FulfillmentNameSearchParameters,
-        expectedRequest: PaginatedSearchServiceZonesRequest,
+        expectedRequest: PaginatedServiceZoneFindQuery,
       ) => {
         describe('when called', () => {
           let result: unknown;
 
           beforeAll(async () => {
-            serviceZoneServiceClientMock.search.mockImplementationOnce(
+            serviceZoneServiceClientMock.findMany.mockImplementationOnce(
               answerGrpcUnaryWith({
                 serviceZones: [FulfillmentFixtures.anyServiceZone],
               }),
@@ -331,9 +351,9 @@ describe(ServiceZoneHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call serviceZoneServiceClient.search() with the deadline', () => {
+          it('should call serviceZoneServiceClient.findMany() with the deadline', () => {
             expect(
-              serviceZoneServiceClientMock.search,
+              serviceZoneServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
               expectedRequest,
               new Metadata(),
@@ -343,6 +363,12 @@ describe(ServiceZoneHttpController, () => {
               },
               expect.any(Function),
             );
+          });
+
+          it('should not call fulfillmentSetServiceClient.findOne()', () => {
+            expect(
+              fulfillmentSetServiceClientMock.findOne,
+            ).not.toHaveBeenCalled();
           });
 
           it('should return the ServiceZonePage', () => {
@@ -355,8 +381,8 @@ describe(ServiceZoneHttpController, () => {
                   name: FulfillmentFixtures.anyServiceZone.name,
                 },
               ],
-              page: expectedRequest.page,
-              pageSize: expectedRequest.pageSize,
+              page: expectedRequest.pagination.page,
+              pageSize: expectedRequest.pagination.pageSize,
             };
 
             expect(result).toStrictEqual(expected);
@@ -365,21 +391,101 @@ describe(ServiceZoneHttpController, () => {
       },
     );
 
-    describe('when called, and serviceZoneServiceClient.search() fails', () => {
-      let errorFixture: ServiceError;
+    describe('when called, and serviceZoneServiceClient.findMany() answers no service zones, and fulfillmentSetServiceClient.findOne() answers a fulfillment set', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        serviceZoneServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ serviceZones: [] }),
+        );
+        fulfillmentSetServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            fulfillmentSet: FulfillmentFixtures.anyFulfillmentSet,
+          }),
+        );
+
+        result = await serviceZoneHttpController.searchServiceZones(
+          FulfillmentFixtures.anyFulfillmentSet.storeId,
+          FulfillmentFixtures.anyFulfillmentSet.id,
+          {},
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call fulfillmentSetServiceClient.findOne() with the deadline', () => {
+        expect(
+          fulfillmentSetServiceClientMock.findOne,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            filters: {
+              ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+              storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+            },
+          },
+          new Metadata(),
+          {
+            deadline: NOW_MILLISECONDS + FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+          },
+          expect.any(Function),
+        );
+      });
+
+      it('should return an empty ServiceZonePage', () => {
+        expect(result).toStrictEqual({ items: [], page: 1, pageSize: 10 });
+      });
+    });
+
+    describe('when called, and serviceZoneServiceClient.findMany() answers no service zones, and fulfillmentSetServiceClient.findOne() answers no fulfillment set', () => {
       let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withFulfillmentSetNotFound;
-
-        serviceZoneServiceClientMock.search.mockImplementationOnce(
-          failGrpcUnaryWith(errorFixture),
+        serviceZoneServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ serviceZones: [] }),
+        );
+        fulfillmentSetServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
         );
 
         try {
           await serviceZoneHttpController.searchServiceZones(
             FulfillmentFixtures.anyFulfillmentSet.storeId,
             'not-a-uuid',
+            {},
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw a fulfillment-set-not-found ProblemError', () => {
+        expect(thrown).toStrictEqual(
+          new ProblemError('fulfillment-set-not-found'),
+        );
+      });
+    });
+
+    describe('when called, and serviceZoneServiceClient.findMany() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withUnavailable;
+
+        serviceZoneServiceClientMock.findMany.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await serviceZoneHttpController.searchServiceZones(
+            FulfillmentFixtures.anyFulfillmentSet.storeId,
+            FulfillmentFixtures.anyFulfillmentSet.id,
             { nameLike: 'Iber' },
           );
         } catch (error: unknown) {

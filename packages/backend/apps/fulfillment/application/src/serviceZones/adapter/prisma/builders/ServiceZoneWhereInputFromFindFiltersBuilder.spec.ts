@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { FulfillmentSetFixtures } from '../../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { type Prisma } from '../../../../generated/prisma/client.js';
 import { ServiceZoneFixtures } from '../../../application/fixtures/ServiceZoneFixtures.js';
 import { type ServiceZoneFindFilters } from '../../../application/models/ServiceZoneFindFilters.js';
@@ -30,6 +31,15 @@ describe(ServiceZoneWhereInputFromFindFiltersBuilder, () => {
         {
           fulfillment_set_id: {
             in: [ServiceZoneFixtures.any.fulfillmentSetId],
+          },
+        },
+      ],
+      [
+        'store ids',
+        { storeIds: [FulfillmentSetFixtures.any.storeId] },
+        {
+          fulfillmentSet: {
+            store_id: { in: [FulfillmentSetFixtures.any.storeId] },
           },
         },
       ],

@@ -75,12 +75,21 @@ export class ShippingProfileManagementInputPort {
     );
   }
 
-  public async find(
+  public async findMany(
     properties: ShippingProfileFindQuery,
   ): Promise<ShippingProfile[]> {
     return this.#queryBus.send<ShippingProfile[]>(
       new ShippingProfileFindQuery(properties),
     );
+  }
+
+  public async findOne(
+    properties: ShippingProfileFindQuery,
+  ): Promise<ShippingProfile | null> {
+    const [shippingProfile]: ShippingProfile[] =
+      await this.findMany(properties);
+
+    return shippingProfile ?? null;
   }
 
   public async update(
@@ -90,7 +99,7 @@ export class ShippingProfileManagementInputPort {
       new UpdateShippingProfileCommand(shippingProfile),
     );
 
-    const [updatedShippingProfile]: ShippingProfile[] = await this.find({
+    const updatedShippingProfile: ShippingProfile | null = await this.findOne({
       filters: {
         ids: [shippingProfile.id],
         storeIds: [shippingProfile.storeId],
@@ -98,7 +107,7 @@ export class ShippingProfileManagementInputPort {
       pagination: undefined,
     });
 
-    if (updatedShippingProfile === undefined) {
+    if (updatedShippingProfile === null) {
       throw new ShippingProfileNotFoundError();
     }
 

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { type ServiceError, status } from '@grpc/grpc-js';
 import {
-  type SearchUsersResponse,
+  type FindManyUserResponse,
   type UserServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 
@@ -12,9 +12,9 @@ import { UserDirectoryGrpcAdapter } from './UserDirectoryGrpcAdapter.js';
 const USER_ID_FIXTURE: string = '6a920dea-cce7-4360-ab93-1dfe2b7477a2';
 const OTHER_USER_ID_FIXTURE: string = 'd7c3a1f4-58e2-4b6a-9c0d-1e2f3a4b5c6d';
 
-type SearchCallback = (
+type FindManyCallback = (
   error: ServiceError | null,
-  response: SearchUsersResponse | undefined,
+  response: FindManyUserResponse | undefined,
 ) => void;
 
 function buildServiceError(code: status): ServiceError {
@@ -26,32 +26,54 @@ function buildServiceError(code: status): ServiceError {
 }
 
 describe(UserDirectoryGrpcAdapter, () => {
-  let searchMock: ReturnType<typeof vitest.fn>;
+  let findManyMock: ReturnType<typeof vitest.fn>;
   let userDirectoryGrpcAdapter: UserDirectoryGrpcAdapter;
 
   beforeAll(() => {
-    searchMock = vitest.fn();
+    findManyMock = vitest.fn();
 
     userDirectoryGrpcAdapter = new UserDirectoryGrpcAdapter({
-      search: searchMock,
+      findMany: findManyMock,
     } as unknown as UserServiceClient);
   });
 
   describe('.findExisting', () => {
+    describe('having no ids', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await userDirectoryGrpcAdapter.findExisting([]);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the service', () => {
+          expect(findManyMock).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
     describe('having two ids', () => {
-      describe('when called, and the search answers one user', () => {
+      describe('when called, and the find answers one user', () => {
         let result: unknown;
         let startedAt: number;
 
         beforeAll(async () => {
           startedAt = Date.now();
 
-          searchMock.mockImplementationOnce(
+          findManyMock.mockImplementationOnce(
             (
               _request: unknown,
               _metadata: unknown,
               _options: unknown,
-              callback: SearchCallback,
+              callback: FindManyCallback,
             ): object => {
               callback(null, {
                 users: [
@@ -80,16 +102,16 @@ describe(UserDirectoryGrpcAdapter, () => {
           vitest.clearAllMocks();
         });
 
-        it('should search by the ids with a page as large as the list and a 5-second deadline', () => {
-          expect(searchMock).toHaveBeenCalledExactlyOnceWith(
-            { ids: [USER_ID_FIXTURE, OTHER_USER_ID_FIXTURE], pageSize: 2 },
+        it('should find by the ids with a 5-second deadline', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith(
+            { filters: { ids: [USER_ID_FIXTURE, OTHER_USER_ID_FIXTURE] } },
             expect.anything(),
             { deadline: expect.any(Number) },
             expect.any(Function),
           );
 
           const [, , options]: [unknown, unknown, { deadline: number }] =
-            searchMock.mock.calls[0] as [
+            findManyMock.mock.calls[0] as [
               unknown,
               unknown,
               { deadline: number },
@@ -109,7 +131,7 @@ describe(UserDirectoryGrpcAdapter, () => {
         ['DEADLINE_EXCEEDED', status.DEADLINE_EXCEEDED],
         ['INVALID_ARGUMENT', status.INVALID_ARGUMENT],
       ])(
-        'when called, and the search fails with %s',
+        'when called, and the find fails with %s',
         (_: string, code: status) => {
           let errorFixture: ServiceError;
           let thrown: unknown;
@@ -117,12 +139,12 @@ describe(UserDirectoryGrpcAdapter, () => {
           beforeAll(async () => {
             errorFixture = buildServiceError(code);
 
-            searchMock.mockImplementationOnce(
+            findManyMock.mockImplementationOnce(
               (
                 _request: unknown,
                 _metadata: unknown,
                 _options: unknown,
-                callback: SearchCallback,
+                callback: FindManyCallback,
               ): object => {
                 callback(errorFixture, undefined);
 

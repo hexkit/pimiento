@@ -22,6 +22,11 @@ describe(StoreManagerWhereInputFromFindFiltersBuilder, () => {
         { storeIds: [StoreManagerFixtures.any.storeId] },
         { store_id: { in: [StoreManagerFixtures.any.storeId] } },
       ],
+      [
+        'user ids',
+        { userIds: [StoreManagerFixtures.any.userId] },
+        { user_id: { in: [StoreManagerFixtures.any.userId] } },
+      ],
     ])(
       'having %s',
       (

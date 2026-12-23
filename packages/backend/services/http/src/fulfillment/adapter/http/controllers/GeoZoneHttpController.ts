@@ -27,7 +27,10 @@ import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import {
   type AddGeoZonesResponse,
   type GeoZone as GeoZoneMessage,
-  type SearchGeoZonesResponse,
+  type FindManyGeoZoneResponse,
+  type FindOneServiceZoneResponse,
+  FulfillmentSetServiceClient,
+  GeoZoneServiceClient,
   ServiceZoneServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
@@ -57,8 +60,10 @@ import {
   storeManagementForbiddenResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { StoreManagerOrAdminUserGuard } from '../../../../stores/adapter/http/guards/StoreManagerOrAdminUserGuard.js';
 import { storeIdParameterObject } from '../../../../stores/adapter/open-api/data/storeParameterObjects.js';
+import { findFulfillmentSetOrThrow } from '../../grpc/calculations/findFulfillmentSetOrThrow.js';
 import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillmentGrpcTimeoutMilliseconds.js';
 import {
   fulfillmentSetIdParameterObject,
@@ -84,12 +89,20 @@ const STORE_ID_PARAMETER: string = 'storeId';
   '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones',
 )
 export class GeoZoneHttpController {
+  readonly #fulfillmentSetServiceClient: FulfillmentSetServiceClient;
+  readonly #geoZoneServiceClient: GeoZoneServiceClient;
   readonly #serviceZoneServiceClient: ServiceZoneServiceClient;
 
   constructor(
+    @inject(FulfillmentSetServiceClient)
+    fulfillmentSetServiceClient: FulfillmentSetServiceClient,
+    @inject(GeoZoneServiceClient)
+    geoZoneServiceClient: GeoZoneServiceClient,
     @inject(ServiceZoneServiceClient)
     serviceZoneServiceClient: ServiceZoneServiceClient,
   ) {
+    this.#fulfillmentSetServiceClient = fulfillmentSetServiceClient;
+    this.#geoZoneServiceClient = geoZoneServiceClient;
     this.#serviceZoneServiceClient = serviceZoneServiceClient;
   }
 
@@ -245,13 +258,27 @@ export class GeoZoneHttpController {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const response: SearchGeoZonesResponse = await callGrpcUnary(
-      this.#serviceZoneServiceClient.searchGeoZones.bind(
-        this.#serviceZoneServiceClient,
-      ),
-      { fulfillmentSetId, page, pageSize, serviceZoneId, storeId },
+    const response: FindManyGeoZoneResponse = await callGrpcUnary(
+      this.#geoZoneServiceClient.findMany.bind(this.#geoZoneServiceClient),
+      {
+        filters: {
+          fulfillmentSetIds: [fulfillmentSetId],
+          ids: [],
+          serviceZoneIds: [serviceZoneId],
+          storeIds: [storeId],
+        },
+        pagination: { page, pageSize },
+      },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
+
+    if (response.geoZones.length === 0) {
+      await this.#checkServiceZoneExists(
+        storeId,
+        fulfillmentSetId,
+        serviceZoneId,
+      );
+    }
 
     return {
       items: response.geoZones.map((geoZone: GeoZoneMessage): GeoZone =>
@@ -260,5 +287,35 @@ export class GeoZoneHttpController {
       page,
       pageSize,
     };
+  }
+
+  async #checkServiceZoneExists(
+    storeId: string,
+    fulfillmentSetId: string,
+    serviceZoneId: string,
+  ): Promise<void> {
+    const response: FindOneServiceZoneResponse = await callGrpcUnary(
+      this.#serviceZoneServiceClient.findOne.bind(
+        this.#serviceZoneServiceClient,
+      ),
+      {
+        filters: {
+          fulfillmentSetIds: [fulfillmentSetId],
+          ids: [serviceZoneId],
+          storeIds: [storeId],
+        },
+      },
+      FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    if (response.serviceZone === undefined) {
+      await findFulfillmentSetOrThrow(
+        this.#fulfillmentSetServiceClient,
+        storeId,
+        fulfillmentSetId,
+      );
+
+      throw new ProblemError('service-zone-not-found');
+    }
   }
 }

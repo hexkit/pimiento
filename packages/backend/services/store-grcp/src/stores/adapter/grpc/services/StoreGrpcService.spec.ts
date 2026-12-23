@@ -11,7 +11,9 @@ import {
 import {
   type Store,
   type StoreManagementInputPort,
+  type StoreFindQuery,
 } from '@pimiento/backend-store-application';
+import { type StoreFindQuery as StoreFindQueryMessage } from '@pimiento/backend-store-store-grpc';
 
 import { StoreGrpcService } from './StoreGrpcService.js';
 
@@ -21,7 +23,7 @@ describe(StoreGrpcService, () => {
   let storeManagementInputPortMock: Mocked<
     Pick<
       StoreManagementInputPort,
-      'create' | 'delete' | 'findById' | 'findMany' | 'update'
+      'create' | 'delete' | 'findMany' | 'findOne' | 'update'
     >
   >;
   let storeGrpcService: StoreGrpcService;
@@ -38,8 +40,8 @@ describe(StoreGrpcService, () => {
     storeManagementInputPortMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
-      findById: vitest.fn(),
       findMany: vitest.fn(),
+      findOne: vitest.fn(),
       update: vitest.fn(),
     };
 
@@ -131,133 +133,161 @@ describe(StoreGrpcService, () => {
     });
   });
 
-  describe('.find', () => {
-    describe('when called', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        storeManagementInputPortMock.findMany.mockResolvedValueOnce([
-          storeFixture,
-          otherStoreFixture,
-        ]);
-
-        result = await storeGrpcService.find({
-          request: { ids: [storeFixture.id, otherStoreFixture.id] },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should call storeManagementInputPort.findMany()', () => {
-        expect(
-          storeManagementInputPortMock.findMany,
-        ).toHaveBeenCalledExactlyOnceWith({
-          filters: { ids: [storeFixture.id, otherStoreFixture.id] },
-          pagination: undefined,
-        });
-      });
-
-      it('should return the stores', () => {
-        expect(result).toStrictEqual({
-          stores: [storeFixture, otherStoreFixture],
-        });
-      });
-    });
-  });
-
-  describe('.search', () => {
-    describe('when called', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        storeManagementInputPortMock.findMany.mockResolvedValueOnce([
-          storeFixture,
-          otherStoreFixture,
-        ]);
-
-        result = await storeGrpcService.search({
-          request: { nameLike: 'outlet', page: 2, pageSize: 20 },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should call storeManagementInputPort.findMany()', () => {
-        expect(
-          storeManagementInputPortMock.findMany,
-        ).toHaveBeenCalledExactlyOnceWith({
-          filters: { nameLike: 'outlet' },
+  describe('.findMany', () => {
+    describe.each<[string, StoreFindQueryMessage, StoreFindQuery]>([
+      ['an empty query', {}, { filters: {}, pagination: undefined }],
+      [
+        'empty filters and an empty pagination',
+        { filters: { ids: [] }, pagination: {} },
+        { filters: {}, pagination: { page: 1, pageSize: 10 } },
+      ],
+      [
+        'every filter and a pagination',
+        {
+          filters: {
+            ids: ['2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b'],
+            nameLike: 'outlet',
+          },
           pagination: { page: 2, pageSize: 20 },
-        });
-      });
+        },
+        {
+          filters: {
+            ids: ['2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b'],
+            nameLike: 'outlet',
+          },
+          pagination: { page: 2, pageSize: 20 },
+        },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryMessageFixture: StoreFindQueryMessage,
+        expectedQuery: StoreFindQuery,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
 
-      it('should return the stores', () => {
-        expect(result).toStrictEqual({
-          stores: [storeFixture, otherStoreFixture],
+          beforeAll(async () => {
+            storeManagementInputPortMock.findMany.mockResolvedValueOnce([
+              storeFixture,
+              otherStoreFixture,
+            ]);
+
+            result = await storeGrpcService.findMany({
+              request: queryMessageFixture,
+            });
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call storeManagementInputPort.findMany()', () => {
+            expect(
+              storeManagementInputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the stores', () => {
+            expect(result).toStrictEqual({
+              stores: [storeFixture, otherStoreFixture],
+            });
+          });
+        });
+      },
+    );
+
+    describe('having a query, and storeManagementInputPort.findMany() rejects', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('findMany rejected');
+
+          storeManagementInputPortMock.findMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await storeGrpcService.findMany({ request: {} });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the rejection', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
     });
   });
 
-  describe('.get', () => {
-    describe('when called', () => {
-      let result: unknown;
+  describe('.findOne', () => {
+    describe('having a query of a store', () => {
+      describe('when called', () => {
+        let result: unknown;
 
-      beforeAll(async () => {
-        storeManagementInputPortMock.findById.mockResolvedValueOnce(
-          storeFixture,
-        );
+        beforeAll(async () => {
+          storeManagementInputPortMock.findOne.mockResolvedValueOnce(
+            storeFixture,
+          );
 
-        result = await storeGrpcService.get({
-          request: { id: storeFixture.id },
+          result = await storeGrpcService.findOne({
+            request: {
+              filters: {
+                ids: ['2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b'],
+                nameLike: 'outlet',
+              },
+              pagination: { page: 2, pageSize: 20 },
+            },
+          });
         });
-      });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
 
-      it('should call storeManagementInputPort.findById()', () => {
-        expect(
-          storeManagementInputPortMock.findById,
-        ).toHaveBeenCalledExactlyOnceWith(storeFixture.id);
-      });
+        it('should call storeManagementInputPort.findOne()', () => {
+          expect(
+            storeManagementInputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: {
+              ids: ['2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b'],
+              nameLike: 'outlet',
+            },
+            pagination: { page: 2, pageSize: 20 },
+          });
+        });
 
-      it('should return the store', () => {
-        expect(result).toStrictEqual({ store: storeFixture });
+        it('should return the store', () => {
+          expect(result).toStrictEqual({ store: storeFixture });
+        });
       });
     });
 
-    describe('when called, and storeManagementInputPort.findById() rejects', () => {
-      let errorFixture: Error;
-      let result: unknown;
+    describe('having a query of no store', () => {
+      describe('when called', () => {
+        let result: unknown;
 
-      beforeAll(async () => {
-        errorFixture = new Error('findById rejected');
+        beforeAll(async () => {
+          storeManagementInputPortMock.findOne.mockResolvedValueOnce(null);
 
-        storeManagementInputPortMock.findById.mockRejectedValueOnce(
-          errorFixture,
-        );
+          result = await storeGrpcService.findOne({ request: {} });
+        });
 
-        try {
-          await storeGrpcService.get({
-            request: { id: storeFixture.id },
-          });
-        } catch (error: unknown) {
-          result = error;
-        }
-      });
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should throw the rejection', () => {
-        expect(result).toBe(errorFixture);
+        it('should return no store', () => {
+          expect(result).toStrictEqual({});
+        });
       });
     });
   });

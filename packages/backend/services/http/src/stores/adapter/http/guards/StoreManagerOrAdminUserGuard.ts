@@ -12,9 +12,9 @@ import {
   readGrpcErrorDetails,
 } from '@pimiento/backend-grpc';
 import {
-  type ListStoreManagersResponse,
-  type StoreManager,
+  type FindOneStoreManagerResponse,
   StoreManagerServiceClient,
+  StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 import { type HonoRequest } from 'hono';
 import { inject, injectable } from 'inversify';
@@ -23,6 +23,7 @@ import { readBearerToken } from '../../../../http/adapter/http/calculations/read
 import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { AUTH_GRPC_TIMEOUT_MILLISECONDS } from '../../../../users/adapter/grpc/data/authGrpcTimeoutMilliseconds.js';
 import { buildHttpUser } from '../../../../users/adapter/http/calculations/buildHttpUser.js';
+import { findStoreOrThrow } from '../../grpc/calculations/findStoreOrThrow.js';
 import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeoutMilliseconds.js';
 
 const ACCESS_FORBIDDEN_REASON: string = UserErrorReason.ACCESS_FORBIDDEN;
@@ -47,15 +48,19 @@ function isAccessForbiddenError(error: unknown): boolean {
 export class StoreManagerOrAdminUserGuard implements HonoGuard {
   readonly #accessTokenServiceClient: AccessTokenServiceClient;
   readonly #storeManagerServiceClient: StoreManagerServiceClient;
+  readonly #storeServiceClient: StoreServiceClient;
 
   constructor(
     @inject(AccessTokenServiceClient)
     accessTokenServiceClient: AccessTokenServiceClient,
     @inject(StoreManagerServiceClient)
     storeManagerServiceClient: StoreManagerServiceClient,
+    @inject(StoreServiceClient)
+    storeServiceClient: StoreServiceClient,
   ) {
     this.#accessTokenServiceClient = accessTokenServiceClient;
     this.#storeManagerServiceClient = storeManagerServiceClient;
+    this.#storeServiceClient = storeServiceClient;
   }
 
   public async activate(request: HonoRequest): Promise<boolean> {
@@ -81,10 +86,13 @@ export class StoreManagerOrAdminUserGuard implements HonoGuard {
 
     const storeId: string | undefined = request.param(STORE_ID_PARAMETER);
 
-    if (
-      storeId === undefined ||
-      !(await this.#isStoreManager(accessToken, storeId))
-    ) {
+    if (storeId === undefined) {
+      throw new ProblemError('forbidden');
+    }
+
+    if (!(await this.#isStoreManager(accessToken, storeId))) {
+      await findStoreOrThrow(this.#storeServiceClient, storeId);
+
       throw new ProblemError('forbidden');
     }
 
@@ -103,21 +111,19 @@ export class StoreManagerOrAdminUserGuard implements HonoGuard {
       AUTH_GRPC_TIMEOUT_MILLISECONDS,
     );
 
-    const userId: string = buildHttpUser(
-      authenticateResponse.user,
-    ).id.toLowerCase();
-
-    const listStoreManagersResponse: ListStoreManagersResponse =
-      await callGrpcUnary(
-        this.#storeManagerServiceClient.list.bind(
-          this.#storeManagerServiceClient,
-        ),
-        { storeId },
-        STORE_GRPC_TIMEOUT_MILLISECONDS,
-      );
-
-    return listStoreManagersResponse.managers.some(
-      (manager: StoreManager): boolean => manager.userId === userId,
+    const response: FindOneStoreManagerResponse = await callGrpcUnary(
+      this.#storeManagerServiceClient.findOne.bind(
+        this.#storeManagerServiceClient,
+      ),
+      {
+        filters: {
+          storeIds: [storeId],
+          userIds: [buildHttpUser(authenticateResponse.user).id],
+        },
+      },
+      STORE_GRPC_TIMEOUT_MILLISECONDS,
     );
+
+    return response.manager !== undefined;
   }
 }

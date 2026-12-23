@@ -9,9 +9,10 @@ import {
 } from 'vitest';
 
 import {
-  type StoreManager,
   type StoreManagerManagementInputPort,
+  type StoreManagerFindQuery,
 } from '@pimiento/backend-store-application';
+import { type StoreManagerFindQuery as StoreManagerFindQueryMessage } from '@pimiento/backend-store-store-grpc';
 
 import { StoreManagerGrpcService } from './StoreManagerGrpcService.js';
 
@@ -21,14 +22,18 @@ const OTHER_USER_ID_FIXTURE: string = 'd7c3a1f4-58e2-4b6a-9c0d-1e2f3a4b5c6d';
 
 describe(StoreManagerGrpcService, () => {
   let storeManagerManagementInputPortMock: Mocked<
-    Pick<StoreManagerManagementInputPort, 'add' | 'list' | 'remove'>
+    Pick<
+      StoreManagerManagementInputPort,
+      'add' | 'findMany' | 'findOne' | 'remove'
+    >
   >;
   let storeManagerGrpcService: StoreManagerGrpcService;
 
   beforeAll(() => {
     storeManagerManagementInputPortMock = {
       add: vitest.fn(),
-      list: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       remove: vitest.fn(),
     };
 
@@ -169,41 +174,160 @@ describe(StoreManagerGrpcService, () => {
     });
   });
 
-  describe('.list', () => {
-    describe('when called', () => {
-      let result: unknown;
+  describe('.findMany', () => {
+    describe.each<
+      [string, StoreManagerFindQueryMessage, StoreManagerFindQuery]
+    >([
+      ['an empty query', {}, { filters: {} }],
+      [
+        'empty filters',
+        { filters: { storeIds: [], userIds: [] } },
+        { filters: {} },
+      ],
+      [
+        'every filter',
+        {
+          filters: { storeIds: [STORE_ID_FIXTURE], userIds: [USER_ID_FIXTURE] },
+        },
+        {
+          filters: { storeIds: [STORE_ID_FIXTURE], userIds: [USER_ID_FIXTURE] },
+        },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryMessageFixture: StoreManagerFindQueryMessage,
+        expectedQuery: StoreManagerFindQuery,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
 
-      beforeAll(async () => {
-        const managersFixture: StoreManager[] = [
-          { storeId: STORE_ID_FIXTURE, userId: USER_ID_FIXTURE },
-          { storeId: STORE_ID_FIXTURE, userId: OTHER_USER_ID_FIXTURE },
-        ];
+          beforeAll(async () => {
+            storeManagerManagementInputPortMock.findMany.mockResolvedValueOnce([
+              { storeId: STORE_ID_FIXTURE, userId: USER_ID_FIXTURE },
+              { storeId: STORE_ID_FIXTURE, userId: OTHER_USER_ID_FIXTURE },
+            ]);
 
-        storeManagerManagementInputPortMock.list.mockResolvedValueOnce(
-          managersFixture,
-        );
+            result = await storeManagerGrpcService.findMany({
+              request: queryMessageFixture,
+            });
+          });
 
-        result = await storeManagerGrpcService.list({
-          request: { storeId: STORE_ID_FIXTURE },
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call storeManagerManagementInputPort.findMany()', () => {
+            expect(
+              storeManagerManagementInputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the managers in order', () => {
+            expect(result).toStrictEqual({
+              managers: [
+                { storeId: STORE_ID_FIXTURE, userId: USER_ID_FIXTURE },
+                { storeId: STORE_ID_FIXTURE, userId: OTHER_USER_ID_FIXTURE },
+              ],
+            });
+          });
+        });
+      },
+    );
+
+    describe('having a query, and storeManagerManagementInputPort.findMany() rejects', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('findMany rejected');
+
+          storeManagerManagementInputPortMock.findMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await storeManagerGrpcService.findMany({ request: {} });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the rejection', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
+    });
+  });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
+  describe('.findOne', () => {
+    describe('having a query of a store manager', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          storeManagerManagementInputPortMock.findOne.mockResolvedValueOnce({
+            storeId: STORE_ID_FIXTURE,
+            userId: USER_ID_FIXTURE,
+          });
+
+          result = await storeManagerGrpcService.findOne({
+            request: {
+              filters: {
+                storeIds: [STORE_ID_FIXTURE],
+                userIds: [USER_ID_FIXTURE],
+              },
+            },
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call storeManagerManagementInputPort.findOne()', () => {
+          expect(
+            storeManagerManagementInputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: {
+              storeIds: [STORE_ID_FIXTURE],
+              userIds: [USER_ID_FIXTURE],
+            },
+          });
+        });
+
+        it('should return the manager', () => {
+          expect(result).toStrictEqual({
+            manager: { storeId: STORE_ID_FIXTURE, userId: USER_ID_FIXTURE },
+          });
+        });
       });
+    });
 
-      it('should call storeManagerManagementInputPort.list()', () => {
-        expect(
-          storeManagerManagementInputPortMock.list,
-        ).toHaveBeenCalledExactlyOnceWith(STORE_ID_FIXTURE);
-      });
+    describe('having a query of no store manager', () => {
+      describe('when called', () => {
+        let result: unknown;
 
-      it('should return the managers in order', () => {
-        expect(result).toStrictEqual({
-          managers: [
-            { storeId: STORE_ID_FIXTURE, userId: USER_ID_FIXTURE },
-            { storeId: STORE_ID_FIXTURE, userId: OTHER_USER_ID_FIXTURE },
-          ],
+        beforeAll(async () => {
+          storeManagerManagementInputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
+
+          result = await storeManagerGrpcService.findOne({ request: {} });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return no manager', () => {
+          expect(result).toStrictEqual({});
         });
       });
     });

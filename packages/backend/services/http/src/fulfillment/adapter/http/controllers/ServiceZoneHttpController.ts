@@ -26,7 +26,8 @@ import {
 import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import {
   type CreateManyServiceZoneResponse,
-  type SearchServiceZonesResponse,
+  type FindManyServiceZoneResponse,
+  FulfillmentSetServiceClient,
   type ServiceZone as ServiceZoneMessage,
   ServiceZoneServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
@@ -59,6 +60,7 @@ import {
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import { StoreManagerOrAdminUserGuard } from '../../../../stores/adapter/http/guards/StoreManagerOrAdminUserGuard.js';
 import { storeIdParameterObject } from '../../../../stores/adapter/open-api/data/storeParameterObjects.js';
+import { findFulfillmentSetOrThrow } from '../../grpc/calculations/findFulfillmentSetOrThrow.js';
 import { FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/fulfillmentGrpcTimeoutMilliseconds.js';
 import {
   fulfillmentSetIdParameterObject,
@@ -83,12 +85,16 @@ const STORE_ID_PARAMETER: string = 'storeId';
   '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones',
 )
 export class ServiceZoneHttpController {
+  readonly #fulfillmentSetServiceClient: FulfillmentSetServiceClient;
   readonly #serviceZoneServiceClient: ServiceZoneServiceClient;
 
   constructor(
+    @inject(FulfillmentSetServiceClient)
+    fulfillmentSetServiceClient: FulfillmentSetServiceClient,
     @inject(ServiceZoneServiceClient)
     serviceZoneServiceClient: ServiceZoneServiceClient,
   ) {
+    this.#fulfillmentSetServiceClient = fulfillmentSetServiceClient;
     this.#serviceZoneServiceClient = serviceZoneServiceClient;
   }
 
@@ -235,20 +241,29 @@ export class ServiceZoneHttpController {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const response: SearchServiceZonesResponse = await callGrpcUnary(
-      this.#serviceZoneServiceClient.search.bind(
+    const response: FindManyServiceZoneResponse = await callGrpcUnary(
+      this.#serviceZoneServiceClient.findMany.bind(
         this.#serviceZoneServiceClient,
       ),
       {
-        fulfillmentSetId,
-        ids: readOneOrManyQueryValues(parameters.ids),
-        nameLike: parameters.nameLike,
-        page,
-        pageSize,
-        storeId,
+        filters: {
+          fulfillmentSetIds: [fulfillmentSetId],
+          ids: readOneOrManyQueryValues(parameters.ids),
+          nameLike: parameters.nameLike,
+          storeIds: [storeId],
+        },
+        pagination: { page, pageSize },
       },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
+
+    if (response.serviceZones.length === 0) {
+      await findFulfillmentSetOrThrow(
+        this.#fulfillmentSetServiceClient,
+        storeId,
+        fulfillmentSetId,
+      );
+    }
 
     return {
       items: response.serviceZones.map(

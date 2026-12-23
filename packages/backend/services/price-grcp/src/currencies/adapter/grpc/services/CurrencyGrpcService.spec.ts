@@ -13,12 +13,13 @@ import {
   type CurrencyManagementInputPort,
   type CurrencyToCreate,
   type CurrencyToUpdate,
+  type CurrencyFindQuery,
 } from '@pimiento/backend-price-application';
 import {
   type CreateManyCurrencyRequest,
   type DeleteCurrencyRequest,
-  type FindCurrencyRequest,
   type UpdateCurrencyRequest,
+  type CurrencyFindQuery as CurrencyFindQueryMessage,
 } from '@pimiento/backend-price-currency-grpc';
 
 import { CurrencyGrpcService } from './CurrencyGrpcService.js';
@@ -27,7 +28,7 @@ describe(CurrencyGrpcService, () => {
   let currencyManagementInputPortMock: Mocked<
     Pick<
       CurrencyManagementInputPort,
-      'createMany' | 'delete' | 'find' | 'update'
+      'createMany' | 'delete' | 'findMany' | 'findOne' | 'update'
     >
   >;
   let currencyGrpcService: CurrencyGrpcService;
@@ -36,7 +37,8 @@ describe(CurrencyGrpcService, () => {
     currencyManagementInputPortMock = {
       createMany: vitest.fn(async (): Promise<Currency[]> => []),
       delete: vitest.fn(),
-      find: vitest.fn(async (): Promise<Currency[]> => []),
+      findMany: vitest.fn(async (): Promise<Currency[]> => []),
+      findOne: vitest.fn(async (): Promise<Currency | null> => null),
       update: vitest.fn(async (): Promise<Currency | null> => null),
     };
 
@@ -211,49 +213,133 @@ describe(CurrencyGrpcService, () => {
     });
   });
 
-  describe('.find', () => {
-    describe('having codes', () => {
-      let requestFixture: FindCurrencyRequest;
-      let result: unknown;
+  describe('.findMany', () => {
+    describe.each<[string, CurrencyFindQueryMessage, CurrencyFindQuery]>([
+      ['an empty query', {}, { filters: {} }],
+      ['no codes', { filters: { codes: [] } }, { filters: {} }],
+      [
+        'codes',
+        { filters: { codes: ['usd'] } },
+        { filters: { codes: ['usd'] } },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryMessageFixture: CurrencyFindQueryMessage,
+        expectedQuery: CurrencyFindQuery,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
 
-      beforeAll(async () => {
-        requestFixture = {
-          codes: ['usd'],
-        };
-        currencyManagementInputPortMock.find.mockResolvedValueOnce([
-          {
+          beforeAll(async () => {
+            currencyManagementInputPortMock.findMany.mockResolvedValueOnce([
+              {
+                code: 'usd',
+                decimal_digits: 2,
+                id: '10000000-0000-4000-8000-000000000002',
+                name: 'US Dollar',
+                native_symbol: '$',
+                symbol: '$',
+              },
+            ]);
+
+            result = await currencyGrpcService.findMany({
+              request: queryMessageFixture,
+            });
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call currencyManagementInputPort.findMany()', () => {
+            expect(
+              currencyManagementInputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the currencies', () => {
+            expect(result).toStrictEqual({
+              currencies: [
+                {
+                  code: 'usd',
+                  decimalDigits: 2,
+                  id: '10000000-0000-4000-8000-000000000002',
+                  name: 'US Dollar',
+                  nativeSymbol: '$',
+                  symbol: '$',
+                },
+              ],
+            });
+          });
+        });
+      },
+    );
+
+    describe('having a query, and currencyManagementInputPort.findMany() rejects', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('findMany rejected');
+
+          currencyManagementInputPortMock.findMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await currencyGrpcService.findMany({ request: {} });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the rejection', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query of a currency', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          currencyManagementInputPortMock.findOne.mockResolvedValueOnce({
             code: 'usd',
             decimal_digits: 2,
             id: '10000000-0000-4000-8000-000000000002',
             name: 'US Dollar',
             native_symbol: '$',
             symbol: '$',
-          },
-        ]);
+          });
 
-        result = await currencyGrpcService.find({
-          request: requestFixture,
+          result = await currencyGrpcService.findOne({
+            request: { filters: { codes: ['usd'] } },
+          });
         });
-      });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find the currencies by code', () => {
-        expect(
-          currencyManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
-          filters: {
-            codes: requestFixture.codes,
-          },
+        afterAll(() => {
+          vitest.clearAllMocks();
         });
-      });
 
-      it('should return the currencies', () => {
-        expect(result).toStrictEqual({
-          currencies: [
-            {
+        it('should call currencyManagementInputPort.findOne()', () => {
+          expect(
+            currencyManagementInputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({ filters: { codes: ['usd'] } });
+        });
+
+        it('should return the currency', () => {
+          expect(result).toStrictEqual({
+            currency: {
               code: 'usd',
               decimalDigits: 2,
               id: '10000000-0000-4000-8000-000000000002',
@@ -261,37 +347,27 @@ describe(CurrencyGrpcService, () => {
               nativeSymbol: '$',
               symbol: '$',
             },
-          ],
+          });
         });
       });
     });
 
-    describe('having no codes', () => {
-      let result: unknown;
+    describe('having a query of no currency', () => {
+      describe('when called', () => {
+        let result: unknown;
 
-      beforeAll(async () => {
-        currencyManagementInputPortMock.find.mockResolvedValueOnce([]);
+        beforeAll(async () => {
+          currencyManagementInputPortMock.findOne.mockResolvedValueOnce(null);
 
-        result = await currencyGrpcService.find({
-          request: {
-            codes: [],
-          },
+          result = await currencyGrpcService.findOne({ request: {} });
         });
-      });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
 
-      it('should find the currencies without filters', () => {
-        expect(
-          currencyManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({ filters: {} });
-      });
-
-      it('should return no currencies', () => {
-        expect(result).toStrictEqual({
-          currencies: [],
+        it('should return no currency', () => {
+          expect(result).toStrictEqual({});
         });
       });
     });

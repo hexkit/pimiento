@@ -1,18 +1,21 @@
 import 'reflect-metadata';
 
 import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
+import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
   type StoreManager,
+  type StoreManagerFindQuery,
   StoreManagerManagementInputPort,
 } from '@pimiento/backend-store-application';
 import {
   type AddStoreManagerRequest,
   type AddStoreManagerResponse,
-  type ListStoreManagersRequest,
-  type ListStoreManagersResponse,
+  type FindManyStoreManagerResponse,
+  type FindOneStoreManagerResponse,
   type RemoveStoreManagerRequest,
   type RemoveStoreManagerResponse,
   type StoreManager as StoreManagerMessage,
+  type StoreManagerFindQuery as StoreManagerFindQueryMessage,
   StoreManagerServiceService,
 } from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
@@ -46,17 +49,38 @@ export class StoreManagerGrpcService {
     };
   }
 
-  @RPC('list')
-  public async list(call: {
-    request: ListStoreManagersRequest;
-  }): Promise<ListStoreManagersResponse> {
-    const managers: StoreManager[] =
-      await this.#storeManagerManagementInputPort.list(call.request.storeId);
+  @RPC('findMany')
+  public async findMany(call: {
+    request: StoreManagerFindQueryMessage;
+  }): Promise<FindManyStoreManagerResponse> {
+    const storeManagers: StoreManager[] =
+      await this.#storeManagerManagementInputPort.findMany(
+        this.#toStoreManagerFindQuery(call.request),
+      );
 
     return {
-      managers: managers.map((manager: StoreManager): StoreManagerMessage =>
-        this.#toStoreManagerMessage(manager),
+      managers: storeManagers.map(
+        (storeManager: StoreManager): StoreManagerMessage =>
+          this.#toStoreManagerMessage(storeManager),
       ),
+    };
+  }
+
+  @RPC('findOne')
+  public async findOne(call: {
+    request: StoreManagerFindQueryMessage;
+  }): Promise<FindOneStoreManagerResponse> {
+    const storeManager: StoreManager | null =
+      await this.#storeManagerManagementInputPort.findOne(
+        this.#toStoreManagerFindQuery(call.request),
+      );
+
+    if (storeManager === null) {
+      return {};
+    }
+
+    return {
+      manager: this.#toStoreManagerMessage(storeManager),
     };
   }
 
@@ -70,6 +94,17 @@ export class StoreManagerGrpcService {
     });
 
     return {};
+  }
+
+  #toStoreManagerFindQuery(
+    query: StoreManagerFindQueryMessage,
+  ): StoreManagerFindQuery {
+    return {
+      filters: {
+        storeIds: readRepeatedFilter(query.filters?.storeIds),
+        userIds: readRepeatedFilter(query.filters?.userIds),
+      },
+    };
   }
 
   #toStoreManagerMessage(manager: StoreManager): StoreManagerMessage {

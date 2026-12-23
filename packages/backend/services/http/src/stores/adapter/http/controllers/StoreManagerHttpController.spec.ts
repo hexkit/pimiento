@@ -14,11 +14,14 @@ import { type StoreManagerList } from '@pimiento/backend-http';
 import {
   type AddStoreManagerRequest,
   type AddStoreManagerResponse,
-  type ListStoreManagersRequest,
-  type ListStoreManagersResponse,
+  type FindManyStoreManagerResponse,
+  type FindOneStoreResponse,
   type RemoveStoreManagerRequest,
   type RemoveStoreManagerResponse,
+  type StoreFindQuery,
+  type StoreManagerFindQuery,
   type StoreManagerServiceClient,
+  type StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 
 import {
@@ -26,6 +29,7 @@ import {
   failGrpcUnaryWith,
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { StoreFixtures } from '../fixtures/StoreFixtures.js';
 import { StoreManagerHttpController } from './StoreManagerHttpController.js';
 
@@ -34,16 +38,21 @@ const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
 interface StoreManagerServiceClientMock {
   add: Mock<GrpcUnaryMethod<AddStoreManagerRequest, AddStoreManagerResponse>>;
-  list: Mock<
-    GrpcUnaryMethod<ListStoreManagersRequest, ListStoreManagersResponse>
+  findMany: Mock<
+    GrpcUnaryMethod<StoreManagerFindQuery, FindManyStoreManagerResponse>
   >;
   remove: Mock<
     GrpcUnaryMethod<RemoveStoreManagerRequest, RemoveStoreManagerResponse>
   >;
 }
 
+interface StoreServiceClientMock {
+  findOne: Mock<GrpcUnaryMethod<StoreFindQuery, FindOneStoreResponse>>;
+}
+
 describe(StoreManagerHttpController, () => {
   let storeManagerServiceClientMock: StoreManagerServiceClientMock;
+  let storeServiceClientMock: StoreServiceClientMock;
   let storeManagerHttpController: StoreManagerHttpController;
 
   beforeAll(() => {
@@ -51,12 +60,16 @@ describe(StoreManagerHttpController, () => {
 
     storeManagerServiceClientMock = {
       add: vitest.fn(),
-      list: vitest.fn(),
+      findMany: vitest.fn(),
       remove: vitest.fn(),
+    };
+    storeServiceClientMock = {
+      findOne: vitest.fn(),
     };
 
     storeManagerHttpController = new StoreManagerHttpController(
       storeManagerServiceClientMock as unknown as StoreManagerServiceClient,
+      storeServiceClientMock as unknown as StoreServiceClient,
     );
   });
 
@@ -138,7 +151,7 @@ describe(StoreManagerHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        storeManagerServiceClientMock.list.mockImplementationOnce(
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
           answerGrpcUnaryWith({
             managers: [StoreFixtures.anyManager, StoreFixtures.anotherManager],
           }),
@@ -153,15 +166,19 @@ describe(StoreManagerHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call storeManagerServiceClient.list() with the deadline', () => {
+      it('should call storeManagerServiceClient.findMany() with the deadline', () => {
         expect(
-          storeManagerServiceClientMock.list,
+          storeManagerServiceClientMock.findMany,
         ).toHaveBeenCalledExactlyOnceWith(
-          { storeId: StoreFixtures.any.id },
+          { filters: { storeIds: [StoreFixtures.any.id], userIds: [] } },
           new Metadata(),
           { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
           expect.any(Function),
         );
+      });
+
+      it('should not call storeServiceClient.findOne()', () => {
+        expect(storeServiceClientMock.findOne).not.toHaveBeenCalled();
       });
 
       it('should return the managers in order, with only their user identifiers', () => {
@@ -176,14 +193,75 @@ describe(StoreManagerHttpController, () => {
       });
     });
 
-    describe('when called, and storeManagerServiceClient.list() fails', () => {
+    describe('when called, and storeManagerServiceClient.findMany() answers no managers, and storeServiceClient.findOne() answers a store', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [] }),
+        );
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.any }),
+        );
+
+        result = await storeManagerHttpController.listStoreManagers(
+          StoreFixtures.any.id,
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeServiceClient.findOne() with the deadline', () => {
+        expect(storeServiceClientMock.findOne).toHaveBeenCalledExactlyOnceWith(
+          { filters: { ids: [StoreFixtures.any.id] } },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
+      });
+
+      it('should return no managers', () => {
+        expect(result).toStrictEqual({ managers: [] });
+      });
+    });
+
+    describe('when called, and storeManagerServiceClient.findMany() answers no managers, and storeServiceClient.findOne() answers no store', () => {
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [] }),
+        );
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        try {
+          await storeManagerHttpController.listStoreManagers('not-a-uuid');
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw a store-not-found ProblemError', () => {
+        expect(thrown).toStrictEqual(new ProblemError('store-not-found'));
+      });
+    });
+
+    describe('when called, and storeManagerServiceClient.findMany() fails', () => {
       let errorFixture: ServiceError;
       let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withStoreNotFound;
+        errorFixture = GrpcServiceErrorFixtures.withUnavailable;
 
-        storeManagerServiceClientMock.list.mockImplementationOnce(
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 

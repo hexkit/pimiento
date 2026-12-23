@@ -11,11 +11,12 @@ import {
 import {
   type FulfillmentSet,
   type FulfillmentSetManagementInputPort,
+  type FulfillmentSetFindQuery,
 } from '@pimiento/backend-fulfillment-application';
 import {
   type CreateManyFulfillmentSetRequest,
   type DeleteManyFulfillmentSetRequest,
-  type SearchFulfillmentSetsRequest,
+  type FulfillmentSetFindQuery as FulfillmentSetFindQueryMessage,
 } from '@pimiento/backend-fulfillment-grpc';
 
 import { FulfillmentSetGrpcService } from './FulfillmentSetGrpcService.js';
@@ -32,7 +33,7 @@ describe(FulfillmentSetGrpcService, () => {
   let fulfillmentSetManagementInputPortMock: Mocked<
     Pick<
       FulfillmentSetManagementInputPort,
-      'createMany' | 'deleteMany' | 'find'
+      'createMany' | 'deleteMany' | 'findMany' | 'findOne'
     >
   >;
   let fulfillmentSetGrpcService: FulfillmentSetGrpcService;
@@ -41,7 +42,8 @@ describe(FulfillmentSetGrpcService, () => {
     fulfillmentSetManagementInputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     fulfillmentSetGrpcService = new FulfillmentSetGrpcService(
@@ -183,49 +185,169 @@ describe(FulfillmentSetGrpcService, () => {
     });
   });
 
-  describe('.search', () => {
-    describe('having a search', () => {
-      let requestFixture: SearchFulfillmentSetsRequest;
-      let result: unknown;
-
-      beforeAll(async () => {
-        requestFixture = {
-          ids: [],
-          nameLike: 'Pick',
-          page: 2,
-          pageSize: 5,
-          storeId: FULFILLMENT_SET_FIXTURE.storeId,
-        };
-
-        fulfillmentSetManagementInputPortMock.find.mockResolvedValueOnce([
-          FULFILLMENT_SET_FIXTURE,
-        ]);
-
-        result = await fulfillmentSetGrpcService.search({
-          request: requestFixture,
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find the fulfillment sets', () => {
-        expect(
-          fulfillmentSetManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
+  describe('.findMany', () => {
+    describe.each<
+      [string, FulfillmentSetFindQueryMessage, FulfillmentSetFindQuery]
+    >([
+      ['an empty query', {}, { filters: {}, pagination: undefined }],
+      [
+        'empty filters and an empty pagination',
+        { filters: { ids: [], storeIds: [] }, pagination: {} },
+        { filters: {}, pagination: { page: 1, pageSize: 10 } },
+      ],
+      [
+        'every filter and a pagination',
+        {
           filters: {
-            ids: undefined,
+            ids: [FULFILLMENT_SET_FIXTURE.id],
             nameLike: 'Pick',
             storeIds: [FULFILLMENT_SET_FIXTURE.storeId],
           },
           pagination: { page: 2, pageSize: 5 },
+        },
+        {
+          filters: {
+            ids: [FULFILLMENT_SET_FIXTURE.id],
+            nameLike: 'Pick',
+            storeIds: [FULFILLMENT_SET_FIXTURE.storeId],
+          },
+          pagination: { page: 2, pageSize: 5 },
+        },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryMessageFixture: FulfillmentSetFindQueryMessage,
+        expectedQuery: FulfillmentSetFindQuery,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            fulfillmentSetManagementInputPortMock.findMany.mockResolvedValueOnce(
+              [FULFILLMENT_SET_FIXTURE],
+            );
+
+            result = await fulfillmentSetGrpcService.findMany({
+              request: queryMessageFixture,
+            });
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call fulfillmentSetManagementInputPort.findMany()', () => {
+            expect(
+              fulfillmentSetManagementInputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the fulfillment sets', () => {
+            expect(result).toStrictEqual({
+              fulfillmentSets: [FULFILLMENT_SET_FIXTURE],
+            });
+          });
+        });
+      },
+    );
+
+    describe('having a query, and fulfillmentSetManagementInputPort.findMany() rejects', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('findMany rejected');
+
+          fulfillmentSetManagementInputPortMock.findMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await fulfillmentSetGrpcService.findMany({ request: {} });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the rejection', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
+    });
+  });
 
-      it('should return the fulfillment sets', () => {
-        expect(result).toStrictEqual({
-          fulfillmentSets: [FULFILLMENT_SET_FIXTURE],
+  describe('.findOne', () => {
+    describe('having a query of a fulfillment set', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          fulfillmentSetManagementInputPortMock.findOne.mockResolvedValueOnce(
+            FULFILLMENT_SET_FIXTURE,
+          );
+
+          result = await fulfillmentSetGrpcService.findOne({
+            request: {
+              filters: {
+                ids: [FULFILLMENT_SET_FIXTURE.id],
+                nameLike: 'Pick',
+                storeIds: [FULFILLMENT_SET_FIXTURE.storeId],
+              },
+              pagination: { page: 2, pageSize: 5 },
+            },
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call fulfillmentSetManagementInputPort.findOne()', () => {
+          expect(
+            fulfillmentSetManagementInputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: {
+              ids: [FULFILLMENT_SET_FIXTURE.id],
+              nameLike: 'Pick',
+              storeIds: [FULFILLMENT_SET_FIXTURE.storeId],
+            },
+            pagination: { page: 2, pageSize: 5 },
+          });
+        });
+
+        it('should return the fulfillment set', () => {
+          expect(result).toStrictEqual({
+            fulfillmentSet: FULFILLMENT_SET_FIXTURE,
+          });
+        });
+      });
+    });
+
+    describe('having a query of no fulfillment set', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          fulfillmentSetManagementInputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
+
+          result = await fulfillmentSetGrpcService.findOne({ request: {} });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return no fulfillment set', () => {
+          expect(result).toStrictEqual({});
         });
       });
     });

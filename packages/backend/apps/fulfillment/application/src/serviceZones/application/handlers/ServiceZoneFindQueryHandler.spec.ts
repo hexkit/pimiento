@@ -9,6 +9,7 @@ import {
 } from 'vitest';
 
 import { FulfillmentFindQueryInvalidError } from '../../../finds/application/models/FulfillmentFindQueryInvalidError.js';
+import { FulfillmentSetFixtures } from '../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.js';
 import { ServiceZoneFindQuery } from '../models/ServiceZoneFindQuery.js';
@@ -76,6 +77,17 @@ describe(ServiceZoneFindQueryHandler, () => {
         }),
       ],
       [
+        'storeIds, one of them not a UUID',
+        new ServiceZoneFindQuery({
+          filters: {
+            storeIds: ['not-a-uuid', FulfillmentSetFixtures.any.storeId],
+          },
+        }),
+        new ServiceZoneFindQuery({
+          filters: { storeIds: [FulfillmentSetFixtures.any.storeId] },
+        }),
+      ],
+      [
         'a name surrounded by spaces',
         new ServiceZoneFindQuery({ filters: { nameLike: '  Pick  ' } }),
         new ServiceZoneFindQuery({ filters: { nameLike: 'Pick' } }),
@@ -123,6 +135,10 @@ describe(ServiceZoneFindQueryHandler, () => {
       [
         'only ids that are not UUIDs',
         new ServiceZoneFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only storeIds that are not UUIDs',
+        new ServiceZoneFindQuery({ filters: { storeIds: ['not-a-uuid'] } }),
       ],
       [
         'only fulfillmentSetIds that are not UUIDs',

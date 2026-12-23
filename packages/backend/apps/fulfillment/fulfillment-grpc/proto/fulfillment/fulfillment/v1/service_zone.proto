@@ -2,13 +2,15 @@ syntax = "proto3";
 
 package fulfillment.fulfillment.v1;
 
+import "fulfillment/fulfillment/v1/pagination.proto";
+
 // A failed call carries a google.rpc.Status in the grpc-status-details-bin
 // trailer. Its google.rpc.ErrorInfo has the domain fulfillment.fulfillment.v1
 // and one FulfillmentErrorReason name as its reason. A failure without that
 // detail is INVALID_ARGUMENT for a malformed request, INTERNAL, or comes from
-// the transport. Every call that names a store checks each identifier against
-// its parent, so a caller allowed on a store reaches only that store's
-// service zones.
+// the transport. Every write that names a store checks each identifier against
+// its parent, so a caller allowed on a store changes only that store's
+// service zones. A find is scoped by its filters: such a caller sets store_ids.
 service ServiceZoneService {
   // Creates every service zone in fulfillment sets of the store, or none.
   // INVALID_ARGUMENT with INVALID_GEO_ZONE_CODE, NOT_FOUND with
@@ -19,19 +21,17 @@ service ServiceZoneService {
   // geo zones, or none. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or
   // SERVICE_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyServiceZoneRequest) returns (DeleteManyServiceZoneResponse);
-  rpc Find(FindServiceZoneRequest) returns (FindServiceZoneResponse);
-  // The service zones of the fulfillment set of the store, or only those whose
-  // name contains name_like, ignoring case, when it is set, and whose
-  // identifier is one of ids, when it is not empty, ordered by name, then by
-  // identifier, one page at a time. Identifiers that are not UUIDs match
-  // nothing. INVALID_ARGUMENT with
-  // INVALID_FULFILLMENT_QUERY when a set name_like has fewer than 3 code points
-  // once trimmed, ids has more than 50 identifiers, or page or page_size is not a
-  // natural number, or page_size is above 50. An unset page is 1 and an unset
-  // page_size is 10. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND when the store
-  // has no fulfillment set with the identifier, UNAVAILABLE with
-  // FULFILLMENT_DATABASE_UNAVAILABLE.
-  rpc Search(SearchServiceZonesRequest) returns (SearchServiceZonesResponse);
+  // The service zones that meet every filter, ordered by name, then by
+  // identifier. A store or a fulfillment set that does not exist has none.
+  // INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when name_like has fewer than
+  // 3 code points once trimmed, or a set pagination has a page or page_size that
+  // is not a natural number, a page_size above 50, or comes with more than 50
+  // ids. UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ServiceZoneFindQuery) returns (FindManyServiceZoneResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any service zone. Fails like FindMany.
+  rpc FindOne(ServiceZoneFindQuery) returns (FindOneServiceZoneResponse);
   // Adds every geo zone to the service zone of the fulfillment set of the
   // store, or none. At most 50 geo zones per call. INVALID_ARGUMENT with
   // TOO_MANY_GEO_ZONES or INVALID_GEO_ZONE_CODE, NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or
@@ -41,13 +41,6 @@ service ServiceZoneService {
   // store. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND, SERVICE_ZONE_NOT_FOUND or
   // GEO_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteGeoZone(DeleteGeoZoneRequest) returns (DeleteGeoZoneResponse);
-  // The geo zones of the service zone of the fulfillment set of the store,
-  // oldest first, then by identifier, one page at a time. INVALID_ARGUMENT with
-  // INVALID_FULFILLMENT_QUERY when page or page_size is not a natural number,
-  // or page_size is above 50. An unset page is 1 and an unset page_size is 10.
-  // NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or SERVICE_ZONE_NOT_FOUND,
-  // UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
-  rpc SearchGeoZones(SearchGeoZonesRequest) returns (SearchGeoZonesResponse);
 }
 
 message CreateManyServiceZoneRequest {
@@ -107,9 +100,22 @@ message ZipGeoZone {
   string zip = 4;
 }
 
-message FindServiceZoneRequest {
-  repeated string ids = 1;
-  GeoZoneInclusionFilter include_geo_zones = 2;
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ServiceZoneFindFilters {
+  repeated string fulfillment_set_ids = 1;
+  repeated string ids = 2;
+  // Matches service zones with a geo zone that covers this location.
+  GeoZoneInclusionFilter include_geo_zones = 3;
+  // Matches names that contain this text, ignoring case.
+  optional string name_like = 4;
+  repeated string store_ids = 5;
+}
+
+message ServiceZoneFindQuery {
+  ServiceZoneFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
 }
 
 message GeoZoneInclusionFilter {
@@ -143,21 +149,13 @@ message ZipGeoZoneInclusionFilter {
   string zip = 4;
 }
 
-message FindServiceZoneResponse {
+message FindManyServiceZoneResponse {
   repeated ServiceZone service_zones = 1;
 }
 
-message SearchServiceZonesRequest {
-  string store_id = 1;
-  string fulfillment_set_id = 2;
-  optional string name_like = 3;
-  optional uint32 page = 4;
-  optional uint32 page_size = 5;
-  repeated string ids = 6;
-}
-
-message SearchServiceZonesResponse {
-  repeated ServiceZone service_zones = 1;
+message FindOneServiceZoneResponse {
+  // Unset when no service zone matches.
+  ServiceZone service_zone = 1;
 }
 
 message ServiceZone {
@@ -195,16 +193,4 @@ message GeoZone {
     CityGeoZone city = 5;
     ZipGeoZone zip = 6;
   }
-}
-
-message SearchGeoZonesRequest {
-  string store_id = 1;
-  string fulfillment_set_id = 2;
-  string service_zone_id = 3;
-  optional uint32 page = 4;
-  optional uint32 page_size = 5;
-}
-
-message SearchGeoZonesResponse {
-  repeated GeoZone geo_zones = 1;
 }

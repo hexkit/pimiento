@@ -1,6 +1,7 @@
 import { credentials } from '@grpc/grpc-js';
 import {
   FulfillmentSetServiceClient,
+  GeoZoneServiceClient,
   ServiceZoneServiceClient,
   ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
@@ -22,6 +23,20 @@ export class FulfillmentHttpContainerModule extends ContainerModule {
             httpEnvironmentService: HttpEnvironmentService,
           ): FulfillmentSetServiceClient =>
             new FulfillmentSetServiceClient(
+              httpEnvironmentService.get().fulfillmentGrpcAddress,
+              credentials.createInsecure(),
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
+      options
+        .bind(GeoZoneServiceClient)
+        .toResolvedValue(
+          (
+            httpEnvironmentService: HttpEnvironmentService,
+          ): GeoZoneServiceClient =>
+            new GeoZoneServiceClient(
               httpEnvironmentService.get().fulfillmentGrpcAddress,
               credentials.createInsecure(),
             ),

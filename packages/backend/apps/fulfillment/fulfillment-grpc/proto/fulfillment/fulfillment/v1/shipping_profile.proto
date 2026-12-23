@@ -2,14 +2,16 @@ syntax = "proto3";
 
 package fulfillment.fulfillment.v1;
 
+import "fulfillment/fulfillment/v1/pagination.proto";
 import "google/protobuf/timestamp.proto";
 
 // A failed call carries a google.rpc.Status in the grpc-status-details-bin
 // trailer. Its google.rpc.ErrorInfo has the domain fulfillment.fulfillment.v1
 // and one FulfillmentErrorReason name as its reason. A failure without that
-// detail is INTERNAL or comes from the transport. Every call that names a
+// detail is INTERNAL or comes from the transport. Every write that names a
 // shipping profile checks it against the store, so a caller allowed on a store
-// reaches only that store's shipping profiles.
+// changes only that store's shipping profiles. A find is scoped by its filters:
+// such a caller sets store_ids.
 service ShippingProfileService {
   // Creates every shipping profile or none. NOT_FOUND with STORE_NOT_FOUND,
   // UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or
@@ -19,17 +21,17 @@ service ShippingProfileService {
   // SHIPPING_PROFILE_NOT_FOUND when an identifier names no shipping profile of
   // the store, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyShippingProfileRequest) returns (DeleteManyShippingProfileResponse);
-  // The shipping profiles of the store, or only those whose name contains
-  // name_like, ignoring case, when it is set, and whose identifier is one of
-  // ids, when it is not empty, ordered by name, then by identifier, one page
-  // at a time. Identifiers that are not UUIDs match nothing. A store
-  // identifier that is not a UUID, or that no store has, finds none.
-  // INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when a set name_like has
-  // fewer than 3 code points once trimmed, ids has more than 50 identifiers,
-  // or page or page_size is not a natural number, or page_size is above 50. An
-  // unset page is 1 and an unset page_size is 10. UNAVAILABLE with
-  // FULFILLMENT_DATABASE_UNAVAILABLE.
-  rpc Search(SearchShippingProfilesRequest) returns (SearchShippingProfilesResponse);
+  // The shipping profiles that meet every filter, ordered by name, then by
+  // identifier. A store that does not exist has none.
+  // INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when name_like has fewer than
+  // 3 code points once trimmed, or a set pagination has a page or page_size that
+  // is not a natural number, a page_size above 50, or comes with more than 50
+  // ids. UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ShippingProfileFindQuery) returns (FindManyShippingProfileResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any shipping profile. Fails like FindMany.
+  rpc FindOne(ShippingProfileFindQuery) returns (FindOneShippingProfileResponse);
   // Renames the shipping profile of the store. NOT_FOUND with
   // SHIPPING_PROFILE_NOT_FOUND when the store has no shipping profile with the
   // identifier, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
@@ -51,16 +53,28 @@ message DeleteManyShippingProfileRequest {
 
 message DeleteManyShippingProfileResponse {}
 
-message SearchShippingProfilesRequest {
-  string store_id = 1;
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ShippingProfileFindFilters {
+  repeated string ids = 1;
+  // Matches names that contain this text, ignoring case.
   optional string name_like = 2;
-  optional uint32 page = 3;
-  optional uint32 page_size = 4;
-  repeated string ids = 5;
+  repeated string store_ids = 3;
 }
 
-message SearchShippingProfilesResponse {
+message ShippingProfileFindQuery {
+  ShippingProfileFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyShippingProfileResponse {
   repeated ShippingProfile shipping_profiles = 1;
+}
+
+message FindOneShippingProfileResponse {
+  // Unset when no shipping profile matches.
+  ShippingProfile shipping_profile = 1;
 }
 
 message UpdateShippingProfileRequest {

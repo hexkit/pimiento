@@ -110,4 +110,28 @@ describe(StoreService, () => {
       });
     });
   });
+
+  describe('.normalizeIds', () => {
+    describe('having ids in another case, repeated, and malformed', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = storeService.normalizeIds([
+            '2F1E4C3A-6B7D-4E8F-9A0B-1C2D3E4F5A6B',
+            'not-a-uuid',
+            'd7c3a1f4-58e2-4b6a-9c0d-1e2f3a4b5c6d',
+            '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+          ]);
+        });
+
+        it('should return each well-formed id once, in lowercase, in order', () => {
+          expect(result).toStrictEqual([
+            '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            'd7c3a1f4-58e2-4b6a-9c0d-1e2f3a4b5c6d',
+          ]);
+        });
+      });
+    });
+  });
 });

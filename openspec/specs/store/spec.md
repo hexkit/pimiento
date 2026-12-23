@@ -186,7 +186,7 @@ The system SHALL return the stores whose identifiers the caller submits, each at
 - **THEN** the caller receives no store
 
 ### Requirement: Store gRPC service
-The system SHALL expose create, find, get, rename, and delete through an internal gRPC service whose listen address comes from the environment. The service SHALL NOT authenticate or authorize its caller. Each internal caller SHALL authenticate the end user, and SHALL let any signed-in user find or get stores and only an admin create, rename, or delete one, before it calls.
+The system SHALL expose create, find many, find one, rename, and delete through an internal gRPC service whose listen address comes from the environment. The service SHALL NOT authenticate or authorize its caller. Each internal caller SHALL authenticate the end user, and SHALL let any signed-in user find stores and only an admin create, rename, or delete one, before it calls. The service SHALL treat an empty identifier list on a find as no identifier constraint.
 
 #### Scenario: The service checks no caller
 - **WHEN** an internal caller sends a delete of a stored store with no credentials
@@ -195,6 +195,10 @@ The system SHALL expose create, find, get, rename, and delete through an interna
 #### Scenario: A find through gRPC returns the stores
 - **WHEN** an internal caller sends a find with the identifier of a stored store
 - **THEN** the response carries that store's identifier and name
+
+#### Scenario: Service find with an empty identifier list
+- **WHEN** an internal caller sends a find with an empty identifier list and no other filter
+- **THEN** the response carries every stored store
 
 #### Scenario: An update through gRPC returns the renamed store
 - **WHEN** an internal caller sends an update of a stored store to the name Acme Outlet
@@ -244,23 +248,22 @@ The gRPC service SHALL answer each failure with this status and, in the `google.
 - **WHEN** an internal caller sends a find with an unknown UUID and `not-a-uuid`
 - **THEN** the status is `OK` and the response carries no store
 
-### Requirement: Get one store through gRPC
-The gRPC service SHALL return the one store whose identifier the caller sends, under the store identifier rule. An identifier that no store has, or that is not a UUID, SHALL be a missing-store failure.
+### Requirement: Find one store through gRPC
+The gRPC service SHALL return the first store that a find of many with the same filters returns, under the store identifier rule. An identifier that no store has, or that is not a UUID, SHALL return no store and SHALL NOT be a failure.
 
-#### Scenario: A get returns the store
-- **WHEN** an internal caller sends a get with the identifier of the store named Acme
+#### Scenario: A find of one returns the store
+- **WHEN** an internal caller finds one store with the identifier of the store named Acme
 - **THEN** the response carries that identifier and the name Acme
 
-#### Scenario: A get by an uppercase identifier returns the store
-- **WHEN** an internal caller sends a get with the identifier of store A written in uppercase
+#### Scenario: A find of one by an uppercase identifier returns the store
+- **WHEN** an internal caller finds one store with the identifier of store A written in uppercase
 - **THEN** the response carries store A with its identifier in lowercase
 
-#### Scenario: A get of an unknown store is not found
-- **WHEN** an internal caller sends a get with a UUID that no store has
-- **THEN** the status is `NOT_FOUND`
-- **AND** the `ErrorInfo` reason is `STORE_NOT_FOUND`
+#### Scenario: A find of one unknown store is not a failure
+- **WHEN** an internal caller finds one store with a UUID that no store has
+- **THEN** the status is `OK` and the response carries no store
 
-#### Scenario: A get of a malformed identifier is not found
-- **WHEN** an internal caller sends a get with `not-a-uuid`
-- **THEN** the status is `NOT_FOUND`
+#### Scenario: A find of one malformed identifier is not a failure
+- **WHEN** an internal caller finds one store with `not-a-uuid`
+- **THEN** the status is `OK` and the response carries no store
 - **AND** the system reads no store from the database
