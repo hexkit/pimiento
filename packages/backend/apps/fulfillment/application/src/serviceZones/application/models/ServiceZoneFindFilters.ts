@@ -5,4 +5,5 @@ export interface ServiceZoneFindFilters {
   readonly ids?: readonly string[] | undefined;
   readonly includeGeoZones?: GeoZoneInclusionFilter | undefined;
   readonly nameLike?: string | undefined;
+  readonly storeIds?: readonly string[] | undefined;
 }

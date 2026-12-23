@@ -8,24 +8,20 @@ import {
 } from '@inversifyjs/grpc-core';
 import { buildPagination } from '@pimiento/backend-common';
 import {
-  type CityGeoZone,
   type CityGeoZoneInclusionFilter,
   type CityGeoZoneToCreate,
-  type CountryGeoZone,
   type CountryGeoZoneInclusionFilter,
   type CountryGeoZoneToCreate,
-  type ServiceZoneFindFilters,
   ServiceZoneManagementInputPort,
   type GeoZone,
   type GeoZoneInclusionFilter,
   type GeoZoneToCreate,
   GeoZoneType,
-  type ProvinceGeoCode,
   type ProvinceGeoCodeInclusionFilter,
   type ProvinceGeoCodeToCreate,
   type ServiceZone,
+  type ServiceZoneFindQuery,
   type ServiceZoneToCreate,
-  type ZipGeoZone,
   type ZipGeoZoneInclusionFilter,
   type ZipGeoZoneToCreate,
 } from '@pimiento/backend-fulfillment-application';
@@ -44,24 +40,22 @@ import {
   type DeleteGeoZoneResponse,
   type DeleteManyServiceZoneRequest,
   type DeleteManyServiceZoneResponse,
-  type FindServiceZoneRequest,
-  type FindServiceZoneResponse,
-  type GeoZone as GeoZoneMessage,
+  type FindManyServiceZoneResponse,
+  type FindOneServiceZoneResponse,
   type GeoZoneInclusionFilter as GeoZoneInclusionFilterMessage,
   type ProvinceGeoCode as ProvinceGeoCodeMessage,
   type ProvinceGeoCodeInclusionFilter as ProvinceGeoCodeInclusionFilterMessage,
-  type SearchGeoZonesRequest,
-  type SearchGeoZonesResponse,
-  type SearchServiceZonesRequest,
-  type SearchServiceZonesResponse,
   type ServiceZone as ServiceZoneMessage,
+  type ServiceZoneFindQuery as ServiceZoneFindQueryMessage,
   ServiceZoneServiceService,
   type ZipGeoZone as ZipGeoZoneMessage,
   type ZipGeoZoneInclusionFilter as ZipGeoZoneInclusionFilterMessage,
 } from '@pimiento/backend-fulfillment-grpc';
+import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import { inject } from 'inversify';
 
 import { FulfillmentGrpcErrorFilter } from '../../../../fulfillmentSets/adapter/grpc/filters/FulfillmentGrpcErrorFilter.js';
+import { buildGeoZoneMessage } from '../calculations/buildGeoZoneMessage.js';
 
 @Service(ServiceZoneServiceService)
 @UseErrorFilter(FulfillmentGrpcErrorFilter)
@@ -91,9 +85,7 @@ export class ServiceZoneGrpcService {
       });
 
     return {
-      geoZones: geoZones.map((geoZone: GeoZone): GeoZoneMessage =>
-        this.#toGeoZoneMessage(geoZone),
-      ),
+      geoZones: geoZones.map(buildGeoZoneMessage),
     };
   }
 
@@ -145,15 +137,14 @@ export class ServiceZoneGrpcService {
     return {};
   }
 
-  @RPC('find')
-  public async find(call: {
-    request: FindServiceZoneRequest;
-  }): Promise<FindServiceZoneResponse> {
+  @RPC('findMany')
+  public async findMany(call: {
+    request: ServiceZoneFindQueryMessage;
+  }): Promise<FindManyServiceZoneResponse> {
     const serviceZones: ServiceZone[] =
-      await this.#serviceZoneManagementInputPort.find({
-        filters: this.#toServiceZoneFindFilters(call.request),
-        pagination: undefined,
-      });
+      await this.#serviceZoneManagementInputPort.findMany(
+        this.#toServiceZoneFindQuery(call.request),
+      );
 
     return {
       serviceZones: serviceZones.map(
@@ -163,45 +154,21 @@ export class ServiceZoneGrpcService {
     };
   }
 
-  @RPC('search')
-  public async search(call: {
-    request: SearchServiceZonesRequest;
-  }): Promise<SearchServiceZonesResponse> {
-    const serviceZones: ServiceZone[] =
-      await this.#serviceZoneManagementInputPort.findInFulfillmentSet({
-        filters: {
-          ids: call.request.ids.length === 0 ? undefined : call.request.ids,
-          nameLike: call.request.nameLike,
-        },
-        fulfillmentSetId: call.request.fulfillmentSetId,
-        pagination: buildPagination(call.request),
-        storeId: call.request.storeId,
-      });
+  @RPC('findOne')
+  public async findOne(call: {
+    request: ServiceZoneFindQueryMessage;
+  }): Promise<FindOneServiceZoneResponse> {
+    const serviceZone: ServiceZone | null =
+      await this.#serviceZoneManagementInputPort.findOne(
+        this.#toServiceZoneFindQuery(call.request),
+      );
+
+    if (serviceZone === null) {
+      return {};
+    }
 
     return {
-      serviceZones: serviceZones.map(
-        (serviceZone: ServiceZone): ServiceZoneMessage =>
-          this.#toServiceZoneMessage(serviceZone),
-      ),
-    };
-  }
-
-  @RPC('searchGeoZones')
-  public async searchGeoZones(call: {
-    request: SearchGeoZonesRequest;
-  }): Promise<SearchGeoZonesResponse> {
-    const geoZones: GeoZone[] =
-      await this.#serviceZoneManagementInputPort.findGeoZones({
-        fulfillmentSetId: call.request.fulfillmentSetId,
-        pagination: buildPagination(call.request),
-        serviceZoneId: call.request.serviceZoneId,
-        storeId: call.request.storeId,
-      });
-
-    return {
-      geoZones: geoZones.map((geoZone: GeoZone): GeoZoneMessage =>
-        this.#toGeoZoneMessage(geoZone),
-      ),
+      serviceZone: this.#toServiceZoneMessage(serviceZone),
     };
   }
 
@@ -265,53 +232,6 @@ export class ServiceZoneGrpcService {
     }
   }
 
-  #toCityGeoZoneMessage(city: CityGeoZone): CityGeoZoneMessage {
-    return {
-      city: city.city,
-      countryCode: city.country_code,
-      provinceCode: city.province_code,
-    };
-  }
-
-  #toCountryGeoZoneMessage(country: CountryGeoZone): CountryGeoZoneMessage {
-    return {
-      countryCode: country.country_code,
-    };
-  }
-
-  #toGeoZoneMessage(geoZone: GeoZone): GeoZoneMessage {
-    return {
-      id: geoZone.id,
-      serviceZoneId: geoZone.serviceZone.id,
-      zone: this.#toGeoZoneMessageZone(geoZone),
-    };
-  }
-
-  #toGeoZoneMessageZone(geoZone: GeoZone): GeoZoneMessage['zone'] {
-    switch (geoZone.type) {
-      case GeoZoneType.country:
-        return {
-          $case: 'country',
-          country: this.#toCountryGeoZoneMessage(geoZone),
-        };
-      case GeoZoneType.province:
-        return {
-          $case: 'province',
-          province: this.#toProvinceGeoCodeMessage(geoZone),
-        };
-      case GeoZoneType.city:
-        return {
-          $case: 'city',
-          city: this.#toCityGeoZoneMessage(geoZone),
-        };
-      case GeoZoneType.zip:
-        return {
-          $case: 'zip',
-          zip: this.#toZipGeoZoneMessage(geoZone),
-        };
-    }
-  }
-
   #toGeoZoneToCreate(geoZone: CreateGeoZone): GeoZoneToCreate {
     const zone: CreateGeoZone['zone'] = geoZone.zone;
 
@@ -341,13 +261,6 @@ export class ServiceZoneGrpcService {
     };
   }
 
-  #toProvinceGeoCodeMessage(province: ProvinceGeoCode): ProvinceGeoCodeMessage {
-    return {
-      countryCode: province.country_code,
-      provinceCode: province.province_code,
-    };
-  }
-
   #toProvinceGeoCodeInclusionFilter(
     province: ProvinceGeoCodeInclusionFilterMessage,
   ): ProvinceGeoCodeInclusionFilter {
@@ -358,15 +271,24 @@ export class ServiceZoneGrpcService {
     };
   }
 
-  #toServiceZoneFindFilters(
-    request: FindServiceZoneRequest,
-  ): ServiceZoneFindFilters {
+  #toServiceZoneFindQuery(
+    query: ServiceZoneFindQueryMessage,
+  ): ServiceZoneFindQuery {
     return {
-      ids: request.ids.length === 0 ? undefined : request.ids,
-      includeGeoZones:
-        request.includeGeoZones === undefined
+      filters: {
+        fulfillmentSetIds: readRepeatedFilter(query.filters?.fulfillmentSetIds),
+        ids: readRepeatedFilter(query.filters?.ids),
+        includeGeoZones:
+          query.filters?.includeGeoZones === undefined
+            ? undefined
+            : this.#toGeoZoneInclusionFilter(query.filters.includeGeoZones),
+        nameLike: query.filters?.nameLike,
+        storeIds: readRepeatedFilter(query.filters?.storeIds),
+      },
+      pagination:
+        query.pagination === undefined
           ? undefined
-          : this.#toGeoZoneInclusionFilter(request.includeGeoZones),
+          : buildPagination(query.pagination),
     };
   }
 
@@ -395,15 +317,6 @@ export class ServiceZoneGrpcService {
       country_code: zip.countryCode,
       province_code: zip.provinceCode,
       type: GeoZoneType.zip,
-      zip: zip.zip,
-    };
-  }
-
-  #toZipGeoZoneMessage(zip: ZipGeoZone): ZipGeoZoneMessage {
-    return {
-      city: zip.city,
-      countryCode: zip.country_code,
-      provinceCode: zip.province_code,
       zip: zip.zip,
     };
   }

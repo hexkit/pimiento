@@ -15,6 +15,7 @@ import {
 } from '@pimiento/backend-auth-user-grpc';
 import {
   FulfillmentSetServiceClient,
+  GeoZoneServiceClient,
   ServiceZoneServiceClient,
   ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
@@ -121,6 +122,7 @@ describe(buildHttpContainer, () => {
       ],
       ['FulfillmentSetHttpController', FulfillmentSetHttpController],
       ['FulfillmentSetServiceClient', FulfillmentSetServiceClient],
+      ['GeoZoneServiceClient', GeoZoneServiceClient],
       ['GeoZoneHttpController', GeoZoneHttpController],
       ['PasswordResetHttpController', PasswordResetHttpController],
       [

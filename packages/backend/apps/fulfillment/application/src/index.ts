@@ -32,7 +32,6 @@ export type { GeoZoneFindFilters } from './serviceZones/application/models/GeoZo
 export { GeoZoneFindQuery } from './serviceZones/application/models/GeoZoneFindQuery.js';
 export { GeoZoneNotFoundError } from './serviceZones/application/models/GeoZoneNotFoundError.js';
 export type { GeoZonesToAdd } from './serviceZones/application/models/GeoZonesToAdd.js';
-export type { GeoZonesToFind } from './serviceZones/application/models/GeoZonesToFind.js';
 export { ServiceZoneNotFoundError } from './serviceZones/application/models/ServiceZoneNotFoundError.js';
 export { ServiceZonePersistenceUnavailableError } from './serviceZones/application/models/ServiceZonePersistenceUnavailableError.js';
 export { InvalidGeoZoneCodeError } from './serviceZones/application/models/InvalidGeoZoneCodeError.js';
@@ -47,11 +46,11 @@ export type { GeoZoneToCreate } from './serviceZones/application/models/GeoZoneT
 export type { ProvinceGeoCodeToCreate } from './serviceZones/application/models/ProvinceGeoCodeToCreate.js';
 export type { ServiceZoneToCreate } from './serviceZones/application/models/ServiceZoneToCreate.js';
 export type { ServiceZonesToCreate } from './serviceZones/application/models/ServiceZonesToCreate.js';
-export type { ServiceZonesToFind } from './serviceZones/application/models/ServiceZonesToFind.js';
 export type { ZipGeoZoneToCreate } from './serviceZones/application/models/ZipGeoZoneToCreate.js';
 export type { ServiceZoneFindFilters } from './serviceZones/application/models/ServiceZoneFindFilters.js';
 export { ServiceZoneFindQuery } from './serviceZones/application/models/ServiceZoneFindQuery.js';
 export { FulfillmentFindQueryInvalidError } from './finds/application/models/FulfillmentFindQueryInvalidError.js';
+export { GeoZoneManagementInputPort } from './serviceZones/application/ports/GeoZoneManagementInputPort.js';
 export { ServiceZoneManagementInputPort } from './serviceZones/application/ports/ServiceZoneManagementInputPort.js';
 export { ServiceZoneContainerModule } from './serviceZones/adapter/inversify/modules/ServiceZoneContainerModule.js';
 export type { ShippingProfile } from './shippingProfiles/domain/models/ShippingProfile.js';

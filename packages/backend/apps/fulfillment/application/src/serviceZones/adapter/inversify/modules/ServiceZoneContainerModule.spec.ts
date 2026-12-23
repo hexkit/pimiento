@@ -24,6 +24,7 @@ import { DeleteManyServiceZoneCommandHandler } from '../../../application/handle
 import { GeoZoneFindQueryHandler } from '../../../application/handlers/GeoZoneFindQueryHandler.js';
 import { ServiceZoneFindQueryHandler } from '../../../application/handlers/ServiceZoneFindQueryHandler.js';
 import { CreateManyServiceZoneCommand } from '../../../application/models/CreateManyServiceZoneCommand.js';
+import { GeoZoneManagementInputPort } from '../../../application/ports/GeoZoneManagementInputPort.js';
 import {
   type GeoZonePersistenceOutputPort,
   geoZonePersistenceOutputPortIdentifier,
@@ -133,6 +134,7 @@ describe(ServiceZoneContainerModule, () => {
         ['AddGeoZonesCommandHandler', AddGeoZonesCommandHandler],
         ['DeleteGeoZoneCommandHandler', DeleteGeoZoneCommandHandler],
         ['GeoZoneFindQueryHandler', GeoZoneFindQueryHandler],
+        ['GeoZoneManagementInputPort', GeoZoneManagementInputPort],
         ['ServiceZoneScopeService', ServiceZoneScopeService],
       ])(
         'should bind %s as a singleton',

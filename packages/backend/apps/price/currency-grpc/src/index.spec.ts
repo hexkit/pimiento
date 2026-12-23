@@ -21,9 +21,15 @@ describe(CurrencyServiceClient, () => {
         );
       });
 
-      it('should expose find', () => {
-        expect(CurrencyServiceClient.service.find.path).toBe(
-          '/price.currency.v1.CurrencyService/Find',
+      it('should expose findMany', () => {
+        expect(CurrencyServiceClient.service.findMany.path).toBe(
+          '/price.currency.v1.CurrencyService/FindMany',
+        );
+      });
+
+      it('should expose findOne', () => {
+        expect(CurrencyServiceClient.service.findOne.path).toBe(
+          '/price.currency.v1.CurrencyService/FindOne',
         );
       });
 

@@ -15,8 +15,8 @@ import {
   type DeleteManyShippingProfileRequest,
   type DeleteManyShippingProfileResponse,
   type ShippingProfileServiceClient,
-  type SearchShippingProfilesRequest,
-  type SearchShippingProfilesResponse,
+  type FindManyShippingProfileResponse,
+  type ShippingProfileFindQuery,
   type UpdateShippingProfileRequest,
   type UpdateShippingProfileResponse,
 } from '@pimiento/backend-fulfillment-grpc';
@@ -35,12 +35,16 @@ import { ShippingProfileHttpController } from './ShippingProfileHttpController.j
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
-interface PaginatedSearchShippingProfilesRequest {
-  ids: string[];
-  nameLike: string | undefined;
-  page: number;
-  pageSize: number;
-  storeId: string;
+interface PaginatedShippingProfileFindQuery {
+  filters: {
+    ids: string[];
+    nameLike: string | undefined;
+    storeIds: string[];
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
 }
 
 interface ShippingProfileServiceClientMock {
@@ -56,11 +60,8 @@ interface ShippingProfileServiceClientMock {
       DeleteManyShippingProfileResponse
     >
   >;
-  search: Mock<
-    GrpcUnaryMethod<
-      SearchShippingProfilesRequest,
-      SearchShippingProfilesResponse
-    >
+  findMany: Mock<
+    GrpcUnaryMethod<ShippingProfileFindQuery, FindManyShippingProfileResponse>
   >;
   update: Mock<
     GrpcUnaryMethod<UpdateShippingProfileRequest, UpdateShippingProfileResponse>
@@ -77,7 +78,7 @@ describe(ShippingProfileHttpController, () => {
     shippingProfileServiceClientMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
       update: vitest.fn(),
     };
 
@@ -247,51 +248,55 @@ describe(ShippingProfileHttpController, () => {
       [
         string,
         FulfillmentNameSearchParameters,
-        PaginatedSearchShippingProfilesRequest,
+        PaginatedShippingProfileFindQuery,
       ]
     >([
       [
         'no nameLike',
         {},
         {
-          ids: [],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyShippingProfile.storeId,
+          filters: {
+            ids: [],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyShippingProfile.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'two ids',
         { ids: ['a', 'b'] },
         {
-          ids: ['a', 'b'],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyShippingProfile.storeId,
+          filters: {
+            ids: ['a', 'b'],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyShippingProfile.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'a nameLike',
         { nameLike: 'Ship' },
         {
-          ids: [],
-          nameLike: 'Ship',
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyShippingProfile.storeId,
+          filters: {
+            ids: [],
+            nameLike: 'Ship',
+            storeIds: [FulfillmentFixtures.anyShippingProfile.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'a nameLike, a page and a page size',
         { nameLike: 'Ship', page: 3, pageSize: 50 },
         {
-          ids: [],
-          nameLike: 'Ship',
-          page: 3,
-          pageSize: 50,
-          storeId: FulfillmentFixtures.anyShippingProfile.storeId,
+          filters: {
+            ids: [],
+            nameLike: 'Ship',
+            storeIds: [FulfillmentFixtures.anyShippingProfile.storeId],
+          },
+          pagination: { page: 3, pageSize: 50 },
         },
       ],
     ])(
@@ -299,13 +304,13 @@ describe(ShippingProfileHttpController, () => {
       (
         _: string,
         parametersFixture: FulfillmentNameSearchParameters,
-        expectedRequest: PaginatedSearchShippingProfilesRequest,
+        expectedRequest: PaginatedShippingProfileFindQuery,
       ) => {
         describe('when called', () => {
           let result: unknown;
 
           beforeAll(async () => {
-            shippingProfileServiceClientMock.search.mockImplementationOnce(
+            shippingProfileServiceClientMock.findMany.mockImplementationOnce(
               answerGrpcUnaryWith({
                 shippingProfiles: [FulfillmentFixtures.anyShippingProfile],
               }),
@@ -321,9 +326,9 @@ describe(ShippingProfileHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call shippingProfileServiceClient.search() with the deadline', () => {
+          it('should call shippingProfileServiceClient.findMany() with the deadline', () => {
             expect(
-              shippingProfileServiceClientMock.search,
+              shippingProfileServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
               expectedRequest,
               new Metadata(),
@@ -344,8 +349,8 @@ describe(ShippingProfileHttpController, () => {
                   storeId: FulfillmentFixtures.anyShippingProfile.storeId,
                 },
               ],
-              page: expectedRequest.page,
-              pageSize: expectedRequest.pageSize,
+              page: expectedRequest.pagination.page,
+              pageSize: expectedRequest.pagination.pageSize,
             };
 
             expect(result).toStrictEqual(expected);
@@ -354,14 +359,14 @@ describe(ShippingProfileHttpController, () => {
       },
     );
 
-    describe('when called, and shippingProfileServiceClient.search() fails', () => {
+    describe('when called, and shippingProfileServiceClient.findMany() fails', () => {
       let errorFixture: ServiceError;
       let thrown: unknown;
 
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withInvalidFulfillmentQuery;
 
-        shippingProfileServiceClientMock.search.mockImplementationOnce(
+        shippingProfileServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 

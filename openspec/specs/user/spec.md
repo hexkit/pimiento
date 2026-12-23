@@ -626,7 +626,7 @@ Two concurrent sign-ins with the same new issuer and subject SHALL store one ide
 - **AND** the user has one identity for that pair
 
 ### Requirement: Find a user
-The system SHALL return the stored user that matches every supplied criterion, an identifier, an email, or both, using the stored lowercase email. A find with no criterion, or with criteria that no single stored user matches, SHALL return no user.
+The system SHALL return the stored user that matches every supplied criterion, an identifier, an email, or both, using the stored lowercase email. A find with criteria that no single stored user matches SHALL return no user. A find with no criterion SHALL restrict nothing: it returns any stored user, so a caller SHALL supply at least one criterion.
 
 #### Scenario: Find by identifier
 - **WHEN** a caller finds a stored user by its identifier
@@ -644,9 +644,9 @@ The system SHALL return the stored user that matches every supplied criterion, a
 - **WHEN** user A has email `jsmith@example.com` and a caller finds by user B's identifier and email `jsmith@example.com`
 - **THEN** the result contains no user
 
-#### Scenario: No criterion returns no user
-- **WHEN** a caller finds with neither an identifier nor an email
-- **THEN** the result contains no user
+#### Scenario: No criterion restricts nothing
+- **WHEN** users are stored and a caller finds one user with neither an identifier nor an email
+- **THEN** the result is one of the stored users
 
 ### Requirement: Writes keep the identity of a user
 Setting a password and linking an identity SHALL NOT change a user's identifier or email. A write that returns a user SHALL return the values that write stored. A read that overlaps another caller's write SHALL return either the values before that write or the values after it.

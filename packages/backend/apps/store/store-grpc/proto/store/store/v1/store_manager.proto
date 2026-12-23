@@ -11,8 +11,14 @@ service StoreManagerService {
   // USER_DIRECTORY_UNAVAILABLE or STORE_DATABASE_UNAVAILABLE. Adding a manager
   // twice changes nothing.
   rpc Add(AddStoreManagerRequest) returns (AddStoreManagerResponse);
-  // NOT_FOUND with STORE_NOT_FOUND, UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
-  rpc List(ListStoreManagersRequest) returns (ListStoreManagersResponse);
+  // The managers that meet every filter, ordered by the time each manager was
+  // added, then by user identifier. A store that does not exist has none.
+  // UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
+  rpc FindMany(StoreManagerFindQuery) returns (FindManyStoreManagerResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any manager. Fails like FindMany.
+  rpc FindOne(StoreManagerFindQuery) returns (FindOneStoreManagerResponse);
   // NOT_FOUND with STORE_NOT_FOUND, UNAVAILABLE with STORE_DATABASE_UNAVAILABLE.
   // Removing a user who does not manage the store changes nothing.
   rpc Remove(RemoveStoreManagerRequest) returns (RemoveStoreManagerResponse);
@@ -27,13 +33,24 @@ message AddStoreManagerResponse {
   StoreManager manager = 1;
 }
 
-message ListStoreManagersRequest {
-  string store_id = 1;
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match no manager.
+message StoreManagerFindFilters {
+  repeated string store_ids = 1;
+  repeated string user_ids = 2;
 }
 
-// Ordered by the time each manager was added, then by user identifier.
-message ListStoreManagersResponse {
+message StoreManagerFindQuery {
+  StoreManagerFindFilters filters = 1;
+}
+
+message FindManyStoreManagerResponse {
   repeated StoreManager managers = 1;
+}
+
+message FindOneStoreManagerResponse {
+  // Unset when no manager matches.
+  StoreManager manager = 1;
 }
 
 message RemoveStoreManagerRequest {

@@ -261,50 +261,56 @@ describe(StoreManagementInputPort, () => {
     });
   });
 
-  describe('.findById', () => {
-    describe('when called, and queryBus.send() finds the store', () => {
-      let result: unknown;
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let propertiesFixture: StoreFindQuery;
 
-      beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce([StoreFixtures.any]);
-
-        result = await storeManagementInputPort.findById(StoreFixtures.any.id);
+      beforeAll(() => {
+        propertiesFixture = new StoreFindQuery({
+          filters: { ids: [StoreFixtures.any.id] },
+        });
       });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
+      describe('when called, and the query answers an entity', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([StoreFixtures.any]);
+
+          result = await storeManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send the StoreFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            propertiesFixture,
+          );
+        });
+
+        it('should return the first entity', () => {
+          expect(result).toStrictEqual(StoreFixtures.any);
+        });
       });
 
-      it('should call queryBus.send() with a StoreFindQuery for the id', () => {
-        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
-          new StoreFindQuery({ filters: { ids: [StoreFixtures.any.id] } }),
-        );
-      });
+      describe('when called, and the query answers nothing', () => {
+        let result: unknown;
 
-      it('should return the store', () => {
-        expect(result).toStrictEqual(StoreFixtures.any);
-      });
-    });
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
 
-    describe('when called, and queryBus.send() finds no store', () => {
-      let result: unknown;
+          result = await storeManagementInputPort.findOne(propertiesFixture);
+        });
 
-      beforeAll(async () => {
-        queryBusMock.send.mockResolvedValueOnce([]);
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
 
-        try {
-          await storeManagementInputPort.findById(StoreFixtures.any.id);
-        } catch (error: unknown) {
-          result = error;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should throw a StoreNotFoundError', () => {
-        expect(result).toBeInstanceOf(StoreNotFoundError);
+        it('should return null', () => {
+          expect(result).toBeNull();
+        });
       });
     });
   });

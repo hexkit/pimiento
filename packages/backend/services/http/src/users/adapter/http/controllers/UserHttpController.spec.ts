@@ -15,8 +15,9 @@ import {
   type AuthenticateResponse,
   type DeleteManyUsersRequest,
   type DeleteManyUsersResponse,
-  type SearchUsersRequest,
-  type SearchUsersResponse,
+  type FindManyUserResponse,
+  type FindOneUserResponse,
+  type UserFindQuery,
   type SignUpWithOAuthIdentityRequest,
   type SignUpWithOAuthIdentityResponse,
   type SignUpWithPasswordRequest,
@@ -54,18 +55,23 @@ interface AccessTokenServiceClientMock {
   >;
 }
 
-interface PaginatedSearchUsersRequest {
-  emailLike: string | undefined;
-  ids: string[];
-  page: number;
-  pageSize: number;
+interface PaginatedUserFindQuery {
+  filters: {
+    emailLike: string | undefined;
+    ids: string[];
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
 }
 
 interface UserServiceClientMock {
   deleteMany: Mock<
     GrpcUnaryMethod<DeleteManyUsersRequest, DeleteManyUsersResponse>
   >;
-  search: Mock<GrpcUnaryMethod<SearchUsersRequest, SearchUsersResponse>>;
+  findMany: Mock<GrpcUnaryMethod<UserFindQuery, FindManyUserResponse>>;
+  findOne: Mock<GrpcUnaryMethod<UserFindQuery, FindOneUserResponse>>;
 }
 
 interface UserSelfServiceClientMock {
@@ -94,7 +100,8 @@ describe(UserHttpController, () => {
     };
     userServiceClientMock = {
       deleteMany: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
     };
     userSelfServiceClientMock = {
       signUpWithOAuthIdentity: vitest.fn(),
@@ -124,8 +131,8 @@ describe(UserHttpController, () => {
           accessTokenServiceClientMock.authenticate.mockImplementationOnce(
             answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
           );
-          userServiceClientMock.search.mockImplementationOnce(
-            answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+          userServiceClientMock.findOne.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withAnotherId }),
           );
           userServiceClientMock.deleteMany.mockImplementationOnce(
             answerGrpcUnaryWith({}),
@@ -152,9 +159,9 @@ describe(UserHttpController, () => {
           );
         });
 
-        it('should call userServiceClient.search() with the lowercase identifier and the deadline', () => {
-          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
-            { ids: [UserFixtures.withAnotherId.id], pageSize: 1 },
+        it('should call userServiceClient.findOne() with the lowercase identifier and the deadline', () => {
+          expect(userServiceClientMock.findOne).toHaveBeenCalledExactlyOnceWith(
+            { filters: { ids: [UserFixtures.withAnotherId.id] } },
             new Metadata(),
             { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
             expect.any(Function),
@@ -207,8 +214,8 @@ describe(UserHttpController, () => {
           vitest.clearAllMocks();
         });
 
-        it('should not call userServiceClient.search()', () => {
-          expect(userServiceClientMock.search).not.toHaveBeenCalled();
+        it('should not call userServiceClient.findOne()', () => {
+          expect(userServiceClientMock.findOne).not.toHaveBeenCalled();
         });
 
         it('should not call userServiceClient.deleteMany()', () => {
@@ -227,15 +234,15 @@ describe(UserHttpController, () => {
       ['an unknown identifier', UserFixtures.withAnotherId.id],
       ['a malformed identifier', 'not-a-uuid'],
     ])('having %s', (_: string, userIdFixture: string) => {
-      describe('when called, and userServiceClient.search() finds no user', () => {
+      describe('when called, and userServiceClient.findOne() finds no user', () => {
         let thrown: unknown;
 
         beforeAll(async () => {
           accessTokenServiceClientMock.authenticate.mockImplementationOnce(
             answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
           );
-          userServiceClientMock.search.mockImplementationOnce(
-            answerGrpcUnaryWith({ users: [] }),
+          userServiceClientMock.findOne.mockImplementationOnce(
+            answerGrpcUnaryWith({}),
           );
 
           try {
@@ -252,9 +259,9 @@ describe(UserHttpController, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userServiceClient.search() with the identifier', () => {
-          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
-            { ids: [userIdFixture], pageSize: 1 },
+        it('should call userServiceClient.findOne() with the identifier', () => {
+          expect(userServiceClientMock.findOne).toHaveBeenCalledExactlyOnceWith(
+            { filters: { ids: [userIdFixture] } },
             new Metadata(),
             { deadline: NOW_MILLISECONDS + AUTH_GRPC_TIMEOUT_MILLISECONDS },
             expect.any(Function),
@@ -338,7 +345,7 @@ describe(UserHttpController, () => {
       });
     });
 
-    describe('when called, and userServiceClient.search() fails', () => {
+    describe('when called, and userServiceClient.findOne() fails', () => {
       let errorFixture: ServiceError;
       let thrown: unknown;
 
@@ -348,7 +355,7 @@ describe(UserHttpController, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        userServiceClientMock.search.mockImplementationOnce(
+        userServiceClientMock.findOne.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 
@@ -385,8 +392,8 @@ describe(UserHttpController, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        userServiceClientMock.search.mockImplementationOnce(
-          answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+        userServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withAnotherId }),
         );
         userServiceClientMock.deleteMany.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
@@ -475,35 +482,40 @@ describe(UserHttpController, () => {
   });
 
   describe('.searchUsers', () => {
-    describe.each<[string, UserSearchParameters, PaginatedSearchUsersRequest]>([
+    describe.each<[string, UserSearchParameters, PaginatedUserFindQuery]>([
       [
         'no parameters',
         {},
-        { emailLike: undefined, ids: [], page: 1, pageSize: 10 },
+        {
+          filters: { emailLike: undefined, ids: [] },
+          pagination: { page: 1, pageSize: 10 },
+        },
       ],
       [
         'an emailLike, a page and a page size',
         { emailLike: 'smith', page: 3, pageSize: 50 },
-        { emailLike: 'smith', ids: [], page: 3, pageSize: 50 },
+        {
+          filters: { emailLike: 'smith', ids: [] },
+          pagination: { page: 3, pageSize: 50 },
+        },
       ],
       [
         'one id',
         { ids: UserFixtures.any.id },
         {
-          emailLike: undefined,
-          ids: [UserFixtures.any.id],
-          page: 1,
-          pageSize: 10,
+          filters: { emailLike: undefined, ids: [UserFixtures.any.id] },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'several ids',
         { ids: [UserFixtures.any.id, UserFixtures.withAnotherId.id] },
         {
-          emailLike: undefined,
-          ids: [UserFixtures.any.id, UserFixtures.withAnotherId.id],
-          page: 1,
-          pageSize: 10,
+          filters: {
+            emailLike: undefined,
+            ids: [UserFixtures.any.id, UserFixtures.withAnotherId.id],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
     ])(
@@ -511,13 +523,13 @@ describe(UserHttpController, () => {
       (
         _: string,
         parametersFixture: UserSearchParameters,
-        expectedRequest: PaginatedSearchUsersRequest,
+        expectedRequest: PaginatedUserFindQuery,
       ) => {
         describe('when called', () => {
           let result: unknown;
 
           beforeAll(async () => {
-            userServiceClientMock.search.mockImplementationOnce(
+            userServiceClientMock.findMany.mockImplementationOnce(
               answerGrpcUnaryWith({
                 users: [UserFixtures.any, UserFixtures.withOAuthIdentity],
               }),
@@ -530,9 +542,9 @@ describe(UserHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call userServiceClient.search() with the page and the deadline', () => {
+          it('should call userServiceClient.findMany() with the page and the deadline', () => {
             expect(
-              userServiceClientMock.search,
+              userServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
               expectedRequest,
               new Metadata(),
@@ -547,8 +559,8 @@ describe(UserHttpController, () => {
                 buildHttpUser(UserFixtures.any),
                 buildHttpUser(UserFixtures.withOAuthIdentity),
               ],
-              page: expectedRequest.page,
-              pageSize: expectedRequest.pageSize,
+              page: expectedRequest.pagination.page,
+              pageSize: expectedRequest.pagination.pageSize,
             };
 
             expect(result).toStrictEqual(expected);
@@ -557,14 +569,14 @@ describe(UserHttpController, () => {
       },
     );
 
-    describe('when called, and userServiceClient.search() fails', () => {
+    describe('when called, and userServiceClient.findMany() fails', () => {
       let errorFixture: ServiceError;
       let thrown: unknown;
 
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withInvalidAccessToken;
 
-        userServiceClientMock.search.mockImplementationOnce(
+        userServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 

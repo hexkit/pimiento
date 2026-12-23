@@ -29,7 +29,7 @@ flowchart LR
   listener --> refs
   listener --> tombstones
   appGrpc -- resolve --> refs
-  appGrpc -. missing: Search by ids .-> ownerGrpc
+  appGrpc -. missing: FindMany by ids .-> ownerGrpc
   dependents -- foreign key, cascade --> refs
 ```
 
@@ -116,7 +116,7 @@ sequenceDiagram
 
   Handler->>Refs: findOne(ids: [id])
   alt no reference
-    Handler->>Owner: Search(ids: [id])
+    Handler->>Owner: FindMany(ids: [id])
     alt owner has no such entity
       Owner-->>Handler: empty
       Handler-->>Handler: missing-entity failure
@@ -150,7 +150,7 @@ Whatever the order of created events, deleted events, redeliveries, and resolves
 
 ## Adding a reference
 
-1. In the owner: publish the created and deleted events to `<entities>.events` with the routing keys and subjects above, add their addresses, subjects, and body parser to its events contract package, and let its gRPC `Search` filter by many identifiers.
+1. In the owner: publish the created and deleted events to `<entities>.events` with the routing keys and subjects above, add their addresses, subjects, and body parser to its events contract package, and let its gRPC `FindMany` filter by many identifiers.
 2. In the broker definitions: bind `<app>.<entities>.events` to the exchange with both routing keys, with a dead-letter queue.
 3. In the referencing application: add `<Entity>EntityRef` and `<Entity>EntityRefTombstone`, the persistence port and its Prisma adapter, the add and remove commands and their input port, and a directory output port with a gRPC adapter for the owner.
 4. Add or extend the `<app>-amqp` listener service with the two handlers.

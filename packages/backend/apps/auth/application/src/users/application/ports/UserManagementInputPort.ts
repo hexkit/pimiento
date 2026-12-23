@@ -146,31 +146,20 @@ export class UserManagementInputPort {
     await this.#commandBus.send(new DeleteManyUsersCommand(ids));
   }
 
-  public async find(properties: {
-    readonly email?: string | undefined;
-    readonly id?: string | undefined;
-  }): Promise<UserWithEmailVerification | null> {
-    if (properties.email === undefined && properties.id === undefined) {
-      return null;
-    }
-
-    const [user]: UserWithEmailVerification[] = await this.findMany({
-      filters: {
-        email: properties.email,
-        ids: properties.id === undefined ? undefined : [properties.id],
-      },
-      pagination: undefined,
-    });
-
-    return user ?? null;
-  }
-
   public async findMany(
     properties: UserFindQuery,
   ): Promise<UserWithEmailVerification[]> {
     return this.#queryBus.send<UserWithEmailVerification[]>(
       new UserFindQuery(properties),
     );
+  }
+
+  public async findOne(
+    properties: UserFindQuery,
+  ): Promise<UserWithEmailVerification | null> {
+    const [user]: UserWithEmailVerification[] = await this.findMany(properties);
+
+    return user ?? null;
   }
 
   public async linkOAuthIdentity(
@@ -202,8 +191,9 @@ export class UserManagementInputPort {
   }
 
   async #findWrittenUser(userId: string): Promise<UserWithEmailVerification> {
-    const user: UserWithEmailVerification | null = await this.find({
-      id: userId,
+    const user: UserWithEmailVerification | null = await this.findOne({
+      filters: { ids: [userId] },
+      pagination: undefined,
     });
 
     if (user === null) {

@@ -21,10 +21,10 @@ import {
   type CreateWithPasswordRequest,
   type DeleteManyUsersRequest,
   type LinkOAuthIdentityRequest,
-  type SearchUsersRequest,
   type SetPasswordRequest,
   type User as UserMessage,
   type VerifyEmailRequest,
+  type UserFindQuery as UserFindQueryMessage,
 } from '@pimiento/backend-auth-user-grpc';
 
 import { UserFixtures } from '../fixtures/UserFixtures.js';
@@ -41,8 +41,8 @@ describe(UserGrpcService, () => {
       | 'createWithOAuthIdentity'
       | 'createWithPassword'
       | 'deleteMany'
-      | 'find'
       | 'findMany'
+      | 'findOne'
       | 'linkOAuthIdentity'
       | 'setPassword'
       | 'verifyEmail'
@@ -84,8 +84,8 @@ describe(UserGrpcService, () => {
       createWithOAuthIdentity: vitest.fn(),
       createWithPassword: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(),
       findMany: vitest.fn(),
+      findOne: vitest.fn(),
       linkOAuthIdentity: vitest.fn(),
       setPassword: vitest.fn(),
       verifyEmail: vitest.fn(),
@@ -285,23 +285,30 @@ describe(UserGrpcService, () => {
     });
   });
 
-  describe('.search', () => {
-    describe.each<[string, SearchUsersRequest, UserFindQuery]>([
+  describe('.findMany', () => {
+    describe.each<[string, UserFindQueryMessage, UserFindQuery]>([
+      ['an empty query', {}, { filters: {}, pagination: undefined }],
       [
-        'an empty request',
-        { ids: [] },
+        'empty filters and an empty pagination',
+        { filters: { ids: [] }, pagination: {} },
         { filters: {}, pagination: { page: 1, pageSize: 10 } },
       ],
       [
-        'an emailLike, ids, a page and a page size',
+        'every filter and a pagination',
         {
-          emailLike: 'smith',
-          ids: [UserFixtures.any.id],
-          page: 2,
-          pageSize: 20,
+          filters: {
+            email: 'JSmith@Example.com',
+            emailLike: 'smith',
+            ids: [UserFixtures.any.id],
+          },
+          pagination: { page: 2, pageSize: 20 },
         },
         {
-          filters: { emailLike: 'smith', ids: [UserFixtures.any.id] },
+          filters: {
+            email: 'JSmith@Example.com',
+            emailLike: 'smith',
+            ids: [UserFixtures.any.id],
+          },
           pagination: { page: 2, pageSize: 20 },
         },
       ],
@@ -309,7 +316,7 @@ describe(UserGrpcService, () => {
       'having %s',
       (
         _: string,
-        requestFixture: SearchUsersRequest,
+        queryMessageFixture: UserFindQueryMessage,
         expectedQuery: UserFindQuery,
       ) => {
         describe('when called', () => {
@@ -317,12 +324,12 @@ describe(UserGrpcService, () => {
 
           beforeAll(async () => {
             userManagementInputPortMock.findMany.mockResolvedValueOnce([
-              UserFixtures.any,
+              userFixture,
               UserFixtures.withOAuthIdentity,
             ]);
 
-            result = await userGrpcService.search({
-              request: requestFixture,
+            result = await userGrpcService.findMany({
+              request: queryMessageFixture,
             });
           });
 
@@ -339,14 +346,7 @@ describe(UserGrpcService, () => {
           it('should return the user messages', () => {
             expect(result).toStrictEqual({
               users: [
-                {
-                  email: UserFixtures.any.email,
-                  emailVerified: false,
-                  id: UserFixtures.any.id,
-                  identities: [],
-                  passwordSet: true,
-                  roles: ['member'],
-                },
+                userMessageFixture,
                 {
                   email: UserFixtures.withOAuthIdentity.email,
                   emailVerified: true,
@@ -367,22 +367,20 @@ describe(UserGrpcService, () => {
       },
     );
 
-    describe('having a request, and userManagementInputPort.findMany() rejects', () => {
+    describe('having a query, and userManagementInputPort.findMany() rejects', () => {
       describe('when called', () => {
         let errorFixture: Error;
         let thrown: unknown;
 
         beforeAll(async () => {
-          errorFixture = new Error('error fixture');
+          errorFixture = new Error('findMany rejected');
 
           userManagementInputPortMock.findMany.mockRejectedValueOnce(
             errorFixture,
           );
 
           try {
-            await userGrpcService.search({
-              request: { emailLike: 'sm', ids: [] },
-            });
+            await userGrpcService.findMany({ request: {} });
           } catch (error: unknown) {
             thrown = error;
           }
@@ -392,8 +390,74 @@ describe(UserGrpcService, () => {
           vitest.clearAllMocks();
         });
 
-        it('should throw the input port error', () => {
+        it('should throw the rejection', () => {
           expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query of a user', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          userManagementInputPortMock.findOne.mockResolvedValueOnce(
+            userFixture,
+          );
+
+          result = await userGrpcService.findOne({
+            request: {
+              filters: {
+                email: 'JSmith@Example.com',
+                emailLike: 'smith',
+                ids: [UserFixtures.any.id],
+              },
+              pagination: { page: 2, pageSize: 20 },
+            },
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call userManagementInputPort.findOne()', () => {
+          expect(
+            userManagementInputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: {
+              email: 'JSmith@Example.com',
+              emailLike: 'smith',
+              ids: [UserFixtures.any.id],
+            },
+            pagination: { page: 2, pageSize: 20 },
+          });
+        });
+
+        it('should return the user message', () => {
+          expect(result).toStrictEqual({ user: userMessageFixture });
+        });
+      });
+    });
+
+    describe('having a query of no user', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          userManagementInputPortMock.findOne.mockResolvedValueOnce(null);
+
+          result = await userGrpcService.findOne({ request: {} });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return no user message', () => {
+          expect(result).toStrictEqual({});
         });
       });
     });
@@ -754,143 +818,6 @@ describe(UserGrpcService, () => {
 
         it('should propagate the error', () => {
           expect(result).toBe(errorFixture);
-        });
-      });
-    });
-  });
-  describe('.find', () => {
-    describe('having an id', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userManagementInputPortMock.find.mockResolvedValueOnce(userFixture);
-
-          result = await userGrpcService.find({
-            request: {
-              id: userFixture.id,
-            },
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userManagementInputPort.find()', () => {
-          expect(
-            userManagementInputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith({
-            email: undefined,
-            id: userFixture.id,
-          });
-        });
-
-        it('should return the user message', () => {
-          expect(result).toStrictEqual({
-            user: userMessageFixture,
-          });
-        });
-      });
-    });
-    describe('having an email', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userManagementInputPortMock.find.mockResolvedValueOnce(userFixture);
-
-          result = await userGrpcService.find({
-            request: {
-              email: 'JSmith@Example.com',
-            },
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userManagementInputPort.find()', () => {
-          expect(
-            userManagementInputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith({
-            email: 'JSmith@Example.com',
-            id: undefined,
-          });
-        });
-
-        it('should return the user message', () => {
-          expect(result).toStrictEqual({
-            user: userMessageFixture,
-          });
-        });
-      });
-    });
-    describe('having an id and an email', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userManagementInputPortMock.find.mockResolvedValueOnce(userFixture);
-
-          result = await userGrpcService.find({
-            request: {
-              email: userFixture.email,
-              id: userFixture.id,
-            },
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userManagementInputPort.find()', () => {
-          expect(
-            userManagementInputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith({
-            email: userFixture.email,
-            id: userFixture.id,
-          });
-        });
-
-        it('should return the user message', () => {
-          expect(result).toStrictEqual({
-            user: userMessageFixture,
-          });
-        });
-      });
-    });
-    describe('having an id of no user', () => {
-      describe('when called', () => {
-        let result: unknown;
-
-        beforeAll(async () => {
-          userManagementInputPortMock.find.mockResolvedValueOnce(null);
-
-          result = await userGrpcService.find({
-            request: {
-              id: '20000000-0000-4000-8000-000000000099',
-            },
-          });
-        });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should call userManagementInputPort.find()', () => {
-          expect(
-            userManagementInputPortMock.find,
-          ).toHaveBeenCalledExactlyOnceWith({
-            email: undefined,
-            id: '20000000-0000-4000-8000-000000000099',
-          });
-        });
-
-        it('should return no user', () => {
-          expect(result).toStrictEqual({});
         });
       });
     });

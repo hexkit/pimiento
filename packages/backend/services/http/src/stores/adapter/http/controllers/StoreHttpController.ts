@@ -34,8 +34,7 @@ import {
 } from '@pimiento/backend-http';
 import {
   type CreateStoreResponse,
-  type GetStoreResponse,
-  type SearchStoresResponse,
+  type FindManyStoreResponse,
   type Store,
   StoreServiceClient,
   type UpdateStoreResponse,
@@ -67,6 +66,7 @@ import {
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
 import { AdminUserGuard } from '../../../../users/adapter/http/guards/AdminUserGuard.js';
 import { AuthenticatedUserGuard } from '../../../../users/adapter/http/guards/AuthenticatedUserGuard.js';
+import { findStoreOrThrow } from '../../grpc/calculations/findStoreOrThrow.js';
 import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeoutMilliseconds.js';
 import {
   nameLikeParameterObject,
@@ -209,13 +209,12 @@ export class StoreHttpController {
   public async findStore(
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
   ): Promise<HttpStore> {
-    const response: GetStoreResponse = await callGrpcUnary(
-      this.#storeServiceClient.get.bind(this.#storeServiceClient),
-      { id: storeId },
-      STORE_GRPC_TIMEOUT_MILLISECONDS,
+    const store: Store = await findStoreOrThrow(
+      this.#storeServiceClient,
+      storeId,
     );
 
-    return buildHttpStore(response);
+    return buildHttpStore({ store });
   }
 
   @OasOperationId('searchStores')
@@ -250,9 +249,12 @@ export class StoreHttpController {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    const response: SearchStoresResponse = await callGrpcUnary(
-      this.#storeServiceClient.search.bind(this.#storeServiceClient),
-      { nameLike: parameters.nameLike, page, pageSize },
+    const response: FindManyStoreResponse = await callGrpcUnary(
+      this.#storeServiceClient.findMany.bind(this.#storeServiceClient),
+      {
+        filters: { ids: [], nameLike: parameters.nameLike },
+        pagination: { page, pageSize },
+      },
       STORE_GRPC_TIMEOUT_MILLISECONDS,
     );
 

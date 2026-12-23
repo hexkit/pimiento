@@ -14,8 +14,14 @@ import {
   type AddGeoZonesResponse,
   type DeleteGeoZoneRequest,
   type DeleteGeoZoneResponse,
-  type SearchGeoZonesRequest,
-  type SearchGeoZonesResponse,
+  type FindManyGeoZoneResponse,
+  type FindOneFulfillmentSetResponse,
+  type FindOneServiceZoneResponse,
+  type FulfillmentSetFindQuery,
+  type FulfillmentSetServiceClient,
+  type GeoZoneFindQuery,
+  type GeoZoneServiceClient,
+  type ServiceZoneFindQuery,
   type ServiceZoneServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
@@ -25,36 +31,57 @@ import {
   failGrpcUnaryWith,
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { FulfillmentFixtures } from '../fixtures/FulfillmentFixtures.js';
 import { GeoZoneHttpController } from './GeoZoneHttpController.js';
 
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
+interface FulfillmentSetServiceClientMock {
+  findOne: Mock<
+    GrpcUnaryMethod<FulfillmentSetFindQuery, FindOneFulfillmentSetResponse>
+  >;
+}
+
+interface GeoZoneServiceClientMock {
+  findMany: Mock<GrpcUnaryMethod<GeoZoneFindQuery, FindManyGeoZoneResponse>>;
+}
+
 interface ServiceZoneServiceClientMock {
   addGeoZones: Mock<GrpcUnaryMethod<AddGeoZonesRequest, AddGeoZonesResponse>>;
   deleteGeoZone: Mock<
     GrpcUnaryMethod<DeleteGeoZoneRequest, DeleteGeoZoneResponse>
   >;
-  searchGeoZones: Mock<
-    GrpcUnaryMethod<SearchGeoZonesRequest, SearchGeoZonesResponse>
+  findOne: Mock<
+    GrpcUnaryMethod<ServiceZoneFindQuery, FindOneServiceZoneResponse>
   >;
 }
 
 describe(GeoZoneHttpController, () => {
+  let fulfillmentSetServiceClientMock: FulfillmentSetServiceClientMock;
+  let geoZoneServiceClientMock: GeoZoneServiceClientMock;
   let serviceZoneServiceClientMock: ServiceZoneServiceClientMock;
   let geoZoneHttpController: GeoZoneHttpController;
 
   beforeAll(() => {
     vitest.useFakeTimers({ now: NOW_MILLISECONDS });
 
+    fulfillmentSetServiceClientMock = {
+      findOne: vitest.fn(),
+    };
+    geoZoneServiceClientMock = {
+      findMany: vitest.fn(),
+    };
     serviceZoneServiceClientMock = {
       addGeoZones: vitest.fn(),
       deleteGeoZone: vitest.fn(),
-      searchGeoZones: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     geoZoneHttpController = new GeoZoneHttpController(
+      fulfillmentSetServiceClientMock as unknown as FulfillmentSetServiceClient,
+      geoZoneServiceClientMock as unknown as GeoZoneServiceClient,
       serviceZoneServiceClientMock as unknown as ServiceZoneServiceClient,
     );
   });
@@ -253,7 +280,7 @@ describe(GeoZoneHttpController, () => {
           let result: unknown;
 
           beforeAll(async () => {
-            serviceZoneServiceClientMock.searchGeoZones.mockImplementationOnce(
+            geoZoneServiceClientMock.findMany.mockImplementationOnce(
               answerGrpcUnaryWith({
                 geoZones: [FulfillmentFixtures.countryGeoZone],
               }),
@@ -271,16 +298,18 @@ describe(GeoZoneHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call serviceZoneServiceClient.searchGeoZones() with the deadline', () => {
+          it('should call geoZoneServiceClient.findMany() with the deadline', () => {
             expect(
-              serviceZoneServiceClientMock.searchGeoZones,
+              geoZoneServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
               {
-                fulfillmentSetId: FulfillmentFixtures.anyFulfillmentSet.id,
-                page: expectedPage,
-                pageSize: expectedPageSize,
-                serviceZoneId: FulfillmentFixtures.anyServiceZone.id,
-                storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+                filters: {
+                  fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+                  ids: [],
+                  serviceZoneIds: [FulfillmentFixtures.anyServiceZone.id],
+                  storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+                },
+                pagination: { page: expectedPage, pageSize: expectedPageSize },
               },
               new Metadata(),
               {
@@ -289,6 +318,10 @@ describe(GeoZoneHttpController, () => {
               },
               expect.any(Function),
             );
+          });
+
+          it('should not call serviceZoneServiceClient.findOne()', () => {
+            expect(serviceZoneServiceClientMock.findOne).not.toHaveBeenCalled();
           });
 
           it('should return the GeoZonePage', () => {
@@ -302,15 +335,73 @@ describe(GeoZoneHttpController, () => {
       },
     );
 
-    describe('when called, and serviceZoneServiceClient.searchGeoZones() fails', () => {
-      let errorFixture: ServiceError;
+    describe('when called, and geoZoneServiceClient.findMany() answers no geo zones, and serviceZoneServiceClient.findOne() answers a service zone', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        geoZoneServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ geoZones: [] }),
+        );
+        serviceZoneServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            serviceZone: FulfillmentFixtures.anyServiceZone,
+          }),
+        );
+
+        result = await geoZoneHttpController.searchGeoZones(
+          FulfillmentFixtures.anyFulfillmentSet.storeId,
+          FulfillmentFixtures.anyFulfillmentSet.id,
+          FulfillmentFixtures.anyServiceZone.id,
+          {},
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call serviceZoneServiceClient.findOne() with the deadline', () => {
+        expect(
+          serviceZoneServiceClientMock.findOne,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            filters: {
+              fulfillmentSetIds: [FulfillmentFixtures.anyFulfillmentSet.id],
+              ids: [FulfillmentFixtures.anyServiceZone.id],
+              storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+            },
+          },
+          new Metadata(),
+          {
+            deadline: NOW_MILLISECONDS + FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+          },
+          expect.any(Function),
+        );
+      });
+
+      it('should not call fulfillmentSetServiceClient.findOne()', () => {
+        expect(fulfillmentSetServiceClientMock.findOne).not.toHaveBeenCalled();
+      });
+
+      it('should return an empty GeoZonePage', () => {
+        expect(result).toStrictEqual({ items: [], page: 1, pageSize: 10 });
+      });
+    });
+
+    describe('when called, and geoZoneServiceClient.findMany() answers no geo zones, and serviceZoneServiceClient.findOne() answers no service zone', () => {
       let thrown: unknown;
 
       beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withServiceZoneNotFound;
-
-        serviceZoneServiceClientMock.searchGeoZones.mockImplementationOnce(
-          failGrpcUnaryWith(errorFixture),
+        geoZoneServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ geoZones: [] }),
+        );
+        serviceZoneServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+        fulfillmentSetServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            fulfillmentSet: FulfillmentFixtures.anyFulfillmentSet,
+          }),
         );
 
         try {
@@ -318,6 +409,113 @@ describe(GeoZoneHttpController, () => {
             FulfillmentFixtures.anyFulfillmentSet.storeId,
             FulfillmentFixtures.anyFulfillmentSet.id,
             'not-a-uuid',
+            {},
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call fulfillmentSetServiceClient.findOne() with the deadline', () => {
+        expect(
+          fulfillmentSetServiceClientMock.findOne,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            filters: {
+              ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+              storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+            },
+          },
+          new Metadata(),
+          {
+            deadline: NOW_MILLISECONDS + FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+          },
+          expect.any(Function),
+        );
+      });
+
+      it('should throw a service-zone-not-found ProblemError', () => {
+        expect(thrown).toStrictEqual(
+          new ProblemError('service-zone-not-found'),
+        );
+      });
+    });
+
+    describe('when called, and geoZoneServiceClient.findMany() answers no geo zones, and fulfillmentSetServiceClient.findOne() answers no fulfillment set', () => {
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        geoZoneServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ geoZones: [] }),
+        );
+        serviceZoneServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+        fulfillmentSetServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        try {
+          await geoZoneHttpController.searchGeoZones(
+            FulfillmentFixtures.anyFulfillmentSet.storeId,
+            FulfillmentFixtures.anyFulfillmentSet.id,
+            'not-a-uuid',
+            {},
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call fulfillmentSetServiceClient.findOne() with the deadline', () => {
+        expect(
+          fulfillmentSetServiceClientMock.findOne,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            filters: {
+              ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+              storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+            },
+          },
+          new Metadata(),
+          {
+            deadline: NOW_MILLISECONDS + FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+          },
+          expect.any(Function),
+        );
+      });
+
+      it('should throw a fulfillment-set-not-found ProblemError', () => {
+        expect(thrown).toStrictEqual(
+          new ProblemError('fulfillment-set-not-found'),
+        );
+      });
+    });
+
+    describe('when called, and geoZoneServiceClient.findMany() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withUnavailable;
+
+        geoZoneServiceClientMock.findMany.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await geoZoneHttpController.searchGeoZones(
+            FulfillmentFixtures.anyFulfillmentSet.storeId,
+            FulfillmentFixtures.anyFulfillmentSet.id,
+            FulfillmentFixtures.anyServiceZone.id,
             {},
           );
         } catch (error: unknown) {

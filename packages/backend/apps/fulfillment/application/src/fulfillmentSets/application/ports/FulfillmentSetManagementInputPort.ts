@@ -72,11 +72,19 @@ export class FulfillmentSetManagementInputPort {
     );
   }
 
-  public async find(
+  public async findMany(
     properties: FulfillmentSetFindQuery,
   ): Promise<FulfillmentSet[]> {
     return this.#queryBus.send<FulfillmentSet[]>(
       new FulfillmentSetFindQuery(properties),
     );
+  }
+
+  public async findOne(
+    properties: FulfillmentSetFindQuery,
+  ): Promise<FulfillmentSet | null> {
+    const [fulfillmentSet]: FulfillmentSet[] = await this.findMany(properties);
+
+    return fulfillmentSet ?? null;
   }
 }

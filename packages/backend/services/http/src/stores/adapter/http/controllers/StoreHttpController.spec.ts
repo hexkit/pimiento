@@ -16,10 +16,9 @@ import {
   type CreateStoreResponse,
   type DeleteStoreRequest,
   type DeleteStoreResponse,
-  type GetStoreRequest,
-  type GetStoreResponse,
-  type SearchStoresRequest,
-  type SearchStoresResponse,
+  type FindManyStoreResponse,
+  type FindOneStoreResponse,
+  type StoreFindQuery,
   type StoreServiceClient,
   type UpdateStoreRequest,
   type UpdateStoreResponse,
@@ -30,6 +29,7 @@ import {
   failGrpcUnaryWith,
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
+import { ProblemError } from '../../../../problems/application/models/ProblemError.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
 import { StoreFixtures } from '../fixtures/StoreFixtures.js';
 import { type StoreSearchParameters } from '../models/StoreSearchParameters.js';
@@ -41,15 +41,20 @@ const STORE_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
   delete: Mock<GrpcUnaryMethod<DeleteStoreRequest, DeleteStoreResponse>>;
-  get: Mock<GrpcUnaryMethod<GetStoreRequest, GetStoreResponse>>;
-  search: Mock<GrpcUnaryMethod<SearchStoresRequest, SearchStoresResponse>>;
+  findMany: Mock<GrpcUnaryMethod<StoreFindQuery, FindManyStoreResponse>>;
+  findOne: Mock<GrpcUnaryMethod<StoreFindQuery, FindOneStoreResponse>>;
   update: Mock<GrpcUnaryMethod<UpdateStoreRequest, UpdateStoreResponse>>;
 }
 
-interface PaginatedSearchStoresRequest {
-  nameLike: string | undefined;
-  page: number;
-  pageSize: number;
+interface PaginatedStoreFindQuery {
+  filters: {
+    ids: string[];
+    nameLike: string | undefined;
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
 }
 
 describe(StoreHttpController, () => {
@@ -62,8 +67,8 @@ describe(StoreHttpController, () => {
     storeServiceClientMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
-      get: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
       update: vitest.fn(),
     };
 
@@ -203,7 +208,7 @@ describe(StoreHttpController, () => {
       let result: unknown;
 
       beforeAll(async () => {
-        storeServiceClientMock.get.mockImplementationOnce(
+        storeServiceClientMock.findOne.mockImplementationOnce(
           answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
@@ -214,9 +219,9 @@ describe(StoreHttpController, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call storeServiceClient.get() with the deadline', () => {
-        expect(storeServiceClientMock.get).toHaveBeenCalledExactlyOnceWith(
-          { id: StoreFixtures.any.id },
+      it('should call storeServiceClient.findOne() with the deadline', () => {
+        expect(storeServiceClientMock.findOne).toHaveBeenCalledExactlyOnceWith(
+          { filters: { ids: [StoreFixtures.any.id] } },
           new Metadata(),
           { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
           expect.any(Function),
@@ -230,19 +235,43 @@ describe(StoreHttpController, () => {
       });
     });
 
-    describe('when called, and storeServiceClient.get() fails', () => {
-      let errorFixture: ServiceError;
+    describe('when called, and storeServiceClient.findOne() answers no store', () => {
       let result: unknown;
 
       beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withStoreNotFound;
-
-        storeServiceClientMock.get.mockImplementationOnce(
-          failGrpcUnaryWith(errorFixture),
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
         );
 
         try {
           await storeHttpController.findStore('not-a-uuid');
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw a store-not-found ProblemError', () => {
+        expect(result).toStrictEqual(new ProblemError('store-not-found'));
+      });
+    });
+
+    describe('when called, and storeServiceClient.findOne() fails', () => {
+      let errorFixture: ServiceError;
+      let result: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withUnavailable;
+
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await storeHttpController.findStore(StoreFixtures.any.id);
         } catch (error: unknown) {
           result = error;
         }
@@ -259,32 +288,43 @@ describe(StoreHttpController, () => {
   });
 
   describe('.searchStores', () => {
-    describe.each<
-      [string, StoreSearchParameters, PaginatedSearchStoresRequest]
-    >([
-      ['no parameters', {}, { nameLike: undefined, page: 1, pageSize: 10 }],
+    describe.each<[string, StoreSearchParameters, PaginatedStoreFindQuery]>([
+      [
+        'no parameters',
+        {},
+        {
+          filters: { ids: [], nameLike: undefined },
+          pagination: { page: 1, pageSize: 10 },
+        },
+      ],
       [
         'a page and a page size',
         { page: 3, pageSize: 50 },
-        { nameLike: undefined, page: 3, pageSize: 50 },
+        {
+          filters: { ids: [], nameLike: undefined },
+          pagination: { page: 3, pageSize: 50 },
+        },
       ],
       [
         'a nameLike',
         { nameLike: 'OUTLET' },
-        { nameLike: 'OUTLET', page: 1, pageSize: 10 },
+        {
+          filters: { ids: [], nameLike: 'OUTLET' },
+          pagination: { page: 1, pageSize: 10 },
+        },
       ],
     ])(
       'having %s',
       (
         _: string,
         parametersFixture: StoreSearchParameters,
-        expectedRequest: PaginatedSearchStoresRequest,
+        expectedRequest: PaginatedStoreFindQuery,
       ) => {
         describe('when called', () => {
           let result: unknown;
 
           beforeAll(async () => {
-            storeServiceClientMock.search.mockImplementationOnce(
+            storeServiceClientMock.findMany.mockImplementationOnce(
               answerGrpcUnaryWith({
                 stores: [StoreFixtures.any, StoreFixtures.withNameRenamed],
               }),
@@ -297,9 +337,9 @@ describe(StoreHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call storeServiceClient.search() with the nameLike, the page and the deadline', () => {
+          it('should call storeServiceClient.findMany() with the nameLike, the page and the deadline', () => {
             expect(
-              storeServiceClientMock.search,
+              storeServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
               expectedRequest,
               new Metadata(),
@@ -314,8 +354,8 @@ describe(StoreHttpController, () => {
                 buildHttpStore({ store: StoreFixtures.any }),
                 buildHttpStore({ store: StoreFixtures.withNameRenamed }),
               ],
-              page: expectedRequest.page,
-              pageSize: expectedRequest.pageSize,
+              page: expectedRequest.pagination.page,
+              pageSize: expectedRequest.pagination.pageSize,
             };
 
             expect(result).toStrictEqual(expected);
@@ -324,14 +364,14 @@ describe(StoreHttpController, () => {
       },
     );
 
-    describe('when called, and storeServiceClient.search() fails', () => {
+    describe('when called, and storeServiceClient.findMany() fails', () => {
       let errorFixture: ServiceError;
       let result: unknown;
 
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withInvalidStoreQuery;
 
-        storeServiceClientMock.search.mockImplementationOnce(
+        storeServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 

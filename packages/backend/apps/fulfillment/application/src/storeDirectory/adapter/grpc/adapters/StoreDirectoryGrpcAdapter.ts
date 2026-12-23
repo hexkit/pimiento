@@ -2,9 +2,9 @@ import 'reflect-metadata';
 
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
-  type FindStoreRequest,
-  type FindStoreResponse,
+  type FindManyStoreResponse,
   type Store,
+  type StoreFindQuery,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 import { inject, injectable } from 'inversify';
@@ -26,12 +26,16 @@ export class StoreDirectoryGrpcAdapter implements StoreDirectoryOutputPort {
   }
 
   public async findExisting(ids: readonly string[]): Promise<string[]> {
-    let response: FindStoreResponse;
+    if (ids.length === 0) {
+      return [];
+    }
+
+    let response: FindManyStoreResponse;
 
     try {
-      response = await callGrpcUnary<FindStoreRequest, FindStoreResponse>(
-        this.#storeServiceClient.find.bind(this.#storeServiceClient),
-        { ids: [...ids] },
+      response = await callGrpcUnary<StoreFindQuery, FindManyStoreResponse>(
+        this.#storeServiceClient.findMany.bind(this.#storeServiceClient),
+        { filters: { ids: [...ids] } },
         FIND_DEADLINE_MILLISECONDS,
       );
     } catch (error: unknown) {

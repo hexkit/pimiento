@@ -233,7 +233,7 @@ describe(ShippingProfileManagementInputPort, () => {
     });
   });
 
-  describe('.find', () => {
+  describe('.findMany', () => {
     describe('having a query', () => {
       describe('when called', () => {
         let propertiesFixture: ShippingProfileFindQuery;
@@ -253,7 +253,9 @@ describe(ShippingProfileManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(shippingProfilesFixture);
 
           result =
-            await shippingProfileManagementInputPort.find(propertiesFixture);
+            await shippingProfileManagementInputPort.findMany(
+              propertiesFixture,
+            );
         });
 
         afterAll(() => {
@@ -380,6 +382,64 @@ describe(ShippingProfileManagementInputPort, () => {
 
         it('should throw a ShippingProfileNotFoundError', () => {
           expect(ShippingProfileNotFoundError.is(thrown)).toBe(true);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let propertiesFixture: ShippingProfileFindQuery;
+
+      beforeAll(() => {
+        propertiesFixture = new ShippingProfileFindQuery({
+          filters: { ids: [ShippingProfileFixtures.any.id] },
+        });
+      });
+
+      describe('when called, and the query answers an entity', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([
+            ShippingProfileFixtures.any,
+          ]);
+
+          result =
+            await shippingProfileManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send the ShippingProfileFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            propertiesFixture,
+          );
+        });
+
+        it('should return the first entity', () => {
+          expect(result).toStrictEqual(ShippingProfileFixtures.any);
+        });
+      });
+
+      describe('when called, and the query answers nothing', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          result =
+            await shippingProfileManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });

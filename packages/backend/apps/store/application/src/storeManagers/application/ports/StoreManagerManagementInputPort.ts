@@ -36,19 +36,45 @@ export class StoreManagerManagementInputPort {
       new AddStoreManagerCommand(storeManager.storeId, storeManager.userId),
     );
 
-    const userId: string = storeManager.userId.toLowerCase();
-    const addedManager: StoreManager | undefined = (
-      await this.list(storeManager.storeId)
-    ).find((manager: StoreManager): boolean => manager.userId === userId);
+    const addedManager: StoreManager | null = await this.findOne({
+      filters: {
+        storeIds: [storeManager.storeId],
+        userIds: [storeManager.userId],
+      },
+    });
 
-    if (addedManager === undefined) {
+    if (addedManager === null) {
+      await this.#assertStoreExists(storeManager.storeId);
+
       throw new UserNotFoundError();
     }
 
     return addedManager;
   }
 
-  public async list(storeId: string): Promise<StoreManager[]> {
+  public async findMany(
+    properties: StoreManagerFindQuery,
+  ): Promise<StoreManager[]> {
+    return this.#queryBus.send<StoreManager[]>(
+      new StoreManagerFindQuery(properties),
+    );
+  }
+
+  public async findOne(
+    properties: StoreManagerFindQuery,
+  ): Promise<StoreManager | null> {
+    const [storeManager]: StoreManager[] = await this.findMany(properties);
+
+    return storeManager ?? null;
+  }
+
+  public async remove(storeManager: StoreManager): Promise<void> {
+    await this.#commandBus.send(
+      new RemoveStoreManagerCommand(storeManager.storeId, storeManager.userId),
+    );
+  }
+
+  async #assertStoreExists(storeId: string): Promise<void> {
     const [store]: Store[] = await this.#queryBus.send<Store[]>(
       new StoreFindQuery({
         filters: {
@@ -60,19 +86,5 @@ export class StoreManagerManagementInputPort {
     if (store === undefined) {
       throw new StoreNotFoundError();
     }
-
-    return this.#queryBus.send<StoreManager[]>(
-      new StoreManagerFindQuery({
-        filters: {
-          storeIds: [store.id],
-        },
-      }),
-    );
-  }
-
-  public async remove(storeManager: StoreManager): Promise<void> {
-    await this.#commandBus.send(
-      new RemoveStoreManagerCommand(storeManager.storeId, storeManager.userId),
-    );
   }
 }

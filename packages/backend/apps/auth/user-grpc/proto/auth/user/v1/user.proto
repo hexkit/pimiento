@@ -17,13 +17,16 @@ service UserService {
   rpc CreateWithOAuthIdentity(CreateWithOAuthIdentityRequest) returns (CreateWithOAuthIdentityResponse);
   rpc CreateWithPassword(CreateWithPasswordRequest) returns (CreateWithPasswordResponse);
   rpc DeleteMany(DeleteManyUsersRequest) returns (DeleteManyUsersResponse);
-  rpc Find(FindUserRequest) returns (FindUserResponse);
+  // The users that meet every filter, ordered by email. INVALID_USER_QUERY when
+  // email_like has fewer than 3 code points once trimmed, or a set pagination
+  // has a page or page_size that is not a natural number, or a page_size above
+  // 50.
+  rpc FindMany(UserFindQuery) returns (FindManyUserResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any user. Fails like FindMany.
+  rpc FindOne(UserFindQuery) returns (FindOneUserResponse);
   rpc LinkOAuthIdentity(LinkOAuthIdentityRequest) returns (LinkOAuthIdentityResponse);
-  // Users ordered by email, one page at a time. INVALID_USER_QUERY when
-  // email_like has fewer than 3 code points once trimmed, or page or page_size
-  // is not a natural number, or page_size is above 50. An unset page is 1 and
-  // an unset page_size is 10.
-  rpc Search(SearchUsersRequest) returns (SearchUsersResponse);
   rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
   rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse);
 }
@@ -71,12 +74,12 @@ message DeleteManyUsersRequest {
 
 message DeleteManyUsersResponse {}
 
-message FindUserRequest {
-  optional string id = 1;
-  optional string email = 2;
+message FindManyUserResponse {
+  repeated User users = 1;
 }
 
-message FindUserResponse {
+message FindOneUserResponse {
+  // Unset when no user matches.
   User user = 1;
 }
 
@@ -87,19 +90,6 @@ message LinkOAuthIdentityRequest {
 
 message LinkOAuthIdentityResponse {
   User user = 1;
-}
-
-message SearchUsersRequest {
-  // Matches users whose email contains this text, ignoring case.
-  optional string email_like = 1;
-  optional uint32 page = 2;
-  optional uint32 page_size = 3;
-  // Matches only these user identifiers, at most 50. Entries that are not UUIDs match no user.
-  repeated string ids = 4;
-}
-
-message SearchUsersResponse {
-  repeated User users = 1;
 }
 
 message SetPasswordRequest {
@@ -116,6 +106,29 @@ message VerifyEmailRequest {
 }
 
 message VerifyEmailResponse {}
+
+// All the filters that are set must hold. An empty list is not set.
+message UserFindFilters {
+  // Matches the user with this email, ignoring case.
+  optional string email = 1;
+  // Matches users whose email contains this text, ignoring case.
+  optional string email_like = 2;
+  // Matches only these user identifiers, at most 50. Entries that are not UUIDs
+  // match no user.
+  repeated string ids = 3;
+}
+
+message UserFindQuery {
+  UserFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+// Reads one page. An unset page is 1 and an unset page_size is 10.
+message Pagination {
+  optional uint32 page = 1;
+  optional uint32 page_size = 2;
+}
 
 message OAuthIdentity {
   string issuer = 1;

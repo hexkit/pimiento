@@ -18,6 +18,12 @@ export class StoreManagerWhereInputFromFindFiltersBuilder implements Builder<
       };
     }
 
+    if (filters.userIds !== undefined) {
+      where.user_id = {
+        in: [...filters.userIds],
+      };
+    }
+
     return where;
   }
 }

@@ -36,12 +36,22 @@ export class GeoZoneFindQueryHandler implements CqrsQueryHandler<
       throw new FulfillmentFindQueryInvalidError();
     }
 
+    const fulfillmentSetIds: string[] | undefined = filterUuids(
+      query.filters.fulfillmentSetIds,
+    );
     const ids: string[] | undefined = filterUuids(query.filters.ids);
     const serviceZoneIds: string[] | undefined = filterUuids(
       query.filters.serviceZoneIds,
     );
 
-    if (ids?.length === 0 || serviceZoneIds?.length === 0) {
+    const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
+
+    if (
+      fulfillmentSetIds?.length === 0 ||
+      ids?.length === 0 ||
+      serviceZoneIds?.length === 0 ||
+      storeIds?.length === 0
+    ) {
       return [];
     }
 
@@ -49,8 +59,10 @@ export class GeoZoneFindQueryHandler implements CqrsQueryHandler<
       new GeoZoneFindQuery({
         filters: {
           ...query.filters,
+          fulfillmentSetIds,
           ids,
           serviceZoneIds,
+          storeIds,
         },
         pagination: query.pagination,
       }),

@@ -15,8 +15,8 @@ import {
   type DeleteManyFulfillmentSetRequest,
   type DeleteManyFulfillmentSetResponse,
   type FulfillmentSetServiceClient,
-  type SearchFulfillmentSetsRequest,
-  type SearchFulfillmentSetsResponse,
+  type FindManyFulfillmentSetResponse,
+  type FulfillmentSetFindQuery,
 } from '@pimiento/backend-fulfillment-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import { type FulfillmentSetPage } from '@pimiento/backend-http';
@@ -33,12 +33,16 @@ import { FulfillmentSetHttpController } from './FulfillmentSetHttpController.js'
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 const FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 
-interface PaginatedSearchFulfillmentSetsRequest {
-  ids: string[];
-  nameLike: string | undefined;
-  page: number;
-  pageSize: number;
-  storeId: string;
+interface PaginatedFulfillmentSetFindQuery {
+  filters: {
+    ids: string[];
+    nameLike: string | undefined;
+    storeIds: string[];
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
 }
 
 interface FulfillmentSetServiceClientMock {
@@ -54,8 +58,8 @@ interface FulfillmentSetServiceClientMock {
       DeleteManyFulfillmentSetResponse
     >
   >;
-  search: Mock<
-    GrpcUnaryMethod<SearchFulfillmentSetsRequest, SearchFulfillmentSetsResponse>
+  findMany: Mock<
+    GrpcUnaryMethod<FulfillmentSetFindQuery, FindManyFulfillmentSetResponse>
   >;
 }
 
@@ -69,7 +73,7 @@ describe(FulfillmentSetHttpController, () => {
     fulfillmentSetServiceClientMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
     };
 
     fulfillmentSetHttpController = new FulfillmentSetHttpController(
@@ -238,51 +242,55 @@ describe(FulfillmentSetHttpController, () => {
       [
         string,
         FulfillmentNameSearchParameters,
-        PaginatedSearchFulfillmentSetsRequest,
+        PaginatedFulfillmentSetFindQuery,
       ]
     >([
       [
         'no nameLike',
         {},
         {
-          ids: [],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            ids: [],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'two ids',
         { ids: ['a', 'b'] },
         {
-          ids: ['a', 'b'],
-          nameLike: undefined,
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            ids: ['a', 'b'],
+            nameLike: undefined,
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'a nameLike',
         { nameLike: 'Ship' },
         {
-          ids: [],
-          nameLike: 'Ship',
-          page: 1,
-          pageSize: 10,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            ids: [],
+            nameLike: 'Ship',
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
         'a nameLike, a page and a page size',
         { nameLike: 'Ship', page: 3, pageSize: 50 },
         {
-          ids: [],
-          nameLike: 'Ship',
-          page: 3,
-          pageSize: 50,
-          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          filters: {
+            ids: [],
+            nameLike: 'Ship',
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 3, pageSize: 50 },
         },
       ],
     ])(
@@ -290,13 +298,13 @@ describe(FulfillmentSetHttpController, () => {
       (
         _: string,
         parametersFixture: FulfillmentNameSearchParameters,
-        expectedRequest: PaginatedSearchFulfillmentSetsRequest,
+        expectedRequest: PaginatedFulfillmentSetFindQuery,
       ) => {
         describe('when called', () => {
           let result: unknown;
 
           beforeAll(async () => {
-            fulfillmentSetServiceClientMock.search.mockImplementationOnce(
+            fulfillmentSetServiceClientMock.findMany.mockImplementationOnce(
               answerGrpcUnaryWith({
                 fulfillmentSets: [FulfillmentFixtures.anyFulfillmentSet],
               }),
@@ -312,9 +320,9 @@ describe(FulfillmentSetHttpController, () => {
             vitest.clearAllMocks();
           });
 
-          it('should call fulfillmentSetServiceClient.search() with the deadline', () => {
+          it('should call fulfillmentSetServiceClient.findMany() with the deadline', () => {
             expect(
-              fulfillmentSetServiceClientMock.search,
+              fulfillmentSetServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
               expectedRequest,
               new Metadata(),
@@ -335,8 +343,8 @@ describe(FulfillmentSetHttpController, () => {
                   storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
                 },
               ],
-              page: expectedRequest.page,
-              pageSize: expectedRequest.pageSize,
+              page: expectedRequest.pagination.page,
+              pageSize: expectedRequest.pagination.pageSize,
             };
 
             expect(result).toStrictEqual(expected);
@@ -345,14 +353,14 @@ describe(FulfillmentSetHttpController, () => {
       },
     );
 
-    describe('when called, and fulfillmentSetServiceClient.search() fails', () => {
+    describe('when called, and fulfillmentSetServiceClient.findMany() fails', () => {
       let errorFixture: ServiceError;
       let thrown: unknown;
 
       beforeAll(async () => {
         errorFixture = GrpcServiceErrorFixtures.withInvalidFulfillmentQuery;
 
-        fulfillmentSetServiceClientMock.search.mockImplementationOnce(
+        fulfillmentSetServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 

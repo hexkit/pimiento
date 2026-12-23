@@ -230,7 +230,7 @@ describe(FulfillmentSetManagementInputPort, () => {
     });
   });
 
-  describe('.find', () => {
+  describe('.findMany', () => {
     describe('having a query', () => {
       describe('when called', () => {
         let propertiesFixture: FulfillmentSetFindQuery;
@@ -250,7 +250,7 @@ describe(FulfillmentSetManagementInputPort, () => {
           queryBusMock.send.mockResolvedValueOnce(fulfillmentSetsFixture);
 
           result =
-            await fulfillmentSetManagementInputPort.find(propertiesFixture);
+            await fulfillmentSetManagementInputPort.findMany(propertiesFixture);
         });
 
         afterAll(() => {
@@ -269,6 +269,62 @@ describe(FulfillmentSetManagementInputPort, () => {
 
         it('should return the fulfillment sets', () => {
           expect(result).toBe(fulfillmentSetsFixture);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query', () => {
+      let propertiesFixture: FulfillmentSetFindQuery;
+
+      beforeAll(() => {
+        propertiesFixture = new FulfillmentSetFindQuery({
+          filters: { ids: [FulfillmentSetFixtures.any.id] },
+        });
+      });
+
+      describe('when called, and the query answers an entity', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([FulfillmentSetFixtures.any]);
+
+          result =
+            await fulfillmentSetManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send the FulfillmentSetFindQuery', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            propertiesFixture,
+          );
+        });
+
+        it('should return the first entity', () => {
+          expect(result).toStrictEqual(FulfillmentSetFixtures.any);
+        });
+      });
+
+      describe('when called, and the query answers nothing', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          result =
+            await fulfillmentSetManagementInputPort.findOne(propertiesFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return null', () => {
+          expect(result).toBeNull();
         });
       });
     });

@@ -41,7 +41,7 @@ export class StoreFindQueryHandler implements CqrsQueryHandler<
     const ids: string[] | undefined =
       query.filters.ids === undefined
         ? undefined
-        : this.#normalizeIds(query.filters.ids);
+        : this.#storeService.normalizeIds(query.filters.ids);
 
     if (ids?.length === 0) {
       return [];
@@ -56,20 +56,5 @@ export class StoreFindQueryHandler implements CqrsQueryHandler<
         pagination: query.pagination,
       }),
     );
-  }
-
-  #normalizeIds(ids: readonly string[]): string[] {
-    const normalizedIds: Set<string> = new Set();
-
-    for (const id of ids) {
-      const normalizedId: string | undefined =
-        this.#storeService.normalizeId(id);
-
-      if (normalizedId !== undefined) {
-        normalizedIds.add(normalizedId);
-      }
-    }
-
-    return [...normalizedIds];
   }
 }

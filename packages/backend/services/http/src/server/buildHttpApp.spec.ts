@@ -40,8 +40,9 @@ import {
   type SignUpWithOAuthIdentityResponse,
   type SignUpWithPasswordRequest,
   type SignUpWithPasswordResponse,
-  type SearchUsersRequest,
-  type SearchUsersResponse,
+  type FindManyUserResponse,
+  type FindOneUserResponse,
+  type UserFindQuery,
   type User,
   UserServiceClient,
   UserSelfServiceClient,
@@ -63,12 +64,14 @@ import {
   type CreateStoreResponse,
   type DeleteStoreRequest,
   type DeleteStoreResponse,
-  type ListStoreManagersRequest,
-  type ListStoreManagersResponse,
+  type FindManyStoreManagerResponse,
+  type FindOneStoreManagerResponse,
+  type StoreManagerFindQuery,
   type RemoveStoreManagerRequest,
   type RemoveStoreManagerResponse,
-  type SearchStoresRequest,
-  type SearchStoresResponse,
+  type FindManyStoreResponse,
+  type FindOneStoreResponse,
+  type StoreFindQuery,
   StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
@@ -166,13 +169,17 @@ interface AccessTokenServiceClientMock {
 interface StoreServiceClientMock {
   create: Mock<GrpcUnaryMethod<CreateStoreRequest, CreateStoreResponse>>;
   delete: Mock<GrpcUnaryMethod<DeleteStoreRequest, DeleteStoreResponse>>;
-  search: Mock<GrpcUnaryMethod<SearchStoresRequest, SearchStoresResponse>>;
+  findMany: Mock<GrpcUnaryMethod<StoreFindQuery, FindManyStoreResponse>>;
+  findOne: Mock<GrpcUnaryMethod<StoreFindQuery, FindOneStoreResponse>>;
 }
 
 interface StoreManagerServiceClientMock {
   add: Mock<GrpcUnaryMethod<AddStoreManagerRequest, AddStoreManagerResponse>>;
-  list: Mock<
-    GrpcUnaryMethod<ListStoreManagersRequest, ListStoreManagersResponse>
+  findMany: Mock<
+    GrpcUnaryMethod<StoreManagerFindQuery, FindManyStoreManagerResponse>
+  >;
+  findOne: Mock<
+    GrpcUnaryMethod<StoreManagerFindQuery, FindOneStoreManagerResponse>
   >;
   remove: Mock<
     GrpcUnaryMethod<RemoveStoreManagerRequest, RemoveStoreManagerResponse>
@@ -191,8 +198,13 @@ function failStoreManagerMethodOnce(
           failGrpcUnaryWith(error),
         );
       },
-      list: (): void => {
-        storeManagerServiceClientMock.list.mockImplementationOnce(
+      findMany: (): void => {
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
+          failGrpcUnaryWith(error),
+        );
+      },
+      findOne: (): void => {
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
           failGrpcUnaryWith(error),
         );
       },
@@ -206,24 +218,34 @@ function failStoreManagerMethodOnce(
   failByMethod[method]();
 }
 
-interface PaginatedSearchStoresRequest {
-  nameLike: string | undefined;
-  page: number;
-  pageSize: number;
+interface PaginatedStoreFindQuery {
+  filters: {
+    ids: string[];
+    nameLike: string | undefined;
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
 }
 
-interface PaginatedSearchUsersRequest {
-  emailLike: string | undefined;
-  ids: string[];
-  page: number;
-  pageSize: number;
+interface PaginatedUserFindQuery {
+  filters: {
+    emailLike: string | undefined;
+    ids: string[];
+  };
+  pagination: {
+    page: number;
+    pageSize: number;
+  };
 }
 
 interface UserServiceClientMock {
   deleteMany: Mock<
     GrpcUnaryMethod<DeleteManyUsersRequest, DeleteManyUsersResponse>
   >;
-  search: Mock<GrpcUnaryMethod<SearchUsersRequest, SearchUsersResponse>>;
+  findMany: Mock<GrpcUnaryMethod<UserFindQuery, FindManyUserResponse>>;
+  findOne: Mock<GrpcUnaryMethod<UserFindQuery, FindOneUserResponse>>;
 }
 
 interface UserSelfServiceClientMock {
@@ -329,7 +351,8 @@ async function buildApp(
   storeServiceClient?: StoreServiceClientMock,
   userServiceClient: UserServiceClientMock = {
     deleteMany: vitest.fn(),
-    search: vitest.fn(),
+    findMany: vitest.fn(),
+    findOne: vitest.fn(),
   },
   storeManagerServiceClient?: StoreManagerServiceClientMock,
 ): Promise<Hono> {
@@ -428,7 +451,8 @@ describe(buildHttpApp, () => {
     storeServiceClientMock = {
       create: vitest.fn(),
       delete: vitest.fn(),
-      search: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
     };
     userSelfServiceClientMock = {
       requestEmailVerification: vitest.fn(),
@@ -2083,27 +2107,33 @@ describe(buildHttpApp, () => {
       );
     });
 
-    describe.each<[string, string, PaginatedSearchStoresRequest]>([
-      ['no query string', '', { nameLike: undefined, page: 1, pageSize: 10 }],
+    describe.each<[string, string, PaginatedStoreFindQuery]>([
+      [
+        'no query string',
+        '',
+        {
+          filters: { ids: [], nameLike: undefined },
+          pagination: { page: 1, pageSize: 10 },
+        },
+      ],
       [
         'every search parameter',
         '?nameLike=OUTLET&page=2&pageSize=50',
-        { nameLike: 'OUTLET', page: 2, pageSize: 50 },
+        {
+          filters: { ids: [], nameLike: 'OUTLET' },
+          pagination: { page: 2, pageSize: 50 },
+        },
       ],
     ])(
       'when called, and a store search by an admin with %s is handled',
-      (
-        _: string,
-        search: string,
-        expectedRequest: PaginatedSearchStoresRequest,
-      ) => {
+      (_: string, search: string, expectedRequest: PaginatedStoreFindQuery) => {
         let response: AppResponse;
 
         beforeAll(async () => {
           accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
             answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
           );
-          storeServiceClientMock.search.mockImplementationOnce(
+          storeServiceClientMock.findMany.mockImplementationOnce(
             answerGrpcUnaryWith({ stores: [StoreFixtures.any] }),
           );
 
@@ -2118,8 +2148,10 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call storeServiceClient.search() with the nameLike and the page', () => {
-          expect(storeServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+        it('should call storeServiceClient.findMany() with the nameLike and the page', () => {
+          expect(
+            storeServiceClientMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith(
             expectedRequest,
             new Metadata(),
             { deadline: expect.any(Number) },
@@ -2130,8 +2162,8 @@ describe(buildHttpApp, () => {
         it('should answer 200 with the store page', () => {
           const expected: StorePage = {
             items: [buildHttpStore({ store: StoreFixtures.any })],
-            page: expectedRequest.page,
-            pageSize: expectedRequest.pageSize,
+            page: expectedRequest.pagination.page,
+            pageSize: expectedRequest.pagination.pageSize,
           };
 
           expect(response).toStrictEqual({
@@ -2172,8 +2204,8 @@ describe(buildHttpApp, () => {
           vitest.resetAllMocks();
         });
 
-        it('should not call storeServiceClient.search()', () => {
-          expect(storeServiceClientMock.search).not.toHaveBeenCalled();
+        it('should not call storeServiceClient.findMany()', () => {
+          expect(storeServiceClientMock.findMany).not.toHaveBeenCalled();
         });
 
         it('should answer 400 with invalid-request', () => {
@@ -2193,7 +2225,7 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        storeServiceClientMock.search.mockImplementationOnce(
+        storeServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(GrpcServiceErrorFixtures.withInvalidStoreQuery),
         );
 
@@ -2236,8 +2268,8 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call storeServiceClient.search()', () => {
-        expect(storeServiceClientMock.search).not.toHaveBeenCalled();
+      it('should not call storeServiceClient.findMany()', () => {
+        expect(storeServiceClientMock.findMany).not.toHaveBeenCalled();
       });
 
       it('should answer 403 with forbidden', () => {
@@ -2260,7 +2292,8 @@ describe(buildHttpApp, () => {
     beforeAll(async () => {
       storeManagerServiceClientMock = {
         add: vitest.fn(),
-        list: vitest.fn(),
+        findMany: vitest.fn(),
+        findOne: vitest.fn(),
         remove: vitest.fn(),
       };
 
@@ -2282,7 +2315,7 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        storeManagerServiceClientMock.list.mockImplementationOnce(
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
           answerGrpcUnaryWith({ managers: [StoreFixtures.anyManager] }),
         );
 
@@ -2297,11 +2330,11 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call storeManagerServiceClient.list() with the store identifier', () => {
+      it('should call storeManagerServiceClient.findMany() with the store identifier', () => {
         expect(
-          storeManagerServiceClientMock.list,
+          storeManagerServiceClientMock.findMany,
         ).toHaveBeenCalledExactlyOnceWith(
-          { storeId: StoreFixtures.any.id },
+          { filters: { storeIds: [StoreFixtures.any.id], userIds: [] } },
           new Metadata(),
           { deadline: expect.any(Number) },
           expect.any(Function),
@@ -2323,6 +2356,40 @@ describe(buildHttpApp, () => {
       });
     });
 
+    describe('when called, and an admin lists the managers of an unknown store', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [] }),
+        );
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: storeManagersPath,
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should answer 404 with store-not-found', () => {
+        expect(response).toStrictEqual({
+          body: buildProblem('store-not-found', 404, 'Not Found'),
+          headers: expect.any(Headers),
+          status: 404,
+        });
+      });
+    });
+
     describe('when called, and a manager of the store deletes it', () => {
       let response: AppResponse;
 
@@ -2333,8 +2400,8 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagerServiceClientMock.list.mockImplementationOnce(
-          answerGrpcUnaryWith({ managers: [StoreFixtures.anyManager] }),
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ manager: StoreFixtures.anyManager }),
         );
         storeServiceClientMock.delete.mockImplementationOnce(
           answerGrpcUnaryWith({}),
@@ -2351,11 +2418,16 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call storeManagerServiceClient.list() with the store identifier from the path', () => {
+      it('should call storeManagerServiceClient.findOne() with the store identifier from the path and the user', () => {
         expect(
-          storeManagerServiceClientMock.list,
+          storeManagerServiceClientMock.findOne,
         ).toHaveBeenCalledExactlyOnceWith(
-          { storeId: StoreFixtures.any.id },
+          {
+            filters: {
+              storeIds: [StoreFixtures.any.id],
+              userIds: [UserFixtures.any.id],
+            },
+          },
           new Metadata(),
           { deadline: expect.any(Number) },
           expect.any(Function),
@@ -2390,8 +2462,11 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagerServiceClientMock.list.mockImplementationOnce(
-          answerGrpcUnaryWith({ managers: [StoreFixtures.anotherManager] }),
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
         response = await handle(app, {
@@ -2566,9 +2641,10 @@ describe(buildHttpApp, () => {
         it('should not call the store manager service', () => {
           expect([
             storeManagerServiceClientMock.add.mock.calls,
-            storeManagerServiceClientMock.list.mock.calls,
+            storeManagerServiceClientMock.findMany.mock.calls,
+            storeManagerServiceClientMock.findOne.mock.calls,
             storeManagerServiceClientMock.remove.mock.calls,
-          ]).toStrictEqual([[], [], []]);
+          ]).toStrictEqual([[], [], [], []]);
         });
 
         it('should answer the problem', () => {
@@ -2590,13 +2666,6 @@ describe(buildHttpApp, () => {
         Problem,
       ]
     >([
-      [
-        'a list of an unknown store',
-        { headers: BEARER_HEADERS, method: 'GET', path: storeManagersPath },
-        'list',
-        GrpcServiceErrorFixtures.withStoreNotFound,
-        buildProblem('store-not-found', 404, 'Not Found'),
-      ],
       [
         'an addition of an unknown user',
         { headers: BEARER_HEADERS, method: 'PUT', path: storeManagerPath },
@@ -2632,7 +2701,7 @@ describe(buildHttpApp, () => {
       [
         'a list while the store service is unreachable',
         { headers: BEARER_HEADERS, method: 'GET', path: storeManagersPath },
-        'list',
+        'findMany',
         GrpcServiceErrorFixtures.withUnavailable,
         buildProblem('service-unavailable', 503, 'Service Unavailable'),
       ],
@@ -2797,7 +2866,8 @@ describe(buildHttpApp, () => {
     beforeAll(async () => {
       userServiceClientMock = {
         deleteMany: vitest.fn(),
-        search: vitest.fn(),
+        findMany: vitest.fn(),
+        findOne: vitest.fn(),
       };
 
       app = await buildApp(
@@ -2810,44 +2880,47 @@ describe(buildHttpApp, () => {
       );
     });
 
-    describe.each<[string, string, PaginatedSearchUsersRequest]>([
+    describe.each<[string, string, PaginatedUserFindQuery]>([
       [
         'no query string',
         '',
-        { emailLike: undefined, ids: [], page: 1, pageSize: 10 },
+        {
+          filters: { emailLike: undefined, ids: [] },
+          pagination: { page: 1, pageSize: 10 },
+        },
       ],
       [
         'every search parameter',
         '?emailLike=smith&page=2&pageSize=50',
-        { emailLike: 'smith', ids: [], page: 2, pageSize: 50 },
+        {
+          filters: { emailLike: 'smith', ids: [] },
+          pagination: { page: 2, pageSize: 50 },
+        },
       ],
       [
         'ids',
         `?ids=${UserFixtures.any.id}&ids=${UserFixtures.withAnotherId.id.toUpperCase()}`,
         {
-          emailLike: undefined,
-          ids: [
-            UserFixtures.any.id,
-            UserFixtures.withAnotherId.id.toUpperCase(),
-          ],
-          page: 1,
-          pageSize: 10,
+          filters: {
+            emailLike: undefined,
+            ids: [
+              UserFixtures.any.id,
+              UserFixtures.withAnotherId.id.toUpperCase(),
+            ],
+          },
+          pagination: { page: 1, pageSize: 10 },
         },
       ],
     ])(
       'when called, and a user search by an admin with %s is handled',
-      (
-        _: string,
-        search: string,
-        expectedRequest: PaginatedSearchUsersRequest,
-      ) => {
+      (_: string, search: string, expectedRequest: PaginatedUserFindQuery) => {
         let response: AppResponse;
 
         beforeAll(async () => {
           accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
             answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
           );
-          userServiceClientMock.search.mockImplementationOnce(
+          userServiceClientMock.findMany.mockImplementationOnce(
             answerGrpcUnaryWith({ users: [UserFixtures.any] }),
           );
 
@@ -2862,8 +2935,10 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call userServiceClient.search() with the page', () => {
-          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
+        it('should call userServiceClient.findMany() with the page', () => {
+          expect(
+            userServiceClientMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith(
             expectedRequest,
             new Metadata(),
             { deadline: expect.any(Number) },
@@ -2874,8 +2949,8 @@ describe(buildHttpApp, () => {
         it('should answer 200 with the user page', () => {
           const expected: UserPage = {
             items: [buildHttpUser(UserFixtures.any)],
-            page: expectedRequest.page,
-            pageSize: expectedRequest.pageSize,
+            page: expectedRequest.pagination.page,
+            pageSize: expectedRequest.pagination.pageSize,
           };
 
           expect(response).toStrictEqual({
@@ -2931,8 +3006,8 @@ describe(buildHttpApp, () => {
           vitest.resetAllMocks();
         });
 
-        it('should not call userServiceClient.search()', () => {
-          expect(userServiceClientMock.search).not.toHaveBeenCalled();
+        it('should not call userServiceClient.findMany()', () => {
+          expect(userServiceClientMock.findMany).not.toHaveBeenCalled();
         });
 
         it('should answer 400 with invalid-request', () => {
@@ -2952,7 +3027,7 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        userServiceClientMock.search.mockImplementationOnce(
+        userServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(GrpcServiceErrorFixtures.withInvalidUserQuery),
         );
 
@@ -2995,8 +3070,8 @@ describe(buildHttpApp, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call userServiceClient.search()', () => {
-        expect(userServiceClientMock.search).not.toHaveBeenCalled();
+      it('should not call userServiceClient.findMany()', () => {
+        expect(userServiceClientMock.findMany).not.toHaveBeenCalled();
       });
 
       it('should answer 403 with forbidden', () => {
@@ -3016,7 +3091,8 @@ describe(buildHttpApp, () => {
     beforeAll(async () => {
       userServiceClientMock = {
         deleteMany: vitest.fn(),
-        search: vitest.fn(),
+        findMany: vitest.fn(),
+        findOne: vitest.fn(),
       };
 
       app = await buildApp(
@@ -3047,8 +3123,8 @@ describe(buildHttpApp, () => {
           accessTokenServiceClientMock.authenticate.mockImplementationOnce(
             answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
           );
-          userServiceClientMock.search.mockImplementationOnce(
-            answerGrpcUnaryWith({ users: [deletedUserFixture] }),
+          userServiceClientMock.findOne.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: deletedUserFixture }),
           );
           userServiceClientMock.deleteMany.mockImplementationOnce(
             answerGrpcUnaryWith({}),
@@ -3076,9 +3152,9 @@ describe(buildHttpApp, () => {
           );
         });
 
-        it('should call userServiceClient.search() with the identifier', () => {
-          expect(userServiceClientMock.search).toHaveBeenCalledExactlyOnceWith(
-            { ids: [deletedUserFixture.id], pageSize: 1 },
+        it('should call userServiceClient.findOne() with the identifier', () => {
+          expect(userServiceClientMock.findOne).toHaveBeenCalledExactlyOnceWith(
+            { filters: { ids: [deletedUserFixture.id] } },
             new Metadata(),
             { deadline: expect.any(Number) },
             expect.any(Function),
@@ -3117,11 +3193,11 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticate.mockImplementation(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        userServiceClientMock.search
+        userServiceClientMock.findOne
           .mockImplementationOnce(
-            answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+            answerGrpcUnaryWith({ user: UserFixtures.withAnotherId }),
           )
-          .mockImplementationOnce(answerGrpcUnaryWith({ users: [] }));
+          .mockImplementationOnce(answerGrpcUnaryWith({}));
         userServiceClientMock.deleteMany.mockImplementationOnce(
           answerGrpcUnaryWith({}),
         );
@@ -3169,8 +3245,8 @@ describe(buildHttpApp, () => {
           accessTokenServiceClientMock.authenticate.mockImplementationOnce(
             answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
           );
-          userServiceClientMock.search.mockImplementationOnce(
-            answerGrpcUnaryWith({ users: [] }),
+          userServiceClientMock.findOne.mockImplementationOnce(
+            answerGrpcUnaryWith({}),
           );
 
           response = await handle(app, {
@@ -3364,8 +3440,8 @@ describe(buildHttpApp, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
         );
-        userServiceClientMock.search.mockImplementationOnce(
-          answerGrpcUnaryWith({ users: [UserFixtures.withAnotherId] }),
+        userServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withAnotherId }),
         );
         userServiceClientMock.deleteMany.mockImplementationOnce(
           failGrpcUnaryWith(GrpcServiceErrorFixtures.withDeadlineExceeded),

@@ -15,14 +15,13 @@ import {
   GeoZoneType,
   type ServiceZone,
   type ServiceZoneToCreate,
+  type ServiceZoneFindQuery,
 } from '@pimiento/backend-fulfillment-application';
 import {
   type AddGeoZonesRequest,
   type CreateManyServiceZoneRequest,
   type DeleteManyServiceZoneRequest,
-  type FindServiceZoneRequest,
-  type SearchGeoZonesRequest,
-  type SearchServiceZonesRequest,
+  type ServiceZoneFindQuery as ServiceZoneFindQueryMessage,
 } from '@pimiento/backend-fulfillment-grpc';
 
 const FULFILLMENT_SET_ID_FIXTURE: string =
@@ -44,9 +43,8 @@ describe(ServiceZoneGrpcService, () => {
       | 'createMany'
       | 'deleteGeoZone'
       | 'deleteMany'
-      | 'find'
-      | 'findInFulfillmentSet'
-      | 'findGeoZones'
+      | 'findMany'
+      | 'findOne'
     >
   >;
   let serviceZoneGrpcService: ServiceZoneGrpcService;
@@ -57,9 +55,8 @@ describe(ServiceZoneGrpcService, () => {
       createMany: vitest.fn(async (): Promise<ServiceZone[]> => []),
       deleteGeoZone: vitest.fn(),
       deleteMany: vitest.fn(),
-      find: vitest.fn(async (): Promise<ServiceZone[]> => []),
-      findGeoZones: vitest.fn(),
-      findInFulfillmentSet: vitest.fn(async (): Promise<ServiceZone[]> => []),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
     };
 
     serviceZoneGrpcService = new ServiceZoneGrpcService(
@@ -661,177 +658,52 @@ describe(ServiceZoneGrpcService, () => {
     });
   });
 
-  describe('.find', () => {
-    let serviceZonesFixture: ServiceZone[];
-
-    beforeAll(() => {
-      serviceZonesFixture = [
+  describe('.findMany', () => {
+    describe.each<[string, ServiceZoneFindQueryMessage, ServiceZoneFindQuery]>([
+      ['an empty query', {}, { filters: {}, pagination: undefined }],
+      [
+        'empty filters and an empty pagination',
         {
-          fulfillmentSetId: '30000000-0000-4000-8000-000000000001',
-          id: '10000000-0000-4000-8000-000000000001',
-          name: 'Iberia',
+          filters: { fulfillmentSetIds: [], ids: [], storeIds: [] },
+          pagination: {},
         },
-      ];
-    });
-
-    describe('having no ids and no geo zone filter', () => {
-      let requestFixture: FindServiceZoneRequest;
-      let result: unknown;
-
-      beforeAll(async () => {
-        requestFixture = {
-          ids: [],
-        };
-
-        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.find({
-          request: requestFixture,
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find service zones without filters', () => {
-        expect(
-          serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
-          filters: {},
-          pagination: undefined,
-        });
-      });
-
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: serviceZonesFixture,
-        });
-      });
-    });
-
-    describe('having ids', () => {
-      let requestFixture: FindServiceZoneRequest;
-      let result: unknown;
-
-      beforeAll(async () => {
-        requestFixture = {
-          ids: ['10000000-0000-4000-8000-000000000001'],
-        };
-
-        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.find({
-          request: requestFixture,
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find service zones with ids', () => {
-        expect(
-          serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
+        { filters: {}, pagination: { page: 1, pageSize: 10 } },
+      ],
+      [
+        'a country geo zone filter',
+        {
           filters: {
-            ids: requestFixture.ids,
-          },
-          pagination: undefined,
-        });
-      });
-
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: serviceZonesFixture,
-        });
-      });
-    });
-
-    describe('having a country geo zone filter', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.find({
-          request: {
+            fulfillmentSetIds: [],
             ids: [],
             includeGeoZones: {
-              filter: {
-                $case: 'country',
-                country: {
-                  countryCode: 'ES',
-                },
-              },
+              filter: { $case: 'country', country: { countryCode: 'ES' } },
             },
+            storeIds: [],
           },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find service zones with a country filter', () => {
-        expect(
-          serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
+        },
+        {
           filters: {
-            includeGeoZones: {
-              country_code: 'ES',
-              type: GeoZoneType.country,
-            },
+            includeGeoZones: { country_code: 'ES', type: GeoZoneType.country },
           },
           pagination: undefined,
-        });
-      });
-
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: serviceZonesFixture,
-        });
-      });
-    });
-
-    describe('having a province geo zone filter', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.find({
-          request: {
+        },
+      ],
+      [
+        'a province geo zone filter',
+        {
+          filters: {
+            fulfillmentSetIds: [],
             ids: [],
             includeGeoZones: {
               filter: {
                 $case: 'province',
-                province: {
-                  countryCode: 'ES',
-                  provinceCode: 'M',
-                },
+                province: { countryCode: 'ES', provinceCode: 'M' },
               },
             },
+            storeIds: [],
           },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find service zones with a province filter', () => {
-        expect(
-          serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
+        },
+        {
           filters: {
             includeGeoZones: {
               country_code: 'ES',
@@ -840,49 +712,24 @@ describe(ServiceZoneGrpcService, () => {
             },
           },
           pagination: undefined,
-        });
-      });
-
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: serviceZonesFixture,
-        });
-      });
-    });
-
-    describe('having a city geo zone filter', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.find({
-          request: {
+        },
+      ],
+      [
+        'a city geo zone filter',
+        {
+          filters: {
+            fulfillmentSetIds: [],
             ids: [],
             includeGeoZones: {
               filter: {
                 $case: 'city',
-                city: {
-                  city: 'Madrid',
-                  countryCode: 'ES',
-                  provinceCode: 'M',
-                },
+                city: { city: 'Madrid', countryCode: 'ES', provinceCode: 'M' },
               },
             },
+            storeIds: [],
           },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find service zones with a city filter', () => {
-        expect(
-          serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
+        },
+        {
           filters: {
             includeGeoZones: {
               city: 'Madrid',
@@ -892,26 +739,13 @@ describe(ServiceZoneGrpcService, () => {
             },
           },
           pagination: undefined,
-        });
-      });
-
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: serviceZonesFixture,
-        });
-      });
-    });
-
-    describe('having a zip geo zone filter', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        serviceZoneManagementInputPortMock.find.mockResolvedValueOnce(
-          serviceZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.find({
-          request: {
+        },
+      ],
+      [
+        'a zip geo zone filter',
+        {
+          filters: {
+            fulfillmentSetIds: [],
             ids: [],
             includeGeoZones: {
               filter: {
@@ -924,18 +758,10 @@ describe(ServiceZoneGrpcService, () => {
                 },
               },
             },
+            storeIds: [],
           },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find service zones with a zip filter', () => {
-        expect(
-          serviceZoneManagementInputPortMock.find,
-        ).toHaveBeenCalledExactlyOnceWith({
+        },
+        {
           filters: {
             includeGeoZones: {
               city: 'Madrid',
@@ -946,184 +772,204 @@ describe(ServiceZoneGrpcService, () => {
             },
           },
           pagination: undefined,
-        });
-      });
+        },
+      ],
+      [
+        'ids, a name, scopes and a pagination',
+        {
+          filters: {
+            fulfillmentSetIds: [FULFILLMENT_SET_ID_FIXTURE],
+            ids: [SERVICE_ZONE_FIXTURE.id],
+            nameLike: 'Iber',
+            storeIds: [STORE_ID_FIXTURE],
+          },
+          pagination: { page: 2, pageSize: 5 },
+        },
+        {
+          filters: {
+            fulfillmentSetIds: [FULFILLMENT_SET_ID_FIXTURE],
+            ids: [SERVICE_ZONE_FIXTURE.id],
+            nameLike: 'Iber',
+            storeIds: [STORE_ID_FIXTURE],
+          },
+          pagination: { page: 2, pageSize: 5 },
+        },
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryMessageFixture: ServiceZoneFindQueryMessage,
+        expectedQuery: ServiceZoneFindQuery,
+      ) => {
+        describe('when called', () => {
+          let result: unknown;
 
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: serviceZonesFixture,
+          beforeAll(async () => {
+            serviceZoneManagementInputPortMock.findMany.mockResolvedValueOnce([
+              SERVICE_ZONE_FIXTURE,
+            ]);
+
+            result = await serviceZoneGrpcService.findMany({
+              request: queryMessageFixture,
+            });
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call serviceZoneManagementInputPort.findMany()', () => {
+            expect(
+              serviceZoneManagementInputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the service zones', () => {
+            expect(result).toStrictEqual({
+              serviceZones: [SERVICE_ZONE_FIXTURE],
+            });
+          });
         });
-      });
-    });
+      },
+    );
 
     describe('having a geo zone filter without a filter', () => {
-      let error: unknown;
+      describe('when called', () => {
+        let thrown: unknown;
 
-      beforeAll(async () => {
-        try {
-          await serviceZoneGrpcService.find({
+        beforeAll(async () => {
+          try {
+            await serviceZoneGrpcService.findMany({
+              request: {
+                filters: {
+                  fulfillmentSetIds: [],
+                  ids: [],
+                  includeGeoZones: {},
+                  storeIds: [],
+                },
+              },
+            });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw an InvalidArgumentGrpcError', () => {
+          expect(thrown).toBeInstanceOf(InvalidArgumentGrpcError);
+          expect(thrown).toHaveProperty(
+            'message',
+            'Geo zone inclusion filter is missing a filter.',
+          );
+        });
+
+        it('should not call serviceZoneManagementInputPort.findMany()', () => {
+          expect(
+            serviceZoneManagementInputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    describe('having a query, and serviceZoneManagementInputPort.findMany() rejects', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('findMany rejected');
+
+          serviceZoneManagementInputPortMock.findMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await serviceZoneGrpcService.findMany({ request: {} });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw the rejection', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+  });
+
+  describe('.findOne', () => {
+    describe('having a query of a service zone', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          serviceZoneManagementInputPortMock.findOne.mockResolvedValueOnce(
+            SERVICE_ZONE_FIXTURE,
+          );
+
+          result = await serviceZoneGrpcService.findOne({
             request: {
-              ids: [],
-              includeGeoZones: {},
+              filters: {
+                fulfillmentSetIds: [FULFILLMENT_SET_ID_FIXTURE],
+                ids: [SERVICE_ZONE_FIXTURE.id],
+                nameLike: 'Iber',
+                storeIds: [STORE_ID_FIXTURE],
+              },
+              pagination: { page: 2, pageSize: 5 },
             },
           });
-        } catch (caughtError: unknown) {
-          error = caughtError;
-        }
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should throw an InvalidArgumentGrpcError', () => {
-        expect(error).toBeInstanceOf(InvalidArgumentGrpcError);
-        expect(error).toHaveProperty(
-          'message',
-          'Geo zone inclusion filter is missing a filter.',
-        );
-      });
-
-      it('should not find service zones', () => {
-        expect(serviceZoneManagementInputPortMock.find).not.toHaveBeenCalled();
-      });
-    });
-  });
-
-  describe('.search', () => {
-    describe('having a search', () => {
-      let requestFixture: SearchServiceZonesRequest;
-      let result: unknown;
-
-      beforeAll(async () => {
-        requestFixture = {
-          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          ids: [],
-          nameLike: 'Iber',
-          storeId: STORE_ID_FIXTURE,
-        };
-
-        serviceZoneManagementInputPortMock.findInFulfillmentSet.mockResolvedValueOnce(
-          [SERVICE_ZONE_FIXTURE],
-        );
-
-        result = await serviceZoneGrpcService.search({
-          request: requestFixture,
         });
-      });
 
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find the service zones', () => {
-        expect(
-          serviceZoneManagementInputPortMock.findInFulfillmentSet,
-        ).toHaveBeenCalledExactlyOnceWith({
-          filters: { ids: undefined, nameLike: 'Iber' },
-          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          pagination: { page: 1, pageSize: 10 },
-          storeId: STORE_ID_FIXTURE,
+        afterAll(() => {
+          vitest.clearAllMocks();
         });
-      });
 
-      it('should return the service zones', () => {
-        expect(result).toStrictEqual({
-          serviceZones: [SERVICE_ZONE_FIXTURE],
-        });
-      });
-    });
-
-    describe('having ids', () => {
-      beforeAll(async () => {
-        serviceZoneManagementInputPortMock.findInFulfillmentSet.mockResolvedValueOnce(
-          [],
-        );
-
-        await serviceZoneGrpcService.search({
-          request: {
-            fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-            ids: [SERVICE_ZONE_FIXTURE.id],
-            storeId: STORE_ID_FIXTURE,
-          },
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should find the service zones with those ids', () => {
-        expect(
-          serviceZoneManagementInputPortMock.findInFulfillmentSet,
-        ).toHaveBeenCalledExactlyOnceWith({
-          filters: { ids: [SERVICE_ZONE_FIXTURE.id], nameLike: undefined },
-          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          pagination: { page: 1, pageSize: 10 },
-          storeId: STORE_ID_FIXTURE,
-        });
-      });
-    });
-  });
-
-  describe('.searchGeoZones', () => {
-    describe('having a page', () => {
-      let result: unknown;
-
-      beforeAll(async () => {
-        const requestFixture: SearchGeoZonesRequest = {
-          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          page: 2,
-          pageSize: 20,
-          serviceZoneId: SERVICE_ZONE_FIXTURE.id,
-          storeId: STORE_ID_FIXTURE,
-        };
-        const geoZonesFixture: GeoZone[] = [
-          {
-            country_code: 'ES',
-            id: '20000000-0000-4000-8000-000000000002',
-            province_code: 'M',
-            serviceZone: SERVICE_ZONE_FIXTURE,
-            type: GeoZoneType.province,
-          },
-        ];
-
-        serviceZoneManagementInputPortMock.findGeoZones.mockResolvedValueOnce(
-          geoZonesFixture,
-        );
-
-        result = await serviceZoneGrpcService.searchGeoZones({
-          request: requestFixture,
-        });
-      });
-
-      afterAll(() => {
-        vitest.clearAllMocks();
-      });
-
-      it('should call serviceZoneManagementInputPort.findGeoZones()', () => {
-        expect(
-          serviceZoneManagementInputPortMock.findGeoZones,
-        ).toHaveBeenCalledExactlyOnceWith({
-          fulfillmentSetId: FULFILLMENT_SET_ID_FIXTURE,
-          pagination: { page: 2, pageSize: 20 },
-          serviceZoneId: SERVICE_ZONE_FIXTURE.id,
-          storeId: STORE_ID_FIXTURE,
-        });
-      });
-
-      it('should return the geo zones', () => {
-        expect(result).toStrictEqual({
-          geoZones: [
-            {
-              id: '20000000-0000-4000-8000-000000000002',
-              serviceZoneId: SERVICE_ZONE_FIXTURE.id,
-              zone: {
-                $case: 'province',
-                province: { countryCode: 'ES', provinceCode: 'M' },
-              },
+        it('should call serviceZoneManagementInputPort.findOne()', () => {
+          expect(
+            serviceZoneManagementInputPortMock.findOne,
+          ).toHaveBeenCalledExactlyOnceWith({
+            filters: {
+              fulfillmentSetIds: [FULFILLMENT_SET_ID_FIXTURE],
+              ids: [SERVICE_ZONE_FIXTURE.id],
+              nameLike: 'Iber',
+              storeIds: [STORE_ID_FIXTURE],
             },
-          ],
+            pagination: { page: 2, pageSize: 5 },
+          });
+        });
+
+        it('should return the service zone', () => {
+          expect(result).toStrictEqual({ serviceZone: SERVICE_ZONE_FIXTURE });
+        });
+      });
+    });
+
+    describe('having a query of no service zone', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          serviceZoneManagementInputPortMock.findOne.mockResolvedValueOnce(
+            null,
+          );
+
+          result = await serviceZoneGrpcService.findOne({ request: {} });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should return no service zone', () => {
+          expect(result).toStrictEqual({});
         });
       });
     });

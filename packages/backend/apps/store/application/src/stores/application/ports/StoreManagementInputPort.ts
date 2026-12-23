@@ -41,34 +41,39 @@ export class StoreManagementInputPort {
 
     await this.#commandBus.send(new CreateStoreCommand(id, store.name));
 
-    return this.findById(id);
+    return this.#findWrittenStore(id);
   }
 
   public async delete(id: string): Promise<void> {
     await this.#commandBus.send(new DeleteStoreCommand(id));
   }
 
-  public async findById(id: string): Promise<Store> {
-    const stores: Store[] = await this.findMany({
-      filters: { ids: [id] },
-      pagination: undefined,
-    });
-    const store: Store | undefined = stores.at(0);
-
-    if (store === undefined) {
-      throw new StoreNotFoundError();
-    }
-
-    return store;
-  }
-
   public async findMany(properties: StoreFindQuery): Promise<Store[]> {
     return this.#queryBus.send<Store[]>(new StoreFindQuery(properties));
+  }
+
+  public async findOne(properties: StoreFindQuery): Promise<Store | null> {
+    const [store]: Store[] = await this.findMany(properties);
+
+    return store ?? null;
   }
 
   public async update(store: StoreToUpdate): Promise<Store> {
     await this.#commandBus.send(new UpdateStoreCommand(store.id, store.name));
 
-    return this.findById(store.id);
+    return this.#findWrittenStore(store.id);
+  }
+
+  async #findWrittenStore(id: string): Promise<Store> {
+    const store: Store | null = await this.findOne({
+      filters: { ids: [id] },
+      pagination: undefined,
+    });
+
+    if (store === null) {
+      throw new StoreNotFoundError();
+    }
+
+    return store;
   }
 }

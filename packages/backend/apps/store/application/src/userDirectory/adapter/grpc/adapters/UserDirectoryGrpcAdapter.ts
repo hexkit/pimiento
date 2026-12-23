@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 
 import {
-  type SearchUsersRequest,
-  type SearchUsersResponse,
+  type FindManyUserResponse,
   type User,
+  type UserFindQuery,
   UserServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
@@ -12,7 +12,7 @@ import { inject, injectable } from 'inversify';
 import { UserDirectoryUnavailableError } from '../../../application/models/UserDirectoryUnavailableError.js';
 import { type UserDirectoryOutputPort } from '../../../application/ports/UserDirectoryOutputPort.js';
 
-const SEARCH_DEADLINE_MILLISECONDS: number = 5000;
+const FIND_DEADLINE_MILLISECONDS: number = 5000;
 
 @injectable()
 export class UserDirectoryGrpcAdapter implements UserDirectoryOutputPort {
@@ -26,13 +26,17 @@ export class UserDirectoryGrpcAdapter implements UserDirectoryOutputPort {
   }
 
   public async findExisting(ids: readonly string[]): Promise<string[]> {
-    let response: SearchUsersResponse;
+    if (ids.length === 0) {
+      return [];
+    }
+
+    let response: FindManyUserResponse;
 
     try {
-      response = await callGrpcUnary<SearchUsersRequest, SearchUsersResponse>(
-        this.#userServiceClient.search.bind(this.#userServiceClient),
-        { ids: [...ids], pageSize: ids.length },
-        SEARCH_DEADLINE_MILLISECONDS,
+      response = await callGrpcUnary<UserFindQuery, FindManyUserResponse>(
+        this.#userServiceClient.findMany.bind(this.#userServiceClient),
+        { filters: { ids: [...ids] } },
+        FIND_DEADLINE_MILLISECONDS,
       );
     } catch (error: unknown) {
       throw new UserDirectoryUnavailableError(error);

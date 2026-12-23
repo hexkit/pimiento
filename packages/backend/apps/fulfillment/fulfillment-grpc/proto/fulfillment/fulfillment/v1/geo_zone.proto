@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package fulfillment.fulfillment.v1;
+
+import "fulfillment/fulfillment/v1/pagination.proto";
+import "fulfillment/fulfillment/v1/service_zone.proto";
+
+// Reads geo zones. ServiceZoneService writes them, because a geo zone is always
+// written as part of its service zone. Failures follow ServiceZoneService. A
+// find is scoped by its filters: a caller allowed on a store sets store_ids.
+service GeoZoneService {
+  // The geo zones that meet every filter, oldest first, then by identifier. A
+  // store, a fulfillment set, or a service zone that does not exist has none.
+  // INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when a set pagination has a
+  // page or page_size that is not a natural number, a page_size above 50, or
+  // comes with more than 50 ids. UNAVAILABLE with
+  // FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc FindMany(GeoZoneFindQuery) returns (FindManyGeoZoneResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any geo zone. Fails like FindMany.
+  rpc FindOne(GeoZoneFindQuery) returns (FindOneGeoZoneResponse);
+}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message GeoZoneFindFilters {
+  repeated string fulfillment_set_ids = 1;
+  repeated string ids = 2;
+  repeated string service_zone_ids = 3;
+  repeated string store_ids = 4;
+}
+
+message GeoZoneFindQuery {
+  GeoZoneFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyGeoZoneResponse {
+  repeated GeoZone geo_zones = 1;
+}
+
+message FindOneGeoZoneResponse {
+  // Unset when no geo zone matches.
+  GeoZone geo_zone = 1;
+}

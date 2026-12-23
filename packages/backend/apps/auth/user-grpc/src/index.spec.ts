@@ -105,9 +105,15 @@ describe(UserServiceClient, () => {
         );
       });
 
-      it('should expose search', () => {
-        expect(UserServiceClient.service.search.path).toBe(
-          '/auth.user.v1.UserService/Search',
+      it('should expose findMany', () => {
+        expect(UserServiceClient.service.findMany.path).toBe(
+          '/auth.user.v1.UserService/FindMany',
+        );
+      });
+
+      it('should expose findOne', () => {
+        expect(UserServiceClient.service.findOne.path).toBe(
+          '/auth.user.v1.UserService/FindOne',
         );
       });
     });

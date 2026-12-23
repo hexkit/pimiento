@@ -18,9 +18,12 @@ import {
 } from '@pimiento/backend-auth-user-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import {
-  type ListStoreManagersRequest,
-  type ListStoreManagersResponse,
+  type FindOneStoreManagerResponse,
+  type FindOneStoreResponse,
+  type StoreFindQuery,
+  type StoreManagerFindQuery,
   type StoreManagerServiceClient,
+  type StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
 import { type HonoRequest } from 'hono';
 
@@ -49,9 +52,13 @@ interface AccessTokenServiceClientMock {
 }
 
 interface StoreManagerServiceClientMock {
-  list: Mock<
-    GrpcUnaryMethod<ListStoreManagersRequest, ListStoreManagersResponse>
+  findOne: Mock<
+    GrpcUnaryMethod<StoreManagerFindQuery, FindOneStoreManagerResponse>
   >;
+}
+
+interface StoreServiceClientMock {
+  findOne: Mock<GrpcUnaryMethod<StoreFindQuery, FindOneStoreResponse>>;
 }
 
 interface HonoRequestMock {
@@ -62,6 +69,7 @@ interface HonoRequestMock {
 describe(StoreManagerOrAdminUserGuard, () => {
   let accessTokenServiceClientMock: AccessTokenServiceClientMock;
   let storeManagerServiceClientMock: StoreManagerServiceClientMock;
+  let storeServiceClientMock: StoreServiceClientMock;
   let storeManagerOrAdminUserGuard: StoreManagerOrAdminUserGuard;
 
   beforeAll(() => {
@@ -72,12 +80,16 @@ describe(StoreManagerOrAdminUserGuard, () => {
       authenticateAdmin: vitest.fn(),
     };
     storeManagerServiceClientMock = {
-      list: vitest.fn(),
+      findOne: vitest.fn(),
+    };
+    storeServiceClientMock = {
+      findOne: vitest.fn(),
     };
 
     storeManagerOrAdminUserGuard = new StoreManagerOrAdminUserGuard(
       accessTokenServiceClientMock as unknown as AccessTokenServiceClient,
       storeManagerServiceClientMock as unknown as StoreManagerServiceClient,
+      storeServiceClientMock as unknown as StoreServiceClient,
     );
   });
 
@@ -138,8 +150,8 @@ describe(StoreManagerOrAdminUserGuard, () => {
         ).not.toHaveBeenCalled();
       });
 
-      it('should not call storeManagerServiceClient.list()', () => {
-        expect(storeManagerServiceClientMock.list).not.toHaveBeenCalled();
+      it('should not call storeManagerServiceClient.findOne()', () => {
+        expect(storeManagerServiceClientMock.findOne).not.toHaveBeenCalled();
       });
 
       it('should return true', () => {
@@ -257,8 +269,8 @@ describe(StoreManagerOrAdminUserGuard, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call storeManagerServiceClient.list()', () => {
-        expect(storeManagerServiceClientMock.list).not.toHaveBeenCalled();
+      it('should not call storeManagerServiceClient.findOne()', () => {
+        expect(storeManagerServiceClientMock.findOne).not.toHaveBeenCalled();
       });
 
       it('should throw the rejection', () => {
@@ -294,8 +306,8 @@ describe(StoreManagerOrAdminUserGuard, () => {
         vitest.clearAllMocks();
       });
 
-      it('should not call storeManagerServiceClient.list()', () => {
-        expect(storeManagerServiceClientMock.list).not.toHaveBeenCalled();
+      it('should not call storeManagerServiceClient.findOne()', () => {
+        expect(storeManagerServiceClientMock.findOne).not.toHaveBeenCalled();
       });
 
       it('should throw an Error', () => {
@@ -304,12 +316,12 @@ describe(StoreManagerOrAdminUserGuard, () => {
       });
     });
 
-    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.list() fails', () => {
+    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.findOne() fails', () => {
       let errorFixture: ServiceError;
       let result: unknown;
 
       beforeAll(async () => {
-        errorFixture = GrpcServiceErrorFixtures.withStoreNotFound;
+        errorFixture = GrpcServiceErrorFixtures.withUnavailable;
 
         requestMock.header.mockReturnValueOnce(
           `Bearer ${AccessTokenFixtures.any}`,
@@ -321,7 +333,7 @@ describe(StoreManagerOrAdminUserGuard, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagerServiceClientMock.list.mockImplementationOnce(
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
           failGrpcUnaryWith(errorFixture),
         );
 
@@ -343,7 +355,7 @@ describe(StoreManagerOrAdminUserGuard, () => {
       });
     });
 
-    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.list() answers the user in another letter case', () => {
+    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.findOne() answers a manager', () => {
       let result: unknown;
 
       beforeAll(async () => {
@@ -355,17 +367,10 @@ describe(StoreManagerOrAdminUserGuard, () => {
           failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
         );
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
-          answerGrpcUnaryWith({
-            user: {
-              ...UserFixtures.any,
-              id: UserFixtures.any.id.toUpperCase(),
-            },
-          }),
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagerServiceClientMock.list.mockImplementationOnce(
-          answerGrpcUnaryWith({
-            managers: [StoreFixtures.anotherManager, StoreFixtures.anyManager],
-          }),
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ manager: StoreFixtures.anyManager }),
         );
 
         result = await storeManagerOrAdminUserGuard.activate(
@@ -388,15 +393,24 @@ describe(StoreManagerOrAdminUserGuard, () => {
         );
       });
 
-      it('should call storeManagerServiceClient.list() with the deadline', () => {
+      it('should call storeManagerServiceClient.findOne() with the deadline', () => {
         expect(
-          storeManagerServiceClientMock.list,
+          storeManagerServiceClientMock.findOne,
         ).toHaveBeenCalledExactlyOnceWith(
-          { storeId: StoreFixtures.any.id },
+          {
+            filters: {
+              storeIds: [StoreFixtures.any.id],
+              userIds: [UserFixtures.any.id],
+            },
+          },
           new Metadata(),
           { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
           expect.any(Function),
         );
+      });
+
+      it('should not call storeServiceClient.findOne()', () => {
+        expect(storeServiceClientMock.findOne).not.toHaveBeenCalled();
       });
 
       it('should return true', () => {
@@ -404,7 +418,7 @@ describe(StoreManagerOrAdminUserGuard, () => {
       });
     });
 
-    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.list() answers no manager with the user identifier', () => {
+    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.findOne() answers no manager, and storeServiceClient.findOne() answers a store', () => {
       let result: unknown;
 
       beforeAll(async () => {
@@ -418,8 +432,11 @@ describe(StoreManagerOrAdminUserGuard, () => {
         accessTokenServiceClientMock.authenticate.mockImplementationOnce(
           answerGrpcUnaryWith({ user: UserFixtures.any }),
         );
-        storeManagerServiceClientMock.list.mockImplementationOnce(
-          answerGrpcUnaryWith({ managers: [StoreFixtures.anotherManager] }),
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ store: StoreFixtures.any }),
         );
 
         try {
@@ -435,9 +452,58 @@ describe(StoreManagerOrAdminUserGuard, () => {
         vitest.clearAllMocks();
       });
 
+      it('should call storeServiceClient.findOne() with the deadline', () => {
+        expect(storeServiceClientMock.findOne).toHaveBeenCalledExactlyOnceWith(
+          { filters: { ids: [StoreFixtures.any.id] } },
+          new Metadata(),
+          { deadline: NOW_MILLISECONDS + STORE_GRPC_TIMEOUT_MILLISECONDS },
+          expect.any(Function),
+        );
+      });
+
       it('should throw a forbidden ProblemError', () => {
         expect(ProblemError.is(result)).toBe(true);
         expect((result as ProblemError).code).toBe('forbidden');
+      });
+    });
+
+    describe('when called, and accessTokenServiceClient.authenticateAdmin() fails with an ACCESS_FORBIDDEN failure, and storeManagerServiceClient.findOne() answers no manager, and storeServiceClient.findOne() answers no store', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        requestMock.header.mockReturnValueOnce(
+          `Bearer ${AccessTokenFixtures.any}`,
+        );
+        requestMock.param.mockReturnValueOnce(StoreFixtures.any.id);
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+        );
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
+        );
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+        storeServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
+        );
+
+        try {
+          await storeManagerOrAdminUserGuard.activate(
+            requestMock as unknown as HonoRequest,
+          );
+        } catch (error: unknown) {
+          result = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw a store-not-found ProblemError', () => {
+        expect(ProblemError.is(result)).toBe(true);
+        expect((result as ProblemError).code).toBe('store-not-found');
       });
     });
   });
