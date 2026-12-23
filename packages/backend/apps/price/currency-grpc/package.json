@@ -56,7 +56,7 @@
     "build": "pnpm run generate:proto && tsc",
     "build:clean": "rimraf lib",
     "format": "oxfmt --write ./src",
-    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,oneof=unions --proto_path=./proto ./proto/price/currency/v1/currency.proto",
+    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,oneof=unions,stringEnums=true,forceLong=bigint --proto_path=./proto ./proto/price/currency/v1/currency.proto ./proto/price/currency/v1/price_set.proto",
     "lint": "oxlint ./src",
     "prebuild": "pnpm run build:clean",
     "test": "vitest run",

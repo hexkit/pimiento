@@ -10,6 +10,7 @@ import {
 
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
+import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type Currency } from '../../domain/models/Currency.js';
 import { CurrencyFixtures } from '../fixtures/CurrencyFixtures.js';
 import { CreateManyCurrencyCommand } from '../models/CreateManyCurrencyCommand.js';
@@ -18,7 +19,6 @@ import { CurrencyInvalidError } from '../models/CurrencyInvalidError.js';
 import { type CurrencyToUpdate } from '../models/CurrencyToUpdate.js';
 import { DeleteCurrencyCommand } from '../models/DeleteCurrencyCommand.js';
 import { UpdateCurrencyCommand } from '../models/UpdateCurrencyCommand.js';
-import { type UuidV4Generator } from '../services/UuidV4Generator.js';
 import { CurrencyManagementInputPort } from './CurrencyManagementInputPort.js';
 
 function toUpdateCurrencyCommand(

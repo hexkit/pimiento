@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package price.currency.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain price.currency.v1 and one
+// PriceErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport.
+service PriceSetService {
+  // Creates every price set with its prices, or none. Answers the price sets in
+  // the order of the request. INVALID_ARGUMENT with INVALID_PRICE, NOT_FOUND
+  // with CURRENCY_NOT_FOUND, UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyPriceSetRequest) returns (CreateManyPriceSetResponse);
+}
+
+message CreateManyPriceSetRequest {
+  repeated CreatePriceSet price_sets = 1;
+}
+
+message CreateManyPriceSetResponse {
+  repeated PriceSet price_sets = 1;
+}
+
+message CreatePriceSet {
+  repeated CreatePrice prices = 1;
+}
+
+// The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.
+// A price keeps its own decimals, so a later change of the decimal digits of
+// its currency does not change its amount.
+message CreatePrice {
+  // The code of an existing currency, such as usd.
+  string currency_code = 1;
+  // Zero or more.
+  int64 value = 2;
+  // From 0 to 8.
+  int32 decimals = 3;
+}
+
+message PriceSet {
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}

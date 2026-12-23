@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
-import { CurrencyServiceClient, CurrencyServiceService } from './index.js';
+import {
+  CreatePrice,
+  CurrencyServiceClient,
+  CurrencyServiceService,
+  priceErrorDomain,
+  PriceErrorReason,
+  PriceSetServiceClient,
+  PriceSetServiceService,
+} from './index.js';
 
 describe(CurrencyServiceClient, () => {
   describe('.service', () => {
@@ -48,6 +56,88 @@ describe(CurrencyServiceClient, () => {
           'price.currency.v1.CurrencyService',
         );
       });
+    });
+  });
+});
+
+describe(PriceSetServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the PriceSetService definition', () => {
+        expect(PriceSetServiceClient.service).toBe(PriceSetServiceService);
+      });
+
+      it('should expose createMany', () => {
+        expect(PriceSetServiceClient.service.createMany.path).toBe(
+          '/price.currency.v1.PriceSetService/CreateMany',
+        );
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the price set service', () => {
+        expect(PriceSetServiceClient.serviceName).toBe(
+          'price.currency.v1.PriceSetService',
+        );
+      });
+    });
+  });
+});
+
+describe('the price to create message', () => {
+  describe('having a value above the safe integers', () => {
+    describe('when encoded and decoded', () => {
+      let priceFixture: CreatePrice;
+      let result: unknown;
+
+      beforeAll(() => {
+        priceFixture = {
+          currencyCode: 'usd',
+          decimals: 2,
+          value: 9_007_199_254_740_993n,
+        };
+
+        result = CreatePrice.decode(CreatePrice.encode(priceFixture).finish());
+      });
+
+      it('should keep the exact value', () => {
+        expect(result).toStrictEqual(priceFixture);
+      });
+    });
+  });
+});
+
+describe('the price error domain', () => {
+  describe('when read', () => {
+    it('should be the price protobuf package', () => {
+      expect(priceErrorDomain).toBe('price.currency.v1');
+    });
+  });
+});
+
+describe('the price error reasons', () => {
+  describe('when read', () => {
+    it.each<[PriceErrorReason, string]>([
+      [
+        PriceErrorReason.CURRENCY_CODE_ALREADY_USED,
+        'CURRENCY_CODE_ALREADY_USED',
+      ],
+      [PriceErrorReason.CURRENCY_IN_USE, 'CURRENCY_IN_USE'],
+      [PriceErrorReason.CURRENCY_NOT_FOUND, 'CURRENCY_NOT_FOUND'],
+      [
+        PriceErrorReason.CURRENCY_SYMBOL_ALREADY_USED,
+        'CURRENCY_SYMBOL_ALREADY_USED',
+      ],
+      [PriceErrorReason.INVALID_CURRENCY, 'INVALID_CURRENCY'],
+      [PriceErrorReason.INVALID_PRICE, 'INVALID_PRICE'],
+      [
+        PriceErrorReason.PRICE_DATABASE_UNAVAILABLE,
+        'PRICE_DATABASE_UNAVAILABLE',
+      ],
+    ])('should name %s by its proto value name', (reason, name: string) => {
+      expect(reason).toBe(name);
     });
   });
 });

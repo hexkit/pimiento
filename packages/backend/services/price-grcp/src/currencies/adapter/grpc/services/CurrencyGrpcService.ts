@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 
-import { RPC, Service } from '@inversifyjs/grpc-core';
+import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
   type Currency,
@@ -25,7 +25,10 @@ import {
 } from '@pimiento/backend-price-currency-grpc';
 import { inject } from 'inversify';
 
+import { PriceGrpcErrorFilter } from '../../../../errors/adapter/grpc/filters/PriceGrpcErrorFilter.js';
+
 @Service(CurrencyServiceService)
+@UseErrorFilter(PriceGrpcErrorFilter)
 export class CurrencyGrpcService {
   readonly #currencyManagementInputPort: CurrencyManagementInputPort;
 

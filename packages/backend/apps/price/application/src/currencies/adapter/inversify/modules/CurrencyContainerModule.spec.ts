@@ -13,6 +13,7 @@ import {
 } from '@pimiento/backend-common';
 import { Container } from 'inversify';
 
+import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { CurrencyFixtures } from '../../../application/fixtures/CurrencyFixtures.js';
 import { CreateManyCurrencyCommandHandler } from '../../../application/handlers/CreateManyCurrencyCommandHandler.js';
 import { CurrencyFindQueryHandler } from '../../../application/handlers/CurrencyFindQueryHandler.js';
@@ -24,7 +25,6 @@ import {
   type CurrencyPersistenceOutputPort,
   currencyPersistenceOutputPortIdentifier,
 } from '../../../application/ports/CurrencyPersistenceOutputPort.js';
-import { UuidV4Generator } from '../../../application/services/UuidV4Generator.js';
 import { CurrencyPersistencePrismaAdapter } from '../../prisma/adapters/CurrencyPersistencePrismaAdapter.js';
 import { CurrencyContainerModule } from './CurrencyContainerModule.js';
 
@@ -51,7 +51,10 @@ describe(CurrencyContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
-        container.load(new CurrencyContainerModule());
+        container.load(
+          new UuidContainerModule(),
+          new CurrencyContainerModule(),
+        );
       });
 
       afterAll(() => {
@@ -118,14 +121,6 @@ describe(CurrencyContainerModule, () => {
         expect(secondBinding).toBe(firstBinding);
       });
 
-      it('should bind UuidV4Generator as a singleton', () => {
-        const firstBinding: UuidV4Generator = container.get(UuidV4Generator);
-        const secondBinding: UuidV4Generator = container.get(UuidV4Generator);
-
-        expect(firstBinding).toBeInstanceOf(UuidV4Generator);
-        expect(secondBinding).toBe(firstBinding);
-      });
-
       it('should bind currencyPersistenceOutputPortIdentifier as a singleton', () => {
         const firstBinding: CurrencyPersistenceOutputPort = container.get(
           currencyPersistenceOutputPortIdentifier,
@@ -154,7 +149,10 @@ describe(CurrencyContainerModule, () => {
             createMany: createManyMock,
           },
         });
-        container.load(new CurrencyContainerModule());
+        container.load(
+          new UuidContainerModule(),
+          new CurrencyContainerModule(),
+        );
 
         const provider: CqrsProvider = new CqrsProvider([], {
           logger: false,

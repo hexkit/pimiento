@@ -17,6 +17,29 @@ model Currency {
   native_symbol  String
   decimal_digits Int
   name           String
+  prices         Price[]
   created_at     DateTime @default(now())
   updated_at     DateTime @updatedAt
+}
+
+model PriceSet {
+  id         String   @id @default(uuid()) @db.Uuid
+  prices     Price[]
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+model Price {
+  id            String   @id @default(uuid()) @db.Uuid
+  currency_code String   @db.VarChar(32)
+  currency      Currency @relation(fields: [currency_code], references: [code], onDelete: NoAction)
+  value         BigInt
+  decimals      Int
+  price_set_id  String   @db.Uuid
+  priceSet      PriceSet @relation(fields: [price_set_id], references: [id], onDelete: Cascade)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([currency_code])
+  @@index([price_set_id])
 }

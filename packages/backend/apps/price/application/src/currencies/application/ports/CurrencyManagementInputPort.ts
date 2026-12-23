@@ -7,6 +7,7 @@ import {
 } from '@pimiento/backend-common';
 import { inject, injectable } from 'inversify';
 
+import { UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { type Currency } from '../../domain/models/Currency.js';
 import { type CreateCurrencyCommand } from '../models/CreateCurrencyCommand.js';
 import { CreateManyCurrencyCommand } from '../models/CreateManyCurrencyCommand.js';
@@ -16,7 +17,6 @@ import { type CurrencyToCreate } from '../models/CurrencyToCreate.js';
 import { type CurrencyToUpdate } from '../models/CurrencyToUpdate.js';
 import { DeleteCurrencyCommand } from '../models/DeleteCurrencyCommand.js';
 import { UpdateCurrencyCommand } from '../models/UpdateCurrencyCommand.js';
-import { UuidV4Generator } from '../services/UuidV4Generator.js';
 
 @injectable()
 export class CurrencyManagementInputPort {
