@@ -31,13 +31,14 @@ model FulfillmentSet {
 }
 
 model ServiceZone {
-  id                 String         @id @default(uuid()) @db.Uuid
+  id                 String           @id @default(uuid()) @db.Uuid
   name               String
-  fulfillment_set_id String         @db.Uuid
-  fulfillmentSet     FulfillmentSet @relation(fields: [fulfillment_set_id], references: [id], onDelete: Cascade)
+  fulfillment_set_id String           @db.Uuid
+  fulfillmentSet     FulfillmentSet   @relation(fields: [fulfillment_set_id], references: [id], onDelete: Cascade)
   geoZones           GeoZone[]
-  created_at         DateTime       @default(now())
-  updated_at         DateTime       @updatedAt
+  shippingOptions    ShippingOption[]
+  created_at         DateTime         @default(now())
+  updated_at         DateTime         @updatedAt
 
   @@index([fulfillment_set_id, name, id])
   @@index([fulfillment_set_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "ServiceZone_fulfillment_set_id_name_trgm_idx", type: Gin)
@@ -59,21 +60,41 @@ model GeoZone {
 }
 
 model ShippingProfile {
-  id         String         @id @default(uuid()) @db.Uuid
-  name       String
-  store_id   String         @db.Uuid
-  store      StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
-  created_at DateTime       @default(now())
-  updated_at DateTime       @updatedAt
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String
+  store_id        String           @db.Uuid
+  store           StoreEntityRef   @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  shippingOptions ShippingOption[]
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
 
   @@index([store_id, name, id])
   @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "ShippingProfile_store_id_name_trgm_idx", type: Gin)
+}
+
+model ShippingOption {
+  id                  String          @id @default(uuid()) @db.Uuid
+  name                String
+  price_set_id        String          @unique @db.Uuid
+  service_zone_id     String          @db.Uuid
+  serviceZone         ServiceZone     @relation(fields: [service_zone_id], references: [id], onDelete: Restrict)
+  shipping_profile_id String          @db.Uuid
+  shippingProfile     ShippingProfile @relation(fields: [shipping_profile_id], references: [id], onDelete: Restrict)
+  store_id            String          @db.Uuid
+  store               StoreEntityRef  @relation(fields: [store_id], references: [id], onDelete: Restrict)
+  created_at          DateTime        @default(now())
+  updated_at          DateTime        @updatedAt
+
+  @@index([shipping_profile_id, name, id])
+  @@index([service_zone_id])
+  @@index([store_id])
 }
 
 model StoreEntityRef {
   id               String            @id @db.Uuid
   created_at       DateTime          @default(now())
   fulfillmentSets  FulfillmentSet[]
+  shippingOptions  ShippingOption[]
   shippingProfiles ShippingProfile[]
 }
 

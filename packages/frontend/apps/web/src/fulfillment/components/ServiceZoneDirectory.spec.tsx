@@ -136,7 +136,7 @@ describe(ServiceZoneDirectory, () => {
             storeId: FulfillmentSetFixtures.any.storeId,
           },
           itemName: ServiceZoneFixtures.any.name,
-          prompt: `Delete “${ServiceZoneFixtures.any.name}” with its areas?`,
+          prompt: `Delete “${ServiceZoneFixtures.any.name}” with its areas and shipping options?`,
         });
       });
 

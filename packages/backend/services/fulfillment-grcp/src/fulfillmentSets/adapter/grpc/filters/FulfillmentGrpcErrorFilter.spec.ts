@@ -15,13 +15,18 @@ import {
 } from '@inversifyjs/grpc-core';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  CurrencyNotFoundError,
   FulfillmentFindQueryInvalidError,
   FulfillmentSetNotFoundError,
   FulfillmentSetPersistenceUnavailableError,
   GeoZoneNotFoundError,
   InvalidGeoZoneCodeError,
+  PriceInvalidError,
+  PriceServiceUnavailableError,
   ServiceZoneNotFoundError,
   ServiceZonePersistenceUnavailableError,
+  ShippingOptionNotFoundError,
+  ShippingOptionPersistenceUnavailableError,
   ShippingProfileNotFoundError,
   ShippingProfilePersistenceUnavailableError,
   StoreDirectoryUnavailableError,
@@ -113,6 +118,43 @@ describe(FulfillmentGrpcErrorFilter, () => {
         GrpcStatusCode.INVALID_ARGUMENT,
         'too many geo zones',
         FulfillmentErrorReason.TOO_MANY_GEO_ZONES,
+      ],
+      [
+        'a ShippingOptionNotFoundError',
+        new ShippingOptionNotFoundError(),
+        GrpcStatusCode.NOT_FOUND,
+        'shipping option not found',
+        FulfillmentErrorReason.SHIPPING_OPTION_NOT_FOUND,
+      ],
+      [
+        'a CurrencyNotFoundError',
+        new CurrencyNotFoundError(),
+        GrpcStatusCode.NOT_FOUND,
+        'currency not found',
+        FulfillmentErrorReason.CURRENCY_NOT_FOUND,
+      ],
+      [
+        'a PriceInvalidError',
+        new PriceInvalidError(),
+        GrpcStatusCode.INVALID_ARGUMENT,
+        'invalid price',
+        FulfillmentErrorReason.INVALID_PRICE,
+      ],
+      [
+        'a PriceServiceUnavailableError',
+        new PriceServiceUnavailableError(new Error('connection refused')),
+        GrpcStatusCode.UNAVAILABLE,
+        'price service unavailable',
+        FulfillmentErrorReason.PRICE_SERVICE_UNAVAILABLE,
+      ],
+      [
+        'a ShippingOptionPersistenceUnavailableError',
+        new ShippingOptionPersistenceUnavailableError(
+          new Error('connection refused'),
+        ),
+        GrpcStatusCode.UNAVAILABLE,
+        'fulfillment database unavailable',
+        FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE,
       ],
       [
         'a StoreDirectoryUnavailableError',

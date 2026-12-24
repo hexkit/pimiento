@@ -70,6 +70,7 @@ const httpProcessEnvironmentVariablesSchema = z.object({
   PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_HOST: nonEmptyStringSchema,
   PIMIENTO_HTTP_PORT: buildIntegerSchema(MIN_PORT, MAX_PORT),
+  PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: z.preprocess(
     blankToUndefined,
@@ -93,6 +94,7 @@ export const httpProcessEnvironmentSchema: z.ZodType<HttpEnvironment> =
         processEnvironment.PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS,
       host: processEnvironment.PIMIENTO_HTTP_HOST,
       port: processEnvironment.PIMIENTO_HTTP_PORT,
+      priceGrpcAddress: processEnvironment.PIMIENTO_HTTP_PRICE_GRPC_ADDRESS,
       storeGrpcAddress: processEnvironment.PIMIENTO_HTTP_STORE_GRPC_ADDRESS,
       trustProxyHops: processEnvironment.PIMIENTO_HTTP_TRUST_PROXY_HOPS,
     }),

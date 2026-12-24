@@ -6,6 +6,13 @@ export function buildShippingProfilesApiPath(storeId: string): string {
   return `/v1/stores/${encodeURIComponent(storeId)}/shipping-profiles`;
 }
 
+export function buildShippingOptionsApiPath(
+  storeId: string,
+  shippingProfileId: string,
+): string {
+  return `${buildShippingProfilesApiPath(storeId)}/${encodeURIComponent(shippingProfileId)}/shipping-options`;
+}
+
 export function buildServiceZonesApiPath(
   storeId: string,
   fulfillmentSetId: string,

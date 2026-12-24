@@ -12,9 +12,13 @@ import { type PriceSet } from '../../domain/models/PriceSet.js';
 import { CreateManyPriceSetCommand } from '../models/CreateManyPriceSetCommand.js';
 import { type CreatePriceCommand } from '../models/CreatePriceCommand.js';
 import { type CreatePriceSetCommand } from '../models/CreatePriceSetCommand.js';
+import { DeleteManyPriceSetCommand } from '../models/DeleteManyPriceSetCommand.js';
 import { PriceSetFindQuery } from '../models/PriceSetFindQuery.js';
+import { PriceSetNotFoundError } from '../models/PriceSetNotFoundError.js';
 import { type PriceSetToCreate } from '../models/PriceSetToCreate.js';
+import { type PriceSetToUpdate } from '../models/PriceSetToUpdate.js';
 import { type PriceToCreate } from '../models/PriceToCreate.js';
+import { UpdatePriceSetCommand } from '../models/UpdatePriceSetCommand.js';
 
 @injectable()
 export class PriceSetManagementInputPort {
@@ -60,6 +64,33 @@ export class PriceSetManagementInputPort {
     return this.#orderByIds(createdPriceSets, ids);
   }
 
+  public async deleteMany(ids: readonly string[]): Promise<void> {
+    await this.#commandBus.send(new DeleteManyPriceSetCommand(ids));
+  }
+
+  public async update(priceSet: PriceSetToUpdate): Promise<PriceSet> {
+    await this.#commandBus.send(
+      new UpdatePriceSetCommand({
+        id: priceSet.id,
+        prices: this.#toCreatePriceCommands(priceSet.id, priceSet.prices),
+      }),
+    );
+
+    const [updatedPriceSet]: PriceSet[] = await this.#queryBus.send<PriceSet[]>(
+      new PriceSetFindQuery({
+        filters: {
+          ids: [priceSet.id],
+        },
+      }),
+    );
+
+    if (updatedPriceSet === undefined) {
+      throw new PriceSetNotFoundError();
+    }
+
+    return updatedPriceSet;
+  }
+
   #orderByIds(
     priceSets: readonly PriceSet[],
     ids: readonly string[],
@@ -78,20 +109,25 @@ export class PriceSetManagementInputPort {
     });
   }
 
+  #toCreatePriceCommands(
+    priceSetId: string,
+    prices: readonly PriceToCreate[],
+  ): CreatePriceCommand[] {
+    return prices.map((price: PriceToCreate): CreatePriceCommand => ({
+      currencyCode: price.currencyCode,
+      decimals: price.decimals,
+      id: this.#uuidV4Generator.generate(),
+      priceSetId,
+      value: price.value,
+    }));
+  }
+
   #toCreatePriceSetCommand(priceSet: PriceSetToCreate): CreatePriceSetCommand {
     const priceSetId: string = this.#uuidV4Generator.generate();
 
     return {
       id: priceSetId,
-      prices: priceSet.prices.map(
-        (price: PriceToCreate): CreatePriceCommand => ({
-          currencyCode: price.currencyCode,
-          decimals: price.decimals,
-          id: this.#uuidV4Generator.generate(),
-          priceSetId,
-          value: price.value,
-        }),
-      ),
+      prices: this.#toCreatePriceCommands(priceSetId, priceSet.prices),
     };
   }
 }

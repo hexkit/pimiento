@@ -11,6 +11,7 @@
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
+    "@pimiento/backend-price-currency-grpc": "workspace:*",
     "@pimiento/backend-store-store-grpc": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",

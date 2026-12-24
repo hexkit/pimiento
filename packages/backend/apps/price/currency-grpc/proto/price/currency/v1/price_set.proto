@@ -13,6 +13,14 @@ service PriceSetService {
   // the order of the request. INVALID_ARGUMENT with INVALID_PRICE, NOT_FOUND
   // with CURRENCY_NOT_FOUND, UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyPriceSetRequest) returns (CreateManyPriceSetResponse);
+  // Deletes every price set with its prices. An identifier that names no price
+  // set is ignored, so a caller can safely send the same request again.
+  // UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyPriceSetRequest) returns (DeleteManyPriceSetResponse);
+  // Replaces every price of the price set, or none. INVALID_ARGUMENT with
+  // INVALID_PRICE, NOT_FOUND with PRICE_SET_NOT_FOUND or CURRENCY_NOT_FOUND,
+  // UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
+  rpc Update(UpdatePriceSetRequest) returns (UpdatePriceSetResponse);
 }
 
 message CreateManyPriceSetRequest {
@@ -21,6 +29,22 @@ message CreateManyPriceSetRequest {
 
 message CreateManyPriceSetResponse {
   repeated PriceSet price_sets = 1;
+}
+
+message DeleteManyPriceSetRequest {
+  repeated string ids = 1;
+}
+
+message DeleteManyPriceSetResponse {}
+
+message UpdatePriceSetRequest {
+  string id = 1;
+  // All the prices the price set has afterwards.
+  repeated CreatePrice prices = 2;
+}
+
+message UpdatePriceSetResponse {
+  PriceSet price_set = 1;
 }
 
 message CreatePriceSet {

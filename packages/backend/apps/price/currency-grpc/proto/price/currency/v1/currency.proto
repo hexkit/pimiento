@@ -14,7 +14,7 @@ service CurrencyService {
   // NOT_FOUND with CURRENCY_NOT_FOUND, FAILED_PRECONDITION with
   // CURRENCY_IN_USE.
   rpc Delete(DeleteCurrencyRequest) returns (DeleteCurrencyResponse);
-  // The currencies that meet every filter.
+  // The currencies that meet every filter, ordered by code.
   rpc FindMany(CurrencyFindQuery) returns (FindManyCurrencyResponse);
   // The first match of FindMany for the same query. No match is not a failure:
   // the answer is then empty. Set at least one filter: a query without filters
@@ -106,4 +106,6 @@ enum PriceErrorReason {
   INVALID_PRICE = 6;
   // UNAVAILABLE: the price database cannot be reached. Retry later.
   PRICE_DATABASE_UNAVAILABLE = 7;
+  // NOT_FOUND: no price set has the identifier.
+  PRICE_SET_NOT_FOUND = 8;
 }

@@ -55,6 +55,10 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
         ),
       });
     } catch (error: unknown) {
+      if (this.#isForeignKeyError(error)) {
+        throw new StoreNotFoundError(error);
+      }
+
       throw this.#toPersistenceError(error);
     }
   }
@@ -108,6 +112,13 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
     return fulfillmentSet ?? null;
   }
 
+  #isForeignKeyError(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === FOREIGN_KEY_ERROR_CODE
+    );
+  }
+
   #toFulfillmentSet(fulfillmentSet: PrismaFulfillmentSet): FulfillmentSet {
     return {
       createdAt: fulfillmentSet.created_at,
@@ -121,13 +132,6 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
   #toPersistenceError(error: unknown): unknown {
     if (isPrismaUnavailableError(error)) {
       return new FulfillmentSetPersistenceUnavailableError(error);
-    }
-
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === FOREIGN_KEY_ERROR_CODE
-    ) {
-      return new StoreNotFoundError(error);
     }
 
     return error;

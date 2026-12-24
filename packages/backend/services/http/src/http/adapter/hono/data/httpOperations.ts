@@ -19,6 +19,28 @@ export const httpOperations: readonly HttpOperation[] = [
   {
     body: true,
     method: 'POST',
+    path: '/v1/currencies',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['codes'],
+    method: 'GET',
+    path: '/v1/currencies',
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/currencies/:currencyCode',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/currencies/:currencyCode',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
     path: '/v1/email-verification-requests',
   },
   {
@@ -155,6 +177,29 @@ export const httpOperations: readonly HttpOperation[] = [
     body: false,
     method: 'DELETE',
     path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId/shipping-options',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId/shipping-options',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId/shipping-options/:shippingOptionId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId/shipping-options/:shippingOptionId',
     refusesBody: true,
   },
   {

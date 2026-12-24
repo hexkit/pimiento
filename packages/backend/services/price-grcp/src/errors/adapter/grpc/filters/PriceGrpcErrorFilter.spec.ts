@@ -22,6 +22,7 @@ import {
   CurrencyNotFoundError,
   CurrencySymbolAlreadyUsedError,
   PriceInvalidError,
+  PriceSetNotFoundError,
   PriceSetPersistenceUnavailableError,
 } from '@pimiento/backend-price-application';
 import { PriceErrorReason } from '@pimiento/backend-price-currency-grpc';
@@ -93,6 +94,13 @@ describe(PriceGrpcErrorFilter, () => {
         GrpcStatusCode.INVALID_ARGUMENT,
         'invalid price',
         PriceErrorReason.INVALID_PRICE,
+      ],
+      [
+        'a PriceSetNotFoundError',
+        new PriceSetNotFoundError(),
+        GrpcStatusCode.NOT_FOUND,
+        'price set not found',
+        PriceErrorReason.PRICE_SET_NOT_FOUND,
       ],
       [
         'a PriceSetPersistenceUnavailableError',

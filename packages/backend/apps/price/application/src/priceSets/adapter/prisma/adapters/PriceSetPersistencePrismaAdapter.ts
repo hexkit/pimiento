@@ -13,13 +13,17 @@ import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculation
 import { type CreateManyPriceSetCommand } from '../../../application/models/CreateManyPriceSetCommand.js';
 import { type CreatePriceCommand } from '../../../application/models/CreatePriceCommand.js';
 import { type CreatePriceSetCommand } from '../../../application/models/CreatePriceSetCommand.js';
+import { type DeleteManyPriceSetCommand } from '../../../application/models/DeleteManyPriceSetCommand.js';
 import { type PriceSetFindQuery } from '../../../application/models/PriceSetFindQuery.js';
+import { PriceSetNotFoundError } from '../../../application/models/PriceSetNotFoundError.js';
 import { PriceSetPersistenceUnavailableError } from '../../../application/models/PriceSetPersistenceUnavailableError.js';
+import { type UpdatePriceSetCommand } from '../../../application/models/UpdatePriceSetCommand.js';
 import { type PriceSetPersistenceOutputPort } from '../../../application/ports/PriceSetPersistenceOutputPort.js';
 import { type PriceSet } from '../../../domain/models/PriceSet.js';
 import { PriceSetWhereInputFromFindFiltersBuilder } from '../builders/PriceSetWhereInputFromFindFiltersBuilder.js';
 
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
+const NOT_FOUND_ERROR_CODE: string = 'P2025';
 
 @injectable()
 export class PriceSetPersistencePrismaAdapter implements PriceSetPersistenceOutputPort {
@@ -68,10 +72,20 @@ export class PriceSetPersistencePrismaAdapter implements PriceSetPersistenceOutp
         },
       );
     } catch (error: unknown) {
-      if (this.#isForeignKeyError(error)) {
-        throw new CurrencyNotFoundError(error);
-      }
+      throw this.#toPersistenceError(error);
+    }
+  }
 
+  public async deleteMany(command: DeleteManyPriceSetCommand): Promise<void> {
+    if (command.ids.length === 0) {
+      return;
+    }
+
+    try {
+      await this.#prismaClient.priceSet.deleteMany({
+        where: this.#priceSetWhereInputBuilder.build({ ids: command.ids }),
+      });
+    } catch (error: unknown) {
       throw this.#toPersistenceError(error);
     }
   }
@@ -98,16 +112,47 @@ export class PriceSetPersistencePrismaAdapter implements PriceSetPersistenceOutp
     return priceSet ?? null;
   }
 
-  #isForeignKeyError(error: unknown): boolean {
-    return (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === FOREIGN_KEY_ERROR_CODE
-    );
+  public async update(command: UpdatePriceSetCommand): Promise<void> {
+    try {
+      await this.#prismaClient.$transaction(
+        async (transactionClient): Promise<void> => {
+          await transactionClient.priceSet.update({
+            data: { updated_at: new Date() },
+            where: { id: command.id },
+          });
+
+          await transactionClient.price.deleteMany({
+            where: { price_set_id: command.id },
+          });
+
+          if (command.prices.length > 0) {
+            await transactionClient.price.createMany({
+              data: command.prices.map(
+                (price: CreatePriceCommand): Prisma.PriceCreateManyInput =>
+                  this.#toPriceCreateManyInput(price),
+              ),
+            });
+          }
+        },
+      );
+    } catch (error: unknown) {
+      throw this.#toPersistenceError(error);
+    }
   }
 
   #toPersistenceError(error: unknown): unknown {
     if (isPrismaUnavailableError(error)) {
       return new PriceSetPersistenceUnavailableError(error);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === FOREIGN_KEY_ERROR_CODE) {
+        return new CurrencyNotFoundError(error);
+      }
+
+      if (error.code === NOT_FOUND_ERROR_CODE) {
+        return new PriceSetNotFoundError(error);
+      }
     }
 
     return error;

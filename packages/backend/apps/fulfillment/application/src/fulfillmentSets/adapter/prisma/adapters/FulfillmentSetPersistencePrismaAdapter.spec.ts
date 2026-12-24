@@ -243,6 +243,36 @@ describe(FulfillmentSetPersistencePrismaAdapter, () => {
           );
         });
       });
+
+      describe('when called, and a shipping option was created meanwhile', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = buildKnownRequestError('P2003');
+
+          deleteManyMock.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await fulfillmentSetPersistencePrismaAdapter.deleteMany(
+              new DeleteManyFulfillmentSetCommand({
+                ids: [FulfillmentSetFixtures.any.id],
+                storeId: FulfillmentSetFixtures.any.storeId,
+              }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should rethrow the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
     });
 
     describe('having no ids', () => {

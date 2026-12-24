@@ -9,6 +9,8 @@ import {
   GeoZoneServiceService,
   ServiceZoneServiceClient,
   ServiceZoneServiceService,
+  ShippingOptionServiceClient,
+  ShippingOptionServiceService,
   ShippingProfileServiceClient,
   ShippingProfileServiceService,
 } from './index.js';
@@ -136,6 +138,50 @@ describe(GeoZoneServiceClient, () => {
   });
 });
 
+describe(ShippingOptionServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the ShippingOptionService definition', () => {
+        expect(ShippingOptionServiceClient.service).toBe(
+          ShippingOptionServiceService,
+        );
+      });
+
+      it.each<[keyof typeof ShippingOptionServiceService, string]>([
+        [
+          'createMany',
+          '/fulfillment.fulfillment.v1.ShippingOptionService/CreateMany',
+        ],
+        [
+          'deleteMany',
+          '/fulfillment.fulfillment.v1.ShippingOptionService/DeleteMany',
+        ],
+        [
+          'findMany',
+          '/fulfillment.fulfillment.v1.ShippingOptionService/FindMany',
+        ],
+        [
+          'findOne',
+          '/fulfillment.fulfillment.v1.ShippingOptionService/FindOne',
+        ],
+        ['update', '/fulfillment.fulfillment.v1.ShippingOptionService/Update'],
+      ])('should expose %s', (method, path: string) => {
+        expect(ShippingOptionServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the shipping option service', () => {
+        expect(ShippingOptionServiceClient.serviceName).toBe(
+          'fulfillment.fulfillment.v1.ShippingOptionService',
+        );
+      });
+    });
+  });
+});
+
 describe(ShippingProfileServiceClient, () => {
   describe('.service', () => {
     describe('when read', () => {
@@ -205,6 +251,16 @@ describe('the fulfillment error reasons', () => {
         'INVALID_FULFILLMENT_QUERY',
       ],
       [FulfillmentErrorReason.INVALID_GEO_ZONE_CODE, 'INVALID_GEO_ZONE_CODE'],
+      [FulfillmentErrorReason.CURRENCY_NOT_FOUND, 'CURRENCY_NOT_FOUND'],
+      [FulfillmentErrorReason.INVALID_PRICE, 'INVALID_PRICE'],
+      [
+        FulfillmentErrorReason.PRICE_SERVICE_UNAVAILABLE,
+        'PRICE_SERVICE_UNAVAILABLE',
+      ],
+      [
+        FulfillmentErrorReason.SHIPPING_OPTION_NOT_FOUND,
+        'SHIPPING_OPTION_NOT_FOUND',
+      ],
       [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND, 'SERVICE_ZONE_NOT_FOUND'],
       [
         FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE,

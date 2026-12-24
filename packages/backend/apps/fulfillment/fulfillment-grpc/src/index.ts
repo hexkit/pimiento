@@ -56,6 +56,25 @@ export {
   ZipGeoZoneInclusionFilter,
 } from './generated/fulfillment/fulfillment/v1/service_zone.js';
 export {
+  CreateManyShippingOptionRequest,
+  CreateManyShippingOptionResponse,
+  CreateShippingOption,
+  DeleteManyShippingOptionRequest,
+  DeleteManyShippingOptionResponse,
+  FindManyShippingOptionResponse,
+  FindOneShippingOptionResponse,
+  ShippingOption,
+  ShippingOptionFindFilters,
+  ShippingOptionFindQuery,
+  ShippingOptionPrice,
+  ShippingOptionPriceSet,
+  ShippingOptionServiceClient,
+  type ShippingOptionServiceServer,
+  ShippingOptionServiceService,
+  UpdateShippingOptionRequest,
+  UpdateShippingOptionResponse,
+} from './generated/fulfillment/fulfillment/v1/shipping_option.js';
+export {
   CreateManyShippingProfileRequest,
   CreateManyShippingProfileResponse,
   CreateShippingProfile,

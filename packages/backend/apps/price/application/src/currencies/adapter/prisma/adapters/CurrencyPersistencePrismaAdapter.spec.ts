@@ -818,6 +818,7 @@ describe(CurrencyPersistencePrismaAdapter, () => {
 
         it('should call currency.findMany() for that code', () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: { code: 'asc' },
             where: {
               code: {
                 in: [currencyFixture.code],
@@ -864,6 +865,7 @@ describe(CurrencyPersistencePrismaAdapter, () => {
 
         it('should call currency.findMany() for those codes', () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: { code: 'asc' },
             where: {
               code: {
                 in: ['usd', 'USD'],
@@ -895,6 +897,7 @@ describe(CurrencyPersistencePrismaAdapter, () => {
 
         it('should call currency.findMany() without a code filter', () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: { code: 'asc' },
             where: {},
           });
         });
@@ -924,6 +927,7 @@ describe(CurrencyPersistencePrismaAdapter, () => {
 
         it('should call currency.findMany() with an empty code list', () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: { code: 'asc' },
             where: {
               code: {
                 in: [],

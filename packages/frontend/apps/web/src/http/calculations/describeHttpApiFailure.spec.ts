@@ -46,6 +46,17 @@ describe(describeHttpApiFailure, () => {
     ['service-zone-not-found', 'We could not find that service zone.'],
     ['geo-zone-not-found', 'We could not find that geo zone.'],
     ['shipping-profile-not-found', 'We could not find that shipping profile.'],
+    ['shipping-option-not-found', 'We could not find that shipping option.'],
+    ['currency-not-found', 'We could not find that currency.'],
+    ['currency-code-already-used', 'A currency with that code already exists.'],
+    [
+      'currency-symbol-already-used',
+      'A currency with that symbol already exists.',
+    ],
+    [
+      'currency-in-use',
+      'Some prices use that currency, so it cannot be deleted.',
+    ],
     [
       'cannot-delete-current-user',
       'Something went wrong on our side. Please try again in a moment.',

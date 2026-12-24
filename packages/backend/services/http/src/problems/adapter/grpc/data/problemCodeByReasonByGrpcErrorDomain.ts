@@ -8,6 +8,10 @@ import {
 } from '@pimiento/backend-fulfillment-grpc';
 import { type ProblemCode } from '@pimiento/backend-http';
 import {
+  priceErrorDomain,
+  PriceErrorReason,
+} from '@pimiento/backend-price-currency-grpc';
+import {
   storeErrorDomain,
   StoreErrorReason,
 } from '@pimiento/backend-store-store-grpc';
@@ -16,6 +20,12 @@ type FulfillmentFailureReason = Exclude<
   FulfillmentErrorReason,
   | FulfillmentErrorReason.FULFILLMENT_ERROR_REASON_UNSPECIFIED
   | FulfillmentErrorReason.UNRECOGNIZED
+>;
+
+type PriceFailureReason = Exclude<
+  PriceErrorReason,
+  | PriceErrorReason.PRICE_ERROR_REASON_UNSPECIFIED
+  | PriceErrorReason.UNRECOGNIZED
 >;
 
 type StoreFailureReason = Exclude<
@@ -36,6 +46,7 @@ const NO_HTTP_OPERATION_CAUSES_IT: undefined = undefined;
 const PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON: Readonly<
   Record<FulfillmentFailureReason, ProblemCode>
 > = {
+  [FulfillmentErrorReason.CURRENCY_NOT_FOUND]: 'currency-not-found',
   [FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE]:
     'service-unavailable',
   [FulfillmentErrorReason.FULFILLMENT_SET_NOT_FOUND]:
@@ -43,12 +54,30 @@ const PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON: Readonly<
   [FulfillmentErrorReason.GEO_ZONE_NOT_FOUND]: 'geo-zone-not-found',
   [FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY]: 'invalid-request',
   [FulfillmentErrorReason.INVALID_GEO_ZONE_CODE]: 'invalid-request',
+  [FulfillmentErrorReason.INVALID_PRICE]: 'invalid-request',
+  [FulfillmentErrorReason.PRICE_SERVICE_UNAVAILABLE]: 'service-unavailable',
   [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND]: 'service-zone-not-found',
+  [FulfillmentErrorReason.SHIPPING_OPTION_NOT_FOUND]:
+    'shipping-option-not-found',
   [FulfillmentErrorReason.SHIPPING_PROFILE_NOT_FOUND]:
     'shipping-profile-not-found',
   [FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [FulfillmentErrorReason.STORE_NOT_FOUND]: 'store-not-found',
   [FulfillmentErrorReason.TOO_MANY_GEO_ZONES]: 'invalid-request',
+};
+
+const PROBLEM_CODE_BY_PRICE_ERROR_REASON: Readonly<
+  Record<PriceFailureReason, ProblemCode | undefined>
+> = {
+  [PriceErrorReason.CURRENCY_CODE_ALREADY_USED]: 'currency-code-already-used',
+  [PriceErrorReason.CURRENCY_IN_USE]: 'currency-in-use',
+  [PriceErrorReason.CURRENCY_NOT_FOUND]: 'currency-not-found',
+  [PriceErrorReason.CURRENCY_SYMBOL_ALREADY_USED]:
+    'currency-symbol-already-used',
+  [PriceErrorReason.INVALID_CURRENCY]: 'invalid-request',
+  [PriceErrorReason.INVALID_PRICE]: NO_HTTP_OPERATION_CAUSES_IT,
+  [PriceErrorReason.PRICE_DATABASE_UNAVAILABLE]: 'service-unavailable',
+  [PriceErrorReason.PRICE_SET_NOT_FOUND]: NO_HTTP_OPERATION_CAUSES_IT,
 };
 
 const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
@@ -96,6 +125,7 @@ export const problemCodeByReasonByGrpcErrorDomain: ReadonlyMap<
   ProblemCodeByReason
 > = new Map<string, ProblemCodeByReason>([
   [fulfillmentErrorDomain, PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON],
+  [priceErrorDomain, PROBLEM_CODE_BY_PRICE_ERROR_REASON],
   [storeErrorDomain, PROBLEM_CODE_BY_STORE_ERROR_REASON],
   [userErrorDomain, PROBLEM_CODE_BY_USER_ERROR_REASON],
 ]);

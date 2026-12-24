@@ -1,5 +1,7 @@
 import {
   type Authentication,
+  type Currency,
+  type CurrencyList,
   type FulfillmentSet,
   type FulfillmentSetPage,
   type GeoZoneList,
@@ -7,6 +9,8 @@ import {
   type Problem,
   type ServiceZone,
   type ServiceZonePage,
+  type ShippingOption,
+  type ShippingOptionPage,
   type ShippingProfile,
   type ShippingProfilePage,
   type Store,
@@ -18,6 +22,8 @@ import {
 
 export interface ContractBodyBySchemaName {
   Authentication: Authentication;
+  Currency: Currency;
+  CurrencyList: CurrencyList;
   FulfillmentSet: FulfillmentSet;
   FulfillmentSetPage: FulfillmentSetPage;
   GeoZoneList: GeoZoneList;
@@ -25,6 +31,8 @@ export interface ContractBodyBySchemaName {
   Problem: Problem;
   ServiceZone: ServiceZone;
   ServiceZonePage: ServiceZonePage;
+  ShippingOption: ShippingOption;
+  ShippingOptionPage: ShippingOptionPage;
   ShippingProfile: ShippingProfile;
   ShippingProfilePage: ShippingProfilePage;
   Store: Store;

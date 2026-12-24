@@ -16,6 +16,7 @@ import { type Container } from 'inversify';
 import { CurrencyGrpcService } from '../../currencies/adapter/grpc/services/CurrencyGrpcService.js';
 import { PriceGrpcErrorFilter } from '../../errors/adapter/grpc/filters/PriceGrpcErrorFilter.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { PriceGrpcService } from '../../priceSets/adapter/grpc/services/PriceGrpcService.js';
 import { PriceSetGrpcService } from '../../priceSets/adapter/grpc/services/PriceSetGrpcService.js';
 import { buildPriceGrpcContainer } from './buildPriceGrpcContainer.js';
 
@@ -44,6 +45,13 @@ describe(buildPriceGrpcContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(PriceGrpcErrorFilter);
       expect(container.get(PriceGrpcErrorFilter)).toBe(firstBinding);
+    });
+
+    it('should bind PriceGrpcService as a singleton', () => {
+      const firstBinding: PriceGrpcService = container.get(PriceGrpcService);
+
+      expect(firstBinding).toBeInstanceOf(PriceGrpcService);
+      expect(container.get(PriceGrpcService)).toBe(firstBinding);
     });
 
     it('should bind PriceSetGrpcService as a singleton', () => {

@@ -138,3 +138,30 @@ export const shippingProfileIdsParameterObject: OpenApi3Dot1ParameterObject = {
   ),
   style: 'form',
 };
+
+export const shippingOptionIdParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'The shipping option identifier. One that the shipping profile has no shipping option with, or that is not a UUID, answers 404 `shipping-option-not-found`.',
+  in: 'path',
+  name: 'shippingOptionId',
+  required: true,
+  schema: {
+    type: 'string',
+  },
+};
+
+export const shippingOptionIdsParameterObject: OpenApi3Dot1ParameterObject = {
+  description: `Only shipping options with one of these identifiers, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?ids=a&ids=b\`. An identifier that is not a UUID matches no shipping option.`,
+  explode: true,
+  in: 'query',
+  name: 'ids',
+  required: false,
+  schema: buildOneOrManyQuerySchema(
+    {
+      minLength: 1,
+      type: 'string',
+    },
+    MAXIMUM_IDS,
+  ),
+  style: 'form',
+};

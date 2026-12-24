@@ -17,6 +17,7 @@ const ANY_PROCESS_ENVIRONMENT: HttpProcessEnvironment = {
     ANY_HTTP_ENVIRONMENT.fulfillmentGrpcAddress,
   PIMIENTO_HTTP_HOST: ANY_HTTP_ENVIRONMENT.host,
   PIMIENTO_HTTP_PORT: ANY_HTTP_ENVIRONMENT.port.toString(),
+  PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.priceGrpcAddress,
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.storeGrpcAddress,
   PIMIENTO_HTTP_TRUST_PROXY_HOPS:
     ANY_HTTP_ENVIRONMENT.trustProxyHops.toString(),
@@ -54,6 +55,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
               'fulfillment-grpc.internal:50051',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
+            PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
             PIMIENTO_HTTP_TRUST_PROXY_HOPS: '0',
           });
@@ -67,6 +69,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             fulfillmentGrpcAddress: 'fulfillment-grpc.internal:50051',
             host: '127.0.0.1',
             port: 20021,
+            priceGrpcAddress: '127.0.0.1:50052',
             storeGrpcAddress: 'store-grpc.internal:50054',
             trustProxyHops: 0,
           };
@@ -366,6 +369,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             httpEnvironmentFromProcessEnvironmentBuilder.build({
               ...ANY_PROCESS_ENVIRONMENT,
               PIMIENTO_HTTP_PORT: '0',
+              PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             }),
           );
         });
@@ -389,6 +393,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             httpEnvironmentFromProcessEnvironmentBuilder.build({
               ...ANY_PROCESS_ENVIRONMENT,
               PIMIENTO_HTTP_PORT: '65536',
+              PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             }),
           );
         });
@@ -412,6 +417,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             httpEnvironmentFromProcessEnvironmentBuilder.build({
               ...ANY_PROCESS_ENVIRONMENT,
               PIMIENTO_HTTP_PORT: '80.5',
+              PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             }),
           );
         });
@@ -435,6 +441,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             httpEnvironmentFromProcessEnvironmentBuilder.build({
               ...ANY_PROCESS_ENVIRONMENT,
               PIMIENTO_HTTP_PORT: '80a',
+              PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             }),
           );
         });

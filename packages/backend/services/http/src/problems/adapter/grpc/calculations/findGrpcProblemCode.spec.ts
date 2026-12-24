@@ -76,6 +76,72 @@ describe(findGrpcProblemCode, () => {
       'invalid-request',
     ],
     [
+      'the CURRENCY_NOT_FOUND fulfillment reason',
+      { domain: 'fulfillment.fulfillment.v1', reason: 'CURRENCY_NOT_FOUND' },
+      'currency-not-found',
+    ],
+    [
+      'the INVALID_PRICE fulfillment reason',
+      { domain: 'fulfillment.fulfillment.v1', reason: 'INVALID_PRICE' },
+      'invalid-request',
+    ],
+    [
+      'the PRICE_SERVICE_UNAVAILABLE fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'PRICE_SERVICE_UNAVAILABLE',
+      },
+      'service-unavailable',
+    ],
+    [
+      'the SHIPPING_OPTION_NOT_FOUND fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'SHIPPING_OPTION_NOT_FOUND',
+      },
+      'shipping-option-not-found',
+    ],
+    [
+      'the CURRENCY_CODE_ALREADY_USED price reason',
+      { domain: 'price.currency.v1', reason: 'CURRENCY_CODE_ALREADY_USED' },
+      'currency-code-already-used',
+    ],
+    [
+      'the CURRENCY_IN_USE price reason',
+      { domain: 'price.currency.v1', reason: 'CURRENCY_IN_USE' },
+      'currency-in-use',
+    ],
+    [
+      'the CURRENCY_NOT_FOUND price reason',
+      { domain: 'price.currency.v1', reason: 'CURRENCY_NOT_FOUND' },
+      'currency-not-found',
+    ],
+    [
+      'the CURRENCY_SYMBOL_ALREADY_USED price reason',
+      { domain: 'price.currency.v1', reason: 'CURRENCY_SYMBOL_ALREADY_USED' },
+      'currency-symbol-already-used',
+    ],
+    [
+      'the INVALID_CURRENCY price reason',
+      { domain: 'price.currency.v1', reason: 'INVALID_CURRENCY' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_PRICE price reason',
+      { domain: 'price.currency.v1', reason: 'INVALID_PRICE' },
+      undefined,
+    ],
+    [
+      'the PRICE_DATABASE_UNAVAILABLE price reason',
+      { domain: 'price.currency.v1', reason: 'PRICE_DATABASE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the PRICE_SET_NOT_FOUND price reason',
+      { domain: 'price.currency.v1', reason: 'PRICE_SET_NOT_FOUND' },
+      undefined,
+    ],
+    [
       'the INVALID_STORE store reason',
       { domain: 'store.store.v1', reason: 'INVALID_STORE' },
       'invalid-store',
@@ -225,7 +291,7 @@ describe(findGrpcProblemCode, () => {
     ],
     [
       'an unknown domain',
-      { domain: 'price.currency.v1', reason: 'STORE_NOT_FOUND' },
+      { domain: 'catalog.product.v1', reason: 'STORE_NOT_FOUND' },
       undefined,
     ],
   ])(

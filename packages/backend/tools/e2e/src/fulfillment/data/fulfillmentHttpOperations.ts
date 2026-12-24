@@ -7,6 +7,8 @@ const SERVICE_ZONE_PATH: string = `${SERVICE_ZONES_PATH}/{serviceZoneId}`;
 const GEO_ZONES_PATH: string = `${SERVICE_ZONE_PATH}/geo-zones`;
 const SHIPPING_PROFILES_PATH: string = '/v1/stores/{storeId}/shipping-profiles';
 const SHIPPING_PROFILE_PATH: string = `${SHIPPING_PROFILES_PATH}/{shippingProfileId}`;
+const SHIPPING_OPTIONS_PATH: string = `${SHIPPING_PROFILE_PATH}/shipping-options`;
+const SHIPPING_OPTION_PATH: string = `${SHIPPING_OPTIONS_PATH}/{shippingOptionId}`;
 
 export const addGeoZonesOperation: HttpOperation = {
   method: 'POST',
@@ -71,4 +73,24 @@ export const searchShippingProfilesOperation: HttpOperation = {
 export const updateShippingProfileOperation: HttpOperation = {
   method: 'PATCH',
   path: SHIPPING_PROFILE_PATH,
+};
+
+export const createShippingOptionOperation: HttpOperation = {
+  method: 'POST',
+  path: SHIPPING_OPTIONS_PATH,
+};
+
+export const deleteShippingOptionOperation: HttpOperation = {
+  method: 'DELETE',
+  path: SHIPPING_OPTION_PATH,
+};
+
+export const searchShippingOptionsOperation: HttpOperation = {
+  method: 'GET',
+  path: SHIPPING_OPTIONS_PATH,
+};
+
+export const updateShippingOptionOperation: HttpOperation = {
+  method: 'PATCH',
+  path: SHIPPING_OPTION_PATH,
 };

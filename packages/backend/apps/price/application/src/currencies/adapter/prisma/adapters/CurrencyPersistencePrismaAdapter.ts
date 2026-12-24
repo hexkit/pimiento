@@ -95,6 +95,7 @@ export class CurrencyPersistencePrismaAdapter implements CurrencyPersistenceOutp
 
   public async findMany(query: CurrencyFindQuery): Promise<Currency[]> {
     const rows: PrismaCurrency[] = await this.#prismaClient.currency.findMany({
+      orderBy: { code: 'asc' },
       where: this.#currencyWhereInputBuilder.build(query.filters),
     });
 

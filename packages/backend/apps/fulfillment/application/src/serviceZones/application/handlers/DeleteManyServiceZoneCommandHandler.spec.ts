@@ -10,6 +10,7 @@ import {
 
 import { FulfillmentSetFixtures } from '../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { FulfillmentSetNotFoundError } from '../../../fulfillmentSets/application/models/FulfillmentSetNotFoundError.js';
+import { type ShippingOptionRemovalService } from '../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import { ServiceZoneNotFoundError } from '../models/ServiceZoneNotFoundError.js';
@@ -29,6 +30,7 @@ function buildCommandFixture(
 
 describe(DeleteManyServiceZoneCommandHandler, () => {
   let serviceZonePersistenceOutputPortMock: Mocked<ServiceZonePersistenceOutputPort>;
+  let shippingOptionRemovalServiceMock: Mocked<ShippingOptionRemovalService>;
   let serviceZoneScopeServiceMock: Mocked<ServiceZoneScopeService>;
   let deleteManyServiceZoneCommandHandler: DeleteManyServiceZoneCommandHandler;
 
@@ -46,10 +48,17 @@ describe(DeleteManyServiceZoneCommandHandler, () => {
       Mocked<ServiceZoneScopeService>
     > as Mocked<ServiceZoneScopeService>;
 
+    shippingOptionRemovalServiceMock = {
+      removeMany: vitest.fn(),
+    } as Partial<
+      Mocked<ShippingOptionRemovalService>
+    > as Mocked<ShippingOptionRemovalService>;
+
     deleteManyServiceZoneCommandHandler =
       new DeleteManyServiceZoneCommandHandler(
         serviceZonePersistenceOutputPortMock,
         serviceZoneScopeServiceMock,
+        shippingOptionRemovalServiceMock,
       );
   });
 
@@ -85,6 +94,19 @@ describe(DeleteManyServiceZoneCommandHandler, () => {
           ).toHaveBeenCalledExactlyOnceWith(
             ServiceZoneFixtures.any.fulfillmentSetId,
             [ServiceZoneFixtures.any.id],
+          );
+        });
+
+        it('should remove the shipping options before', () => {
+          expect(
+            shippingOptionRemovalServiceMock.removeMany,
+          ).toHaveBeenCalledExactlyOnceWith({
+            serviceZoneIds: commandFixture.ids,
+          });
+          expect(
+            shippingOptionRemovalServiceMock.removeMany,
+          ).toHaveBeenCalledBefore(
+            serviceZonePersistenceOutputPortMock.deleteMany,
           );
         });
 
@@ -191,5 +213,42 @@ describe(DeleteManyServiceZoneCommandHandler, () => {
         });
       },
     );
+
+    describe('having shipping options that cannot be removed', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('price service unavailable');
+
+          shippingOptionRemovalServiceMock.removeMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await deleteManyServiceZoneCommandHandler.handle(
+              buildCommandFixture([ServiceZoneFixtures.any.id]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call serviceZonePersistenceOutputPort.deleteMany()', () => {
+          expect(
+            serviceZonePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should propagate the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
   });
 });

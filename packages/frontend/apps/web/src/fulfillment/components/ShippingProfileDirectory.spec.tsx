@@ -113,7 +113,7 @@ describe(ShippingProfileDirectory, () => {
             storeId: ShippingProfileFixtures.any.storeId,
           },
           itemName: ShippingProfileFixtures.any.name,
-          prompt: `Delete “${ShippingProfileFixtures.any.name}”?`,
+          prompt: `Delete “${ShippingProfileFixtures.any.name}” with its shipping options?`,
         });
       });
 

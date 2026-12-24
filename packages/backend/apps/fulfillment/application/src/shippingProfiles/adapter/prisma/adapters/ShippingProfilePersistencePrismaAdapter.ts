@@ -58,6 +58,10 @@ export class ShippingProfilePersistencePrismaAdapter implements ShippingProfileP
         ),
       });
     } catch (error: unknown) {
+      if (this.#isForeignKeyError(error)) {
+        throw new StoreNotFoundError(error);
+      }
+
       throw this.#toPersistenceError(error);
     }
   }
@@ -127,6 +131,13 @@ export class ShippingProfilePersistencePrismaAdapter implements ShippingProfileP
     }
   }
 
+  #isForeignKeyError(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === FOREIGN_KEY_ERROR_CODE
+    );
+  }
+
   #toShippingProfile(shippingProfile: PrismaShippingProfile): ShippingProfile {
     return {
       createdAt: shippingProfile.created_at,
@@ -142,14 +153,11 @@ export class ShippingProfilePersistencePrismaAdapter implements ShippingProfileP
       return new ShippingProfilePersistenceUnavailableError(error);
     }
 
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === FOREIGN_KEY_ERROR_CODE) {
-        return new StoreNotFoundError(error);
-      }
-
-      if (error.code === NOT_FOUND_ERROR_CODE) {
-        return new ShippingProfileNotFoundError(error);
-      }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === NOT_FOUND_ERROR_CODE
+    ) {
+      return new ShippingProfileNotFoundError(error);
     }
 
     return error;

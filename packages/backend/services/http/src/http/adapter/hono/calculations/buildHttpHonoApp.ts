@@ -76,10 +76,11 @@ export function buildHttpHonoApp(
       app.on(
         operation.method,
         operation.path,
-        operation.queryParameters === undefined
+        operation.queryParameters === undefined &&
+          operation.explodedQueryParameters === undefined
           ? queryStringMiddleware
           : buildQueryParametersMiddleware(
-              operation.queryParameters,
+              operation.queryParameters ?? [],
               operation.explodedQueryParameters,
             ),
         ...(operation.refusesBody === true ? [noBodyMiddleware] : []),

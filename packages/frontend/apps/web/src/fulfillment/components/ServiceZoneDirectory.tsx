@@ -109,7 +109,7 @@ export function ServiceZoneDirectory({
                         storeId: fulfillmentSet.storeId,
                       }}
                       itemName={serviceZone.name}
-                      prompt={`Delete “${serviceZone.name}” with its areas?`}
+                      prompt={`Delete “${serviceZone.name}” with its areas and shipping options?`}
                     />
                   </li>
                 ),

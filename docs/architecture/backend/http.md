@@ -4,7 +4,7 @@ Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `pack
 
 The HTTP service is the public API gateway in front of the gRPC services. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. Once those checks pass, it calls the application's gRPC service and turns the answer into the HTTP contract. It does not reimplement use cases, and it does not load the container modules, the databases, or the buses of an application it reaches over gRPC.
 
-Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), and stores through the store gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
+Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), stores through the store gRPC service, and currencies through the price gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
 
 The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject the gRPC clients they call.
 
@@ -67,8 +67,16 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `fulfillment.fulfillment.v1` | `SERVICE_ZONE_NOT_FOUND` | `service-zone-not-found` | 404 |
 | `fulfillment.fulfillment.v1` | `GEO_ZONE_NOT_FOUND` | `geo-zone-not-found` | 404 |
 | `fulfillment.fulfillment.v1` | `SHIPPING_PROFILE_NOT_FOUND` | `shipping-profile-not-found` | 404 |
-| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES`, `INVALID_FULFILLMENT_QUERY`, `INVALID_GEO_ZONE_CODE` | `invalid-request` | 400 |
-| `fulfillment.fulfillment.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `FULFILLMENT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `fulfillment.fulfillment.v1` | `SHIPPING_OPTION_NOT_FOUND` | `shipping-option-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `CURRENCY_NOT_FOUND` | `currency-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES`, `INVALID_FULFILLMENT_QUERY`, `INVALID_GEO_ZONE_CODE`, `INVALID_PRICE` | `invalid-request` | 400 |
+| `fulfillment.fulfillment.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `PRICE_SERVICE_UNAVAILABLE`, `FULFILLMENT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `price.currency.v1` | `CURRENCY_NOT_FOUND` | `currency-not-found` | 404 |
+| `price.currency.v1` | `CURRENCY_CODE_ALREADY_USED` | `currency-code-already-used` | 409 |
+| `price.currency.v1` | `CURRENCY_SYMBOL_ALREADY_USED` | `currency-symbol-already-used` | 409 |
+| `price.currency.v1` | `CURRENCY_IN_USE` | `currency-in-use` | 409 |
+| `price.currency.v1` | `INVALID_CURRENCY` | `invalid-request` | 400 |
+| `price.currency.v1` | `PRICE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -149,6 +157,7 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 | --- | --- | --- |
 | `GET /v1/stores/{storeId}/managers` | the store | `store-not-found` |
 | `GET …/fulfillment-sets/{fulfillmentSetId}/service-zones` | the fulfillment set, in the store | `fulfillment-set-not-found` |
+| `GET …/shipping-profiles/{shippingProfileId}/shipping-options` | the shipping profile, in the store | `shipping-profile-not-found` |
 | `GET …/service-zones/{serviceZoneId}/geo-zones` | the service zone, in the fulfillment set and the store, then the fulfillment set | `service-zone-not-found` or `fulfillment-set-not-found` |
 
 `findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
@@ -163,7 +172,7 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 
 ## Fulfillment operations
 
-An admin or a manager of the store manages its fulfillment sets, their service zones, the geo zones of each service zone, and its shipping profiles. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls the fulfillment gRPC service with `FulfillmentSetServiceClient`, `ServiceZoneServiceClient`, `GeoZoneServiceClient`, or `ShippingProfileServiceClient` from `@pimiento/backend-fulfillment-grpc`, all bound to the one `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`:
+An admin or a manager of the store manages its fulfillment sets, their service zones, the geo zones of each service zone, its shipping profiles, and the shipping options of each profile. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls the fulfillment gRPC service with `FulfillmentSetServiceClient`, `ServiceZoneServiceClient`, `GeoZoneServiceClient`, `ShippingProfileServiceClient`, or `ShippingOptionServiceClient` from `@pimiento/backend-fulfillment-grpc`, all bound to the one `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`:
 
 | Operation | RPC | Answer |
 | --- | --- | --- |
@@ -180,6 +189,10 @@ An admin or a manager of the store manages its fulfillment sets, their service z
 | `GET /v1/stores/{storeId}/shipping-profiles` | `ShippingProfileService.FindMany` | 200 `ShippingProfilePage` |
 | `PATCH /v1/stores/{storeId}/shipping-profiles/{shippingProfileId}` | `ShippingProfileService.Update` | 200 `ShippingProfile` |
 | `DELETE /v1/stores/{storeId}/shipping-profiles/{shippingProfileId}` | `ShippingProfileService.DeleteMany` with one identifier | 204 |
+| `POST …/shipping-profiles/{shippingProfileId}/shipping-options` | `ShippingOptionService.CreateMany` with one option | 201 `ShippingOption` |
+| `GET …/shipping-profiles/{shippingProfileId}/shipping-options` | `ShippingOptionService.FindMany`, then `PriceService.FindMany` | 200 `ShippingOptionPage` |
+| `PATCH …/shipping-options/{shippingOptionId}` | `ShippingOptionService.Update`, then `PriceService.FindMany` | 200 `ShippingOption` |
+| `DELETE …/shipping-options/{shippingOptionId}` | `ShippingOptionService.DeleteMany` with one identifier | 204 |
 
 The path names the whole chain, and every link is checked, by the fulfillment service on a write and by the [filters of the find](#missing-parents) on a list: a fulfillment set of another store answers 404 `fulfillment-set-not-found`, a service zone of another set `service-zone-not-found`, and a geo zone of another service zone `geo-zone-not-found`, so a manager of one store never reaches the data of another. Malformed identifiers answer the same 404. A geo zone addition takes 1 to 50 geo zones, and a client sends several requests to add more. Every geo zone names an assigned ISO 3166-1 alpha-2 country code, and every province, city, or zip geo zone an ISO 3166-2 subdivision of that country, without the country prefix (`M` for `ES-M`). The OpenAPI document checks only the shape of the codes; the fulfillment application checks them against the [`iso-3166`](https://www.npmjs.com/package/iso-3166) package before any write, for geo zone additions and for service zones created with geo zones, and refuses an unknown code with `INVALID_GEO_ZONE_CODE`, which maps to 400 `invalid-request`. A subdivision of any level counts, so both `ES-M` (a province) and `ES-MD` (an autonomous community) are accepted. Deleting a fulfillment set deletes its service zones and their geo zones, and deleting a service zone deletes its geo zones.
 
@@ -187,13 +200,28 @@ The fulfillment set and service zone lists are [paginated](#pagination) and orde
 
 A shipping profile has a name of 1 to 128 characters, and two profiles of a store may share one. The fulfillment service checks that the profile belongs to the store of the path: a profile of another store answers 404 `shipping-profile-not-found`, on a rename as on a deletion. Its list takes the same `nameLike`, `ids`, `page`, and `pageSize` as the fulfillment set list, with the same order and limits, and has the same two indexes: `ShippingProfile_store_id_name_id_idx` and `ShippingProfile_store_id_name_trgm_idx`. The gRPC answers also carry the creation and update times, which the HTTP API leaves out.
 
+A shipping option belongs to a shipping profile and delivers to a service zone of the same store. Its creation body carries its price set: 1 to 50 prices, each a currency `code`, an integer `value`, and the number of `decimals` of that value, so 10.50 is `{"currencyCode":"usd","decimals":2,"value":1050}`. The fulfillment service [writes the price set](./entity-references.md#entities-only-you-write) in the price service. An update may change the name, the service zone, or the prices, and prices sent replace every price of the option. The fulfillment service answers only the identifier of a price set, so a list and an update read the prices with `PriceService.FindMany`, in one call for the whole page. A creation answers the prices of its request instead, so it cannot fail after the option is stored. The list is ordered by name, then by identifier, and takes `ids`, `page`, and `pageSize`. A shipping option of another profile answers 404 `shipping-option-not-found`, and an unknown currency 404 `currency-not-found`.
+
 The geo zone list of a service zone is paginated too, oldest first, then by identifier, with no filter. It filters on the whole chain, and a B-tree index over the service zone, the creation time and the identifier (`GeoZone_service_zone_id_created_at_id_idx`) reads one page in order.
+
+## Currency operations
+
+Only an admin (`AdminUserGuard`) creates, updates, or deletes a currency. An admin or a manager of any store lists them, because a manager prices the shipping options of their store, so the list declares `@UseGuard(AnyStoreManagerOrAdminUserGuard)` from the stores feature. That guard works like `StoreManagerOrAdminUserGuard`, but asks `StoreManagerService.FindOne` for the user alone, in no particular store. The operations call `CurrencyServiceClient` from `@pimiento/backend-price-currency-grpc`, bound to `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`:
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `POST /v1/currencies` | `CurrencyService.CreateMany` with one currency | 201 `Currency` |
+| `GET /v1/currencies` | `CurrencyService.FindMany` | 200 `CurrencyList` |
+| `PATCH /v1/currencies/{currencyCode}` | `CurrencyService.Update` | 200 `Currency` |
+| `DELETE /v1/currencies/{currencyCode}` | `CurrencyService.FindOne`, then `CurrencyService.Delete` | 204 |
+
+The API knows a currency by its code, 1 to 32 lowercase letters, and never answers its identifier. The code never changes. The list is always whole, ordered by code, and an optional [exploded](#query-parameters) `codes` keeps only those currencies. Two currencies share neither a code nor a symbol. A currency that a price uses is not deleted: it answers 409 `currency-in-use`.
 
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `FindMany`, `FindOne`, and `DeleteMany`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
-The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 

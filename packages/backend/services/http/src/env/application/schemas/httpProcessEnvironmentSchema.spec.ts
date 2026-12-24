@@ -18,6 +18,7 @@ describe('the HTTP process environment schema', () => {
             PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
+            PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
           });
         });
@@ -44,6 +45,7 @@ describe('the HTTP process environment schema', () => {
             PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
+            PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
             PIMIENTO_HTTP_TRUST_PROXY_HOPS: trustProxyHopsFixture,
           });
@@ -78,6 +80,7 @@ describe('the HTTP process environment schema', () => {
             ['PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS'],
             ['PIMIENTO_HTTP_HOST'],
             ['PIMIENTO_HTTP_PORT'],
+            ['PIMIENTO_HTTP_PRICE_GRPC_ADDRESS'],
             ['PIMIENTO_HTTP_STORE_GRPC_ADDRESS'],
           ]);
         });

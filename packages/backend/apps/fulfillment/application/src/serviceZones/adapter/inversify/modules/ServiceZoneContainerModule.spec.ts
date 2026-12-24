@@ -15,6 +15,7 @@ import { Container, type Newable } from 'inversify';
 
 import { FulfillmentSetFixtures } from '../../../../fulfillmentSets/application/fixtures/FulfillmentSetFixtures.js';
 import { fulfillmentSetPersistenceOutputPortIdentifier } from '../../../../fulfillmentSets/application/ports/FulfillmentSetPersistenceOutputPort.js';
+import { ShippingOptionRemovalService } from '../../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { ServiceZoneFixtures } from '../../../application/fixtures/ServiceZoneFixtures.js';
 import { AddGeoZonesCommandHandler } from '../../../application/handlers/AddGeoZonesCommandHandler.js';
@@ -43,6 +44,12 @@ const prismaClientServiceIdentifier: symbol = Symbol.for(
   '@inversifyjs/prisma/PrismaClient',
 );
 
+function bindShippingOptionRemovalService(container: Container): void {
+  container.bind(ShippingOptionRemovalService).toConstantValue({
+    removeMany: vitest.fn(),
+  } as unknown as ShippingOptionRemovalService);
+}
+
 describe(ServiceZoneContainerModule, () => {
   describe('constructor', () => {
     describe('when called', () => {
@@ -70,6 +77,7 @@ describe(ServiceZoneContainerModule, () => {
             findMany: vitest.fn(),
             findOne: vitest.fn(),
           });
+        bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
           new ServiceZoneContainerModule(),
@@ -194,6 +202,7 @@ describe(ServiceZoneContainerModule, () => {
             findMany: vitest.fn(async () => [FulfillmentSetFixtures.any]),
             findOne: vitest.fn(),
           });
+        bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
           new ServiceZoneContainerModule(),

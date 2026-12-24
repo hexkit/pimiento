@@ -6,6 +6,8 @@ import {
   CurrencyServiceService,
   priceErrorDomain,
   PriceErrorReason,
+  PriceServiceClient,
+  PriceServiceService,
   PriceSetServiceClient,
   PriceSetServiceService,
 } from './index.js';
@@ -60,6 +62,38 @@ describe(CurrencyServiceClient, () => {
   });
 });
 
+describe(PriceServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the PriceService definition', () => {
+        expect(PriceServiceClient.service).toBe(PriceServiceService);
+      });
+
+      it('should expose findMany', () => {
+        expect(PriceServiceClient.service.findMany.path).toBe(
+          '/price.currency.v1.PriceService/FindMany',
+        );
+      });
+
+      it('should expose findOne', () => {
+        expect(PriceServiceClient.service.findOne.path).toBe(
+          '/price.currency.v1.PriceService/FindOne',
+        );
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the price service', () => {
+        expect(PriceServiceClient.serviceName).toBe(
+          'price.currency.v1.PriceService',
+        );
+      });
+    });
+  });
+});
+
 describe(PriceSetServiceClient, () => {
   describe('.service', () => {
     describe('when read', () => {
@@ -70,6 +104,18 @@ describe(PriceSetServiceClient, () => {
       it('should expose createMany', () => {
         expect(PriceSetServiceClient.service.createMany.path).toBe(
           '/price.currency.v1.PriceSetService/CreateMany',
+        );
+      });
+
+      it('should expose deleteMany', () => {
+        expect(PriceSetServiceClient.service.deleteMany.path).toBe(
+          '/price.currency.v1.PriceSetService/DeleteMany',
+        );
+      });
+
+      it('should expose update', () => {
+        expect(PriceSetServiceClient.service.update.path).toBe(
+          '/price.currency.v1.PriceSetService/Update',
         );
       });
     });
@@ -136,6 +182,7 @@ describe('the price error reasons', () => {
         PriceErrorReason.PRICE_DATABASE_UNAVAILABLE,
         'PRICE_DATABASE_UNAVAILABLE',
       ],
+      [PriceErrorReason.PRICE_SET_NOT_FOUND, 'PRICE_SET_NOT_FOUND'],
     ])('should name %s by its proto value name', (reason, name: string) => {
       expect(reason).toBe(name);
     });

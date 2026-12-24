@@ -2,13 +2,17 @@ import {
   type FulfillmentSet,
   type GeoZone,
   type ServiceZone,
+  type ShippingOption,
   type ShippingProfile,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   type GeoZone as HttpGeoZone,
   type GeoZoneCreation,
+  type ShippingOption as HttpShippingOption,
+  type ShippingOptionCreation,
 } from '@pimiento/backend-http';
 
+import { PriceFixtures } from '../../../../prices/adapter/http/fixtures/PriceFixtures.js';
 import { StoreFixtures } from '../../../../stores/adapter/http/fixtures/StoreFixtures.js';
 
 export class FulfillmentFixtures {
@@ -41,6 +45,48 @@ export class FulfillmentFixtures {
       name: 'Fragile',
       storeId: StoreFixtures.any.id,
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+
+    return fixture;
+  }
+
+  public static get anyShippingOption(): ShippingOption {
+    const fixture: ShippingOption = {
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      id: '0b4d8f2a-7e9c-4d3f-9a8b-6c0e2f4a8b9d',
+      name: 'Express',
+      priceSetId: PriceFixtures.anyPrice.priceSetId,
+      serviceZoneId: FulfillmentFixtures.anyServiceZone.id,
+      shippingProfileId: FulfillmentFixtures.anyShippingProfile.id,
+      storeId: StoreFixtures.any.id,
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+
+    return fixture;
+  }
+
+  public static get anyShippingOptionCreation(): ShippingOptionCreation {
+    const fixture: ShippingOptionCreation = {
+      name: FulfillmentFixtures.anyShippingOption.name,
+      priceSet: { prices: [{ currencyCode: 'usd', decimals: 2, value: 1050 }] },
+      serviceZoneId: FulfillmentFixtures.anyShippingOption.serviceZoneId,
+    };
+
+    return fixture;
+  }
+
+  public static get anyHttpShippingOption(): HttpShippingOption {
+    const fixture: HttpShippingOption = {
+      id: FulfillmentFixtures.anyShippingOption.id,
+      name: FulfillmentFixtures.anyShippingOption.name,
+      priceSet: {
+        id: FulfillmentFixtures.anyShippingOption.priceSetId,
+        prices: [{ currencyCode: 'usd', decimals: 2, value: 1050 }],
+      },
+      serviceZoneId: FulfillmentFixtures.anyShippingOption.serviceZoneId,
+      shippingProfileId:
+        FulfillmentFixtures.anyShippingOption.shippingProfileId,
+      storeId: FulfillmentFixtures.anyShippingOption.storeId,
     };
 
     return fixture;

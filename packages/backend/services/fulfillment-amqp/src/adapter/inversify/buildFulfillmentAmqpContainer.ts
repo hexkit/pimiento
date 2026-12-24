@@ -26,6 +26,8 @@ import {
 import {
   EnvContainerModule,
   FulfillmentPrismaContainerModule,
+  PriceSetContainerModule,
+  ShippingOptionRemovalContainerModule,
   StoreEntityRefContainerModule,
 } from '@pimiento/backend-fulfillment-application';
 import {
@@ -41,6 +43,7 @@ const METRICS_SERVICE_NAME: string = 'fulfillment-amqp';
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_AMQP_URL',
   'PIMIENTO_FULFILLMENT_DATABASE_URL',
+  'PIMIENTO_FULFILLMENT_PRICE_GRPC_ADDRESS',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
 ];
@@ -59,6 +62,8 @@ export async function buildFulfillmentAmqpContainer(
     }),
     new EnvContainerModule(),
     new FulfillmentPrismaContainerModule(),
+    new PriceSetContainerModule(),
+    new ShippingOptionRemovalContainerModule(),
     new StoreEntityRefContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({

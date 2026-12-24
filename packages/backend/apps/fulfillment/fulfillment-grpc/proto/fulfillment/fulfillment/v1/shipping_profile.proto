@@ -17,9 +17,11 @@ service ShippingProfileService {
   // UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or
   // FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyShippingProfileRequest) returns (CreateManyShippingProfileResponse);
-  // Deletes every shipping profile of the store, or none. NOT_FOUND with
-  // SHIPPING_PROFILE_NOT_FOUND when an identifier names no shipping profile of
-  // the store, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  // Deletes every shipping profile of the store, with its shipping options.
+  // NOT_FOUND with SHIPPING_PROFILE_NOT_FOUND when an identifier names no
+  // shipping profile of the store: nothing is deleted then. UNAVAILABLE with
+  // PRICE_SERVICE_UNAVAILABLE or FULFILLMENT_DATABASE_UNAVAILABLE: the same
+  // request can be sent again.
   rpc DeleteMany(DeleteManyShippingProfileRequest) returns (DeleteManyShippingProfileResponse);
   // The shipping profiles that meet every filter, ordered by name, then by
   // identifier. A store that does not exist has none.
