@@ -8,12 +8,10 @@ import {
   meterProviderIdentifier,
   PrometheusExporter,
 } from '@pimiento/backend-metrics';
-import {
-  type Environment,
-  EnvironmentService,
-} from '@pimiento/backend-price-application';
 import { type Container } from 'inversify';
 
+import { type PriceGrpcEnvironment } from '../env/application/models/PriceGrpcEnvironment.js';
+import { PriceGrpcEnvironmentService } from '../env/application/services/PriceGrpcEnvironmentService.js';
 import {
   type StartedPriceGrpcServer,
   startPriceGrpcServer,
@@ -102,10 +100,13 @@ const LOGGER_FIXTURE: Logger = Symbol() as unknown as Logger;
 const METER_PROVIDER_FIXTURE: symbol = Symbol();
 const SERVER_CALL_DURATION_INTERCEPTOR_FIXTURE: symbol = Symbol();
 
-function createContainer(environment: Environment): Container {
+function createContainer(environment: PriceGrpcEnvironment): Container {
   const servicesByIdentifier: Map<unknown, unknown> = new Map<unknown, unknown>(
     [
-      [EnvironmentService, { get: (): Environment => environment }],
+      [
+        PriceGrpcEnvironmentService,
+        { get: (): PriceGrpcEnvironment => environment },
+      ],
       [
         MetricsEnvironmentService,
         { get: (): MetricsEnvironment => METRICS_ENVIRONMENT },
@@ -149,9 +150,7 @@ describe(startPriceGrpcServer, () => {
     const credentials: { insecure: true } = {
       insecure: true,
     };
-    const environment: Environment = {
-      databaseUrl:
-        'postgresql://pimiento:pimiento@127.0.0.1:5432/pimiento_price',
+    const environment: PriceGrpcEnvironment = {
       grpcHost: '127.0.0.1',
       grpcPort: '0',
     };

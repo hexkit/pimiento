@@ -19,7 +19,7 @@ export function CurrencyDeletionButton({
       describeFailure={describeCurrencyAdministrationFailure}
       fields={{ code: currency.code }}
       itemName={currency.name}
-      prompt={`Delete “${currency.name}”? A currency that a price uses cannot be deleted.`}
+      prompt={`Delete “${currency.name}”? A currency that a price or a price region uses cannot be deleted.`}
     />
   );
 }

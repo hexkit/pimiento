@@ -48,6 +48,11 @@ describe(describeHttpApiFailure, () => {
     ['shipping-profile-not-found', 'We could not find that shipping profile.'],
     ['shipping-option-not-found', 'We could not find that shipping option.'],
     ['currency-not-found', 'We could not find that currency.'],
+    [
+      'price-region-country-already-used',
+      'Another price region already has one of those countries.',
+    ],
+    ['price-region-not-found', 'We could not find that price region.'],
     ['currency-code-already-used', 'A currency with that code already exists.'],
     [
       'currency-symbol-already-used',
@@ -55,7 +60,7 @@ describe(describeHttpApiFailure, () => {
     ],
     [
       'currency-in-use',
-      'Some prices use that currency, so it cannot be deleted.',
+      'Some prices or price regions use that currency, so it cannot be deleted.',
     ],
     [
       'cannot-delete-current-user',

@@ -33,6 +33,8 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'not-found': 404,
   'oauth-identity-already-used': 409,
   'payload-too-large': 413,
+  'price-region-country-already-used': 409,
+  'price-region-not-found': 404,
   'service-unavailable': 503,
   'service-zone-not-found': 404,
   'shipping-option-not-found': 404,

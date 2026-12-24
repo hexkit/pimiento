@@ -6,6 +6,10 @@ import {
   CurrencyServiceService,
   priceErrorDomain,
   PriceErrorReason,
+  PriceRegionCountryServiceClient,
+  PriceRegionCountryServiceService,
+  PriceRegionServiceClient,
+  PriceRegionServiceService,
   PriceServiceClient,
   PriceServiceService,
   PriceSetServiceClient,
@@ -88,6 +92,92 @@ describe(PriceServiceClient, () => {
       it('should name the price service', () => {
         expect(PriceServiceClient.serviceName).toBe(
           'price.currency.v1.PriceService',
+        );
+      });
+    });
+  });
+});
+
+describe(PriceRegionServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the PriceRegionService definition', () => {
+        expect(PriceRegionServiceClient.service).toBe(
+          PriceRegionServiceService,
+        );
+      });
+
+      it('should expose createMany', () => {
+        expect(PriceRegionServiceClient.service.createMany.path).toBe(
+          '/price.currency.v1.PriceRegionService/CreateMany',
+        );
+      });
+
+      it('should expose deleteMany', () => {
+        expect(PriceRegionServiceClient.service.deleteMany.path).toBe(
+          '/price.currency.v1.PriceRegionService/DeleteMany',
+        );
+      });
+
+      it('should expose findMany', () => {
+        expect(PriceRegionServiceClient.service.findMany.path).toBe(
+          '/price.currency.v1.PriceRegionService/FindMany',
+        );
+      });
+
+      it('should expose findOne', () => {
+        expect(PriceRegionServiceClient.service.findOne.path).toBe(
+          '/price.currency.v1.PriceRegionService/FindOne',
+        );
+      });
+
+      it('should expose update', () => {
+        expect(PriceRegionServiceClient.service.update.path).toBe(
+          '/price.currency.v1.PriceRegionService/Update',
+        );
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the price region service', () => {
+        expect(PriceRegionServiceClient.serviceName).toBe(
+          'price.currency.v1.PriceRegionService',
+        );
+      });
+    });
+  });
+});
+
+describe(PriceRegionCountryServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the PriceRegionCountryService definition', () => {
+        expect(PriceRegionCountryServiceClient.service).toBe(
+          PriceRegionCountryServiceService,
+        );
+      });
+
+      it('should expose findMany', () => {
+        expect(PriceRegionCountryServiceClient.service.findMany.path).toBe(
+          '/price.currency.v1.PriceRegionCountryService/FindMany',
+        );
+      });
+
+      it('should expose findOne', () => {
+        expect(PriceRegionCountryServiceClient.service.findOne.path).toBe(
+          '/price.currency.v1.PriceRegionCountryService/FindOne',
+        );
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the price region country service', () => {
+        expect(PriceRegionCountryServiceClient.serviceName).toBe(
+          'price.currency.v1.PriceRegionCountryService',
         );
       });
     });
@@ -178,11 +268,26 @@ describe('the price error reasons', () => {
       ],
       [PriceErrorReason.INVALID_CURRENCY, 'INVALID_CURRENCY'],
       [PriceErrorReason.INVALID_PRICE, 'INVALID_PRICE'],
+      [PriceErrorReason.INVALID_PRICE_REGION, 'INVALID_PRICE_REGION'],
+      [
+        PriceErrorReason.INVALID_PRICE_REGION_QUERY,
+        'INVALID_PRICE_REGION_QUERY',
+      ],
       [
         PriceErrorReason.PRICE_DATABASE_UNAVAILABLE,
         'PRICE_DATABASE_UNAVAILABLE',
       ],
+      [
+        PriceErrorReason.PRICE_REGION_COUNTRY_ALREADY_USED,
+        'PRICE_REGION_COUNTRY_ALREADY_USED',
+      ],
+      [PriceErrorReason.PRICE_REGION_NOT_FOUND, 'PRICE_REGION_NOT_FOUND'],
       [PriceErrorReason.PRICE_SET_NOT_FOUND, 'PRICE_SET_NOT_FOUND'],
+      [
+        PriceErrorReason.STORE_DIRECTORY_UNAVAILABLE,
+        'STORE_DIRECTORY_UNAVAILABLE',
+      ],
+      [PriceErrorReason.STORE_NOT_FOUND, 'STORE_NOT_FOUND'],
     ])('should name %s by its proto value name', (reason, name: string) => {
       expect(reason).toBe(name);
     });

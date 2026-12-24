@@ -33,6 +33,7 @@ describe(StoreSectionNav, () => {
       `${STORE_PATH}/shipping-profiles`,
       'Shipping profiles',
     ],
+    ['the price regions path', `${STORE_PATH}/price-regions`, 'Price regions'],
   ])('having %s', (_: string, pathnameFixture: string, currentLabel) => {
     describe('when called', () => {
       beforeAll(() => {
@@ -62,6 +63,11 @@ describe(StoreSectionNav, () => {
             .getByRole('link', { name: 'Shipping profiles' })
             .getAttribute('href'),
         ).toBe(`${STORE_PATH}/shipping-profiles`);
+        expect(
+          screen
+            .getByRole('link', { name: 'Price regions' })
+            .getAttribute('href'),
+        ).toBe(`${STORE_PATH}/price-regions`);
       });
 
       it('should mark only the current section', () => {

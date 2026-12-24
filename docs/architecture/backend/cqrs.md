@@ -172,12 +172,12 @@ The addresses, the subjects, the body type, its parser, and the serializers live
 
 ### Consuming events
 
-A consuming application has a listener service, such as `@pimiento/backend-store-amqp` or `@pimiento/backend-fulfillment-amqp`, a driving service like a gRPC service. It loads the application's container modules and `AmqpContainerModule` with `listenersEnabled: true` and `handlerErrorOutcome: 'release'`, and declares its handlers in its own adapter layer. Each handler is an `@EventHandler` of the listener's own `@Event` class (not the publisher's), with an `Amqp1Dot0TransportDeclaration` on its queue, such as `/queues/store.users.events` or `/queues/fulfillment.stores.events`, and implements `Amqp1Dot0MessageHandler`:
+A consuming application has a listener service, such as `@pimiento/backend-store-amqp`, `@pimiento/backend-fulfillment-amqp`, or `@pimiento/backend-price-amqp`, a driving service like a gRPC service. It loads the application's container modules and `AmqpContainerModule` with `listenersEnabled: true` and `handlerErrorOutcome: 'release'`, and declares its handlers in its own adapter layer. Each handler is an `@EventHandler` of the listener's own `@Event` class (not the publisher's), with an `Amqp1Dot0TransportDeclaration` on its queue, such as `/queues/store.users.events` or `/queues/fulfillment.stores.events`, and implements `Amqp1Dot0MessageHandler`:
 
 - `deserialize` returns `undefined` for another subject or a body `parseUsersEventBody` refuses. Several handlers share one queue this way.
 - `handle` calls an input port of the application, such as `UserEntityRefInputPort.removeMany`.
 
-A message every handler declines is rejected and the queue dead-letters it, to `store.users.events.dead` for the store and `fulfillment.stores.events.dead` for fulfillment. A handler that throws, which only happens when the database fails, releases the message, and the broker redelivers it. Every listener instance competes on the same queue, so handlers must not depend on order, as [entity references](./entity-references.md#order-does-not-matter) describes. On `SIGTERM` or `SIGINT` the listener unbinds its container, which drains in-flight messages for up to 10 seconds; unsettled messages are redelivered.
+A message every handler declines is rejected and the queue dead-letters it, to `store.users.events.dead` for the store, `fulfillment.stores.events.dead` for fulfillment, and `price.stores.events.dead` for price. A handler that throws, which only happens when the database fails, releases the message, and the broker redelivers it. Every listener instance competes on the same queue, so handlers must not depend on order, as [entity references](./entity-references.md#order-does-not-matter) describes. On `SIGTERM` or `SIGINT` the listener unbinds its container, which drains in-flight messages for up to 10 seconds; unsettled messages are redelivered.
 
 ### Topology
 

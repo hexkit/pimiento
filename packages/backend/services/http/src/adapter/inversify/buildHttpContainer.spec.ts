@@ -22,6 +22,8 @@ import {
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   CurrencyServiceClient,
+  PriceRegionCountryServiceClient,
+  PriceRegionServiceClient,
   PriceServiceClient,
 } from '@pimiento/backend-price-currency-grpc';
 import {
@@ -38,6 +40,7 @@ import { ShippingOptionHttpController } from '../../fulfillment/adapter/http/con
 import { ShippingProfileHttpController } from '../../fulfillment/adapter/http/controllers/ShippingProfileHttpController.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { CurrencyHttpController } from '../../prices/adapter/http/controllers/CurrencyHttpController.js';
+import { PriceRegionHttpController } from '../../prices/adapter/http/controllers/PriceRegionHttpController.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../stores/adapter/http/controllers/StoreManagerHttpController.js';
@@ -140,6 +143,9 @@ describe(buildHttpContainer, () => {
         'PasswordResetRequestHttpController',
         PasswordResetRequestHttpController,
       ],
+      ['PriceRegionCountryServiceClient', PriceRegionCountryServiceClient],
+      ['PriceRegionHttpController', PriceRegionHttpController],
+      ['PriceRegionServiceClient', PriceRegionServiceClient],
       ['PriceServiceClient', PriceServiceClient],
       ['ProblemHttpErrorFilter', ProblemHttpErrorFilter],
       ['ServiceZoneHttpController', ServiceZoneHttpController],

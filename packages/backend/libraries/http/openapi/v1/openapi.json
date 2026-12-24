@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price uses is not deleted."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price or a price region uses is not deleted. Price regions: an admin or a manager of a store creates, updates, and deletes the store's price regions, each with a name, one currency, and at least one country, and a country is in at most one price region of a store. A price region that does not belong to the store in the path answers 404 as if it did not exist."
   },
   "paths": {},
   "components": {
@@ -1054,6 +1054,117 @@
           }
         }
       },
+      "PriceRegionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["countryCodes", "currencyCode", "name"],
+        "properties": {
+          "countryCodes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 249,
+            "uniqueItems": true,
+            "description": "The countries of the price region. None is repeated.",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$",
+              "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            }
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `usd`."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "PriceRegionUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. The country codes replace every country.",
+        "properties": {
+          "countryCodes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 249,
+            "uniqueItems": true,
+            "description": "The countries of the price region. None is repeated.",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$",
+              "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+            }
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `usd`."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "PriceRegionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/PriceRegion"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PriceRegion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["countryCodes", "currencyCode", "id", "name", "storeId"],
+        "properties": {
+          "countryCodes": {
+            "type": "array",
+            "description": "ISO 3166-1 alpha-2 country codes, in order.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -1100,6 +1211,8 @@
               "currency-code-already-used",
               "currency-symbol-already-used",
               "currency-in-use",
+              "price-region-not-found",
+              "price-region-country-already-used",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -1133,6 +1246,10 @@
     {
       "name": "currencies",
       "description": "The currencies of the system, managed by an admin."
+    },
+    {
+      "name": "price-regions",
+      "description": "The price regions of a store, each with its currency and countries, managed by an admin or a manager of the store."
     }
   ]
 }

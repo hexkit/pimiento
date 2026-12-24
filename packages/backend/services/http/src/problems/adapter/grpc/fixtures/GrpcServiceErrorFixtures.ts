@@ -114,6 +114,27 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withPriceRegionNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'price region not found', {
+      domain: 'price.currency.v1',
+      reason: 'PRICE_REGION_NOT_FOUND',
+    });
+  }
+
+  public static get withInvalidPriceRegion(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid price region', {
+      domain: 'price.currency.v1',
+      reason: 'INVALID_PRICE_REGION',
+    });
+  }
+
+  public static get withPriceStoreNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'store not found', {
+      domain: 'price.currency.v1',
+      reason: 'STORE_NOT_FOUND',
+    });
+  }
+
   public static get withGeoZoneNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'geo zone not found', {
       domain: 'fulfillment.fulfillment.v1',

@@ -34,11 +34,12 @@ Next to those layers, a feature folder holds `models` (interfaces and type alias
 
 Features in this package:
 
-- `currencies`: the currencies that prices use, each with a random code per scenario.
+- `currencies`: the currencies that prices and price regions use, each with a random code per scenario.
 - `env`: the validated environment.
 - `fulfillment`: fulfillment sets, their service zones, and their geo zones, and shipping profiles with their shipping options.
 - `http`: the HTTP API driver, its models, contract validation, and generic HTTP assertions.
 - `mail`: the MailDev driver and link token extraction.
+- `priceRegions`: the price regions of a store, which give a group of countries its currency.
 - `scenarios`: the world, its state stores, scenario isolation, and the Cucumber hooks.
 - `stores`: store creation and store managers.
 - `users`: sign-up, email verification, sign-in, sign-out, password reset, user deletion, and the auth gRPC driver that creates admins.
@@ -75,7 +76,7 @@ The driver only sets up state. An outcome is always checked through the HTTP API
 
 ## Eventual outcomes
 
-Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds` does, and fails with the last answer when the deadline passes.
+Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds` and `waitForCurrencyDeletion` do, and fails with the last answer when the deadline passes.
 
 ## Isolation
 

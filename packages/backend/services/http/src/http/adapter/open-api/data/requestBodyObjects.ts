@@ -175,6 +175,30 @@ export const currencyUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
   required: true,
 };
 
+export const priceRegionCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/PriceRegionCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const priceRegionUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/PriceRegionUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
 export const shippingOptionCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
   {
     content: {

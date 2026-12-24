@@ -159,6 +159,29 @@ export const httpOperations: readonly HttpOperation[] = [
   {
     body: true,
     method: 'POST',
+    path: '/v1/stores/:storeId/price-regions',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/price-regions',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/price-regions/:priceRegionId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/price-regions/:priceRegionId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
     path: '/v1/stores/:storeId/shipping-profiles',
   },
   {

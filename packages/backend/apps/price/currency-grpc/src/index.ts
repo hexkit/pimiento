@@ -17,6 +17,7 @@ export {
   UpdateCurrencyRequest,
   UpdateCurrencyResponse,
 } from './generated/price/currency/v1/currency.js';
+export { Pagination } from './generated/price/currency/v1/pagination.js';
 export {
   FindManyPriceResponse,
   FindOnePriceResponse,
@@ -27,6 +28,34 @@ export {
   type PriceServiceServer,
   PriceServiceService,
 } from './generated/price/currency/v1/price.js';
+export {
+  CreateManyPriceRegionRequest,
+  CreateManyPriceRegionResponse,
+  CreatePriceRegion,
+  DeleteManyPriceRegionRequest,
+  DeleteManyPriceRegionResponse,
+  FindManyPriceRegionResponse,
+  FindOnePriceRegionResponse,
+  PriceRegion,
+  PriceRegionCountryCodes,
+  PriceRegionFindFilters,
+  PriceRegionFindQuery,
+  PriceRegionServiceClient,
+  type PriceRegionServiceServer,
+  PriceRegionServiceService,
+  UpdatePriceRegionRequest,
+  UpdatePriceRegionResponse,
+} from './generated/price/currency/v1/price_region.js';
+export {
+  FindManyPriceRegionCountryResponse,
+  FindOnePriceRegionCountryResponse,
+  PriceRegionCountry,
+  PriceRegionCountryFindFilters,
+  PriceRegionCountryFindQuery,
+  PriceRegionCountryServiceClient,
+  type PriceRegionCountryServiceServer,
+  PriceRegionCountryServiceService,
+} from './generated/price/currency/v1/price_region_country.js';
 export {
   CreateManyPriceSetRequest,
   CreateManyPriceSetResponse,

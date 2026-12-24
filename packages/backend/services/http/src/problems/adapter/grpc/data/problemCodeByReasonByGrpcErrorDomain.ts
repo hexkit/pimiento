@@ -76,8 +76,15 @@ const PROBLEM_CODE_BY_PRICE_ERROR_REASON: Readonly<
     'currency-symbol-already-used',
   [PriceErrorReason.INVALID_CURRENCY]: 'invalid-request',
   [PriceErrorReason.INVALID_PRICE]: NO_HTTP_OPERATION_CAUSES_IT,
+  [PriceErrorReason.INVALID_PRICE_REGION]: 'invalid-request',
+  [PriceErrorReason.INVALID_PRICE_REGION_QUERY]: 'invalid-request',
   [PriceErrorReason.PRICE_DATABASE_UNAVAILABLE]: 'service-unavailable',
+  [PriceErrorReason.PRICE_REGION_COUNTRY_ALREADY_USED]:
+    'price-region-country-already-used',
+  [PriceErrorReason.PRICE_REGION_NOT_FOUND]: 'price-region-not-found',
   [PriceErrorReason.PRICE_SET_NOT_FOUND]: NO_HTTP_OPERATION_CAUSES_IT,
+  [PriceErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [PriceErrorReason.STORE_NOT_FOUND]: 'store-not-found',
 };
 
 const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
