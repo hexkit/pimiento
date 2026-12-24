@@ -25,6 +25,7 @@
     "@pimiento/backend-http": "workspace:*",
     "@pimiento/backend-metrics": "workspace:*",
     "@pimiento/backend-patterns": "workspace:*",
+    "@pimiento/backend-price-currency-grpc": "workspace:*",
     "@pimiento/backend-store-store-grpc": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

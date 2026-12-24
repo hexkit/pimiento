@@ -13,7 +13,7 @@ export default function AdminError({
   return (
     <div className="mx-auto max-w-xl space-y-6 px-6 py-20">
       <h1 className="font-display text-3xl font-extrabold tracking-tight">
-        We cannot open the store administration right now
+        We cannot open the administration right now
       </h1>
       <Alert tone="error">
         <p>

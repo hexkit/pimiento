@@ -21,8 +21,10 @@ describe(CreateManyPriceSetCommandHandler, () => {
   beforeAll(() => {
     priceSetPersistenceOutputPortMock = {
       createMany: vitest.fn(),
+      deleteMany: vitest.fn(),
       findMany: vitest.fn(),
       findOne: vitest.fn(),
+      update: vitest.fn(),
     };
 
     createManyPriceSetCommandHandler = new CreateManyPriceSetCommandHandler(

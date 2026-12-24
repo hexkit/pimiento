@@ -14,10 +14,11 @@ service FulfillmentSetService {
   // UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or
   // FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyFulfillmentSetRequest) returns (CreateManyFulfillmentSetResponse);
-  // Deletes every fulfillment set of the store, with its service zones and
-  // geo zones, or none. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND when an
-  // identifier names no fulfillment set of the store, UNAVAILABLE with
-  // FULFILLMENT_DATABASE_UNAVAILABLE.
+  // Deletes every fulfillment set of the store, with its service zones, their
+  // geo zones and their shipping options. NOT_FOUND with
+  // FULFILLMENT_SET_NOT_FOUND when an identifier names no fulfillment set of the
+  // store: nothing is deleted then. UNAVAILABLE with PRICE_SERVICE_UNAVAILABLE
+  // or FULFILLMENT_DATABASE_UNAVAILABLE: the same request can be sent again.
   rpc DeleteMany(DeleteManyFulfillmentSetRequest) returns (DeleteManyFulfillmentSetResponse);
   // The fulfillment sets that meet every filter, ordered by name, then by
   // identifier. A store that does not exist has none.
@@ -117,4 +118,14 @@ enum FulfillmentErrorReason {
   // NOT_FOUND: the store has no shipping profile with the identifier, or an
   // identifier is not a UUID.
   SHIPPING_PROFILE_NOT_FOUND = 10;
+  // NOT_FOUND: the shipping profile has no shipping option with the identifier,
+  // or an identifier is not a UUID.
+  SHIPPING_OPTION_NOT_FOUND = 11;
+  // UNAVAILABLE: the price service cannot create, update or delete the price set
+  // of a shipping option. Retry later.
+  PRICE_SERVICE_UNAVAILABLE = 12;
+  // NOT_FOUND: a price names a currency that does not exist.
+  CURRENCY_NOT_FOUND = 13;
+  // INVALID_ARGUMENT: a price has a negative value, or decimals out of range.
+  INVALID_PRICE = 14;
 }

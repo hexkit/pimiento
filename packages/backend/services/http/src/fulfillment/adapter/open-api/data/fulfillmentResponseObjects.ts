@@ -13,7 +13,7 @@ export const createdFulfillmentSetResponseObject: OpenApi3Dot1ResponseObject = {
 
 export const deletedFulfillmentSetResponseObject: OpenApi3Dot1ResponseObject = {
   description:
-    'The fulfillment set, its service zones and their geo zones are deleted. No body is returned.',
+    'The fulfillment set, its service zones, their geo zones and their shipping options are deleted. No body is returned.',
 };
 
 export const addedServiceZoneResponseObject: OpenApi3Dot1ResponseObject = {
@@ -30,7 +30,7 @@ export const addedServiceZoneResponseObject: OpenApi3Dot1ResponseObject = {
 
 export const deletedServiceZoneResponseObject: OpenApi3Dot1ResponseObject = {
   description:
-    'The service zone and its geo zones are deleted. No body is returned.',
+    'The service zone, its geo zones and its shipping options are deleted. No body is returned.',
 };
 
 export const addedGeoZonesResponseObject: OpenApi3Dot1ResponseObject = {
@@ -111,7 +111,8 @@ export const renamedShippingProfileResponseObject: OpenApi3Dot1ResponseObject =
 
 export const deletedShippingProfileResponseObject: OpenApi3Dot1ResponseObject =
   {
-    description: 'The shipping profile is deleted. No body is returned.',
+    description:
+      'The shipping profile and its shipping options are deleted. No body is returned.',
   };
 
 export const shippingProfilePageResponseObject: OpenApi3Dot1ResponseObject = {
@@ -124,4 +125,43 @@ export const shippingProfilePageResponseObject: OpenApi3Dot1ResponseObject = {
   },
   description:
     'One page of the shipping profiles of the store whose name matches, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
+};
+
+export const createdShippingOptionResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ShippingOption',
+      },
+    },
+  },
+  description: 'The created shipping option, with its price set.',
+};
+
+export const updatedShippingOptionResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ShippingOption',
+      },
+    },
+  },
+  description: 'The shipping option, as stored now.',
+};
+
+export const deletedShippingOptionResponseObject: OpenApi3Dot1ResponseObject = {
+  description:
+    'The shipping option and its price set are deleted. No body is returned.',
+};
+
+export const shippingOptionPageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ShippingOptionPage',
+      },
+    },
+  },
+  description:
+    'One page of the shipping options of the shipping profile, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last shipping option has no items.',
 };

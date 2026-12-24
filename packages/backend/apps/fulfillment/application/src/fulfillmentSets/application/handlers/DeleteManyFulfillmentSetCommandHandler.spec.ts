@@ -8,6 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
+import { type ShippingOptionRemovalService } from '../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
@@ -24,6 +25,7 @@ function buildCommandFixture(
 
 describe(DeleteManyFulfillmentSetCommandHandler, () => {
   let fulfillmentSetPersistenceOutputPortMock: Mocked<FulfillmentSetPersistenceOutputPort>;
+  let shippingOptionRemovalServiceMock: Mocked<ShippingOptionRemovalService>;
   let deleteManyFulfillmentSetCommandHandler: DeleteManyFulfillmentSetCommandHandler;
 
   beforeAll(() => {
@@ -34,9 +36,16 @@ describe(DeleteManyFulfillmentSetCommandHandler, () => {
       findOne: vitest.fn(),
     };
 
+    shippingOptionRemovalServiceMock = {
+      removeMany: vitest.fn(),
+    } as Partial<
+      Mocked<ShippingOptionRemovalService>
+    > as Mocked<ShippingOptionRemovalService>;
+
     deleteManyFulfillmentSetCommandHandler =
       new DeleteManyFulfillmentSetCommandHandler(
         fulfillmentSetPersistenceOutputPortMock,
+        shippingOptionRemovalServiceMock,
       );
   });
 
@@ -74,6 +83,19 @@ describe(DeleteManyFulfillmentSetCommandHandler, () => {
                 storeIds: [commandFixture.storeId],
               },
             }),
+          );
+        });
+
+        it('should remove the shipping options before', () => {
+          expect(
+            shippingOptionRemovalServiceMock.removeMany,
+          ).toHaveBeenCalledExactlyOnceWith({
+            fulfillmentSetIds: commandFixture.ids,
+          });
+          expect(
+            shippingOptionRemovalServiceMock.removeMany,
+          ).toHaveBeenCalledBefore(
+            fulfillmentSetPersistenceOutputPortMock.deleteMany,
           );
         });
 
@@ -196,6 +218,46 @@ describe(DeleteManyFulfillmentSetCommandHandler, () => {
 
         it('should throw a FulfillmentSetNotFoundError', () => {
           expect(result).toStrictEqual(new FulfillmentSetNotFoundError());
+        });
+      });
+    });
+
+    describe('having shipping options that cannot be removed', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('price service unavailable');
+
+          fulfillmentSetPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            [FulfillmentSetFixtures.any],
+          );
+          shippingOptionRemovalServiceMock.removeMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await deleteManyFulfillmentSetCommandHandler.handle(
+              buildCommandFixture([FulfillmentSetFixtures.any.id]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call fulfillmentSetPersistenceOutputPort.deleteMany()', () => {
+          expect(
+            fulfillmentSetPersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should propagate the error', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
     });

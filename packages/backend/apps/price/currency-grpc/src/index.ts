@@ -18,12 +18,26 @@ export {
   UpdateCurrencyResponse,
 } from './generated/price/currency/v1/currency.js';
 export {
+  FindManyPriceResponse,
+  FindOnePriceResponse,
+  Price,
+  PriceFindFilters,
+  PriceFindQuery,
+  PriceServiceClient,
+  type PriceServiceServer,
+  PriceServiceService,
+} from './generated/price/currency/v1/price.js';
+export {
   CreateManyPriceSetRequest,
   CreateManyPriceSetResponse,
   CreatePrice,
   CreatePriceSet,
+  DeleteManyPriceSetRequest,
+  DeleteManyPriceSetResponse,
   PriceSet,
   PriceSetServiceClient,
   type PriceSetServiceServer,
   PriceSetServiceService,
+  UpdatePriceSetRequest,
+  UpdatePriceSetResponse,
 } from './generated/price/currency/v1/price_set.js';

@@ -18,8 +18,10 @@ service ServiceZoneService {
   // FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyServiceZoneRequest) returns (CreateManyServiceZoneResponse);
   // Deletes every service zone of the fulfillment set of the store, with its
-  // geo zones, or none. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND or
-  // SERVICE_ZONE_NOT_FOUND, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  // geo zones and its shipping options. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND
+  // or SERVICE_ZONE_NOT_FOUND: nothing is deleted then. UNAVAILABLE with
+  // PRICE_SERVICE_UNAVAILABLE or FULFILLMENT_DATABASE_UNAVAILABLE: the same
+  // request can be sent again.
   rpc DeleteMany(DeleteManyServiceZoneRequest) returns (DeleteManyServiceZoneResponse);
   // The service zones that meet every filter, ordered by name, then by
   // identifier. A store or a fulfillment set that does not exist has none.

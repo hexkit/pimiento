@@ -14,8 +14,12 @@ import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4G
 import { CreateManyPriceSetCommandFixtures } from '../fixtures/CreateManyPriceSetCommandFixtures.js';
 import { PriceFixtures } from '../fixtures/PriceFixtures.js';
 import { PriceSetFixtures } from '../fixtures/PriceSetFixtures.js';
+import { UpdatePriceSetCommandFixtures } from '../fixtures/UpdatePriceSetCommandFixtures.js';
+import { DeleteManyPriceSetCommand } from '../models/DeleteManyPriceSetCommand.js';
 import { PriceSetFindQuery } from '../models/PriceSetFindQuery.js';
+import { PriceSetNotFoundError } from '../models/PriceSetNotFoundError.js';
 import { type PriceSetToCreate } from '../models/PriceSetToCreate.js';
+import { type PriceSetToUpdate } from '../models/PriceSetToUpdate.js';
 import { PriceSetManagementInputPort } from './PriceSetManagementInputPort.js';
 
 describe(PriceSetManagementInputPort, () => {
@@ -168,6 +172,107 @@ describe(PriceSetManagementInputPort, () => {
         it('should not send a query', () => {
           expect(queryBusMock.send).not.toHaveBeenCalled();
         });
+      });
+    });
+  });
+
+  describe('.deleteMany', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        result = await priceSetManagementInputPort.deleteMany([
+          PriceSetFixtures.any.id,
+        ]);
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should send a DeleteManyPriceSetCommand', () => {
+        expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+          new DeleteManyPriceSetCommand([PriceSetFixtures.any.id]),
+        );
+      });
+
+      it('should return undefined', () => {
+        expect(result).toBeUndefined();
+      });
+    });
+  });
+
+  describe('.update', () => {
+    let priceSetToUpdateFixture: PriceSetToUpdate;
+
+    beforeAll(() => {
+      priceSetToUpdateFixture = {
+        id: PriceSetFixtures.any.id,
+        prices: [
+          {
+            currencyCode: PriceFixtures.any.currencyCode,
+            decimals: PriceFixtures.any.decimals,
+            value: PriceFixtures.any.value,
+          },
+        ],
+      };
+    });
+
+    describe('when called, and queryBus.send() returns the price set', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        uuidV4GeneratorMock.generate.mockReturnValueOnce(PriceFixtures.any.id);
+        queryBusMock.send.mockResolvedValueOnce([PriceSetFixtures.any]);
+
+        result = await priceSetManagementInputPort.update(
+          priceSetToUpdateFixture,
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should send an UpdatePriceSetCommand', () => {
+        expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+          UpdatePriceSetCommandFixtures.any,
+        );
+      });
+
+      it('should send a PriceSetFindQuery', () => {
+        expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+          new PriceSetFindQuery({
+            filters: { ids: [PriceSetFixtures.any.id] },
+          }),
+        );
+      });
+
+      it('should return the price set', () => {
+        expect(result).toStrictEqual(PriceSetFixtures.any);
+      });
+    });
+
+    describe('when called, and queryBus.send() returns no price set', () => {
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        uuidV4GeneratorMock.generate.mockReturnValueOnce(PriceFixtures.any.id);
+        queryBusMock.send.mockResolvedValueOnce([]);
+
+        try {
+          await priceSetManagementInputPort.update(priceSetToUpdateFixture);
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should throw PriceSetNotFoundError', () => {
+        expect(thrown).toBeInstanceOf(PriceSetNotFoundError);
       });
     });
   });

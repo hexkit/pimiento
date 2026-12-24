@@ -138,6 +138,81 @@ export const shippingProfileNotFoundResponseObject: OpenApi3Dot1ResponseObject =
       'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `shipping-profile-not-found`: the store has no shipping profile with this identifier, or an identifier is not a UUID.',
   };
 
+export const shippingOptionCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `shipping-profile-not-found`: the store has no shipping profile with this identifier, or an identifier is not a UUID. Code `service-zone-not-found`: the store has no service zone with the identifier in the body. Code `currency-not-found`: no currency has the code of a price.',
+  };
+
+export const shippingOptionNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `shipping-option-not-found`: the shipping profile of the store has no shipping option with this identifier, or an identifier is not a UUID.',
+  };
+
+export const shippingOptionUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `shipping-option-not-found`: the shipping profile of the store has no shipping option with this identifier, or an identifier is not a UUID. Code `service-zone-not-found`: the store has no service zone with the identifier in the body. Code `currency-not-found`: no currency has the code of a price.',
+  };
+
+export const shippingOptionSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const shippingOptionServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the fulfillment service, the fulfillment database, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const currencySearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown, or `codes` has an empty entry or more than 50 entries.',
+  };
+
+export const currencyNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description: 'Code `currency-not-found`: no currency has this code.',
+};
+
+export const currencyCreationConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `currency-code-already-used` or `currency-symbol-already-used`: another currency has the code or the symbol.',
+  };
+
+export const currencyUpdateConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `currency-symbol-already-used`: another currency has the symbol.',
+  };
+
+export const currencyDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `currency-in-use`: a price has the currency. Nothing is deleted.',
+  };
+
+export const currencyServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
 export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:
@@ -167,6 +242,13 @@ export const roleForbiddenResponseObject: OpenApi3Dot1ResponseObject = {
     'Code `forbidden`: the signed-in user does not have the role the operation needs.',
 };
 
+export const anyStoreManagementForbiddenResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `forbidden`: the signed-in user is neither an admin nor a manager of any store.',
+  };
+
 export const storeManagementForbiddenResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
@@ -191,7 +273,7 @@ export const fulfillmentServiceUnavailableResponseObject: OpenApi3Dot1ResponseOb
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the fulfillment service, or the fulfillment database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the fulfillment service, the fulfillment database, or, when shipping options are deleted, the price service is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
 
 export const storeManagerServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =

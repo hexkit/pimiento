@@ -15,6 +15,7 @@ import { type HttpEnvironment } from '../../../../env/application/models/HttpEnv
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { StoreHttpController } from '../../http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../http/controllers/StoreManagerHttpController.js';
+import { AnyStoreManagerOrAdminUserGuard } from '../../http/guards/AnyStoreManagerOrAdminUserGuard.js';
 import { StoreManagerOrAdminUserGuard } from '../../http/guards/StoreManagerOrAdminUserGuard.js';
 import { StoreHttpContainerModule } from './StoreHttpContainerModule.js';
 
@@ -107,6 +108,12 @@ describe(StoreHttpContainerModule, () => {
       afterAll(() => {
         container.unbindAll();
         vitest.clearAllMocks();
+      });
+
+      it('should bind AnyStoreManagerOrAdminUserGuard as a singleton', () => {
+        expect(container.get(AnyStoreManagerOrAdminUserGuard)).toBe(
+          container.get(AnyStoreManagerOrAdminUserGuard),
+        );
       });
 
       it('should build one store client for the store gRPC address with insecure credentials', () => {

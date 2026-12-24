@@ -7,8 +7,10 @@ import {
   FulfillmentSetServiceClient,
   GeoZoneServiceClient,
   ServiceZoneServiceClient,
+  ShippingOptionServiceClient,
   ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
+import { PriceServiceClient } from '@pimiento/backend-price-currency-grpc';
 import { Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
@@ -17,6 +19,7 @@ import { HttpEnvironmentService } from '../../../../env/application/services/Htt
 import { FulfillmentSetHttpController } from '../../http/controllers/FulfillmentSetHttpController.js';
 import { GeoZoneHttpController } from '../../http/controllers/GeoZoneHttpController.js';
 import { ServiceZoneHttpController } from '../../http/controllers/ServiceZoneHttpController.js';
+import { ShippingOptionHttpController } from '../../http/controllers/ShippingOptionHttpController.js';
 import { ShippingProfileHttpController } from '../../http/controllers/ShippingProfileHttpController.js';
 import { FulfillmentHttpContainerModule } from './FulfillmentHttpContainerModule.js';
 
@@ -26,6 +29,7 @@ const {
   geoZoneServiceClientMock,
   insecureCredentialsFixture,
   serviceZoneServiceClientMock,
+  shippingOptionServiceClientMock,
   shippingProfileServiceClientMock,
 } = vitest.hoisted(() => {
   const insecureCredentials: symbol = Symbol();
@@ -41,6 +45,9 @@ const {
     insecureCredentialsFixture: insecureCredentials,
     serviceZoneServiceClientMock: vitest.fn(
       function ServiceZoneServiceClient(): void {},
+    ),
+    shippingOptionServiceClientMock: vitest.fn(
+      function ShippingOptionServiceClient(): void {},
     ),
     shippingProfileServiceClientMock: vitest.fn(
       function ShippingProfileServiceClient(): void {},
@@ -65,6 +72,8 @@ vitest.mock(
       geoZoneServiceClientMock as unknown as typeof GeoZoneServiceClient,
     ServiceZoneServiceClient:
       serviceZoneServiceClientMock as unknown as typeof ServiceZoneServiceClient,
+    ShippingOptionServiceClient:
+      shippingOptionServiceClientMock as unknown as typeof ShippingOptionServiceClient,
     ShippingProfileServiceClient:
       shippingProfileServiceClientMock as unknown as typeof ShippingProfileServiceClient,
   }),
@@ -81,11 +90,15 @@ describe(FulfillmentHttpContainerModule, () => {
         container.bind(HttpEnvironmentService).toConstantValue({
           get: (): HttpEnvironment => HttpEnvironmentFixtures.any,
         } as HttpEnvironmentService);
+        container
+          .bind(PriceServiceClient)
+          .toConstantValue({} as unknown as PriceServiceClient);
         container.load(new FulfillmentHttpContainerModule());
 
         container.get(FulfillmentSetServiceClient);
         container.get(GeoZoneServiceClient);
         container.get(ServiceZoneServiceClient);
+        container.get(ShippingOptionServiceClient);
         container.get(ShippingProfileServiceClient);
       });
 
@@ -115,6 +128,13 @@ describe(FulfillmentHttpContainerModule, () => {
         );
       });
 
+      it('should build one shipping option client for the fulfillment gRPC address with insecure credentials', () => {
+        expect(shippingOptionServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.fulfillmentGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
       it('should build one shipping profile client for the fulfillment gRPC address with insecure credentials', () => {
         expect(
           shippingProfileServiceClientMock,
@@ -128,7 +148,9 @@ describe(FulfillmentHttpContainerModule, () => {
         ['FulfillmentSetServiceClient', FulfillmentSetServiceClient],
         ['GeoZoneServiceClient', GeoZoneServiceClient],
         ['ServiceZoneServiceClient', ServiceZoneServiceClient],
+        ['ShippingOptionServiceClient', ShippingOptionServiceClient],
         ['ShippingProfileServiceClient', ShippingProfileServiceClient],
+        ['ShippingOptionHttpController', ShippingOptionHttpController],
         ['FulfillmentSetHttpController', FulfillmentSetHttpController],
         ['GeoZoneHttpController', GeoZoneHttpController],
         ['ServiceZoneHttpController', ServiceZoneHttpController],

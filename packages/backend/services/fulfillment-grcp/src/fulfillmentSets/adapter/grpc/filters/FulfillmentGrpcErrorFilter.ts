@@ -9,13 +9,18 @@ import {
 } from '@inversifyjs/grpc-core';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  CurrencyNotFoundError,
   FulfillmentFindQueryInvalidError,
   FulfillmentSetNotFoundError,
   FulfillmentSetPersistenceUnavailableError,
   GeoZoneNotFoundError,
   InvalidGeoZoneCodeError,
+  PriceInvalidError,
+  PriceServiceUnavailableError,
   ServiceZoneNotFoundError,
   ServiceZonePersistenceUnavailableError,
+  ShippingOptionNotFoundError,
+  ShippingOptionPersistenceUnavailableError,
   ShippingProfileNotFoundError,
   ShippingProfilePersistenceUnavailableError,
   StoreDirectoryUnavailableError,
@@ -71,6 +76,24 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     reason: FulfillmentErrorReason.SHIPPING_PROFILE_NOT_FOUND,
   },
   {
+    code: GrpcStatusCode.NOT_FOUND,
+    details: 'shipping option not found',
+    errorType: ShippingOptionNotFoundError,
+    reason: FulfillmentErrorReason.SHIPPING_OPTION_NOT_FOUND,
+  },
+  {
+    code: GrpcStatusCode.NOT_FOUND,
+    details: 'currency not found',
+    errorType: CurrencyNotFoundError,
+    reason: FulfillmentErrorReason.CURRENCY_NOT_FOUND,
+  },
+  {
+    code: GrpcStatusCode.INVALID_ARGUMENT,
+    details: 'invalid price',
+    errorType: PriceInvalidError,
+    reason: FulfillmentErrorReason.INVALID_PRICE,
+  },
+  {
     code: GrpcStatusCode.INVALID_ARGUMENT,
     details: 'invalid fulfillment search query',
     errorType: FulfillmentFindQueryInvalidError,
@@ -87,6 +110,18 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'too many geo zones',
     errorType: TooManyGeoZonesError,
     reason: FulfillmentErrorReason.TOO_MANY_GEO_ZONES,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
+    details: 'price service unavailable',
+    errorType: PriceServiceUnavailableError,
+    reason: FulfillmentErrorReason.PRICE_SERVICE_UNAVAILABLE,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
+    details: 'fulfillment database unavailable',
+    errorType: ShippingOptionPersistenceUnavailableError,
+    reason: FulfillmentErrorReason.FULFILLMENT_DATABASE_UNAVAILABLE,
   },
   {
     code: GrpcStatusCode.UNAVAILABLE,

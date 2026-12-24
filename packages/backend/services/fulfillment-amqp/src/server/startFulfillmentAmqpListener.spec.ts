@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import { type Logger } from '@inversifyjs/logger';
 import { EnvironmentService as AmqpEnvironmentService } from '@pimiento/backend-amqp';
-import { EnvironmentService } from '@pimiento/backend-fulfillment-application';
+import {
+  EnvironmentService,
+  PriceSetEnvironmentService,
+} from '@pimiento/backend-fulfillment-application';
 import {
   type Environment as MetricsEnvironment,
   EnvironmentService as MetricsEnvironmentService,
@@ -19,12 +22,14 @@ const {
   amqpEnvironmentGetMock,
   buildFulfillmentAmqpContainerMock,
   environmentGetMock,
+  priceSetEnvironmentGetMock,
   startServerMock,
   unbindAllAsyncMock,
 } = vitest.hoisted(() => ({
   amqpEnvironmentGetMock: vitest.fn(),
   buildFulfillmentAmqpContainerMock: vitest.fn(),
   environmentGetMock: vitest.fn(),
+  priceSetEnvironmentGetMock: vitest.fn(),
   startServerMock: vitest.fn(),
   unbindAllAsyncMock: vitest.fn(),
 }));
@@ -46,6 +51,7 @@ function createContainer(): Container {
     [
       [AmqpEnvironmentService, { get: amqpEnvironmentGetMock }],
       [EnvironmentService, { get: environmentGetMock }],
+      [PriceSetEnvironmentService, { get: priceSetEnvironmentGetMock }],
       [
         MetricsEnvironmentService,
         { get: (): MetricsEnvironment => METRICS_ENVIRONMENT },
@@ -92,8 +98,9 @@ describe(startFulfillmentAmqpListener, () => {
       );
     });
 
-    it('should validate the fulfillment and AMQP environments', () => {
+    it('should validate the fulfillment, price set and AMQP environments', () => {
       expect(environmentGetMock).toHaveBeenCalledExactlyOnceWith();
+      expect(priceSetEnvironmentGetMock).toHaveBeenCalledExactlyOnceWith();
       expect(amqpEnvironmentGetMock).toHaveBeenCalledExactlyOnceWith();
     });
 

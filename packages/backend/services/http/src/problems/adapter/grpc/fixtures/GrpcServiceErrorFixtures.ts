@@ -64,6 +64,56 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withShippingOptionNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'shipping option not found', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'SHIPPING_OPTION_NOT_FOUND',
+    });
+  }
+
+  public static get withPriceServiceUnavailable(): ServiceError {
+    return buildServiceError(status.UNAVAILABLE, 'price service unavailable', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'PRICE_SERVICE_UNAVAILABLE',
+    });
+  }
+
+  public static get withCurrencyInUse(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'currency in use', {
+      domain: 'price.currency.v1',
+      reason: 'CURRENCY_IN_USE',
+    });
+  }
+
+  public static get withCurrencyCodeAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'currency code already used',
+      {
+        domain: 'price.currency.v1',
+        reason: 'CURRENCY_CODE_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withCurrencySymbolAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'currency symbol already used',
+      {
+        domain: 'price.currency.v1',
+        reason: 'CURRENCY_SYMBOL_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withPriceDatabaseUnavailable(): ServiceError {
+    return buildServiceError(status.UNAVAILABLE, 'price database unavailable', {
+      domain: 'price.currency.v1',
+      reason: 'PRICE_DATABASE_UNAVAILABLE',
+    });
+  }
+
   public static get withGeoZoneNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'geo zone not found', {
       domain: 'fulfillment.fulfillment.v1',
@@ -260,9 +310,9 @@ export class GrpcServiceErrorFixtures {
   }
 
   public static get withUnknownDomain(): ServiceError {
-    return buildServiceError(status.NOT_FOUND, 'currency not found', {
-      domain: 'price.currency.v1',
-      reason: 'CURRENCY_NOT_FOUND',
+    return buildServiceError(status.NOT_FOUND, 'product not found', {
+      domain: 'catalog.product.v1',
+      reason: 'PRODUCT_NOT_FOUND',
     });
   }
 

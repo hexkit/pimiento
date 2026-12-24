@@ -113,7 +113,7 @@ describe(FulfillmentSetDirectory, () => {
             storeId: FulfillmentSetFixtures.any.storeId,
           },
           itemName: FulfillmentSetFixtures.any.name,
-          prompt: `Delete “${FulfillmentSetFixtures.any.name}” with its service zones and areas?`,
+          prompt: `Delete “${FulfillmentSetFixtures.any.name}” with its service zones, areas and shipping options?`,
         });
       });
 

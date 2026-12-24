@@ -8,6 +8,7 @@ import {
   vitest,
 } from 'vitest';
 
+import { type ShippingOptionRemovalService } from '../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { ShippingProfileFixtures } from '../fixtures/ShippingProfileFixtures.js';
 import { DeleteManyShippingProfileCommand } from '../models/DeleteManyShippingProfileCommand.js';
 import { ShippingProfileFindQuery } from '../models/ShippingProfileFindQuery.js';
@@ -24,6 +25,7 @@ function buildCommandFixture(
 
 describe(DeleteManyShippingProfileCommandHandler, () => {
   let shippingProfilePersistenceOutputPortMock: Mocked<ShippingProfilePersistenceOutputPort>;
+  let shippingOptionRemovalServiceMock: Mocked<ShippingOptionRemovalService>;
   let deleteManyShippingProfileCommandHandler: DeleteManyShippingProfileCommandHandler;
 
   beforeAll(() => {
@@ -35,9 +37,16 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
       update: vitest.fn(),
     };
 
+    shippingOptionRemovalServiceMock = {
+      removeMany: vitest.fn(),
+    } as Partial<
+      Mocked<ShippingOptionRemovalService>
+    > as Mocked<ShippingOptionRemovalService>;
+
     deleteManyShippingProfileCommandHandler =
       new DeleteManyShippingProfileCommandHandler(
         shippingProfilePersistenceOutputPortMock,
+        shippingOptionRemovalServiceMock,
       );
   });
 
@@ -77,6 +86,19 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
                 storeIds: [commandFixture.storeId],
               },
             }),
+          );
+        });
+
+        it('should remove the shipping options before', () => {
+          expect(
+            shippingOptionRemovalServiceMock.removeMany,
+          ).toHaveBeenCalledExactlyOnceWith({
+            shippingProfileIds: commandFixture.ids,
+          });
+          expect(
+            shippingOptionRemovalServiceMock.removeMany,
+          ).toHaveBeenCalledBefore(
+            shippingProfilePersistenceOutputPortMock.deleteMany,
           );
         });
 
@@ -199,6 +221,46 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
 
         it('should throw a ShippingProfileNotFoundError', () => {
           expect(result).toStrictEqual(new ShippingProfileNotFoundError());
+        });
+      });
+    });
+
+    describe('having shipping options that cannot be removed', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('price service unavailable');
+
+          shippingProfilePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            [ShippingProfileFixtures.any],
+          );
+          shippingOptionRemovalServiceMock.removeMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await deleteManyShippingProfileCommandHandler.handle(
+              buildCommandFixture([ShippingProfileFixtures.any.id]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call shippingProfilePersistenceOutputPort.deleteMany()', () => {
+          expect(
+            shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should propagate the error', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
     });

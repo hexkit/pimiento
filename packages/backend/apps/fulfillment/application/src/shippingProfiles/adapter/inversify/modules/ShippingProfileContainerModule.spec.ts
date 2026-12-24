@@ -13,6 +13,7 @@ import {
 } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
 
+import { ShippingOptionRemovalService } from '../../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { StoreReferenceResolver } from '../../../../storeDirectory/application/services/StoreReferenceResolver.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { CreateManyShippingProfileCommandHandler } from '../../../application/handlers/CreateManyShippingProfileCommandHandler.js';
@@ -42,6 +43,12 @@ function bindStoreReferenceResolver(container: Container): void {
   } as unknown as StoreReferenceResolver);
 }
 
+function bindShippingOptionRemovalService(container: Container): void {
+  container.bind(ShippingOptionRemovalService).toConstantValue({
+    removeMany: vitest.fn(),
+  } as unknown as ShippingOptionRemovalService);
+}
+
 describe(ShippingProfileContainerModule, () => {
   describe('constructor', () => {
     describe('when called', () => {
@@ -62,6 +69,7 @@ describe(ShippingProfileContainerModule, () => {
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
         bindStoreReferenceResolver(container);
+        bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
           new ShippingProfileContainerModule(),
@@ -139,6 +147,7 @@ describe(ShippingProfileContainerModule, () => {
           },
         });
         bindStoreReferenceResolver(container);
+        bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
           new ShippingProfileContainerModule(),

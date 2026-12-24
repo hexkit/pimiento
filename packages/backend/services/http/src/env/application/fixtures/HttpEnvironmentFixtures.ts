@@ -9,6 +9,7 @@ export class HttpEnvironmentFixtures {
       fulfillmentGrpcAddress: '127.0.0.1:50051',
       host: '127.0.0.1',
       port: 20021,
+      priceGrpcAddress: '127.0.0.1:50052',
       storeGrpcAddress: '127.0.0.1:50054',
       trustProxyHops: 0,
     };

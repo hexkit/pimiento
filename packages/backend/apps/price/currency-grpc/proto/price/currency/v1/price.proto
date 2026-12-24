@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package price.currency.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Reads prices. PriceSetService writes them, as part of their price set.
+//
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain price.currency.v1 and one
+// PriceErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport.
+service PriceService {
+  // The prices that meet every filter, ordered by currency code, then by
+  // identifier. A price set that does not exist has none. UNAVAILABLE with
+  // PRICE_DATABASE_UNAVAILABLE.
+  rpc FindMany(PriceFindQuery) returns (FindManyPriceResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any price. Fails like FindMany.
+  rpc FindOne(PriceFindQuery) returns (FindOnePriceResponse);
+}
+
+// All the filters that are set must hold. An empty list is not set.
+message PriceFindFilters {
+  repeated string price_set_ids = 1;
+}
+
+message PriceFindQuery {
+  PriceFindFilters filters = 1;
+}
+
+message FindManyPriceResponse {
+  repeated Price prices = 1;
+}
+
+message FindOnePriceResponse {
+  // Unset when no price matches.
+  Price price = 1;
+}
+
+// The amount is value / 10^decimals, as in CreatePrice.
+message Price {
+  string id = 1;
+  string price_set_id = 2;
+  string currency_code = 3;
+  int64 value = 4;
+  int32 decimals = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}

@@ -6,6 +6,7 @@ import { type CommandBus, CqrsProvider } from '@inversifyjs/framework-cqrs';
 import { commandBusIdentifier } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
 
+import { ShippingOptionRemovalService } from '../../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { AddStoreEntityRefsCommandHandler } from '../../../application/handlers/AddStoreEntityRefsCommandHandler.js';
 import { RemoveStoreEntityRefsCommandHandler } from '../../../application/handlers/RemoveStoreEntityRefsCommandHandler.js';
 import { RemoveStoreEntityRefsCommand } from '../../../application/models/RemoveStoreEntityRefsCommand.js';
@@ -23,6 +24,12 @@ const prismaClientServiceIdentifier: symbol = Symbol.for(
   '@inversifyjs/prisma/PrismaClient',
 );
 
+function bindShippingOptionRemovalService(container: Container): void {
+  container.bind(ShippingOptionRemovalService).toConstantValue({
+    removeMany: vitest.fn(),
+  } as unknown as ShippingOptionRemovalService);
+}
+
 describe(StoreEntityRefContainerModule, () => {
   describe('constructor', () => {
     describe('when called', () => {
@@ -37,6 +44,7 @@ describe(StoreEntityRefContainerModule, () => {
 
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
+        bindShippingOptionRemovalService(container);
         container.load(new StoreEntityRefContainerModule());
       });
 
@@ -84,6 +92,7 @@ describe(StoreEntityRefContainerModule, () => {
         container.bind(prismaClientServiceIdentifier).toConstantValue({
           $transaction: transactionMock,
         });
+        bindShippingOptionRemovalService(container);
         container.load(new StoreEntityRefContainerModule());
 
         const provider: CqrsProvider = new CqrsProvider([], {

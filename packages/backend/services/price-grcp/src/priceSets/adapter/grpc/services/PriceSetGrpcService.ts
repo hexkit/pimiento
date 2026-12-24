@@ -12,8 +12,12 @@ import {
   type CreateManyPriceSetResponse,
   type CreatePrice,
   type CreatePriceSet,
+  type DeleteManyPriceSetRequest,
+  type DeleteManyPriceSetResponse,
   type PriceSet as PriceSetMessage,
   PriceSetServiceService,
+  type UpdatePriceSetRequest,
+  type UpdatePriceSetResponse,
 } from '@pimiento/backend-price-currency-grpc';
 import { inject } from 'inversify';
 
@@ -50,6 +54,29 @@ export class PriceSetGrpcService {
     };
   }
 
+  @RPC('deleteMany')
+  public async deleteMany(call: {
+    request: DeleteManyPriceSetRequest;
+  }): Promise<DeleteManyPriceSetResponse> {
+    await this.#priceSetManagementInputPort.deleteMany(call.request.ids);
+
+    return {};
+  }
+
+  @RPC('update')
+  public async update(call: {
+    request: UpdatePriceSetRequest;
+  }): Promise<UpdatePriceSetResponse> {
+    const priceSet: PriceSet = await this.#priceSetManagementInputPort.update({
+      id: call.request.id,
+      prices: this.#toPricesToCreate(call.request.prices),
+    });
+
+    return {
+      priceSet: this.#toPriceSetMessage(priceSet),
+    };
+  }
+
   #toPriceSetMessage(priceSet: PriceSet): PriceSetMessage {
     return {
       createdAt: priceSet.createdAt,
@@ -60,11 +87,15 @@ export class PriceSetGrpcService {
 
   #toPriceSetToCreate(priceSet: CreatePriceSet): PriceSetToCreate {
     return {
-      prices: priceSet.prices.map((price: CreatePrice): PriceToCreate => ({
-        currencyCode: price.currencyCode,
-        decimals: price.decimals,
-        value: price.value,
-      })),
+      prices: this.#toPricesToCreate(priceSet.prices),
     };
+  }
+
+  #toPricesToCreate(prices: readonly CreatePrice[]): PriceToCreate[] {
+    return prices.map((price: CreatePrice): PriceToCreate => ({
+      currencyCode: price.currencyCode,
+      decimals: price.decimals,
+      value: price.value,
+    }));
   }
 }

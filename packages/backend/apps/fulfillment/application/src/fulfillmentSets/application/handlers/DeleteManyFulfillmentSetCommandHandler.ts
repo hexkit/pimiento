@@ -5,6 +5,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import { ShippingOptionRemovalService } from '../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { countDistinctIds } from '../../../uuid/domain/calculations/countDistinctIds.js';
 import { isUuid } from '../../../uuid/domain/calculations/isUuid.js';
 import { type FulfillmentSet } from '../../domain/models/FulfillmentSet.js';
@@ -23,13 +24,17 @@ import {
 @injectable()
 export class DeleteManyFulfillmentSetCommandHandler implements CqrsCommandHandler<DeleteManyFulfillmentSetCommand> {
   readonly #fulfillmentSetPersistenceOutputPort: FulfillmentSetPersistenceOutputPort;
+  readonly #shippingOptionRemovalService: ShippingOptionRemovalService;
 
   constructor(
     @inject(fulfillmentSetPersistenceOutputPortIdentifier)
     fulfillmentSetPersistenceOutputPort: FulfillmentSetPersistenceOutputPort,
+    @inject(ShippingOptionRemovalService)
+    shippingOptionRemovalService: ShippingOptionRemovalService,
   ) {
     this.#fulfillmentSetPersistenceOutputPort =
       fulfillmentSetPersistenceOutputPort;
+    this.#shippingOptionRemovalService = shippingOptionRemovalService;
   }
 
   public async handle(command: DeleteManyFulfillmentSetCommand): Promise<void> {
@@ -38,6 +43,10 @@ export class DeleteManyFulfillmentSetCommandHandler implements CqrsCommandHandle
     }
 
     await this.#assertFulfillmentSetsOfStore(command);
+
+    await this.#shippingOptionRemovalService.removeMany({
+      fulfillmentSetIds: command.ids,
+    });
 
     await this.#fulfillmentSetPersistenceOutputPort.deleteMany(command);
   }

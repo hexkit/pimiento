@@ -86,7 +86,7 @@ export function ShippingProfileDirectory({
                       storeId: shippingProfile.storeId,
                     }}
                     itemName={shippingProfile.name}
-                    prompt={`Delete “${shippingProfile.name}”?`}
+                    prompt={`Delete “${shippingProfile.name}” with its shipping options?`}
                   />
                 </li>
               ),

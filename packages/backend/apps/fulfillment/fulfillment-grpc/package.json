@@ -55,7 +55,7 @@
     "build": "pnpm run generate:proto && tsc",
     "build:clean": "rimraf lib",
     "format": "oxfmt --write ./src",
-    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,oneof=unions,stringEnums=true --proto_path=./proto ./proto/fulfillment/fulfillment/v1/fulfillment_set.proto ./proto/fulfillment/fulfillment/v1/geo_zone.proto ./proto/fulfillment/fulfillment/v1/pagination.proto ./proto/fulfillment/fulfillment/v1/service_zone.proto ./proto/fulfillment/fulfillment/v1/shipping_profile.proto",
+    "generate:proto": "rimraf src/generated && mkdir -p src/generated && grpc_tools_node_protoc --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=./src/generated --ts_proto_opt=esModuleInterop=true,importSuffix=.js,outputServices=grpc-js,env=node,useOptionals=messages,outputJsonMethods=false,oneof=unions,stringEnums=true,forceLong=bigint --proto_path=./proto ./proto/fulfillment/fulfillment/v1/fulfillment_set.proto ./proto/fulfillment/fulfillment/v1/geo_zone.proto ./proto/fulfillment/fulfillment/v1/pagination.proto ./proto/fulfillment/fulfillment/v1/service_zone.proto ./proto/fulfillment/fulfillment/v1/shipping_option.proto ./proto/fulfillment/fulfillment/v1/shipping_profile.proto",
     "lint": "oxlint ./src",
     "prebuild": "pnpm run build:clean",
     "test": "vitest run",

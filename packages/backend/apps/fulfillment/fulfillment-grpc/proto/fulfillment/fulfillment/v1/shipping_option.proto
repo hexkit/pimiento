@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package fulfillment.fulfillment.v1;
+
+import "fulfillment/fulfillment/v1/pagination.proto";
+import "google/protobuf/timestamp.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain fulfillment.fulfillment.v1
+// and one FulfillmentErrorReason name as its reason. A failure without that
+// detail is INTERNAL or comes from the transport. Every write that names a
+// shipping option checks it against the store and the shipping profile, so a
+// caller allowed on a store changes only that store's shipping options. A find
+// is scoped by its filters: such a caller sets store_ids.
+//
+// Fulfillment owns the price set of a shipping option: it creates, updates and
+// deletes it in the price service. Read its prices there, with price_set_id.
+service ShippingOptionService {
+  // Creates every shipping option with its price set, or none. NOT_FOUND with
+  // SHIPPING_PROFILE_NOT_FOUND, SERVICE_ZONE_NOT_FOUND or CURRENCY_NOT_FOUND,
+  // INVALID_ARGUMENT with INVALID_PRICE, UNAVAILABLE with
+  // PRICE_SERVICE_UNAVAILABLE or FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyShippingOptionRequest) returns (CreateManyShippingOptionResponse);
+  // Deletes every shipping option of the shipping profile of the store, with
+  // its price set. NOT_FOUND with SHIPPING_OPTION_NOT_FOUND when an identifier
+  // names no shipping option of the shipping profile: nothing is deleted then.
+  // UNAVAILABLE with PRICE_SERVICE_UNAVAILABLE or
+  // FULFILLMENT_DATABASE_UNAVAILABLE: the shipping options remain, and the same
+  // request can be sent again.
+  rpc DeleteMany(DeleteManyShippingOptionRequest) returns (DeleteManyShippingOptionResponse);
+  // The shipping options that meet every filter, ordered by name, then by
+  // identifier. A parent that does not exist has none. INVALID_ARGUMENT with
+  // INVALID_FULFILLMENT_QUERY when a set pagination has a page or page_size that
+  // is not a natural number, a page_size above 50, or comes with more than 50
+  // ids. UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ShippingOptionFindQuery) returns (FindManyShippingOptionResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any shipping option. Fails like FindMany.
+  rpc FindOne(ShippingOptionFindQuery) returns (FindOneShippingOptionResponse);
+  // Changes the fields that are set of the shipping option of the shipping
+  // profile of the store. NOT_FOUND with SHIPPING_OPTION_NOT_FOUND,
+  // SERVICE_ZONE_NOT_FOUND or CURRENCY_NOT_FOUND, INVALID_ARGUMENT with
+  // INVALID_PRICE, UNAVAILABLE with PRICE_SERVICE_UNAVAILABLE or
+  // FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateShippingOptionRequest) returns (UpdateShippingOptionResponse);
+}
+
+message CreateManyShippingOptionRequest {
+  repeated CreateShippingOption shipping_options = 1;
+  string store_id = 2;
+}
+
+message CreateManyShippingOptionResponse {
+  repeated ShippingOption shipping_options = 1;
+}
+
+message DeleteManyShippingOptionRequest {
+  repeated string ids = 1;
+  string shipping_profile_id = 2;
+  string store_id = 3;
+}
+
+message DeleteManyShippingOptionResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ShippingOptionFindFilters {
+  repeated string ids = 1;
+  repeated string shipping_profile_ids = 2;
+  repeated string service_zone_ids = 3;
+  // Matches the shipping options of the service zones of these fulfillment sets.
+  repeated string fulfillment_set_ids = 4;
+  repeated string store_ids = 5;
+}
+
+message ShippingOptionFindQuery {
+  ShippingOptionFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyShippingOptionResponse {
+  repeated ShippingOption shipping_options = 1;
+}
+
+message FindOneShippingOptionResponse {
+  // Unset when no shipping option matches.
+  ShippingOption shipping_option = 1;
+}
+
+message UpdateShippingOptionRequest {
+  string id = 1;
+  string shipping_profile_id = 2;
+  string store_id = 3;
+  optional string name = 4;
+  // A service zone of the store.
+  optional string service_zone_id = 5;
+  // Replaces every price when set.
+  ShippingOptionPriceSet price_set = 6;
+}
+
+message UpdateShippingOptionResponse {
+  ShippingOption shipping_option = 1;
+}
+
+message CreateShippingOption {
+  string name = 1;
+  string shipping_profile_id = 2;
+  // A service zone of the store.
+  string service_zone_id = 3;
+  // Without prices when unset.
+  ShippingOptionPriceSet price_set = 4;
+}
+
+message ShippingOptionPriceSet {
+  repeated ShippingOptionPrice prices = 1;
+}
+
+// The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.
+message ShippingOptionPrice {
+  // The code of an existing currency, such as usd.
+  string currency_code = 1;
+  // Zero or more.
+  int64 value = 2;
+  // From 0 to 8.
+  int32 decimals = 3;
+}
+
+message ShippingOption {
+  string id = 1;
+  string name = 2;
+  string shipping_profile_id = 3;
+  string service_zone_id = 4;
+  string store_id = 5;
+  // The price set in the price service.
+  string price_set_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}

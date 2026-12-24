@@ -5,6 +5,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import { ShippingOptionRemovalService } from '../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
 import { DeleteManyServiceZoneCommand } from '../models/DeleteManyServiceZoneCommand.js';
 import {
   type ServiceZonePersistenceOutputPort,
@@ -20,15 +21,19 @@ import { ServiceZoneScopeService } from '../services/ServiceZoneScopeService.js'
 export class DeleteManyServiceZoneCommandHandler implements CqrsCommandHandler<DeleteManyServiceZoneCommand> {
   readonly #serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort;
   readonly #serviceZoneScopeService: ServiceZoneScopeService;
+  readonly #shippingOptionRemovalService: ShippingOptionRemovalService;
 
   constructor(
     @inject(serviceZonePersistenceOutputPortIdentifier)
     serviceZonePersistenceOutputPort: ServiceZonePersistenceOutputPort,
     @inject(ServiceZoneScopeService)
     serviceZoneScopeService: ServiceZoneScopeService,
+    @inject(ShippingOptionRemovalService)
+    shippingOptionRemovalService: ShippingOptionRemovalService,
   ) {
     this.#serviceZonePersistenceOutputPort = serviceZonePersistenceOutputPort;
     this.#serviceZoneScopeService = serviceZoneScopeService;
+    this.#shippingOptionRemovalService = shippingOptionRemovalService;
   }
 
   public async handle(command: DeleteManyServiceZoneCommand): Promise<void> {
@@ -45,6 +50,10 @@ export class DeleteManyServiceZoneCommandHandler implements CqrsCommandHandler<D
       command.fulfillmentSetId,
       command.ids,
     );
+
+    await this.#shippingOptionRemovalService.removeMany({
+      serviceZoneIds: command.ids,
+    });
 
     await this.#serviceZonePersistenceOutputPort.deleteMany(command);
   }

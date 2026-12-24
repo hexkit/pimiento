@@ -17,12 +17,21 @@ import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/
 import { CreateManyPriceSetCommandFixtures } from '../../../application/fixtures/CreateManyPriceSetCommandFixtures.js';
 import { PriceSetFixtures } from '../../../application/fixtures/PriceSetFixtures.js';
 import { CreateManyPriceSetCommandHandler } from '../../../application/handlers/CreateManyPriceSetCommandHandler.js';
+import { DeleteManyPriceSetCommandHandler } from '../../../application/handlers/DeleteManyPriceSetCommandHandler.js';
+import { PriceFindQueryHandler } from '../../../application/handlers/PriceFindQueryHandler.js';
 import { PriceSetFindQueryHandler } from '../../../application/handlers/PriceSetFindQueryHandler.js';
+import { UpdatePriceSetCommandHandler } from '../../../application/handlers/UpdatePriceSetCommandHandler.js';
+import { PriceManagementInputPort } from '../../../application/ports/PriceManagementInputPort.js';
+import {
+  type PricePersistenceOutputPort,
+  pricePersistenceOutputPortIdentifier,
+} from '../../../application/ports/PricePersistenceOutputPort.js';
 import { PriceSetManagementInputPort } from '../../../application/ports/PriceSetManagementInputPort.js';
 import {
   type PriceSetPersistenceOutputPort,
   priceSetPersistenceOutputPortIdentifier,
 } from '../../../application/ports/PriceSetPersistenceOutputPort.js';
+import { PricePersistencePrismaAdapter } from '../../prisma/adapters/PricePersistencePrismaAdapter.js';
 import { PriceSetPersistencePrismaAdapter } from '../../prisma/adapters/PriceSetPersistencePrismaAdapter.js';
 import { PriceSetContainerModule } from './PriceSetContainerModule.js';
 
@@ -61,7 +70,11 @@ describe(PriceSetContainerModule, () => {
 
       it.each<[string, Newable<object>]>([
         ['CreateManyPriceSetCommandHandler', CreateManyPriceSetCommandHandler],
+        ['DeleteManyPriceSetCommandHandler', DeleteManyPriceSetCommandHandler],
+        ['PriceFindQueryHandler', PriceFindQueryHandler],
         ['PriceSetFindQueryHandler', PriceSetFindQueryHandler],
+        ['UpdatePriceSetCommandHandler', UpdatePriceSetCommandHandler],
+        ['PriceManagementInputPort', PriceManagementInputPort],
         ['PriceSetManagementInputPort', PriceSetManagementInputPort],
       ])(
         'should bind %s as a singleton',
@@ -72,6 +85,17 @@ describe(PriceSetContainerModule, () => {
           expect(container.get(serviceIdentifier)).toBe(firstBinding);
         },
       );
+
+      it('should bind pricePersistenceOutputPortIdentifier to the Prisma adapter as a singleton', () => {
+        const firstBinding: PricePersistenceOutputPort = container.get(
+          pricePersistenceOutputPortIdentifier,
+        );
+
+        expect(firstBinding).toBeInstanceOf(PricePersistencePrismaAdapter);
+        expect(container.get(pricePersistenceOutputPortIdentifier)).toBe(
+          firstBinding,
+        );
+      });
 
       it('should bind priceSetPersistenceOutputPortIdentifier to the Prisma adapter as a singleton', () => {
         const firstBinding: PriceSetPersistenceOutputPort = container.get(

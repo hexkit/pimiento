@@ -1,6 +1,9 @@
 import { type Logger } from '@inversifyjs/logger';
 import { EnvironmentService as AmqpEnvironmentService } from '@pimiento/backend-amqp';
-import { EnvironmentService } from '@pimiento/backend-fulfillment-application';
+import {
+  EnvironmentService,
+  PriceSetEnvironmentService,
+} from '@pimiento/backend-fulfillment-application';
 import {
   type Environment as MetricsEnvironment,
   EnvironmentService as MetricsEnvironmentService,
@@ -21,6 +24,7 @@ export async function startFulfillmentAmqpListener(
 ): Promise<StartedFulfillmentAmqpListener> {
   const container: Container = await buildFulfillmentAmqpContainer(logger);
   container.get(EnvironmentService).get();
+  container.get(PriceSetEnvironmentService).get();
   container.get(AmqpEnvironmentService).get();
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)

@@ -151,3 +151,50 @@ export const shippingProfileUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObje
     },
     required: true,
   };
+
+export const currencyCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/CurrencyCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const currencyUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/CurrencyUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const shippingOptionCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ShippingOptionCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const shippingOptionUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ShippingOptionUpdate',
+        },
+      },
+    },
+    required: true,
+  };

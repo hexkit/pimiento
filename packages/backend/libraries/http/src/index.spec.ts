@@ -865,6 +865,11 @@ describe('HTTP OpenAPI document', () => {
       ['store-not-found'],
       ['user-not-found'],
       ['cannot-delete-current-user'],
+      ['shipping-option-not-found'],
+      ['currency-not-found'],
+      ['currency-code-already-used'],
+      ['currency-symbol-already-used'],
+      ['currency-in-use'],
     ])('having the code %s', (codeFixture: string) => {
       describe('when validated', () => {
         let result: unknown;
@@ -906,6 +911,12 @@ describe('HTTP OpenAPI document', () => {
     it('should state the store access rules', () => {
       expect(httpOpenApiObject.info.description).toContain(
         'only an admin creates or renames one, or lists, adds, or removes its managers',
+      );
+    });
+
+    it('should state the currency access rules', () => {
+      expect(httpOpenApiObject.info.description).toContain(
+        'only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them',
       );
     });
 
@@ -963,6 +974,207 @@ describe('HTTP OpenAPI document', () => {
       'ShippingProfileUpdate',
       'a store id',
       { name: 'Fragile', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    [
+      'CurrencyCreation',
+      'every field',
+      {
+        code: 'usd',
+        decimalDigits: 2,
+        name: 'US Dollar',
+        nativeSymbol: '$',
+        symbol: '$',
+      },
+      true,
+    ],
+    [
+      'CurrencyCreation',
+      'an uppercase code',
+      {
+        code: 'USD',
+        decimalDigits: 2,
+        name: 'US Dollar',
+        nativeSymbol: '$',
+        symbol: '$',
+      },
+      false,
+    ],
+    [
+      'CurrencyCreation',
+      'a code of 33 letters',
+      {
+        code: 'a'.repeat(33),
+        decimalDigits: 2,
+        name: 'US Dollar',
+        nativeSymbol: '$',
+        symbol: '$',
+      },
+      false,
+    ],
+    [
+      'CurrencyCreation',
+      '9 decimal digits',
+      {
+        code: 'usd',
+        decimalDigits: 9,
+        name: 'US Dollar',
+        nativeSymbol: '$',
+        symbol: '$',
+      },
+      false,
+    ],
+    [
+      'CurrencyCreation',
+      'an empty symbol',
+      {
+        code: 'usd',
+        decimalDigits: 2,
+        name: 'US Dollar',
+        nativeSymbol: '$',
+        symbol: '',
+      },
+      false,
+    ],
+    [
+      'CurrencyCreation',
+      'no name',
+      { code: 'usd', decimalDigits: 2, nativeSymbol: '$', symbol: '$' },
+      false,
+    ],
+    ['CurrencyUpdate', 'only a name', { name: 'US Dollar' }, true],
+    ['CurrencyUpdate', 'no field', {}, false],
+    ['CurrencyUpdate', 'a code', { code: 'eur' }, false],
+    [
+      'ShippingOptionCreation',
+      'one price',
+      {
+        name: 'Express',
+        priceSet: {
+          prices: [{ currencyCode: 'usd', decimals: 2, value: 1050 }],
+        },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      true,
+    ],
+    [
+      'ShippingOptionCreation',
+      'a price of zero',
+      {
+        name: 'Express',
+        priceSet: { prices: [{ currencyCode: 'usd', decimals: 2, value: 0 }] },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      true,
+    ],
+    [
+      'ShippingOptionCreation',
+      'no prices',
+      {
+        name: 'Express',
+        priceSet: { prices: [] },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      '51 prices',
+      {
+        name: 'Express',
+        priceSet: {
+          prices: Array.from({ length: 51 }, () => ({
+            currencyCode: 'usd',
+            decimals: 2,
+            value: 1050,
+          })),
+        },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      'a negative price',
+      {
+        name: 'Express',
+        priceSet: { prices: [{ currencyCode: 'usd', decimals: 2, value: -1 }] },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      'a fractional price',
+      {
+        name: 'Express',
+        priceSet: {
+          prices: [{ currencyCode: 'usd', decimals: 2, value: 10.5 }],
+        },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      'a price above the safe integers',
+      {
+        name: 'Express',
+        priceSet: {
+          prices: [{ currencyCode: 'usd', decimals: 2, value: 2 ** 53 }],
+        },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      '9 decimals',
+      {
+        name: 'Express',
+        priceSet: {
+          prices: [{ currencyCode: 'usd', decimals: 9, value: 1050 }],
+        },
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      'no price set',
+      {
+        name: 'Express',
+        serviceZoneId: '10000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'ShippingOptionCreation',
+      'no service zone',
+      {
+        name: 'Express',
+        priceSet: {
+          prices: [{ currencyCode: 'usd', decimals: 2, value: 1050 }],
+        },
+      },
+      false,
+    ],
+    ['ShippingOptionUpdate', 'only a name', { name: 'Express' }, true],
+    [
+      'ShippingOptionUpdate',
+      'only a price set',
+      {
+        priceSet: {
+          prices: [{ currencyCode: 'usd', decimals: 2, value: 1050 }],
+        },
+      },
+      true,
+    ],
+    ['ShippingOptionUpdate', 'no field', {}, false],
+    [
+      'ShippingOptionUpdate',
+      'a shipping profile',
+      { shippingProfileId: '10000000-0000-4000-8000-000000000001' },
       false,
     ],
     ['ServiceZoneCreation', 'a name', { name: 'Iberia' }, true],

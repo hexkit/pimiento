@@ -22,7 +22,10 @@ import {
   EnvContainerModule,
   FulfillmentPrismaContainerModule,
   FulfillmentSetContainerModule,
+  PriceSetContainerModule,
   ServiceZoneContainerModule,
+  ShippingOptionContainerModule,
+  ShippingOptionRemovalContainerModule,
   ShippingProfileContainerModule,
   StoreDirectoryContainerModule,
   StoreEntityRefContainerModule,
@@ -38,6 +41,7 @@ import { FulfillmentGrpcEnvContainerModule } from '../../env/adapter/inversify/m
 import { FulfillmentSetGrpcContainerModule } from '../../fulfillmentSets/adapter/inversify/modules/FulfillmentSetGrpcContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ServiceZoneGrpcContainerModule } from '../../serviceZones/adapter/inversify/modules/ServiceZoneGrpcContainerModule.js';
+import { ShippingOptionGrpcContainerModule } from '../../shippingOptions/adapter/inversify/modules/ShippingOptionGrpcContainerModule.js';
 import { ShippingProfileGrpcContainerModule } from '../../shippingProfiles/adapter/inversify/modules/ShippingProfileGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
@@ -46,6 +50,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_FULFILLMENT_DATABASE_URL',
   'PIMIENTO_FULFILLMENT_GRPC_HOST',
   'PIMIENTO_FULFILLMENT_GRPC_PORT',
+  'PIMIENTO_FULFILLMENT_PRICE_GRPC_ADDRESS',
   'PIMIENTO_FULFILLMENT_STORE_GRPC_ADDRESS',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
@@ -74,6 +79,9 @@ export async function buildFulfillmentGrpcContainer(
     new FulfillmentSetContainerModule(),
     new ServiceZoneContainerModule(),
     new ShippingProfileContainerModule(),
+    new PriceSetContainerModule(),
+    new ShippingOptionRemovalContainerModule(),
+    new ShippingOptionContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
@@ -97,6 +105,7 @@ export async function buildFulfillmentGrpcContainer(
   await container.loadAsync(
     new FulfillmentSetGrpcContainerModule(),
     new ServiceZoneGrpcContainerModule(),
+    new ShippingOptionGrpcContainerModule(),
     new ShippingProfileGrpcContainerModule(),
   );
 

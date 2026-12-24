@@ -16,6 +16,7 @@ import {
   CurrencyNotFoundError,
   CurrencySymbolAlreadyUsedError,
   PriceInvalidError,
+  PriceSetNotFoundError,
   PriceSetPersistenceUnavailableError,
 } from '@pimiento/backend-price-application';
 import {
@@ -69,6 +70,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'invalid price',
     errorType: PriceInvalidError,
     reason: PriceErrorReason.INVALID_PRICE,
+  },
+  {
+    code: GrpcStatusCode.NOT_FOUND,
+    details: 'price set not found',
+    errorType: PriceSetNotFoundError,
+    reason: PriceErrorReason.PRICE_SET_NOT_FOUND,
   },
   {
     code: GrpcStatusCode.UNAVAILABLE,

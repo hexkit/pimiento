@@ -24,6 +24,7 @@ import { buildHttpHonoApp } from './buildHttpHonoApp.js';
 const CONNECTION_ADDRESS: string = '203.0.113.7';
 const ALLOWED_ORIGIN: string = 'https://app.example.com';
 const MAX_BODY_BYTES: number = 16_384;
+const CURRENCIES_PATH: string = '/v1/currencies';
 const FAILING_PATH: string = '/v1/authentications/password';
 const REACHABLE_PATH: string = '/v1/users/password';
 const CURRENT_AUTHENTICATION_PATH: string = '/v1/authentications/current';
@@ -1317,6 +1318,87 @@ describe(buildHttpHonoApp, () => {
         beforeAll(async () => {
           result = await readAppResponse(
             await request(app, `${USERS_PATH}${search}`, {
+              method: 'GET',
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not reach the route', () => {
+          expect(routeHandlerMock).not.toHaveBeenCalled();
+        });
+
+        it('should answer an invalid-request problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            status: 400,
+          });
+        });
+      },
+    );
+  });
+
+  describe('having an allowed origin, with the currency list operation', () => {
+    let app: Hono;
+    let routeHandlerMock: Mocked<() => void>;
+
+    beforeAll(() => {
+      routeHandlerMock = vitest.fn();
+
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+
+      app.get(CURRENCIES_PATH, (context: Context): Response => {
+        routeHandlerMock();
+
+        return context.json({});
+      });
+    });
+
+    describe.each<[string, string]>([
+      ['no query string', ''],
+      ['several codes', '?codes=eur&codes=usd'],
+    ])(
+      'when called, and a currency list with %s is sent',
+      (_: string, search: string) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, `${CURRENCIES_PATH}${search}`, {
+              method: 'GET',
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reach the route', () => {
+          expect(routeHandlerMock).toHaveBeenCalledTimes(1);
+          expect(result.status).toBe(200);
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['an unknown parameter', '?page=1'],
+      ['an unknown parameter and a code', '?codes=usd&page=1'],
+    ])(
+      'when called, and a currency list with %s is sent',
+      (_: string, search: string) => {
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          result = await readAppResponse(
+            await request(app, `${CURRENCIES_PATH}${search}`, {
               method: 'GET',
             }),
           );

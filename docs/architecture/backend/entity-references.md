@@ -10,6 +10,18 @@ Use an entity reference when rows of your application must not outlive an entity
 
 Do not use it to copy the entity's data. A reference holds the identifier and the time it was recorded, nothing else. When you need the entity's fields (a user's email, a product's name), call the owner's gRPC service. A copied field is a second source of truth that drifts.
 
+### Entities only you write
+
+An entity another application stores, but that only your application creates, changes, and deletes, needs no reference and no events: nobody else can make it disappear. Keep its identifier in a plain column and call the owner's gRPC service through an output port whenever your entity changes.
+
+The price set of a shipping option is the example. The price application stores it, and only the fulfillment application writes it:
+
+- Creating a shipping option creates its price set first, then the option. When the option cannot be stored, the fulfillment application deletes the price set again.
+- Updating the prices of a shipping option replaces the prices of the same price set.
+- Deleting a shipping option deletes its price set. A shipping option also goes away with its shipping profile, its service zone, its fulfillment set, or its store, so each of those deletions deletes the price sets of the shipping options it takes with it. The fulfillment listener service handles deleted stores, so it needs `PIMIENTO_FULFILLMENT_PRICE_GRPC_ADDRESS` too.
+
+Two processes share no transaction. A price set can be left without a shipping option when a creation times out after the price service stored it, or when the compensating deletion fails. Such a price set is unreachable, but it keeps its currencies [in use](./http.md#currency-operations).
+
 ## The pieces
 
 ```mermaid

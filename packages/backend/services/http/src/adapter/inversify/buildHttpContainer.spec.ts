@@ -17,8 +17,13 @@ import {
   FulfillmentSetServiceClient,
   GeoZoneServiceClient,
   ServiceZoneServiceClient,
+  ShippingOptionServiceClient,
   ShippingProfileServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
+import {
+  CurrencyServiceClient,
+  PriceServiceClient,
+} from '@pimiento/backend-price-currency-grpc';
 import {
   StoreManagerServiceClient,
   StoreServiceClient,
@@ -29,8 +34,10 @@ import { HttpEnvironmentService } from '../../env/application/services/HttpEnvir
 import { FulfillmentSetHttpController } from '../../fulfillment/adapter/http/controllers/FulfillmentSetHttpController.js';
 import { GeoZoneHttpController } from '../../fulfillment/adapter/http/controllers/GeoZoneHttpController.js';
 import { ServiceZoneHttpController } from '../../fulfillment/adapter/http/controllers/ServiceZoneHttpController.js';
+import { ShippingOptionHttpController } from '../../fulfillment/adapter/http/controllers/ShippingOptionHttpController.js';
 import { ShippingProfileHttpController } from '../../fulfillment/adapter/http/controllers/ShippingProfileHttpController.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { CurrencyHttpController } from '../../prices/adapter/http/controllers/CurrencyHttpController.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../stores/adapter/http/controllers/StoreManagerHttpController.js';
@@ -57,6 +64,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
   PIMIENTO_HTTP_HOST: '127.0.0.1',
   PIMIENTO_HTTP_PORT: '20021',
+  PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
 };
@@ -67,6 +75,7 @@ const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: 'fulfillment-grpc.internal:50051',
   PIMIENTO_HTTP_HOST: '0.0.0.0',
   PIMIENTO_HTTP_PORT: '8999',
+  PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: 'price-grpc.internal:50052',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '2',
 };
@@ -115,6 +124,8 @@ describe(buildHttpContainer, () => {
     it.each<[string, Newable<object>]>([
       ['AccessTokenServiceClient', AccessTokenServiceClient],
       ['AuthenticationHttpController', AuthenticationHttpController],
+      ['CurrencyHttpController', CurrencyHttpController],
+      ['CurrencyServiceClient', CurrencyServiceClient],
       ['EmailVerificationHttpController', EmailVerificationHttpController],
       [
         'EmailVerificationRequestHttpController',
@@ -129,9 +140,12 @@ describe(buildHttpContainer, () => {
         'PasswordResetRequestHttpController',
         PasswordResetRequestHttpController,
       ],
+      ['PriceServiceClient', PriceServiceClient],
       ['ProblemHttpErrorFilter', ProblemHttpErrorFilter],
       ['ServiceZoneHttpController', ServiceZoneHttpController],
       ['ServiceZoneServiceClient', ServiceZoneServiceClient],
+      ['ShippingOptionHttpController', ShippingOptionHttpController],
+      ['ShippingOptionServiceClient', ShippingOptionServiceClient],
       ['ShippingProfileHttpController', ShippingProfileHttpController],
       ['ShippingProfileServiceClient', ShippingProfileServiceClient],
       ['StoreHttpController', StoreHttpController],
@@ -158,6 +172,7 @@ describe(buildHttpContainer, () => {
         fulfillmentGrpcAddress: '127.0.0.1:50051',
         host: '127.0.0.1',
         port: 20021,
+        priceGrpcAddress: '127.0.0.1:50052',
         storeGrpcAddress: '127.0.0.1:50054',
         trustProxyHops: 1,
       });
@@ -193,6 +208,7 @@ describe(buildHttpContainer, () => {
         fulfillmentGrpcAddress: 'fulfillment-grpc.internal:50051',
         host: '0.0.0.0',
         port: 8999,
+        priceGrpcAddress: 'price-grpc.internal:50052',
         storeGrpcAddress: 'store-grpc.internal:50054',
         trustProxyHops: 2,
       });

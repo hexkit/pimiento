@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones. An identifier that does not belong to the store, fulfillment set, or service zone in the path answers 404 as if it did not exist."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price uses is not deleted."
   },
   "paths": {},
   "components": {
@@ -762,6 +762,298 @@
           }
         }
       },
+      "CurrencyCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "decimalDigits",
+          "name",
+          "nativeSymbol",
+          "symbol"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "1 to 32 lowercase letters, such as `usd`."
+          },
+          "decimalDigits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "The digits after the decimal point that amounts of the currency usually have."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "nativeSymbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "The symbol where the currency is used. 1 to 16 characters."
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "1 to 16 characters. No two currencies share a symbol."
+          }
+        }
+      },
+      "CurrencyUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "decimalDigits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "The digits after the decimal point that amounts of the currency usually have."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "nativeSymbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "The symbol where the currency is used. 1 to 16 characters."
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "1 to 16 characters. No two currencies share a symbol."
+          }
+        }
+      },
+      "CurrencyList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currencies"
+        ],
+        "properties": {
+          "currencies": {
+            "type": "array",
+            "description": "Ordered by code.",
+            "items": {
+              "$ref": "#/components/schemas/Currency"
+            }
+          }
+        }
+      },
+      "Currency": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "decimalDigits",
+          "name",
+          "nativeSymbol",
+          "symbol"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "decimalDigits": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nativeSymbol": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        }
+      },
+      "ShippingOptionPrice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currencyCode",
+          "decimals",
+          "value"
+        ],
+        "description": "The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `usd`."
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ShippingOptionPriceSetCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prices"
+        ],
+        "properties": {
+          "prices": {
+            "type": "array",
+            "description": "1 to 50 prices.",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ShippingOptionPrice"
+            }
+          }
+        }
+      },
+      "ShippingOptionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "priceSet",
+          "serviceZoneId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "priceSet": {
+            "$ref": "#/components/schemas/ShippingOptionPriceSetCreation"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A service zone of the store."
+          }
+        }
+      },
+      "ShippingOptionUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. A price set replaces every price.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "priceSet": {
+            "$ref": "#/components/schemas/ShippingOptionPriceSetCreation"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A service zone of the store."
+          }
+        }
+      },
+      "ShippingOptionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ShippingOption"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ShippingOptionPriceSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "prices"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prices": {
+            "type": "array",
+            "description": "Ordered by currency code.",
+            "items": {
+              "$ref": "#/components/schemas/ShippingOptionPrice"
+            }
+          }
+        }
+      },
+      "ShippingOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "priceSet",
+          "serviceZoneId",
+          "shippingProfileId",
+          "storeId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceSet": {
+            "$ref": "#/components/schemas/ShippingOptionPriceSet"
+          },
+          "serviceZoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shippingProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -803,6 +1095,11 @@
               "service-zone-not-found",
               "geo-zone-not-found",
               "shipping-profile-not-found",
+              "shipping-option-not-found",
+              "currency-not-found",
+              "currency-code-already-used",
+              "currency-symbol-already-used",
+              "currency-in-use",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -831,7 +1128,11 @@
     },
     {
       "name": "fulfillment",
-      "description": "Fulfillment sets of a store, their service zones, the geo zones each service zone covers, and the shipping profiles of a store, managed by an admin or a manager of the store."
+      "description": "Fulfillment sets of a store, their service zones, the geo zones each service zone covers, the shipping profiles of a store, and the shipping options of each shipping profile, managed by an admin or a manager of the store."
+    },
+    {
+      "name": "currencies",
+      "description": "The currencies of the system, managed by an admin."
     }
   ]
 }

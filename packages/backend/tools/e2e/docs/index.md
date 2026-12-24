@@ -37,6 +37,8 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | List stores as an admin; refuse it to members and anonymous shoppers | `features/stores/list-stores.feature` |
 | Create and delete fulfillment sets, service zones, and geo zones as an admin or a manager of the store, at most 50 geo zones at a time, with ISO 3166 country and subdivision codes; search fulfillment sets and service zones by at least 3 characters of the name; refuse it to members and to managers of another store | `features/fulfillment/fulfillment-sets.feature` |
 | Create, rename, delete, list, and search shipping profiles as an admin or a manager of the store; refuse it, reads included, to members and to managers of another store | `features/fulfillment/shipping-profiles.feature` |
+| Create, change, delete, and list the shipping options of a shipping profile, with their prices, as an admin or a manager of the store; delete the prices with the option or its profile; refuse it to managers of another store | `features/fulfillment/shipping-options.feature` |
+| Create, rename, delete, and list currencies as an admin; list them as a store manager; refuse the rest to managers, and everything to members and anonymous shoppers | `features/currencies/currencies.feature` |
 | Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 
 ## Running the suite
