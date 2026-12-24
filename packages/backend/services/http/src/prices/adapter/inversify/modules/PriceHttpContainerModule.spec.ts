@@ -5,6 +5,8 @@ import 'reflect-metadata';
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
 import {
   CurrencyServiceClient,
+  PriceRegionCountryServiceClient,
+  PriceRegionServiceClient,
   PriceServiceClient,
 } from '@pimiento/backend-price-currency-grpc';
 import { Container, type Newable } from 'inversify';
@@ -13,12 +15,15 @@ import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/Ht
 import { type HttpEnvironment } from '../../../../env/application/models/HttpEnvironment.js';
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { CurrencyHttpController } from '../../http/controllers/CurrencyHttpController.js';
+import { PriceRegionHttpController } from '../../http/controllers/PriceRegionHttpController.js';
 import { PriceHttpContainerModule } from './PriceHttpContainerModule.js';
 
 const {
   createInsecureMock,
   currencyServiceClientMock,
   insecureCredentialsFixture,
+  priceRegionCountryServiceClientMock,
+  priceRegionServiceClientMock,
   priceServiceClientMock,
 } = vitest.hoisted(() => {
   const insecureCredentials: symbol = Symbol();
@@ -29,6 +34,12 @@ const {
       function CurrencyServiceClient(): void {},
     ),
     insecureCredentialsFixture: insecureCredentials,
+    priceRegionCountryServiceClientMock: vitest.fn(
+      function PriceRegionCountryServiceClient(): void {},
+    ),
+    priceRegionServiceClientMock: vitest.fn(
+      function PriceRegionServiceClient(): void {},
+    ),
     priceServiceClientMock: vitest.fn(function PriceServiceClient(): void {}),
   };
 });
@@ -46,6 +57,10 @@ vitest.mock(
     ...(await importOriginal()),
     CurrencyServiceClient:
       currencyServiceClientMock as unknown as typeof CurrencyServiceClient,
+    PriceRegionCountryServiceClient:
+      priceRegionCountryServiceClientMock as unknown as typeof PriceRegionCountryServiceClient,
+    PriceRegionServiceClient:
+      priceRegionServiceClientMock as unknown as typeof PriceRegionServiceClient,
     PriceServiceClient:
       priceServiceClientMock as unknown as typeof PriceServiceClient,
   }),
@@ -65,6 +80,8 @@ describe(PriceHttpContainerModule, () => {
         container.load(new PriceHttpContainerModule());
 
         container.get(CurrencyServiceClient);
+        container.get(PriceRegionCountryServiceClient);
+        container.get(PriceRegionServiceClient);
         container.get(PriceServiceClient);
       });
 
@@ -80,6 +97,22 @@ describe(PriceHttpContainerModule, () => {
         );
       });
 
+      it('should build one price region country client for the price gRPC address with insecure credentials', () => {
+        expect(
+          priceRegionCountryServiceClientMock,
+        ).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.priceGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
+      it('should build one price region client for the price gRPC address with insecure credentials', () => {
+        expect(priceRegionServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.priceGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
       it('should build one price client for the price gRPC address with insecure credentials', () => {
         expect(priceServiceClientMock).toHaveBeenCalledExactlyOnceWith(
           HttpEnvironmentFixtures.any.priceGrpcAddress,
@@ -89,8 +122,11 @@ describe(PriceHttpContainerModule, () => {
 
       it.each<[string, Newable<object>]>([
         ['CurrencyServiceClient', CurrencyServiceClient],
+        ['PriceRegionCountryServiceClient', PriceRegionCountryServiceClient],
+        ['PriceRegionServiceClient', PriceRegionServiceClient],
         ['PriceServiceClient', PriceServiceClient],
         ['CurrencyHttpController', CurrencyHttpController],
+        ['PriceRegionHttpController', PriceRegionHttpController],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {

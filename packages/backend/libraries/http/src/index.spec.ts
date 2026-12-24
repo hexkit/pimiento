@@ -516,6 +516,54 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('PriceRegionPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('PriceRegionPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of price regions',
+        {
+          items: [
+            {
+              countryCodes: ['ES', 'FR'],
+              currencyCode: 'eur',
+              id: '80000000-0000-4000-8000-000000000001',
+              name: 'Eurozone',
+              storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('ShippingProfilePage schema', () => {
     let validate: ValidateFunction;
 
@@ -870,6 +918,8 @@ describe('HTTP OpenAPI document', () => {
       ['currency-code-already-used'],
       ['currency-symbol-already-used'],
       ['currency-in-use'],
+      ['price-region-not-found'],
+      ['price-region-country-already-used'],
     ])('having the code %s', (codeFixture: string) => {
       describe('when validated', () => {
         let result: unknown;
@@ -917,6 +967,12 @@ describe('HTTP OpenAPI document', () => {
     it('should state the currency access rules', () => {
       expect(httpOpenApiObject.info.description).toContain(
         'only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them',
+      );
+    });
+
+    it('should state the price region access rules', () => {
+      expect(httpOpenApiObject.info.description).toContain(
+        "an admin or a manager of a store creates, updates, and deletes the store's price regions",
       );
     });
 
@@ -974,6 +1030,103 @@ describe('HTTP OpenAPI document', () => {
       'ShippingProfileUpdate',
       'a store id',
       { name: 'Fragile', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'every field',
+      { countryCodes: ['ES', 'FR'], currencyCode: 'eur', name: 'Eurozone' },
+      true,
+    ],
+    [
+      'PriceRegionCreation',
+      'no country codes',
+      { currencyCode: 'eur', name: 'Eurozone' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'empty country codes',
+      { countryCodes: [], currencyCode: 'eur', name: 'Eurozone' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'a repeated country code',
+      { countryCodes: ['ES', 'ES'], currencyCode: 'eur', name: 'Eurozone' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'a lowercase country code',
+      { countryCodes: ['es'], currencyCode: 'eur', name: 'Eurozone' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'no currency code',
+      { countryCodes: ['ES', 'FR'], name: 'Eurozone' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'an uppercase currency code',
+      { countryCodes: ['ES', 'FR'], currencyCode: 'EUR', name: 'Eurozone' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'a store id',
+      {
+        countryCodes: ['ES', 'FR'],
+        currencyCode: 'eur',
+        name: 'Eurozone',
+        storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+      },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'no name',
+      { countryCodes: ['ES', 'FR'], currencyCode: 'eur' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'an empty name',
+      { countryCodes: ['ES', 'FR'], currencyCode: 'eur', name: '' },
+      false,
+    ],
+    [
+      'PriceRegionCreation',
+      'a name of 129 characters',
+      {
+        countryCodes: ['ES', 'FR'],
+        currencyCode: 'eur',
+        name: 'a'.repeat(129),
+      },
+      false,
+    ],
+    [
+      'PriceRegionUpdate',
+      'only country codes',
+      { countryCodes: ['ES', 'FR'] },
+      true,
+    ],
+    [
+      'PriceRegionUpdate',
+      'only a currency code',
+      { currencyCode: 'eur' },
+      true,
+    ],
+    ['PriceRegionUpdate', 'only a name', { name: 'Eurozone' }, true],
+    ['PriceRegionUpdate', 'an empty name', { name: '' }, false],
+    ['PriceRegionUpdate', 'no fields', {}, false],
+    ['PriceRegionUpdate', 'empty country codes', { countryCodes: [] }, false],
+    [
+      'PriceRegionUpdate',
+      'a store id',
+      { storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
       false,
     ],
     [

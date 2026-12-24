@@ -10,6 +10,7 @@ import { buildScenarioCurrencyCode } from '../../scenarios/calculations/buildSce
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { createCurrency } from '../actions/createCurrency.js';
 import { sendCurrencyOperation } from '../actions/sendCurrencyOperation.js';
+import { waitForCurrencyDeletion } from '../actions/waitForCurrencyDeletion.js';
 import { buildCurrencyCreation } from '../calculations/buildCurrencyCreation.js';
 import {
   createCurrencyOperation,
@@ -163,5 +164,16 @@ Then(
     name: string,
   ): Promise<void> {
     assert.deepEqual(await readCurrencyNames(this, name, currencyAlias), []);
+  },
+);
+
+Then(
+  'the currency {string} is soon free for {string} to delete',
+  async function (
+    this: E2eWorld,
+    currencyAlias: string,
+    name: string,
+  ): Promise<void> {
+    await waitForCurrencyDeletion(this, name, currencyAlias);
   },
 );

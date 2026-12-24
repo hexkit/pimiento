@@ -24,6 +24,8 @@ const IS_PROBLEM_CODE: Readonly<Record<ProblemCode, true>> = {
   'not-found': true,
   'oauth-identity-already-used': true,
   'payload-too-large': true,
+  'price-region-country-already-used': true,
+  'price-region-not-found': true,
   'service-unavailable': true,
   'service-zone-not-found': true,
   'shipping-option-not-found': true,

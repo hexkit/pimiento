@@ -18,6 +18,7 @@ model Currency {
   decimal_digits Int
   name           String
   prices         Price[]
+  priceRegions   PriceRegion[]
   created_at     DateTime @default(now())
   updated_at     DateTime @updatedAt
 }
@@ -42,4 +43,42 @@ model Price {
 
   @@index([currency_code])
   @@index([price_set_id])
+}
+
+model StoreEntityRef {
+  id           String        @id @db.Uuid
+  created_at   DateTime      @default(now())
+  priceRegions PriceRegion[]
+}
+
+model StoreEntityRefTombstone {
+  id         String   @id @db.Uuid
+  deleted_at DateTime @default(now())
+}
+
+model PriceRegion {
+  id            String               @id @default(uuid()) @db.Uuid
+  name          String
+  currency_code String               @db.VarChar(32)
+  currency      Currency             @relation(fields: [currency_code], references: [code], onDelete: NoAction)
+  store_id      String               @db.Uuid
+  store         StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  countries     PriceRegionCountry[]
+  created_at    DateTime             @default(now())
+  updated_at    DateTime             @updatedAt
+
+  @@unique([id, store_id])
+  @@index([currency_code])
+  @@index([store_id, name, id])
+}
+
+model PriceRegionCountry {
+  id           String      @id @default(uuid()) @db.Uuid
+  region_id    String      @db.Uuid
+  store_id     String      @db.Uuid
+  region       PriceRegion @relation(fields: [region_id, store_id], references: [id, store_id], onDelete: Cascade)
+  country_code String      @db.VarChar(2)
+
+  @@unique([store_id, country_code])
+  @@index([region_id, country_code])
 }

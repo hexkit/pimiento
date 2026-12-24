@@ -2,7 +2,7 @@
 
 An application often needs to point at an entity another application owns: a store manager is a user, an order belongs to a customer. Applications never share a database and never call each other in process, so the owner's table is out of reach. An entity reference is a local table of the identifiers the owner has announced, so the referencing application can keep foreign keys, cascade deletes, and join on its own data without owning the entity.
 
-The store application's `UserEntityRef` is the first one, and the fulfillment application's `StoreEntityRef`, applied by `@pimiento/backend-fulfillment-amqp` from store's `stores.events`, is the second. This document describes the pattern generically. `<Entity>` stands for the referenced entity (`User`), `<entities>` for its plural in lowercase (`users`), `<owner>` for the owning application (`auth`), and `<app>` for the referencing application (`store`).
+The store application's `UserEntityRef` is the first one. The fulfillment and price applications each keep a `StoreEntityRef`, applied from store's `stores.events` by `@pimiento/backend-fulfillment-amqp` and `@pimiento/backend-price-amqp`: fulfillment sets and shipping profiles go away with their store, and so do price regions. This document describes the pattern generically. `<Entity>` stands for the referenced entity (`User`), `<entities>` for its plural in lowercase (`users`), `<owner>` for the owning application (`auth`), and `<app>` for the referencing application (`store`).
 
 ## When to use it
 

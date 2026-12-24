@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "start": {
+      "env": [
+        "PIMIENTO_AMQP_URL",
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT",
+        "PIMIENTO_PRICE_DATABASE_URL"
+      ]
+    },
+    "start:dev": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
+      "env": [
+        "PIMIENTO_AMQP_URL",
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT",
+        "PIMIENTO_PRICE_DATABASE_URL"
+      ]
+    }
+  }
+}

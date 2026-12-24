@@ -203,7 +203,7 @@ export const currencyDeletionConflictResponseObject: OpenApi3Dot1ResponseObject 
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `currency-in-use`: a price has the currency. Nothing is deleted.',
+      'Code `currency-in-use`: a price or a price region has the currency. Nothing is deleted.',
   };
 
 export const currencyServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
@@ -211,6 +211,52 @@ export const currencyServiceUnavailableResponseObject: OpenApi3Dot1ResponseObjec
     content: PROBLEM_CONTENT,
     description:
       'Code `service-unavailable`: the auth service, its shared record of access tokens, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const priceRegionBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the body is not JSON or does not match the schema, a country code is repeated or is not an assigned ISO 3166-1 alpha-2 code, or the URL has a query string.',
+};
+
+export const priceRegionCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `currency-not-found`: no currency has the code in the body.',
+  };
+
+export const priceRegionConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `price-region-country-already-used`: another price region of the store has one of the countries. Nothing changes.',
+};
+
+export const priceRegionNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `price-region-not-found`: the store has no price region with this identifier, or the identifier is not a UUID.',
+};
+
+export const priceRegionUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `price-region-not-found`: the store has no price region with this identifier, or the identifier is not a UUID. Code `currency-not-found`: no currency has the code in the body.',
+  };
+
+export const priceRegionSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const priceRegionServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
 
 export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {

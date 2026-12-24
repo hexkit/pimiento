@@ -1,0 +1,119 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { type PriceRegionCountry } from '../../domain/models/PriceRegionCountry.js';
+import { PriceRegionCountryFixtures } from '../fixtures/PriceRegionCountryFixtures.js';
+import { PriceRegionCountryFindQuery } from '../models/PriceRegionCountryFindQuery.js';
+import { type PriceRegionCountryPersistenceOutputPort } from '../ports/PriceRegionCountryPersistenceOutputPort.js';
+import { PriceRegionCountryFindQueryHandler } from './PriceRegionCountryFindQueryHandler.js';
+
+describe(PriceRegionCountryFindQueryHandler, () => {
+  let priceRegionCountryPersistenceOutputPortMock: Mocked<PriceRegionCountryPersistenceOutputPort>;
+  let priceRegionCountryFindQueryHandler: PriceRegionCountryFindQueryHandler;
+
+  beforeAll(() => {
+    priceRegionCountryPersistenceOutputPortMock = {
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
+    };
+
+    priceRegionCountryFindQueryHandler = new PriceRegionCountryFindQueryHandler(
+      priceRegionCountryPersistenceOutputPortMock,
+    );
+  });
+
+  describe('.handle', () => {
+    describe.each<
+      [string, PriceRegionCountryFindQuery, PriceRegionCountryFindQuery]
+    >([
+      [
+        'no filters',
+        new PriceRegionCountryFindQuery({ filters: {} }),
+        new PriceRegionCountryFindQuery({ filters: {} }),
+      ],
+      [
+        'regionIds, one of them not a UUID',
+        new PriceRegionCountryFindQuery({
+          filters: {
+            regionIds: ['not-a-uuid', PriceRegionCountryFixtures.any.regionId],
+          },
+        }),
+        new PriceRegionCountryFindQuery({
+          filters: { regionIds: [PriceRegionCountryFixtures.any.regionId] },
+        }),
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        queryFixture: PriceRegionCountryFindQuery,
+        expectedQuery: PriceRegionCountryFindQuery,
+      ) => {
+        describe('when called', () => {
+          let priceRegionCountriesFixture: PriceRegionCountry[];
+          let result: unknown;
+
+          beforeAll(async () => {
+            priceRegionCountriesFixture = [PriceRegionCountryFixtures.any];
+
+            priceRegionCountryPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+              priceRegionCountriesFixture,
+            );
+
+            result =
+              await priceRegionCountryFindQueryHandler.handle(queryFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call priceRegionCountryPersistenceOutputPort.findMany()', () => {
+            expect(
+              priceRegionCountryPersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the result', () => {
+            expect(result).toBe(priceRegionCountriesFixture);
+          });
+        });
+      },
+    );
+
+    describe('having only regionIds that are not UUIDs', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await priceRegionCountryFindQueryHandler.handle(
+            new PriceRegionCountryFindQuery({
+              filters: { regionIds: ['not-a-uuid'] },
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call priceRegionCountryPersistenceOutputPort.findMany()', () => {
+          expect(
+            priceRegionCountryPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+  });
+});

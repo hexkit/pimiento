@@ -8,13 +8,11 @@ import {
   meterProviderIdentifier,
   PrometheusExporter,
 } from '@pimiento/backend-metrics';
-import {
-  type Environment,
-  EnvironmentService,
-} from '@pimiento/backend-price-application';
 import { type Container } from 'inversify';
 
 import { buildPriceGrpcContainer } from '../adapter/inversify/buildPriceGrpcContainer.js';
+import { type PriceGrpcEnvironment } from '../env/application/models/PriceGrpcEnvironment.js';
+import { PriceGrpcEnvironmentService } from '../env/application/services/PriceGrpcEnvironmentService.js';
 
 export interface StartedPriceGrpcServer {
   host: string;
@@ -28,7 +26,9 @@ export async function startPriceGrpcServer(
   logger: Logger,
 ): Promise<StartedPriceGrpcServer> {
   const container: Container = await buildPriceGrpcContainer(logger);
-  const environment: Environment = container.get(EnvironmentService).get();
+  const environment: PriceGrpcEnvironment = container
+    .get(PriceGrpcEnvironmentService)
+    .get();
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)
     .get();

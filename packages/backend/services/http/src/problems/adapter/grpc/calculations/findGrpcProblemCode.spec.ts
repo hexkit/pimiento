@@ -132,14 +132,47 @@ describe(findGrpcProblemCode, () => {
       undefined,
     ],
     [
+      'the INVALID_PRICE_REGION price reason',
+      { domain: 'price.currency.v1', reason: 'INVALID_PRICE_REGION' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_PRICE_REGION_QUERY price reason',
+      { domain: 'price.currency.v1', reason: 'INVALID_PRICE_REGION_QUERY' },
+      'invalid-request',
+    ],
+    [
       'the PRICE_DATABASE_UNAVAILABLE price reason',
       { domain: 'price.currency.v1', reason: 'PRICE_DATABASE_UNAVAILABLE' },
       'service-unavailable',
     ],
     [
+      'the PRICE_REGION_COUNTRY_ALREADY_USED price reason',
+      {
+        domain: 'price.currency.v1',
+        reason: 'PRICE_REGION_COUNTRY_ALREADY_USED',
+      },
+      'price-region-country-already-used',
+    ],
+    [
+      'the PRICE_REGION_NOT_FOUND price reason',
+      { domain: 'price.currency.v1', reason: 'PRICE_REGION_NOT_FOUND' },
+      'price-region-not-found',
+    ],
+    [
       'the PRICE_SET_NOT_FOUND price reason',
       { domain: 'price.currency.v1', reason: 'PRICE_SET_NOT_FOUND' },
       undefined,
+    ],
+    [
+      'the STORE_DIRECTORY_UNAVAILABLE price reason',
+      { domain: 'price.currency.v1', reason: 'STORE_DIRECTORY_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the STORE_NOT_FOUND price reason',
+      { domain: 'price.currency.v1', reason: 'STORE_NOT_FOUND' },
+      'store-not-found',
     ],
     [
       'the INVALID_STORE store reason',

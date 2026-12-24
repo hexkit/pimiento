@@ -75,8 +75,11 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `price.currency.v1` | `CURRENCY_CODE_ALREADY_USED` | `currency-code-already-used` | 409 |
 | `price.currency.v1` | `CURRENCY_SYMBOL_ALREADY_USED` | `currency-symbol-already-used` | 409 |
 | `price.currency.v1` | `CURRENCY_IN_USE` | `currency-in-use` | 409 |
-| `price.currency.v1` | `INVALID_CURRENCY` | `invalid-request` | 400 |
-| `price.currency.v1` | `PRICE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `price.currency.v1` | `PRICE_REGION_NOT_FOUND` | `price-region-not-found` | 404 |
+| `price.currency.v1` | `PRICE_REGION_COUNTRY_ALREADY_USED` | `price-region-country-already-used` | 409 |
+| `price.currency.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
+| `price.currency.v1` | `INVALID_CURRENCY`, `INVALID_PRICE_REGION`, `INVALID_PRICE_REGION_QUERY` | `invalid-request` | 400 |
+| `price.currency.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `PRICE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -147,7 +150,7 @@ An operation that lists a resource always answers one page. `@pimiento/backend-c
 
 `GET /v1/stores` lists the stores the same way. Only an admin calls it, and it reaches `StoreService.FindMany`, which orders stores by name, then by identifier. Its `nameLike` parameter matches stores whose name contains the text, ignoring case, and the order stays the same. The store application refuses a substring of fewer than 3 characters once trimmed, or an out-of-range page or page size, with `INVALID_STORE_QUERY`, which maps to `invalid-request`. It trims the substring but keeps its letter case: the Prisma adapter matches with `contains` in `insensitive` mode (`ILIKE`), after escaping `%`, `_`, and `\` like the auth adapter, and a `pg_trgm` index (`Store_name_trgm_idx`) serves `ILIKE '%…%'` from 3 characters. The storefront uses it to show the first stores while an admin types a name.
 
-The [fulfillment lists](#fulfillment-operations) work the same way, scoped to one store or one fulfillment set.
+The [fulfillment lists](#fulfillment-operations) work the same way, scoped to one store or one fulfillment set, and so does the [price region list](#price-region-operations), scoped to one store.
 
 ### Missing parents
 
@@ -206,7 +209,7 @@ The geo zone list of a service zone is paginated too, oldest first, then by iden
 
 ## Currency operations
 
-Only an admin (`AdminUserGuard`) creates, updates, or deletes a currency. An admin or a manager of any store lists them, because a manager prices the shipping options of their store, so the list declares `@UseGuard(AnyStoreManagerOrAdminUserGuard)` from the stores feature. That guard works like `StoreManagerOrAdminUserGuard`, but asks `StoreManagerService.FindOne` for the user alone, in no particular store. The operations call `CurrencyServiceClient` from `@pimiento/backend-price-currency-grpc`, bound to `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`:
+Only an admin (`AdminUserGuard`) creates, updates, or deletes a currency. An admin or a manager of any store lists them, because a manager prices the shipping options of their store and sets the currency of its price regions, so the list declares `@UseGuard(AnyStoreManagerOrAdminUserGuard)` from the stores feature. That guard works like `StoreManagerOrAdminUserGuard`, but asks `StoreManagerService.FindOne` for the user alone, in no particular store. The operations call `CurrencyServiceClient` from `@pimiento/backend-price-currency-grpc`, bound to `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`:
 
 | Operation | RPC | Answer |
 | --- | --- | --- |
@@ -215,7 +218,22 @@ Only an admin (`AdminUserGuard`) creates, updates, or deletes a currency. An adm
 | `PATCH /v1/currencies/{currencyCode}` | `CurrencyService.Update` | 200 `Currency` |
 | `DELETE /v1/currencies/{currencyCode}` | `CurrencyService.FindOne`, then `CurrencyService.Delete` | 204 |
 
-The API knows a currency by its code, 1 to 32 lowercase letters, and never answers its identifier. The code never changes. The list is always whole, ordered by code, and an optional [exploded](#query-parameters) `codes` keeps only those currencies. Two currencies share neither a code nor a symbol. A currency that a price uses is not deleted: it answers 409 `currency-in-use`.
+The API knows a currency by its code, 1 to 32 lowercase letters, and never answers its identifier. The code never changes. The list is always whole, ordered by code, and an optional [exploded](#query-parameters) `codes` keeps only those currencies. Two currencies share neither a code nor a symbol. A currency that a price or a price region uses is not deleted: it answers 409 `currency-in-use`.
+
+## Price region operations
+
+A price region gives a group of countries the currency a store prices them in. An admin or a manager of the store manages them. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls `PriceRegionServiceClient` or `PriceRegionCountryServiceClient` from `@pimiento/backend-price-currency-grpc`, both bound to `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`:
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `POST /v1/stores/{storeId}/price-regions` | `PriceRegionService.CreateMany` with one region | 201 `PriceRegion` |
+| `GET /v1/stores/{storeId}/price-regions` | `PriceRegionService.FindMany`, then `PriceRegionCountryService.FindMany` | 200 `PriceRegionPage` |
+| `PATCH /v1/stores/{storeId}/price-regions/{priceRegionId}` | `PriceRegionService.Update`, then `PriceRegionCountryService.FindMany` | 200 `PriceRegion` |
+| `DELETE /v1/stores/{storeId}/price-regions/{priceRegionId}` | `PriceRegionService.DeleteMany` with one identifier | 204 |
+
+A price region has a name of 1 to 128 characters, which two price regions of a store may share, a currency `code`, and 1 to 249 distinct countries, each an assigned ISO 3166-1 alpha-2 code. The OpenAPI document checks only the shape of the codes; the price application checks them against the [`iso-3166`](https://www.npmjs.com/package/iso-3166) package before any write, and refuses an unknown one with `INVALID_PRICE_REGION`, which maps to 400 `invalid-request`. An update may change the name, the currency, or the countries, and countries sent replace every country of the region. A country is in at most one price region of a store: a creation or an update that names a country of another one answers 409 `price-region-country-already-used` and changes nothing. A unique index over the store and the country (`PriceRegionCountry_store_id_country_code_key`) enforces it, so the rule holds for requests that reach different instances at once. An unknown currency answers 404 `currency-not-found`, and a price region of another store 404 `price-region-not-found`, on an update as on a deletion.
+
+The gRPC service answers price regions without their countries, so a list and an update read them with `PriceRegionCountryService.FindMany`, in one call for the whole page. A creation answers the countries of its request instead, so it cannot fail after the region is stored. The list is ordered by name, then by identifier, and takes `ids`, `page`, and `pageSize`. Deleting a store deletes its price regions once the price listener service consumes `store.stores.deleted`, as [entity references](./entity-references.md) describes.
 
 ## Roles
 

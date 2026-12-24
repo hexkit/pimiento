@@ -14,8 +14,11 @@ import {
 import { type Container } from 'inversify';
 
 import { CurrencyGrpcService } from '../../currencies/adapter/grpc/services/CurrencyGrpcService.js';
+import { PriceGrpcEnvironmentService } from '../../env/application/services/PriceGrpcEnvironmentService.js';
 import { PriceGrpcErrorFilter } from '../../errors/adapter/grpc/filters/PriceGrpcErrorFilter.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { PriceRegionCountryGrpcService } from '../../priceRegions/adapter/grpc/services/PriceRegionCountryGrpcService.js';
+import { PriceRegionGrpcService } from '../../priceRegions/adapter/grpc/services/PriceRegionGrpcService.js';
 import { PriceGrpcService } from '../../priceSets/adapter/grpc/services/PriceGrpcService.js';
 import { PriceSetGrpcService } from '../../priceSets/adapter/grpc/services/PriceSetGrpcService.js';
 import { buildPriceGrpcContainer } from './buildPriceGrpcContainer.js';
@@ -35,6 +38,15 @@ describe(buildPriceGrpcContainer, () => {
       container.unbindAll();
     });
 
+    it('should bind PriceGrpcEnvironmentService as a singleton', () => {
+      const firstBinding: PriceGrpcEnvironmentService = container.get(
+        PriceGrpcEnvironmentService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(PriceGrpcEnvironmentService);
+      expect(container.get(PriceGrpcEnvironmentService)).toBe(firstBinding);
+    });
+
     it('should bind the logger', () => {
       expect(container.get(loggerServiceIdentifier)).toBe(loggerFixture);
     });
@@ -52,6 +64,24 @@ describe(buildPriceGrpcContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(PriceGrpcService);
       expect(container.get(PriceGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind PriceRegionCountryGrpcService as a singleton', () => {
+      const firstBinding: PriceRegionCountryGrpcService = container.get(
+        PriceRegionCountryGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(PriceRegionCountryGrpcService);
+      expect(container.get(PriceRegionCountryGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind PriceRegionGrpcService as a singleton', () => {
+      const firstBinding: PriceRegionGrpcService = container.get(
+        PriceRegionGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(PriceRegionGrpcService);
+      expect(container.get(PriceRegionGrpcService)).toBe(firstBinding);
     });
 
     it('should bind PriceSetGrpcService as a singleton', () => {

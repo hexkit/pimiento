@@ -1,0 +1,48 @@
+import {
+  type CqrsQueryHandler,
+  QueryHandler,
+} from '@inversifyjs/framework-cqrs';
+import { inject, injectable } from 'inversify';
+
+import { filterUuids } from '../../../uuid/domain/calculations/filterUuids.js';
+import { type PriceRegionCountry } from '../../domain/models/PriceRegionCountry.js';
+import { PriceRegionCountryFindQuery } from '../models/PriceRegionCountryFindQuery.js';
+import {
+  type PriceRegionCountryPersistenceOutputPort,
+  priceRegionCountryPersistenceOutputPortIdentifier,
+} from '../ports/PriceRegionCountryPersistenceOutputPort.js';
+
+@QueryHandler({
+  query: PriceRegionCountryFindQuery,
+})
+@injectable()
+export class PriceRegionCountryFindQueryHandler implements CqrsQueryHandler<
+  PriceRegionCountryFindQuery,
+  PriceRegionCountry[]
+> {
+  readonly #priceRegionCountryPersistenceOutputPort: PriceRegionCountryPersistenceOutputPort;
+
+  constructor(
+    @inject(priceRegionCountryPersistenceOutputPortIdentifier)
+    priceRegionCountryPersistenceOutputPort: PriceRegionCountryPersistenceOutputPort,
+  ) {
+    this.#priceRegionCountryPersistenceOutputPort =
+      priceRegionCountryPersistenceOutputPort;
+  }
+
+  public async handle(
+    query: PriceRegionCountryFindQuery,
+  ): Promise<PriceRegionCountry[]> {
+    const regionIds: string[] | undefined = filterUuids(
+      query.filters.regionIds,
+    );
+
+    if (regionIds?.length === 0) {
+      return [];
+    }
+
+    return this.#priceRegionCountryPersistenceOutputPort.findMany(
+      new PriceRegionCountryFindQuery({ filters: { regionIds } }),
+    );
+  }
+}

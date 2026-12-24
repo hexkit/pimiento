@@ -99,7 +99,8 @@ enum PriceErrorReason {
   CURRENCY_SYMBOL_ALREADY_USED = 3;
   // NOT_FOUND: no currency has the identifier or the code.
   CURRENCY_NOT_FOUND = 4;
-  // FAILED_PRECONDITION: a price has the currency, so it cannot be deleted.
+  // FAILED_PRECONDITION: a price or a price region has the currency, so it
+  // cannot be deleted.
   CURRENCY_IN_USE = 5;
   // INVALID_ARGUMENT: a price has a negative value, decimals out of range, or a
   // malformed currency code.
@@ -108,4 +109,19 @@ enum PriceErrorReason {
   PRICE_DATABASE_UNAVAILABLE = 7;
   // NOT_FOUND: no price set has the identifier.
   PRICE_SET_NOT_FOUND = 8;
+  // INVALID_ARGUMENT: a price region has a malformed currency code, a repeated
+  // country code, or a country code that is not an assigned ISO 3166-1 alpha-2
+  // code.
+  INVALID_PRICE_REGION = 9;
+  // INVALID_ARGUMENT: a price region find query has an invalid pagination.
+  INVALID_PRICE_REGION_QUERY = 10;
+  // NOT_FOUND: no price region of the store has the identifier.
+  PRICE_REGION_NOT_FOUND = 11;
+  // NOT_FOUND: no store has the identifier.
+  STORE_NOT_FOUND = 12;
+  // UNAVAILABLE: the store service cannot be reached to check that a store
+  // exists. Retry later.
+  STORE_DIRECTORY_UNAVAILABLE = 13;
+  // ALREADY_EXISTS: another price region of the store has one of the countries.
+  PRICE_REGION_COUNTRY_ALREADY_USED = 14;
 }

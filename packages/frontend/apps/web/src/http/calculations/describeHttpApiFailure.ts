@@ -8,7 +8,8 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'authentication-required': 'Your session has ended. Please sign in again.',
   'cannot-delete-current-user': GENERIC_FAILURE_MESSAGE,
   'currency-code-already-used': 'A currency with that code already exists.',
-  'currency-in-use': 'Some prices use that currency, so it cannot be deleted.',
+  'currency-in-use':
+    'Some prices or price regions use that currency, so it cannot be deleted.',
   'currency-not-found': 'We could not find that currency.',
   'currency-symbol-already-used': 'A currency with that symbol already exists.',
   'email-already-used': 'An account with that email already exists.',
@@ -33,6 +34,9 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'oauth-identity-already-used':
     'That account is already linked to another Pimiento account.',
   'payload-too-large': 'Please check the form and try again.',
+  'price-region-country-already-used':
+    'Another price region already has one of those countries.',
+  'price-region-not-found': 'We could not find that price region.',
   'service-unavailable':
     'We are having trouble right now. Please try again in a few minutes.',
   'service-zone-not-found': 'We could not find that service zone.',

@@ -40,7 +40,7 @@ describe(CurrencyDeletionButton, () => {
         describeFailure: describeCurrencyAdministrationFailure,
         fields: { code: CurrencyFixtures.any.code },
         itemName: CurrencyFixtures.any.name,
-        prompt: `Delete “${CurrencyFixtures.any.name}”? A currency that a price uses cannot be deleted.`,
+        prompt: `Delete “${CurrencyFixtures.any.name}”? A currency that a price or a price region uses cannot be deleted.`,
       });
     });
   });
