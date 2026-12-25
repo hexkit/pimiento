@@ -1,6 +1,6 @@
 # Agents
 
-Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. Backend packages are applications (`packages/backend/apps`), libraries (`packages/backend/libraries`), and services (`packages/backend/services`). The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API, an API gateway in front of the gRPC services. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Backend tools live in `packages/backend/tools`: the local databases and dev dependencies in `packages/backend/tools/docker`, and the end-to-end suite `@pimiento/backend-e2e` in `packages/backend/tools/e2e`.
+Pimiento is a pnpm and Turborepo monorepo with backend packages under `packages/backend` and frontend packages under `packages/frontend`. Backend packages are applications (`packages/backend/apps`), libraries (`packages/backend/libraries`), and services (`packages/backend/services`). The fulfillment application at `packages/backend/apps/fulfillment/application` is the reference for new backend behavior. The fulfillment gRPC service at `packages/backend/services/fulfillment-grcp` is the reference for a driving service. The HTTP service `@pimiento/backend-http-service` at `packages/backend/services/http` is the one public HTTP API, an API gateway in front of the gRPC services. The storefront `@pimiento/frontend-web` at `packages/frontend/apps/web` is the reference for frontend work. Backend tools live in `packages/backend/tools`: the local databases and dev dependencies in `packages/backend/tools/docker`, the end-to-end suite `@pimiento/backend-e2e` in `packages/backend/tools/e2e`, and the development data seeder `@pimiento/backend-seed` in `packages/backend/tools/seed`.
 
 Read these before changing code:
 
@@ -11,6 +11,7 @@ Read these before changing code:
 - [Integration testing](docs/testing/integration-testing.md)
 - [Fixtures](docs/testing/fixtures.md)
 - [End-to-end tests](packages/backend/tools/e2e/docs/index.md)
+- [Seeder](packages/backend/tools/seed/docs/index.md)
 
 Backend work:
 

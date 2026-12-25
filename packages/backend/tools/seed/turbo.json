@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "seed": {
+      "env": [
+        "PIMIENTO_SEED_AUTH_GRPC_ADDRESS",
+        "PIMIENTO_SEED_FULFILLMENT_GRPC_ADDRESS",
+        "PIMIENTO_SEED_MAILDEV_URL",
+        "PIMIENTO_SEED_PRICE_GRPC_ADDRESS",
+        "PIMIENTO_SEED_PRODUCT_GRPC_ADDRESS",
+        "PIMIENTO_SEED_STORE_GRPC_ADDRESS",
+        "PIMIENTO_SEED_USER_PASSWORD"
+      ]
+    }
+  }
+}

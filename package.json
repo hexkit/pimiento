@@ -24,6 +24,7 @@
     "prepare": "husky && turbo telemetry disable",
     "prerelease": "pnpm run build",
     "release": "changeset publish",
+    "seed": "turbo run seed",
     "start": "turbo run start",
     "start:dev": "turbo run start:dev",
     "stop:dev": "pnpm --filter @pimiento/backend-docker run stop:dev",

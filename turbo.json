@@ -22,6 +22,10 @@
         "oxlint.config.{mts,ts}"
       ]
     },
+    "seed": {
+      "cache": false,
+      "dependsOn": ["build"]
+    },
     "start": {
       "cache": false,
       "dependsOn": ["build"],
