@@ -4,7 +4,7 @@ Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `pack
 
 The HTTP service is the public API gateway in front of the gRPC services. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. Once those checks pass, it calls the application's gRPC service and turns the answer into the HTTP contract. It does not reimplement use cases, and it does not load the container modules, the databases, or the buses of an application it reaches over gRPC.
 
-Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), stores through the store gRPC service, and currencies through the price gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
+Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), stores through the store gRPC service, currencies through the price gRPC service, and products through the product gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
 
 The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject the gRPC clients they call.
 
@@ -80,6 +80,28 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `price.currency.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
 | `price.currency.v1` | `INVALID_CURRENCY`, `INVALID_PRICE_REGION`, `INVALID_PRICE_REGION_QUERY` | `invalid-request` | 400 |
 | `price.currency.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `PRICE_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `product.product.v1` | `PRODUCT_NOT_FOUND` | `product-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_VARIANT_NOT_FOUND` | `product-variant-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_IMAGE_NOT_FOUND` | `product-image-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_OPTION_NOT_FOUND` | `product-option-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_CATEGORY_NOT_FOUND` | `product-category-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_TAG_NOT_FOUND` | `product-tag-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_TYPE_NOT_FOUND` | `product-type-not-found` | 404 |
+| `product.product.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
+| `product.product.v1` | `SHIPPING_PROFILE_NOT_FOUND` | `shipping-profile-not-found` | 404 |
+| `product.product.v1` | `CURRENCY_NOT_FOUND` | `currency-not-found` | 404 |
+| `product.product.v1` | `PRODUCT_HANDLE_ALREADY_USED` | `product-handle-already-used` | 409 |
+| `product.product.v1` | `PRODUCT_CATEGORY_HANDLE_ALREADY_USED` | `product-category-handle-already-used` | 409 |
+| `product.product.v1` | `PRODUCT_TAG_VALUE_ALREADY_USED` | `product-tag-value-already-used` | 409 |
+| `product.product.v1` | `PRODUCT_TYPE_VALUE_ALREADY_USED` | `product-type-value-already-used` | 409 |
+| `product.product.v1` | `PRODUCT_VARIANT_CODE_ALREADY_USED` | `product-variant-code-already-used` | 409 |
+| `product.product.v1` | `PRODUCT_VARIANT_OPTIONS_ALREADY_USED` | `product-variant-options-already-used` | 409 |
+| `product.product.v1` | `PRODUCT_OPTION_IN_USE` | `product-option-in-use` | 409 |
+| `product.product.v1` | `PRODUCT_CATEGORY_HAS_CHILDREN` | `product-category-has-children` | 409 |
+| `product.product.v1` | `INVALID_PRODUCT_CATEGORY_PARENT` | `invalid-product-category-parent` | 409 |
+| `product.product.v1` | `INVALID_PRODUCT_VARIANT_OPTIONS` | `invalid-product-variant-options` | 422 |
+| `product.product.v1` | `INVALID_PRODUCT`, `INVALID_PRODUCT_QUERY`, `INVALID_PRICE` | `invalid-request` | 400 |
+| `product.product.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE`, `PRICE_SERVICE_UNAVAILABLE`, `PRODUCT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -150,7 +172,7 @@ An operation that lists a resource always answers one page. `@pimiento/backend-c
 
 `GET /v1/stores` lists the stores the same way. Only an admin calls it, and it reaches `StoreService.FindMany`, which orders stores by name, then by identifier. Its `nameLike` parameter matches stores whose name contains the text, ignoring case, and the order stays the same. The store application refuses a substring of fewer than 3 characters once trimmed, or an out-of-range page or page size, with `INVALID_STORE_QUERY`, which maps to `invalid-request`. It trims the substring but keeps its letter case: the Prisma adapter matches with `contains` in `insensitive` mode (`ILIKE`), after escaping `%`, `_`, and `\` like the auth adapter, and a `pg_trgm` index (`Store_name_trgm_idx`) serves `ILIKE '%…%'` from 3 characters. The storefront uses it to show the first stores while an admin types a name.
 
-The [fulfillment lists](#fulfillment-operations) work the same way, scoped to one store or one fulfillment set, and so does the [price region list](#price-region-operations), scoped to one store.
+The [fulfillment lists](#fulfillment-operations) work the same way, scoped to one store or one fulfillment set, and so do the [price region list](#price-region-operations), scoped to one store, and the [product lists](#product-operations), scoped to one store or one product.
 
 ### Missing parents
 
@@ -162,8 +184,9 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 | `GET …/fulfillment-sets/{fulfillmentSetId}/service-zones` | the fulfillment set, in the store | `fulfillment-set-not-found` |
 | `GET …/shipping-profiles/{shippingProfileId}/shipping-options` | the shipping profile, in the store | `shipping-profile-not-found` |
 | `GET …/service-zones/{serviceZoneId}/geo-zones` | the service zone, in the fulfillment set and the store, then the fulfillment set | `service-zone-not-found` or `fulfillment-set-not-found` |
+| `GET …/products/{productId}/variants` | the product, in the store | `product-not-found` |
 
-`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
+`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, and `findProductOrThrow` the one of the variant list. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
 
 ## Admin operations
 
@@ -209,7 +232,7 @@ The geo zone list of a service zone is paginated too, oldest first, then by iden
 
 ## Currency operations
 
-Only an admin (`AdminUserGuard`) creates, updates, or deletes a currency. An admin or a manager of any store lists them, because a manager prices the shipping options of their store and sets the currency of its price regions, so the list declares `@UseGuard(AnyStoreManagerOrAdminUserGuard)` from the stores feature. That guard works like `StoreManagerOrAdminUserGuard`, but asks `StoreManagerService.FindOne` for the user alone, in no particular store. The operations call `CurrencyServiceClient` from `@pimiento/backend-price-currency-grpc`, bound to `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`:
+Only an admin (`AdminUserGuard`) creates, updates, or deletes a currency. An admin or a manager of any store lists them, because a manager prices the shipping options and the product variants of their store and sets the currency of its price regions, so the list declares `@UseGuard(AnyStoreManagerOrAdminUserGuard)` from the stores feature. That guard works like `StoreManagerOrAdminUserGuard`, but asks `StoreManagerService.FindOne` for the user alone, in no particular store. The operations call `CurrencyServiceClient` from `@pimiento/backend-price-currency-grpc`, bound to `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`:
 
 | Operation | RPC | Answer |
 | --- | --- | --- |
@@ -235,11 +258,66 @@ A price region has a name of 1 to 128 characters, which two price regions of a s
 
 The gRPC service answers price regions without their countries, so a list and an update read them with `PriceRegionCountryService.FindMany`, in one call for the whole page. A creation answers the countries of its request instead, so it cannot fail after the region is stored. The list is ordered by name, then by identifier, and takes `ids`, `page`, and `pageSize`. Deleting a store deletes its price regions once the price listener service consumes `store.stores.deleted`, as [entity references](./entity-references.md) describes.
 
+## Product operations
+
+An admin or a manager of the store manages its products, their variants, and the options, categories, tags, and types that classify them. A product belongs to exactly one store, and so do its options, categories, tags, and types. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls the product gRPC service with `ProductServiceClient`, `ProductVariantServiceClient`, `ProductOptionServiceClient`, `ProductCategoryServiceClient`, `ProductTagServiceClient`, or `ProductTypeServiceClient` from `@pimiento/backend-product-grpc`, all bound to the one `PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS`:
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `POST /v1/stores/{storeId}/products` | `ProductService.CreateMany` with one product | 201 `Product` |
+| `GET /v1/stores/{storeId}/products` | `ProductService.FindMany` | 200 `ProductPage` |
+| `PATCH /v1/stores/{storeId}/products/{productId}` | `ProductService.Update` | 200 `Product` |
+| `DELETE /v1/stores/{storeId}/products/{productId}` | `ProductService.DeleteMany` with one identifier | 204 |
+| `POST …/products/{productId}/variants` | `ProductVariantService.CreateMany` with one variant | 201 `ProductVariant` |
+| `GET …/products/{productId}/variants` | `ProductVariantService.FindMany`, then `PriceService.FindMany` | 200 `ProductVariantPage` |
+| `PATCH …/variants/{productVariantId}` | `ProductVariantService.Update`, then `PriceService.FindMany` | 200 `ProductVariant` |
+| `DELETE …/variants/{productVariantId}` | `ProductVariantService.DeleteMany` with one identifier | 204 |
+| `POST /v1/stores/{storeId}/product-options` | `ProductOptionService.CreateMany` with one option | 201 `ProductOption` |
+| `GET /v1/stores/{storeId}/product-options` | `ProductOptionService.FindMany` | 200 `ProductOptionPage` |
+| `PATCH /v1/stores/{storeId}/product-options/{productOptionId}` | `ProductOptionService.Update` | 200 `ProductOption` |
+| `DELETE /v1/stores/{storeId}/product-options/{productOptionId}` | `ProductOptionService.DeleteMany` with one identifier | 204 |
+| `POST /v1/stores/{storeId}/product-categories` | `ProductCategoryService.CreateMany` with one category | 201 `ProductCategory` |
+| `GET /v1/stores/{storeId}/product-categories` | `ProductCategoryService.FindMany` | 200 `ProductCategoryPage` |
+| `PATCH /v1/stores/{storeId}/product-categories/{productCategoryId}` | `ProductCategoryService.Update` | 200 `ProductCategory` |
+| `DELETE /v1/stores/{storeId}/product-categories/{productCategoryId}` | `ProductCategoryService.DeleteMany` with one identifier | 204 |
+| `POST /v1/stores/{storeId}/product-tags` | `ProductTagService.CreateMany` with one tag | 201 `ProductTag` |
+| `GET /v1/stores/{storeId}/product-tags` | `ProductTagService.FindMany` | 200 `ProductTagPage` |
+| `PATCH /v1/stores/{storeId}/product-tags/{productTagId}` | `ProductTagService.Update` | 200 `ProductTag` |
+| `DELETE /v1/stores/{storeId}/product-tags/{productTagId}` | `ProductTagService.DeleteMany` with one identifier | 204 |
+| `POST /v1/stores/{storeId}/product-types` | `ProductTypeService.CreateMany` with one type | 201 `ProductType` |
+| `GET /v1/stores/{storeId}/product-types` | `ProductTypeService.FindMany` | 200 `ProductTypePage` |
+| `PATCH /v1/stores/{storeId}/product-types/{productTypeId}` | `ProductTypeService.Update` | 200 `ProductType` |
+| `DELETE /v1/stores/{storeId}/product-types/{productTypeId}` | `ProductTypeService.DeleteMany` with one identifier | 204 |
+
+An answer always holds every property, with `null` for the ones that are not set. In an update, a missing property is unchanged and `null` clears it. The gRPC contract tells the two apart with its `Nullable*` messages: `buildGrpcNullableValue` leaves the message out for a missing property, sends an empty message for `null`, and sends the value otherwise. A list sent replaces the whole list, and an empty one empties it, so `buildGrpcRepeatedValues` wraps a list only when the body has it.
+
+A resource of another store answers the 404 of its kind, such as `product-not-found` or `product-tag-not-found`, whether the path or the body names it, and a variant of another product answers 404 `product-variant-not-found`. A product has a handle that is unique in the store, built from its title when the body sends none, and a product without a status is a draft. A category has a handle built from its name in the same way. The SKU, barcode, EAN, and UPC of a variant are each unique in the store, and so is the value of a tag or a type. A repeated one answers 409.
+
+A request body has at most 16 KiB, and a larger one answers 413 `payload-too-large`. A product carries a description, images, and options, so creating or updating one takes up to 512 KiB, and a product option with its values up to 64 KiB. `maxBodyBytes` in `httpOperations` sets the limit of an operation.
+
+The products of a store share its product options. An item of `options` in a product body is one of two shapes: with an `optionId`, it uses an option of the store and offers the `valueIds` it lists; with a `title` and `values`, it creates an exclusive option, which only that product uses and which is deleted once the product stops using it. `buildGrpcProductOptionSelection` maps them to the `existing` and `exclusive` cases of the gRPC message. An option that a product uses is not deleted, and neither is a value that a product offers or a variant has: both answer 409 `product-option-in-use`.
+
+A variant has exactly one value of every option of its product, among the values the product offers. Any other set of values answers 422 `invalid-product-variant-options`, and the values of another variant of the product 409 `product-variant-options-already-used`. An option added to a product later leaves its variants without a value of it until they are updated. A variant has a price set, like a [shipping option](#fulfillment-operations), but its price set may hold no price. The product service [writes the price set](./entity-references.md#entities-only-you-write) in the price service and answers only its identifier, so a list and an update read the prices with `PriceService.FindMany`, in one call for the whole page, and a creation answers the prices of its request.
+
+A category may have a parent in the same store. Moving it under itself or one of its descendants answers 409 `invalid-product-category-parent`, and deleting one that has children answers 409 `product-category-has-children`. The API leaves out the materialized path (`mpath`) that the gRPC service answers, because a client only needs the parent. Deleting a category, a tag, or a type leaves its products without it. Deleting a product deletes its variants, their price sets, and its exclusive options. Deleting a shipping profile sets the `shippingProfileId` of its products to `null` once the product listener service consumes the event, as [entity references](./entity-references.md) describes.
+
+Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-parameters) list of 1 to 50 identifiers, so a client reads one item through its list, never through a `GET …/{id}` operation. The other filters are basic on purpose, because a search engine will serve the shoppers' product search:
+
+| List | Filters besides `ids` | Order |
+| --- | --- | --- |
+| Products | `titleLike`, and `statuses`, which is exploded | title, then identifier |
+| Variants | none | rank, then title, then identifier |
+| Options | `titleLike` and `isExclusive`, `true` or `false` | title, then identifier |
+| Categories | `nameLike` | rank, then name, then identifier |
+| Tags and types | `valueLike` | value, then identifier |
+
+A `titleLike`, `nameLike`, or `valueLike` keeps the items that contain the text, ignoring case, and needs at least 3 characters once trimmed. A shorter one answers 400 `invalid-request`.
+
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `FindMany`, `FindOne`, and `DeleteMany`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
-The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS`, and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 

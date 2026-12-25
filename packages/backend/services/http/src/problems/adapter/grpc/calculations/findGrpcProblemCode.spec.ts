@@ -175,6 +175,165 @@ describe(findGrpcProblemCode, () => {
       'store-not-found',
     ],
     [
+      'the CURRENCY_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'CURRENCY_NOT_FOUND' },
+      'currency-not-found',
+    ],
+    [
+      'the INVALID_PRICE product reason',
+      { domain: 'product.product.v1', reason: 'INVALID_PRICE' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_PRODUCT product reason',
+      { domain: 'product.product.v1', reason: 'INVALID_PRODUCT' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_PRODUCT_CATEGORY_PARENT product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'INVALID_PRODUCT_CATEGORY_PARENT',
+      },
+      'invalid-product-category-parent',
+    ],
+    [
+      'the INVALID_PRODUCT_QUERY product reason',
+      { domain: 'product.product.v1', reason: 'INVALID_PRODUCT_QUERY' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_PRODUCT_VARIANT_OPTIONS product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'INVALID_PRODUCT_VARIANT_OPTIONS',
+      },
+      'invalid-product-variant-options',
+    ],
+    [
+      'the PRICE_SERVICE_UNAVAILABLE product reason',
+      { domain: 'product.product.v1', reason: 'PRICE_SERVICE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the PRODUCT_CATEGORY_HANDLE_ALREADY_USED product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_CATEGORY_HANDLE_ALREADY_USED',
+      },
+      'product-category-handle-already-used',
+    ],
+    [
+      'the PRODUCT_CATEGORY_HAS_CHILDREN product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_CATEGORY_HAS_CHILDREN' },
+      'product-category-has-children',
+    ],
+    [
+      'the PRODUCT_CATEGORY_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_CATEGORY_NOT_FOUND' },
+      'product-category-not-found',
+    ],
+    [
+      'the PRODUCT_DATABASE_UNAVAILABLE product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_DATABASE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the PRODUCT_HANDLE_ALREADY_USED product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_HANDLE_ALREADY_USED' },
+      'product-handle-already-used',
+    ],
+    [
+      'the PRODUCT_IMAGE_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_IMAGE_NOT_FOUND' },
+      'product-image-not-found',
+    ],
+    [
+      'the PRODUCT_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_NOT_FOUND' },
+      'product-not-found',
+    ],
+    [
+      'the PRODUCT_OPTION_IN_USE product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_OPTION_IN_USE' },
+      'product-option-in-use',
+    ],
+    [
+      'the PRODUCT_OPTION_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_OPTION_NOT_FOUND' },
+      'product-option-not-found',
+    ],
+    [
+      'the PRODUCT_TAG_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_TAG_NOT_FOUND' },
+      'product-tag-not-found',
+    ],
+    [
+      'the PRODUCT_TAG_VALUE_ALREADY_USED product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_TAG_VALUE_ALREADY_USED',
+      },
+      'product-tag-value-already-used',
+    ],
+    [
+      'the PRODUCT_TYPE_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_TYPE_NOT_FOUND' },
+      'product-type-not-found',
+    ],
+    [
+      'the PRODUCT_TYPE_VALUE_ALREADY_USED product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_TYPE_VALUE_ALREADY_USED',
+      },
+      'product-type-value-already-used',
+    ],
+    [
+      'the PRODUCT_VARIANT_CODE_ALREADY_USED product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_VARIANT_CODE_ALREADY_USED',
+      },
+      'product-variant-code-already-used',
+    ],
+    [
+      'the PRODUCT_VARIANT_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_VARIANT_NOT_FOUND' },
+      'product-variant-not-found',
+    ],
+    [
+      'the PRODUCT_VARIANT_OPTIONS_ALREADY_USED product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_VARIANT_OPTIONS_ALREADY_USED',
+      },
+      'product-variant-options-already-used',
+    ],
+    [
+      'the SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE',
+      },
+      'service-unavailable',
+    ],
+    [
+      'the SHIPPING_PROFILE_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'SHIPPING_PROFILE_NOT_FOUND' },
+      'shipping-profile-not-found',
+    ],
+    [
+      'the STORE_DIRECTORY_UNAVAILABLE product reason',
+      { domain: 'product.product.v1', reason: 'STORE_DIRECTORY_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the STORE_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'STORE_NOT_FOUND' },
+      'store-not-found',
+    ],
+    [
       'the INVALID_STORE store reason',
       { domain: 'store.store.v1', reason: 'INVALID_STORE' },
       'invalid-store',

@@ -35,3 +35,11 @@ scrape_configs:
     static_configs:
       - targets:
           - host.docker.internal:9471
+  - job_name: product-grpc
+    static_configs:
+      - targets:
+          - host.docker.internal:9472
+  - job_name: product-amqp
+    static_configs:
+      - targets:
+          - host.docker.internal:9473

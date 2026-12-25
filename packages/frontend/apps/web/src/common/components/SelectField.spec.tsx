@@ -80,4 +80,31 @@ describe(SelectField, () => {
       });
     });
   });
+
+  describe('having an optional value', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <SelectField
+            choices={[{ label: 'None', value: '' }, ...CHOICES_FIXTURE]}
+            isRequired={false}
+            label="Position"
+            name="position"
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should accept the empty choice', () => {
+        const select: HTMLSelectElement =
+          screen.getByLabelText<HTMLSelectElement>('Position');
+
+        expect(select.value).toBe('');
+        expect(select.checkValidity()).toBe(true);
+      });
+    });
+  });
 });

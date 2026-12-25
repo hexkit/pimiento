@@ -13,6 +13,10 @@ import { DeleteManyShippingProfileCommand } from '../models/DeleteManyShippingPr
 import { ShippingProfileFindQuery } from '../models/ShippingProfileFindQuery.js';
 import { ShippingProfileNotFoundError } from '../models/ShippingProfileNotFoundError.js';
 import {
+  type ShippingProfileEventOutputPort,
+  shippingProfileEventOutputPortIdentifier,
+} from '../ports/ShippingProfileEventOutputPort.js';
+import {
   type ShippingProfilePersistenceOutputPort,
   shippingProfilePersistenceOutputPortIdentifier,
 } from '../ports/ShippingProfilePersistenceOutputPort.js';
@@ -23,15 +27,19 @@ import {
 })
 @injectable()
 export class DeleteManyShippingProfileCommandHandler implements CqrsCommandHandler<DeleteManyShippingProfileCommand> {
+  readonly #shippingProfileEventOutputPort: ShippingProfileEventOutputPort;
   readonly #shippingProfilePersistenceOutputPort: ShippingProfilePersistenceOutputPort;
   readonly #shippingOptionRemovalService: ShippingOptionRemovalService;
 
   constructor(
     @inject(shippingProfilePersistenceOutputPortIdentifier)
     shippingProfilePersistenceOutputPort: ShippingProfilePersistenceOutputPort,
+    @inject(shippingProfileEventOutputPortIdentifier)
+    shippingProfileEventOutputPort: ShippingProfileEventOutputPort,
     @inject(ShippingOptionRemovalService)
     shippingOptionRemovalService: ShippingOptionRemovalService,
   ) {
+    this.#shippingProfileEventOutputPort = shippingProfileEventOutputPort;
     this.#shippingProfilePersistenceOutputPort =
       shippingProfilePersistenceOutputPort;
     this.#shippingOptionRemovalService = shippingOptionRemovalService;
@@ -44,18 +52,25 @@ export class DeleteManyShippingProfileCommandHandler implements CqrsCommandHandl
       return;
     }
 
-    await this.#assertShippingProfilesOfStore(command);
+    const shippingProfiles: ShippingProfile[] =
+      await this.#findShippingProfilesOfStore(command);
 
     await this.#shippingOptionRemovalService.removeMany({
       shippingProfileIds: command.ids,
     });
 
     await this.#shippingProfilePersistenceOutputPort.deleteMany(command);
+
+    await this.#shippingProfileEventOutputPort.publishDeleted(
+      shippingProfiles.map(
+        (shippingProfile: ShippingProfile): string => shippingProfile.id,
+      ),
+    );
   }
 
-  async #assertShippingProfilesOfStore(
+  async #findShippingProfilesOfStore(
     command: DeleteManyShippingProfileCommand,
-  ): Promise<void> {
+  ): Promise<ShippingProfile[]> {
     if (!isUuid(command.storeId) || !command.ids.every(isUuid)) {
       throw new ShippingProfileNotFoundError();
     }
@@ -73,5 +88,7 @@ export class DeleteManyShippingProfileCommandHandler implements CqrsCommandHandl
     if (shippingProfiles.length < countDistinctIds(command.ids)) {
       throw new ShippingProfileNotFoundError();
     }
+
+    return shippingProfiles;
   }
 }

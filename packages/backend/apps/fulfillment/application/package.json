@@ -7,9 +7,12 @@
   "dependencies": {
     "@grpc/grpc-js": "1.14.7",
     "@inversifyjs/framework-cqrs": "0.2.0",
+    "@inversifyjs/framework-cqrs-amqp": "0.4.0",
     "@inversifyjs/prisma": "1.1.0",
+    "@pimiento/backend-amqp": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
+    "@pimiento/backend-fulfillment-events": "workspace:*",
     "@pimiento/backend-grpc": "workspace:*",
     "@pimiento/backend-price-currency-grpc": "workspace:*",
     "@pimiento/backend-store-store-grpc": "workspace:*",

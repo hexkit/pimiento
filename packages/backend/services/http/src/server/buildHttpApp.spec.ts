@@ -58,6 +58,17 @@ import {
 } from '@pimiento/backend-http';
 import { meterProviderIdentifier } from '@pimiento/backend-metrics';
 import {
+  type FindManyProductOptionResponse,
+  type FindManyProductResponse,
+  type ProductFindQuery,
+  type ProductOptionFindQuery,
+  ProductOptionServiceClient,
+  ProductServiceClient,
+  ProductStatus,
+  type UpdateProductRequest,
+  type UpdateProductResponse,
+} from '@pimiento/backend-product-grpc';
+import {
   type AddStoreManagerRequest,
   type AddStoreManagerResponse,
   type CreateStoreRequest,
@@ -87,6 +98,10 @@ import {
 import { loggerServiceIdentifier } from '../logger/application/ports/loggerServiceIdentifier.js';
 import { GrpcServiceErrorFixtures } from '../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { buildGrpcUpdateProductRequest } from '../products/adapter/http/calculations/buildGrpcUpdateProductRequest.js';
+import { ProductHttpController } from '../products/adapter/http/controllers/ProductHttpController.js';
+import { ProductOptionHttpController } from '../products/adapter/http/controllers/ProductOptionHttpController.js';
+import { ProductFixtures } from '../products/adapter/http/fixtures/ProductFixtures.js';
 import { buildHttpStore } from '../stores/adapter/http/calculations/buildHttpStore.js';
 import { StoreHttpController } from '../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../stores/adapter/http/controllers/StoreManagerHttpController.js';
@@ -184,6 +199,22 @@ interface StoreManagerServiceClientMock {
   remove: Mock<
     GrpcUnaryMethod<RemoveStoreManagerRequest, RemoveStoreManagerResponse>
   >;
+}
+
+interface ProductServiceClientMock {
+  findMany: Mock<GrpcUnaryMethod<ProductFindQuery, FindManyProductResponse>>;
+  update: Mock<GrpcUnaryMethod<UpdateProductRequest, UpdateProductResponse>>;
+}
+
+interface ProductOptionServiceClientMock {
+  findMany: Mock<
+    GrpcUnaryMethod<ProductOptionFindQuery, FindManyProductOptionResponse>
+  >;
+}
+
+interface ProductClientMocks {
+  productOptionServiceClient: ProductOptionServiceClientMock;
+  productServiceClient: ProductServiceClientMock;
 }
 
 function failStoreManagerMethodOnce(
@@ -355,6 +386,7 @@ async function buildApp(
     findOne: vitest.fn(),
   },
   storeManagerServiceClient?: StoreManagerServiceClientMock,
+  productClients?: ProductClientMocks,
 ): Promise<Hono> {
   const container: Container = new Container();
 
@@ -389,6 +421,21 @@ async function buildApp(
         storeManagerServiceClient as unknown as StoreManagerServiceClient,
       );
     container.bind(StoreManagerHttpController).toSelf().inSingletonScope();
+  }
+
+  if (productClients !== undefined) {
+    container
+      .bind(ProductServiceClient)
+      .toConstantValue(
+        productClients.productServiceClient as unknown as ProductServiceClient,
+      );
+    container
+      .bind(ProductOptionServiceClient)
+      .toConstantValue(
+        productClients.productOptionServiceClient as unknown as ProductOptionServiceClient,
+      );
+    container.bind(ProductHttpController).toSelf().inSingletonScope();
+    container.bind(ProductOptionHttpController).toSelf().inSingletonScope();
   }
 
   container.load(
@@ -3511,5 +3558,270 @@ describe(buildHttpApp, () => {
         });
       },
     );
+  });
+
+  describe('having an allowed origin and the product controllers', () => {
+    const productsPath: string = `/v1/stores/${StoreFixtures.any.id}/products`;
+    const productPath: string = `${productsPath}/${ProductFixtures.anyProduct.id}`;
+    const productOptionsPath: string = `/v1/stores/${StoreFixtures.any.id}/product-options`;
+
+    let app: Hono;
+    let productOptionServiceClientMock: ProductOptionServiceClientMock;
+    let productServiceClientMock: ProductServiceClientMock;
+
+    beforeAll(async () => {
+      productOptionServiceClientMock = { findMany: vitest.fn() };
+      productServiceClientMock = { findMany: vitest.fn(), update: vitest.fn() };
+
+      app = await buildApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        userSelfServiceClientMock,
+        accessTokenServiceClientMock,
+        storeServiceClientMock,
+        undefined,
+        {
+          add: vitest.fn(),
+          findMany: vitest.fn(),
+          findOne: vitest.fn(),
+          remove: vitest.fn(),
+        },
+        {
+          productOptionServiceClient: productOptionServiceClientMock,
+          productServiceClient: productServiceClientMock,
+        },
+      );
+    });
+
+    describe.each<[string, string, string[], ProductStatus[]]>([
+      [
+        'one identifier and one status',
+        '?ids=a&statuses=draft',
+        ['a'],
+        [ProductStatus.PRODUCT_STATUS_DRAFT],
+      ],
+      [
+        'repeated identifiers and statuses',
+        '?ids=a&ids=b&statuses=draft&statuses=published',
+        ['a', 'b'],
+        [
+          ProductStatus.PRODUCT_STATUS_DRAFT,
+          ProductStatus.PRODUCT_STATUS_PUBLISHED,
+        ],
+      ],
+    ])(
+      'when called, and a product search by an admin with %s is handled',
+      (
+        _: string,
+        search: string,
+        expectedIds: string[],
+        expectedStatuses: ProductStatus[],
+      ) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          productServiceClientMock.findMany.mockImplementationOnce(
+            answerGrpcUnaryWith({ products: [ProductFixtures.anyProduct] }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path: `${productsPath}${search}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call productServiceClient.findMany() with every value', () => {
+          expect(
+            productServiceClientMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith(
+            {
+              filters: {
+                ids: expectedIds,
+                statuses: expectedStatuses,
+                storeIds: [StoreFixtures.any.id],
+                titleLike: undefined,
+              },
+              pagination: { page: 1, pageSize: 10 },
+            },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should answer 200 with the product page', () => {
+          expect(response).toStrictEqual({
+            body: {
+              items: [ProductFixtures.anyHttpProduct],
+              page: 1,
+              pageSize: 10,
+            },
+            headers: expect.any(Headers),
+            status: 200,
+          });
+        });
+      },
+    );
+
+    describe.each<[string, boolean]>([
+      ['true', true],
+      ['false', false],
+    ])(
+      'when called, and a product option search by an admin with isExclusive %s is handled',
+      (isExclusive: string, expectedIsExclusive: boolean) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+          productOptionServiceClientMock.findMany.mockImplementationOnce(
+            answerGrpcUnaryWith({
+              productOptions: [ProductFixtures.anyProductOption],
+            }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path: `${productOptionsPath}?isExclusive=${isExclusive}`,
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call productOptionServiceClient.findMany() with the boolean', () => {
+          expect(
+            productOptionServiceClientMock.findMany,
+          ).toHaveBeenCalledExactlyOnceWith(
+            {
+              filters: {
+                ids: [],
+                isExclusive: expectedIsExclusive,
+                storeIds: [StoreFixtures.any.id],
+                titleLike: undefined,
+              },
+              pagination: { page: 1, pageSize: 10 },
+            },
+            new Metadata(),
+            { deadline: expect.any(Number) },
+            expect.any(Function),
+          );
+        });
+
+        it('should answer 200', () => {
+          expect(response.status).toBe(200);
+        });
+      },
+    );
+
+    describe.each<[string, string]>([
+      ['an unknown status', `${productsPath}?statuses=archived`],
+      ['a repeated titleLike', `${productsPath}?titleLike=abc&titleLike=abd`],
+      ['an unknown parameter', `${productsPath}?handle=shirt`],
+      ['an isExclusive of yes', `${productOptionsPath}?isExclusive=yes`],
+      [
+        'a repeated isExclusive',
+        `${productOptionsPath}?isExclusive=true&isExclusive=false`,
+      ],
+    ])(
+      'when called, and a search by an admin with %s is handled',
+      (_: string, path: string) => {
+        let response: AppResponse;
+
+        beforeAll(async () => {
+          accessTokenServiceClientMock.authenticateAdmin.mockImplementation(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
+
+          response = await handle(app, {
+            headers: BEARER_HEADERS,
+            method: 'GET',
+            path,
+          });
+        });
+
+        afterAll(() => {
+          vitest.resetAllMocks();
+        });
+
+        it('should answer 400 with invalid-request', () => {
+          expect(response).toStrictEqual({
+            body: buildProblem('invalid-request', 400, 'Bad Request'),
+            headers: expect.any(Headers),
+            status: 400,
+          });
+        });
+      },
+    );
+
+    describe('when called, and a product update with null and missing fields is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+        );
+        productServiceClientMock.update.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            product: ProductFixtures.productWithRequiredFieldsOnly,
+          }),
+        );
+
+        response = await handle(app, {
+          ...buildJsonRequest(
+            productPath,
+            {
+              shippingProfileId: null,
+              tagIds: [],
+              title: 'Plain shirt',
+              weight: null,
+            },
+            BEARER_HEADERS,
+          ),
+          method: 'PATCH',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call productServiceClient.update() clearing only the null fields', () => {
+        expect(productServiceClientMock.update).toHaveBeenCalledExactlyOnceWith(
+          buildGrpcUpdateProductRequest(
+            StoreFixtures.any.id,
+            ProductFixtures.anyProduct.id,
+            {
+              shippingProfileId: null,
+              tagIds: [],
+              title: 'Plain shirt',
+              weight: null,
+            },
+          ),
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 200 with null for each unset field', () => {
+        expect(response).toStrictEqual({
+          body: ProductFixtures.httpProductWithRequiredFieldsOnly,
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+    });
   });
 });

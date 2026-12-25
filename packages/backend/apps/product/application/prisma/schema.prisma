@@ -1,0 +1,282 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductStatus {
+  draft
+  proposed
+  published
+  rejected
+}
+
+model Product {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  store_id            String                    @db.Uuid
+  store               StoreEntityRef            @relation(fields: [store_id], references: [id], onDelete: Restrict)
+  title               String
+  handle              String
+  subtitle            String?
+  description         String?
+  status              ProductStatus             @default(draft)
+  thumbnail           String?
+  origin_country      String?                   @db.VarChar(2)
+  hs_code             String?
+  mid_code            String?
+  material            String?
+  weight              Float?
+  length              Float?
+  height              Float?
+  width               Float?
+  type_id             String?                   @db.Uuid
+  type                ProductType?              @relation(fields: [type_id], references: [id], onDelete: SetNull)
+  shipping_profile_id String?                   @db.Uuid
+  shippingProfile     ShippingProfileEntityRef? @relation(fields: [shipping_profile_id], references: [id], onDelete: SetNull)
+  categories          ProductCategoryProduct[]
+  images              ProductImage[]
+  options             ProductProductOption[]
+  tags                ProductTagProduct[]
+  variants            ProductVariant[]
+  created_at          DateTime                  @default(now())
+  updated_at          DateTime                  @updatedAt
+
+  @@unique([store_id, handle])
+  @@index([shipping_profile_id])
+  @@index([store_id, title, id])
+  @@index([store_id(ops: raw("uuid_ops")), title(ops: raw("gin_trgm_ops"))], map: "Product_store_id_title_trgm_idx", type: Gin)
+  @@index([type_id])
+}
+
+model ProductVariant {
+  id             String                      @id @default(uuid()) @db.Uuid
+  product_id     String                      @db.Uuid
+  product        Product                     @relation(fields: [product_id], references: [id], onDelete: Restrict)
+  store_id       String                      @db.Uuid
+  title          String
+  sku            String?
+  barcode        String?
+  ean            String?
+  upc            String?
+  thumbnail      String?
+  origin_country String?                     @db.VarChar(2)
+  hs_code        String?
+  mid_code       String?
+  material       String?
+  weight         Float?
+  length         Float?
+  height         Float?
+  width          Float?
+  rank           Int                         @default(0)
+  price_set_id   String                      @unique @db.Uuid
+  /// The sorted identifiers of the option values, joined by commas, so the database refuses two variants of a product with the same values.
+  options_key    String
+  images         ProductVariantImage[]
+  optionValues   ProductVariantOptionValue[]
+  created_at     DateTime                    @default(now())
+  updated_at     DateTime                    @updatedAt
+
+  @@unique([id, product_id])
+  @@unique([product_id, options_key])
+  @@unique([store_id, sku])
+  @@unique([store_id, barcode])
+  @@unique([store_id, ean])
+  @@unique([store_id, upc])
+  @@index([product_id, rank, title, id])
+}
+
+model ProductImage {
+  id         String                @id @default(uuid()) @db.Uuid
+  product_id String                @db.Uuid
+  product    Product               @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  url        String
+  rank       Int
+  variants   ProductVariantImage[]
+  created_at DateTime              @default(now())
+  updated_at DateTime              @updatedAt
+
+  @@unique([id, product_id])
+  @@unique([product_id, url])
+}
+
+model ProductVariantImage {
+  variant_id String         @db.Uuid
+  image_id   String         @db.Uuid
+  product_id String         @db.Uuid
+  variant    ProductVariant @relation(fields: [variant_id, product_id], references: [id, product_id], onDelete: Cascade)
+  image      ProductImage   @relation(fields: [image_id, product_id], references: [id, product_id], onDelete: Cascade)
+
+  @@id([variant_id, image_id])
+  @@index([image_id])
+}
+
+model ProductOption {
+  id           String                 @id @default(uuid()) @db.Uuid
+  store_id     String                 @db.Uuid
+  store        StoreEntityRef         @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  title        String
+  is_exclusive Boolean                @default(false)
+  products     ProductProductOption[]
+  values       ProductOptionValue[]
+  created_at   DateTime               @default(now())
+  updated_at   DateTime               @updatedAt
+
+  @@index([store_id, title, id])
+  @@index([store_id(ops: raw("uuid_ops")), title(ops: raw("gin_trgm_ops"))], map: "ProductOption_store_id_title_trgm_idx", type: Gin)
+}
+
+model ProductOptionValue {
+  id         String                      @id @default(uuid()) @db.Uuid
+  option_id  String                      @db.Uuid
+  option     ProductOption               @relation(fields: [option_id], references: [id], onDelete: Cascade)
+  value      String
+  rank       Int
+  products   ProductProductOptionValue[]
+  created_at DateTime                    @default(now())
+  updated_at DateTime                    @updatedAt
+
+  @@unique([id, option_id])
+  @@index([option_id, rank])
+}
+
+/// An option a product uses.
+model ProductProductOption {
+  product_id String                      @db.Uuid
+  option_id  String                      @db.Uuid
+  rank       Int
+  product    Product                     @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  option     ProductOption               @relation(fields: [option_id], references: [id], onDelete: Restrict)
+  values     ProductProductOptionValue[]
+
+  @@id([product_id, option_id])
+  @@index([option_id])
+}
+
+/// A value of an option that a product offers.
+model ProductProductOptionValue {
+  product_id      String                      @db.Uuid
+  option_id       String                      @db.Uuid
+  option_value_id String                      @db.Uuid
+  productOption   ProductProductOption        @relation(fields: [product_id, option_id], references: [product_id, option_id], onDelete: Cascade)
+  optionValue     ProductOptionValue          @relation(fields: [option_value_id, option_id], references: [id, option_id], onDelete: Restrict)
+  variants        ProductVariantOptionValue[]
+
+  @@id([product_id, option_id, option_value_id])
+  @@index([option_value_id])
+}
+
+/// The value a variant has for an option of its product.
+model ProductVariantOptionValue {
+  variant_id         String                    @db.Uuid
+  product_id         String                    @db.Uuid
+  option_id          String                    @db.Uuid
+  option_value_id    String                    @db.Uuid
+  variant            ProductVariant            @relation(fields: [variant_id, product_id], references: [id, product_id], onDelete: Cascade)
+  productOptionValue ProductProductOptionValue @relation(fields: [product_id, option_id, option_value_id], references: [product_id, option_id, option_value_id], onDelete: Restrict)
+
+  @@id([variant_id, option_id])
+  @@index([product_id, option_id, option_value_id])
+}
+
+model ProductCategory {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  store_id           String                   @db.Uuid
+  store              StoreEntityRef           @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  name               String
+  description        String                   @default("")
+  handle             String
+  /// The identifiers from the root category to this one, joined by dots.
+  mpath              String
+  is_active          Boolean                  @default(false)
+  is_internal        Boolean                  @default(false)
+  rank               Int                      @default(0)
+  parent_category_id String?                  @db.Uuid
+  parentCategory     ProductCategory?         @relation("ProductCategoryChildren", fields: [parent_category_id], references: [id], onDelete: NoAction)
+  categoryChildren   ProductCategory[]        @relation("ProductCategoryChildren")
+  products           ProductCategoryProduct[]
+  created_at         DateTime                 @default(now())
+  updated_at         DateTime                 @updatedAt
+
+  @@unique([store_id, handle])
+  @@index([parent_category_id])
+  @@index([store_id, rank, name, id])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "ProductCategory_store_id_name_trgm_idx", type: Gin)
+}
+
+model ProductCategoryProduct {
+  category_id String          @db.Uuid
+  product_id  String          @db.Uuid
+  category    ProductCategory @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  product     Product         @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@id([product_id, category_id])
+  @@index([category_id])
+}
+
+model ProductTag {
+  id         String              @id @default(uuid()) @db.Uuid
+  store_id   String              @db.Uuid
+  store      StoreEntityRef      @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  value      String
+  products   ProductTagProduct[]
+  created_at DateTime            @default(now())
+  updated_at DateTime            @updatedAt
+
+  @@unique([store_id, value])
+  @@index([store_id(ops: raw("uuid_ops")), value(ops: raw("gin_trgm_ops"))], map: "ProductTag_store_id_value_trgm_idx", type: Gin)
+}
+
+model ProductTagProduct {
+  product_id String     @db.Uuid
+  tag_id     String     @db.Uuid
+  product    Product    @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  tag        ProductTag @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@id([product_id, tag_id])
+  @@index([tag_id])
+}
+
+model ProductType {
+  id         String         @id @default(uuid()) @db.Uuid
+  store_id   String         @db.Uuid
+  store      StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  value      String
+  products   Product[]
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+
+  @@unique([store_id, value])
+  @@index([store_id(ops: raw("uuid_ops")), value(ops: raw("gin_trgm_ops"))], map: "ProductType_store_id_value_trgm_idx", type: Gin)
+}
+
+model StoreEntityRef {
+  id         String            @id @db.Uuid
+  created_at DateTime          @default(now())
+  categories ProductCategory[]
+  options    ProductOption[]
+  products   Product[]
+  tags       ProductTag[]
+  types      ProductType[]
+}
+
+model StoreEntityRefTombstone {
+  id         String   @id @db.Uuid
+  deleted_at DateTime @default(now())
+}
+
+model ShippingProfileEntityRef {
+  id         String    @id @db.Uuid
+  created_at DateTime  @default(now())
+  products   Product[]
+}
+
+model ShippingProfileEntityRefTombstone {
+  id         String   @id @db.Uuid
+  deleted_at DateTime @default(now())
+}

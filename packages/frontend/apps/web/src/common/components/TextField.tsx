@@ -1,26 +1,34 @@
 import { useId } from 'react';
 
+import { buildFieldClassName } from '../calculations/buildFieldClassName.ts';
+
 interface TextFieldProps {
   autoComplete: 'current-password' | 'email' | 'new-password' | 'off';
   defaultValue?: string;
   hint?: string;
+  isRequired?: boolean;
   label: string;
   maxLength?: number;
   minLength?: number;
+  min?: number;
   name: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  type: 'email' | 'password' | 'search' | 'text';
+  step?: number | 'any';
+  type: 'email' | 'number' | 'password' | 'search' | 'text' | 'url';
 }
 
 export function TextField({
   autoComplete,
   defaultValue,
   hint,
+  isRequired = true,
   label,
   maxLength,
+  min,
   minLength,
   name,
   onChange,
+  step,
   type,
 }: TextFieldProps): React.JSX.Element {
   const inputId: string = useId();
@@ -37,14 +45,16 @@ export function TextField({
       <input
         aria-describedby={hint === undefined ? undefined : hintId}
         autoComplete={autoComplete}
-        className="block w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-ink shadow-xs transition placeholder:text-stone-400 focus:border-purple-500 focus:ring-4 focus:ring-purple-200 focus:outline-none"
+        className={buildFieldClassName()}
         defaultValue={defaultValue}
         id={inputId}
         maxLength={maxLength}
+        min={min}
         minLength={minLength}
         name={name}
         onChange={onChange}
-        required
+        required={isRequired}
+        step={step}
         type={type}
       />
       {hint === undefined ? null : (

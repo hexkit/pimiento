@@ -21,7 +21,7 @@ import { matchesHttpPathPattern } from './matchesHttpPathPattern.js';
 const ALLOWED_REQUEST_HEADERS: string[] = ['authorization', 'content-type'];
 const ALLOW_HEADER_SEPARATOR: string = ', ';
 const LAST_MATCHED_ROUTE_INDEX: number = -1;
-const MAX_BODY_BYTES: number = 16_384;
+const DEFAULT_MAX_BODY_BYTES: number = 16_384;
 const PATH_PARAMETER_SEGMENT_PREFIX: string = '/:';
 const PREFLIGHT_MAX_AGE_SECONDS: number = 600;
 
@@ -40,11 +40,6 @@ export function buildHttpHonoApp(
       httpEnvironment.trustProxyHops,
       httpEnvironment.forwardingSecrets,
     );
-  const bodyLimitMiddleware: MiddlewareHandler = bodyLimit({
-    maxSize: MAX_BODY_BYTES,
-    onError: (context: Context): Response =>
-      buildProblemResponse(context, 'payload-too-large'),
-  });
 
   app.use(
     httpInstrumentationMiddleware({
@@ -68,7 +63,9 @@ export function buildHttpHonoApp(
       app.on(
         operation.method,
         operation.path,
-        bodyLimitMiddleware,
+        buildBodyLimitMiddleware(
+          operation.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+        ),
         requestShapeMiddleware,
         clientAddressMiddleware,
       );
@@ -138,6 +135,14 @@ function buildAllowedOriginCorsMiddleware(
 
     return corsMiddleware(context, next) as Promise<Response | undefined>;
   };
+}
+
+function buildBodyLimitMiddleware(maxBodyBytes: number): MiddlewareHandler {
+  return bodyLimit({
+    maxSize: maxBodyBytes,
+    onError: (context: Context): Response =>
+      buildProblemResponse(context, 'payload-too-large'),
+  });
 }
 
 function buildOperationPathCorsMiddleware(

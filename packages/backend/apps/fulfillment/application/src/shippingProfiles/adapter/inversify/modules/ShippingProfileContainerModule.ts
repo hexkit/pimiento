@@ -5,8 +5,6 @@ import { DeleteManyShippingProfileCommandHandler } from '../../../application/ha
 import { ShippingProfileFindQueryHandler } from '../../../application/handlers/ShippingProfileFindQueryHandler.js';
 import { UpdateShippingProfileCommandHandler } from '../../../application/handlers/UpdateShippingProfileCommandHandler.js';
 import { ShippingProfileManagementInputPort } from '../../../application/ports/ShippingProfileManagementInputPort.js';
-import { shippingProfilePersistenceOutputPortIdentifier } from '../../../application/ports/ShippingProfilePersistenceOutputPort.js';
-import { ShippingProfilePersistencePrismaAdapter } from '../../prisma/adapters/ShippingProfilePersistencePrismaAdapter.js';
 
 export class ShippingProfileContainerModule extends ContainerModule {
   constructor() {
@@ -31,11 +29,6 @@ export class ShippingProfileContainerModule extends ContainerModule {
       options
         .bind(ShippingProfileManagementInputPort)
         .toSelf()
-        .inSingletonScope();
-
-      options
-        .bind(shippingProfilePersistenceOutputPortIdentifier)
-        .to(ShippingProfilePersistencePrismaAdapter)
         .inSingletonScope();
     });
   }

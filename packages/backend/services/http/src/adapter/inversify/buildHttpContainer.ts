@@ -18,6 +18,7 @@ import { FulfillmentHttpContainerModule } from '../../fulfillment/adapter/invers
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { PriceHttpContainerModule } from '../../prices/adapter/inversify/modules/PriceHttpContainerModule.js';
 import { ProblemHttpContainerModule } from '../../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { ProductHttpContainerModule } from '../../products/adapter/inversify/modules/ProductHttpContainerModule.js';
 import { StoreHttpContainerModule } from '../../stores/adapter/inversify/modules/StoreHttpContainerModule.js';
 import { AuthGrpcClientContainerModule } from '../../users/adapter/inversify/modules/AuthGrpcClientContainerModule.js';
 import { UserHttpContainerModule } from '../../users/adapter/inversify/modules/UserHttpContainerModule.js';
@@ -32,6 +33,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_HTTP_HOST',
   'PIMIENTO_HTTP_PORT',
   'PIMIENTO_HTTP_PRICE_GRPC_ADDRESS',
+  'PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS',
   'PIMIENTO_HTTP_STORE_GRPC_ADDRESS',
   'PIMIENTO_HTTP_TRUST_PROXY_HOPS',
   'PIMIENTO_METRICS_HOST',
@@ -55,6 +57,7 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     new FulfillmentHttpContainerModule(),
     new PriceHttpContainerModule(),
     new ProblemHttpContainerModule(),
+    new ProductHttpContainerModule(),
     new StoreHttpContainerModule(),
     new UserHttpContainerModule(),
     new MetricsEnvContainerModule(),

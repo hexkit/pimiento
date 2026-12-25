@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+// Reads one page. An unset page is 1 and an unset page_size is 10.
+message Pagination {
+  optional uint32 page = 1;
+  optional uint32 page_size = 2;
+}

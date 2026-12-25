@@ -23,6 +23,7 @@ const STORE_PATH: string = `/admin/stores/${StoreFixtures.any.id}`;
 describe(StoreSectionNav, () => {
   describe.each<[string, string, string]>([
     ['the overview path', STORE_PATH, 'Overview'],
+    ['the products path', `${STORE_PATH}/products`, 'Products'],
     [
       'the fulfillment sets path',
       `${STORE_PATH}/fulfillment-sets`,
@@ -53,6 +54,9 @@ describe(StoreSectionNav, () => {
         expect(
           screen.getByRole('link', { name: 'Overview' }).getAttribute('href'),
         ).toBe(STORE_PATH);
+        expect(
+          screen.getByRole('link', { name: 'Products' }).getAttribute('href'),
+        ).toBe(`${STORE_PATH}/products`);
         expect(
           screen
             .getByRole('link', { name: 'Fulfillment sets' })

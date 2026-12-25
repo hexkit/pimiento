@@ -6,6 +6,7 @@ import { assertProblem } from '../../http/assertions/assertProblem.js';
 import { assertStatus } from '../../http/assertions/assertStatus.js';
 import { type HttpOperation } from '../../http/models/HttpOperation.js';
 import { priceRegionHttpOperationByName } from '../../priceRegions/data/priceRegionHttpOperationByName.js';
+import { productHttpOperationByName } from '../../products/data/productHttpOperationByName.js';
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { storeHttpOperationByName } from '../../stores/data/storeHttpOperationByName.js';
 import { createVerifiedAdmin } from '../actions/createVerifiedAdmin.js';
@@ -17,6 +18,7 @@ const httpOperationByName: Readonly<Record<string, HttpOperation>> = {
   ...currencyHttpOperationByName,
   ...fulfillmentHttpOperationByName,
   ...priceRegionHttpOperationByName,
+  ...productHttpOperationByName,
   ...storeHttpOperationByName,
   ...userHttpOperationByName,
 };

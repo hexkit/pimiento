@@ -5,6 +5,7 @@ import {
   type ServiceZone,
 } from '@pimiento/backend-http';
 
+import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { deleteGeoZone } from '../actions/deleteGeoZone.ts';
@@ -13,7 +14,6 @@ import { buildServiceZoneHref } from '../calculations/buildServiceZoneHref.ts';
 import { describeGeoZone } from '../calculations/describeGeoZone.ts';
 import { type GeoZoneDescription } from '../models/GeoZoneDescription.ts';
 import { type ServiceZonePath } from '../models/ServiceZonePath.ts';
-import { FulfillmentBreadcrumbs } from './FulfillmentBreadcrumbs.tsx';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
 import { GeoZoneAdditionForm } from './GeoZoneAdditionForm.tsx';
 
@@ -39,7 +39,7 @@ export function GeoZoneDirectory({
 
   return (
     <div className="space-y-6">
-      <FulfillmentBreadcrumbs
+      <Breadcrumbs
         breadcrumbs={[
           {
             href: buildStoreSectionHref(

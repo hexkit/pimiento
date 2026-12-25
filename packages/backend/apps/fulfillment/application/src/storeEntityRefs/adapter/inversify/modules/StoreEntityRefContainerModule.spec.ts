@@ -7,6 +7,15 @@ import { commandBusIdentifier } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
 
 import { ShippingOptionRemovalService } from '../../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
+import { ShippingProfileFixtures } from '../../../../shippingProfiles/application/fixtures/ShippingProfileFixtures.js';
+import {
+  type ShippingProfileEventOutputPort,
+  shippingProfileEventOutputPortIdentifier,
+} from '../../../../shippingProfiles/application/ports/ShippingProfileEventOutputPort.js';
+import {
+  type ShippingProfilePersistenceOutputPort,
+  shippingProfilePersistenceOutputPortIdentifier,
+} from '../../../../shippingProfiles/application/ports/ShippingProfilePersistenceOutputPort.js';
 import { AddStoreEntityRefsCommandHandler } from '../../../application/handlers/AddStoreEntityRefsCommandHandler.js';
 import { RemoveStoreEntityRefsCommandHandler } from '../../../application/handlers/RemoveStoreEntityRefsCommandHandler.js';
 import { RemoveStoreEntityRefsCommand } from '../../../application/models/RemoveStoreEntityRefsCommand.js';
@@ -30,6 +39,20 @@ function bindShippingOptionRemovalService(container: Container): void {
   } as unknown as ShippingOptionRemovalService);
 }
 
+function bindShippingProfileOutputPorts(
+  container: Container,
+  publishDeletedMock: ReturnType<typeof vitest.fn>,
+): void {
+  container.bind(shippingProfileEventOutputPortIdentifier).toConstantValue({
+    publishDeleted: publishDeletedMock,
+  } as unknown as ShippingProfileEventOutputPort);
+  container
+    .bind(shippingProfilePersistenceOutputPortIdentifier)
+    .toConstantValue({
+      findMany: vitest.fn(async () => [ShippingProfileFixtures.any]),
+    } as unknown as ShippingProfilePersistenceOutputPort);
+}
+
 describe(StoreEntityRefContainerModule, () => {
   describe('constructor', () => {
     describe('when called', () => {
@@ -45,6 +68,7 @@ describe(StoreEntityRefContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
         bindShippingOptionRemovalService(container);
+        bindShippingProfileOutputPorts(container, vitest.fn());
         container.load(new StoreEntityRefContainerModule());
       });
 
@@ -82,9 +106,11 @@ describe(StoreEntityRefContainerModule, () => {
 
   describe('having a sync command bus', () => {
     describe('when a RemoveStoreEntityRefsCommand is sent', () => {
+      let publishDeletedMock: ReturnType<typeof vitest.fn>;
       let transactionMock: ReturnType<typeof vitest.fn>;
 
       beforeAll(async () => {
+        publishDeletedMock = vitest.fn(async () => undefined);
         transactionMock = vitest.fn(async () => undefined);
 
         const container: Container = new Container();
@@ -93,6 +119,7 @@ describe(StoreEntityRefContainerModule, () => {
           $transaction: transactionMock,
         });
         bindShippingOptionRemovalService(container);
+        bindShippingProfileOutputPorts(container, publishDeletedMock);
         container.load(new StoreEntityRefContainerModule());
 
         const provider: CqrsProvider = new CqrsProvider([], {
@@ -107,6 +134,12 @@ describe(StoreEntityRefContainerModule, () => {
 
       it('should handle the command through the sync transport', () => {
         expect(transactionMock).toHaveBeenCalledTimes(1);
+      });
+
+      it('should publish the deleted shipping profiles', () => {
+        expect(publishDeletedMock).toHaveBeenCalledExactlyOnceWith([
+          ShippingProfileFixtures.any.id,
+        ]);
       });
     });
   });

@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+import "google/protobuf/timestamp.proto";
+import "product/product/v1/nullable.proto";
+import "product/product/v1/pagination.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain product.product.v1 and one
+// ProductErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport. Every write that names a product
+// variant checks it against the store, so a caller allowed on a store changes
+// only that store's product variants. A find is scoped by its filters: such a
+// caller sets store_ids.
+//
+// Product owns the price set of a variant: it creates, updates and deletes it
+// in the price service. Read its prices there, with price_set_id.
+service ProductVariantService {
+  // Creates every variant of the product with its price set, or none. Answers
+  // the variants in the order of the request. INVALID_ARGUMENT with
+  // INVALID_PRODUCT, INVALID_PRODUCT_VARIANT_OPTIONS or INVALID_PRICE,
+  // NOT_FOUND with PRODUCT_NOT_FOUND, PRODUCT_IMAGE_NOT_FOUND or
+  // CURRENCY_NOT_FOUND, ALREADY_EXISTS with PRODUCT_VARIANT_CODE_ALREADY_USED
+  // or PRODUCT_VARIANT_OPTIONS_ALREADY_USED, UNAVAILABLE with
+  // PRICE_SERVICE_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyProductVariantRequest) returns (CreateManyProductVariantResponse);
+  // Deletes every variant of the product of the store, with its price set.
+  // NOT_FOUND with PRODUCT_VARIANT_NOT_FOUND when an identifier names no
+  // variant of the product: nothing is deleted then. UNAVAILABLE with
+  // PRICE_SERVICE_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE: the variants
+  // remain, and the same request can be sent again.
+  rpc DeleteMany(DeleteManyProductVariantRequest) returns (DeleteManyProductVariantResponse);
+  // The product variants that meet every filter, ordered by rank, then by
+  // title, then by identifier. A parent that does not exist has none.
+  // INVALID_ARGUMENT with INVALID_PRODUCT_QUERY when a set pagination has a
+  // page or page_size that is not a natural number, a page_size above 50, or
+  // comes with more than 50 ids. UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ProductVariantFindQuery) returns (FindManyProductVariantResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any product variant. Fails like FindMany.
+  rpc FindOne(ProductVariantFindQuery) returns (FindOneProductVariantResponse);
+  // Changes the fields that are set of the variant of the product of the store.
+  // Fails like CreateMany, and also NOT_FOUND with PRODUCT_VARIANT_NOT_FOUND.
+  rpc Update(UpdateProductVariantRequest) returns (UpdateProductVariantResponse);
+}
+
+message CreateManyProductVariantRequest {
+  repeated CreateProductVariant product_variants = 1;
+  string product_id = 2;
+  string store_id = 3;
+}
+
+message CreateManyProductVariantResponse {
+  repeated ProductVariant product_variants = 1;
+}
+
+message DeleteManyProductVariantRequest {
+  repeated string ids = 1;
+  string product_id = 2;
+  string store_id = 3;
+}
+
+message DeleteManyProductVariantResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ProductVariantFindFilters {
+  repeated string ids = 1;
+  repeated string product_ids = 2;
+  repeated string store_ids = 3;
+}
+
+message ProductVariantFindQuery {
+  ProductVariantFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyProductVariantResponse {
+  repeated ProductVariant product_variants = 1;
+}
+
+message FindOneProductVariantResponse {
+  // Unset when no product variant matches.
+  ProductVariant product_variant = 1;
+}
+
+message UpdateProductVariantRequest {
+  string id = 1;
+  string product_id = 2;
+  string store_id = 3;
+  optional string title = 4;
+  NullableString sku = 5;
+  NullableString barcode = 6;
+  NullableString ean = 7;
+  NullableString upc = 8;
+  NullableString thumbnail = 9;
+  NullableString origin_country = 10;
+  NullableString hs_code = 11;
+  NullableString mid_code = 12;
+  NullableString material = 13;
+  NullableDouble weight = 14;
+  NullableDouble length = 15;
+  NullableDouble height = 16;
+  NullableDouble width = 17;
+  optional uint32 rank = 18;
+  // Replaces every option value when set.
+  ProductVariantRelatedIds option_value_ids = 19;
+  // Replaces every image when set.
+  ProductVariantRelatedIds image_ids = 20;
+  // Replaces every price when set.
+  ProductVariantPriceSet price_set = 21;
+}
+
+message UpdateProductVariantResponse {
+  ProductVariant product_variant = 1;
+}
+
+message CreateProductVariant {
+  string title = 1;
+  // The SKU, the barcode, the EAN and the UPC are each unique in the store.
+  optional string sku = 2;
+  optional string barcode = 3;
+  optional string ean = 4;
+  optional string upc = 5;
+  // An HTTP or HTTPS URL.
+  optional string thumbnail = 6;
+  optional string origin_country = 7;
+  optional string hs_code = 8;
+  optional string mid_code = 9;
+  optional string material = 10;
+  optional double weight = 11;
+  optional double length = 12;
+  optional double height = 13;
+  optional double width = 14;
+  // Orders the variants of the product. 0 when unset.
+  optional uint32 rank = 15;
+  // Exactly one value of each option of the product, among the values the
+  // product offers.
+  repeated string option_value_ids = 16;
+  // Images of the product.
+  repeated string image_ids = 17;
+  // Without prices when unset.
+  ProductVariantPriceSet price_set = 18;
+}
+
+message ProductVariantRelatedIds {
+  repeated string values = 1;
+}
+
+message ProductVariantPriceSet {
+  repeated ProductVariantPrice prices = 1;
+}
+
+// The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.
+message ProductVariantPrice {
+  // The code of an existing currency, such as usd.
+  string currency_code = 1;
+  // Zero or more.
+  int64 value = 2;
+  // From 0 to 8.
+  int32 decimals = 3;
+}
+
+message ProductVariant {
+  string id = 1;
+  string product_id = 2;
+  string store_id = 3;
+  string title = 4;
+  optional string sku = 5;
+  optional string barcode = 6;
+  optional string ean = 7;
+  optional string upc = 8;
+  optional string thumbnail = 9;
+  optional string origin_country = 10;
+  optional string hs_code = 11;
+  optional string mid_code = 12;
+  optional string material = 13;
+  optional double weight = 14;
+  optional double length = 15;
+  optional double height = 16;
+  optional double width = 17;
+  uint32 rank = 18;
+  // The value of each option of the product. An option added to the product
+  // after the variant has no value here until the variant is updated.
+  repeated string option_value_ids = 19;
+  repeated string image_ids = 20;
+  // The price set in the price service.
+  string price_set_id = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+}

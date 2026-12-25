@@ -114,4 +114,37 @@ describe(TextField, () => {
       });
     });
   });
+
+  describe('having an optional number', () => {
+    describe('when called', () => {
+      let input: HTMLInputElement;
+
+      beforeAll(() => {
+        render(
+          <TextField
+            autoComplete="off"
+            isRequired={false}
+            label="Weight"
+            min={0}
+            name="weight"
+            step="any"
+            type="number"
+          />,
+        );
+
+        input = screen.getByLabelText('Weight');
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should render an optional number input', () => {
+        expect(input.type).toBe('number');
+        expect(input.required).toBe(false);
+        expect(input.min).toBe('0');
+        expect(input.step).toBe('any');
+      });
+    });
+  });
 });

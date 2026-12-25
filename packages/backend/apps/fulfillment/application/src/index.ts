@@ -88,6 +88,7 @@ export type { ShippingProfileToUpdate } from './shippingProfiles/application/mod
 export { UpdateShippingProfileCommand } from './shippingProfiles/application/models/UpdateShippingProfileCommand.js';
 export { ShippingProfileManagementInputPort } from './shippingProfiles/application/ports/ShippingProfileManagementInputPort.js';
 export { ShippingProfileContainerModule } from './shippingProfiles/adapter/inversify/modules/ShippingProfileContainerModule.js';
+export { ShippingProfileRemovalContainerModule } from './shippingProfiles/adapter/inversify/modules/ShippingProfileRemovalContainerModule.js';
 export { StoreDirectoryUnavailableError } from './storeDirectory/application/models/StoreDirectoryUnavailableError.js';
 export { StoreDirectoryContainerModule } from './storeDirectory/adapter/inversify/modules/StoreDirectoryContainerModule.js';
 export { AddStoreEntityRefsCommand } from './storeEntityRefs/application/models/AddStoreEntityRefsCommand.js';

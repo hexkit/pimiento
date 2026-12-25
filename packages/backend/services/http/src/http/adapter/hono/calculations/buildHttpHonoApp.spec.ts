@@ -49,6 +49,11 @@ const GEO_ZONES_PATH: string = `${SERVICE_ZONE_PATH}/geo-zones`;
 const GEO_ZONE_PATH: string = `${GEO_ZONES_PATH}/5c9e3a7b-2f4d-4e8a-8b3c-1d5f7a9b3c4e`;
 const GEO_ZONE_PATH_PATTERN: string =
   '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId/service-zones/:serviceZoneId/geo-zones/:geoZoneId';
+const PRODUCT_ID: string = 'e1000000-0000-4000-8000-000000000001';
+const PRODUCT_MAX_BODY_BYTES: number = 524_288;
+const PRODUCT_OPTION_MAX_BODY_BYTES: number = 65_536;
+const PRODUCTS_PATH: string = `${STORE_PATH}/products`;
+const PRODUCT_OPTIONS_PATH: string = `${STORE_PATH}/product-options`;
 const STACKLESS_FAILURE_MESSAGE: string = 'stackless boom';
 const JSON_BODY: string = JSON.stringify({
   email: 'jsmith@example.com',
@@ -262,6 +267,46 @@ describe(buildHttpHonoApp, () => {
             body: problem,
             status: problem.status,
           });
+        });
+      },
+    );
+
+    describe.each<[string, string, number]>([
+      ['products', PRODUCTS_PATH, PRODUCT_MAX_BODY_BYTES],
+      ['product options', PRODUCT_OPTIONS_PATH, PRODUCT_OPTION_MAX_BODY_BYTES],
+    ])(
+      'when called, and bodies are sent to the %s path',
+      (_: string, pathFixture: string, maxBodyBytes: number) => {
+        let atLimitStatus: number;
+        let overLimitStatus: number;
+
+        beforeAll(async () => {
+          atLimitStatus = (
+            await request(
+              app,
+              pathFixture,
+              buildJsonRequestInit(`"${'a'.repeat(maxBodyBytes - 2)}"`),
+            )
+          ).status;
+          overLimitStatus = (
+            await request(
+              app,
+              pathFixture,
+              buildJsonRequestInit(`"${'a'.repeat(maxBodyBytes - 1)}"`),
+            )
+          ).status;
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should let a body of the limit of the operation through', () => {
+          expect(atLimitStatus).not.toBe(413);
+        });
+
+        it('should refuse a body over the limit of the operation', () => {
+          expect(overLimitStatus).toBe(413);
         });
       },
     );
@@ -1255,6 +1300,119 @@ describe(buildHttpHonoApp, () => {
         expect(result.status).toBe(204);
       });
     });
+  });
+
+  describe('having an allowed origin, with the product operations', () => {
+    let app: Hono;
+
+    beforeAll(() => {
+      app = buildHttpHonoApp(
+        HttpEnvironmentFixtures.withAllowedOriginApp,
+        loggerMock as unknown as Logger,
+        NOOP_METER_PROVIDER,
+      );
+    });
+
+    describe.each<[string, string, string, string]>([
+      [
+        'a PUT to a products path',
+        `${STORE_PATH}/products`,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a product path',
+        `${STORE_PATH}/products/${PRODUCT_ID}`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+      [
+        'a PUT to a product options path',
+        `${STORE_PATH}/product-options`,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a product option path',
+        `${STORE_PATH}/product-options/${PRODUCT_ID}`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+      [
+        'a PUT to a product categories path',
+        `${STORE_PATH}/product-categories`,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a product category path',
+        `${STORE_PATH}/product-categories/${PRODUCT_ID}`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+      [
+        'a PUT to a product tags path',
+        `${STORE_PATH}/product-tags`,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a product tag path',
+        `${STORE_PATH}/product-tags/${PRODUCT_ID}`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+      [
+        'a PUT to a product types path',
+        `${STORE_PATH}/product-types`,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a product type path',
+        `${STORE_PATH}/product-types/${PRODUCT_ID}`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+      [
+        'a PUT to a variants path',
+        `${STORE_PATH}/products/${PRODUCT_ID}/variants`,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a variant path',
+        `${STORE_PATH}/products/${PRODUCT_ID}/variants/${PRODUCT_ID}`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+    ])(
+      'when called, and %s is sent',
+      (_: string, path: string, method: string, allow: string) => {
+        let response: Response;
+        let result: AppResponse;
+
+        beforeAll(async () => {
+          response = await request(app, path, { method });
+          result = await readAppResponse(response);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should answer a method-not-allowed problem', () => {
+          expect(result).toStrictEqual({
+            body: buildProblem('method-not-allowed', 405, 'Method Not Allowed'),
+            status: 405,
+          });
+        });
+
+        it(`should answer Allow ${allow}`, () => {
+          expect(response.headers.get('allow')).toBe(allow);
+        });
+      },
+    );
   });
 
   describe('having an allowed origin, with the user search operation', () => {

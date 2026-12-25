@@ -920,6 +920,23 @@ describe('HTTP OpenAPI document', () => {
       ['currency-in-use'],
       ['price-region-not-found'],
       ['price-region-country-already-used'],
+      ['product-not-found'],
+      ['product-handle-already-used'],
+      ['product-image-not-found'],
+      ['product-variant-not-found'],
+      ['product-variant-code-already-used'],
+      ['product-variant-options-already-used'],
+      ['invalid-product-variant-options'],
+      ['product-option-not-found'],
+      ['product-option-in-use'],
+      ['product-category-not-found'],
+      ['product-category-handle-already-used'],
+      ['product-category-has-children'],
+      ['invalid-product-category-parent'],
+      ['product-tag-not-found'],
+      ['product-tag-value-already-used'],
+      ['product-type-not-found'],
+      ['product-type-value-already-used'],
     ])('having the code %s', (codeFixture: string) => {
       describe('when validated', () => {
         let result: unknown;
@@ -990,6 +1007,89 @@ describe('HTTP OpenAPI document', () => {
   });
 
   describe.each<[string, string, unknown, boolean]>([
+    ['ProductCreation', 'only a title', { title: 'T-shirt' }, true],
+    ['ProductCreation', 'no title', {}, false],
+    [
+      'ProductCreation',
+      'every kind of option',
+      {
+        options: [
+          {
+            optionId: '6a920dea-cce7-4360-ab93-1dfe2b7477a2',
+            valueIds: ['6a920dea-cce7-4360-ab93-1dfe2b7477a2'],
+          },
+          { title: 'Print', values: ['Cat', 'Dog'] },
+        ],
+        title: 'T-shirt',
+      },
+      true,
+    ],
+    [
+      'ProductCreation',
+      'an exclusive option without values',
+      { options: [{ title: 'Print', values: [] }], title: 'T-shirt' },
+      false,
+    ],
+    [
+      'ProductCreation',
+      'a handle with spaces',
+      { handle: 'a handle', title: 'T-shirt' },
+      false,
+    ],
+    [
+      'ProductCreation',
+      'an image that is not an HTTP URL',
+      { imageUrls: ['javascript:alert(1)'], title: 'T-shirt' },
+      false,
+    ],
+    [
+      'ProductCreation',
+      'an unknown status',
+      { status: 'archived', title: 'T-shirt' },
+      false,
+    ],
+    ['ProductUpdate', 'a cleared subtitle', { subtitle: null }, true],
+    ['ProductUpdate', 'a cleared title', { title: null }, false],
+    ['ProductUpdate', 'a cleared weight', { weight: null }, true],
+    ['ProductUpdate', 'a negative weight', { weight: -1 }, false],
+    ['ProductUpdate', 'no field', {}, false],
+    [
+      'ProductVariantCreation',
+      'a title and no prices',
+      { priceSet: { prices: [] }, title: 'Small' },
+      true,
+    ],
+    ['ProductVariantCreation', 'no price set', { title: 'Small' }, false],
+    ['ProductVariantUpdate', 'a cleared SKU', { sku: null }, true],
+    ['ProductVariantUpdate', 'no field', {}, false],
+    [
+      'ProductOptionCreation',
+      'a repeated value',
+      { title: 'Size', values: ['S', 'S'] },
+      false,
+    ],
+    [
+      'ProductOptionUpdate',
+      'a kept value and a new one',
+      {
+        values: [
+          { id: '6a920dea-cce7-4360-ab93-1dfe2b7477a2', value: 'S' },
+          { value: 'M' },
+        ],
+      },
+      true,
+    ],
+    ['ProductOptionUpdate', 'no field', {}, false],
+    ['ProductCategoryCreation', 'only a name', { name: 'Clothes' }, true],
+    [
+      'ProductCategoryUpdate',
+      'no parent category',
+      { parentCategoryId: null },
+      true,
+    ],
+    ['ProductCategoryUpdate', 'a negative rank', { rank: -1 }, false],
+    ['ProductTagCreation', 'an empty value', { value: '' }, false],
+    ['ProductTypeUpdate', 'a value', { value: 'Clothing' }, true],
     ['FulfillmentSetCreation', 'a name', { name: 'Shipping' }, true],
     ['FulfillmentSetCreation', 'an empty name', { name: '' }, false],
     [

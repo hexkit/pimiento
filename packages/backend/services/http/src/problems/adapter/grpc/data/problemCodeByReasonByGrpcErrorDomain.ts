@@ -12,6 +12,10 @@ import {
   PriceErrorReason,
 } from '@pimiento/backend-price-currency-grpc';
 import {
+  productErrorDomain,
+  ProductErrorReason,
+} from '@pimiento/backend-product-grpc';
+import {
   storeErrorDomain,
   StoreErrorReason,
 } from '@pimiento/backend-store-store-grpc';
@@ -26,6 +30,12 @@ type PriceFailureReason = Exclude<
   PriceErrorReason,
   | PriceErrorReason.PRICE_ERROR_REASON_UNSPECIFIED
   | PriceErrorReason.UNRECOGNIZED
+>;
+
+type ProductFailureReason = Exclude<
+  ProductErrorReason,
+  | ProductErrorReason.PRODUCT_ERROR_REASON_UNSPECIFIED
+  | ProductErrorReason.UNRECOGNIZED
 >;
 
 type StoreFailureReason = Exclude<
@@ -87,6 +97,48 @@ const PROBLEM_CODE_BY_PRICE_ERROR_REASON: Readonly<
   [PriceErrorReason.STORE_NOT_FOUND]: 'store-not-found',
 };
 
+const PROBLEM_CODE_BY_PRODUCT_ERROR_REASON: Readonly<
+  Record<ProductFailureReason, ProblemCode>
+> = {
+  [ProductErrorReason.CURRENCY_NOT_FOUND]: 'currency-not-found',
+  [ProductErrorReason.INVALID_PRICE]: 'invalid-request',
+  [ProductErrorReason.INVALID_PRODUCT]: 'invalid-request',
+  [ProductErrorReason.INVALID_PRODUCT_CATEGORY_PARENT]:
+    'invalid-product-category-parent',
+  [ProductErrorReason.INVALID_PRODUCT_QUERY]: 'invalid-request',
+  [ProductErrorReason.INVALID_PRODUCT_VARIANT_OPTIONS]:
+    'invalid-product-variant-options',
+  [ProductErrorReason.PRICE_SERVICE_UNAVAILABLE]: 'service-unavailable',
+  [ProductErrorReason.PRODUCT_CATEGORY_HANDLE_ALREADY_USED]:
+    'product-category-handle-already-used',
+  [ProductErrorReason.PRODUCT_CATEGORY_HAS_CHILDREN]:
+    'product-category-has-children',
+  [ProductErrorReason.PRODUCT_CATEGORY_NOT_FOUND]: 'product-category-not-found',
+  [ProductErrorReason.PRODUCT_DATABASE_UNAVAILABLE]: 'service-unavailable',
+  [ProductErrorReason.PRODUCT_HANDLE_ALREADY_USED]:
+    'product-handle-already-used',
+  [ProductErrorReason.PRODUCT_IMAGE_NOT_FOUND]: 'product-image-not-found',
+  [ProductErrorReason.PRODUCT_NOT_FOUND]: 'product-not-found',
+  [ProductErrorReason.PRODUCT_OPTION_IN_USE]: 'product-option-in-use',
+  [ProductErrorReason.PRODUCT_OPTION_NOT_FOUND]: 'product-option-not-found',
+  [ProductErrorReason.PRODUCT_TAG_NOT_FOUND]: 'product-tag-not-found',
+  [ProductErrorReason.PRODUCT_TAG_VALUE_ALREADY_USED]:
+    'product-tag-value-already-used',
+  [ProductErrorReason.PRODUCT_TYPE_NOT_FOUND]: 'product-type-not-found',
+  [ProductErrorReason.PRODUCT_TYPE_VALUE_ALREADY_USED]:
+    'product-type-value-already-used',
+  [ProductErrorReason.PRODUCT_VARIANT_CODE_ALREADY_USED]:
+    'product-variant-code-already-used',
+  [ProductErrorReason.PRODUCT_VARIANT_NOT_FOUND]: 'product-variant-not-found',
+  [ProductErrorReason.PRODUCT_VARIANT_OPTIONS_ALREADY_USED]:
+    'product-variant-options-already-used',
+  [ProductErrorReason.SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE]:
+    'service-unavailable',
+  [ProductErrorReason.SHIPPING_PROFILE_NOT_FOUND]: 'shipping-profile-not-found',
+  [ProductErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [ProductErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+};
+
 const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
   Record<StoreFailureReason, ProblemCode>
 > = {
@@ -133,6 +185,7 @@ export const problemCodeByReasonByGrpcErrorDomain: ReadonlyMap<
 > = new Map<string, ProblemCodeByReason>([
   [fulfillmentErrorDomain, PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON],
   [priceErrorDomain, PROBLEM_CODE_BY_PRICE_ERROR_REASON],
+  [productErrorDomain, PROBLEM_CODE_BY_PRODUCT_ERROR_REASON],
   [storeErrorDomain, PROBLEM_CODE_BY_STORE_ERROR_REASON],
   [userErrorDomain, PROBLEM_CODE_BY_USER_ERROR_REASON],
 ]);
