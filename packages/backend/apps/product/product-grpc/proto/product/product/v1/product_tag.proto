@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+import "google/protobuf/timestamp.proto";
+import "product/product/v1/pagination.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain product.product.v1 and one
+// ProductErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport. Every write that names a product tag
+// checks it against the store, so a caller allowed on a store changes only that
+// store's product tags. A find is scoped by its filters: such a caller sets
+// store_ids.
+service ProductTagService {
+  // Creates every tag or none. Answers the tags in the order of the request.
+  // INVALID_ARGUMENT with INVALID_PRODUCT, NOT_FOUND with STORE_NOT_FOUND,
+  // ALREADY_EXISTS with PRODUCT_TAG_VALUE_ALREADY_USED, UNAVAILABLE with
+  // STORE_DIRECTORY_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyProductTagRequest) returns (CreateManyProductTagResponse);
+  // Deletes every tag of the store. Its products remain, without it. NOT_FOUND
+  // with PRODUCT_TAG_NOT_FOUND when an identifier names no tag of the store:
+  // nothing is deleted then. UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyProductTagRequest) returns (DeleteManyProductTagResponse);
+  // The product tags that meet every filter, ordered by value, then by
+  // identifier. A parent that does not exist has none. INVALID_ARGUMENT with
+  // INVALID_PRODUCT_QUERY when value_like has fewer than 3 code points once
+  // trimmed, or a set pagination has a page or page_size that is not a natural
+  // number, a page_size above 50, or comes with more than 50 ids. UNAVAILABLE
+  // with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ProductTagFindQuery) returns (FindManyProductTagResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any product tag. Fails like FindMany.
+  rpc FindOne(ProductTagFindQuery) returns (FindOneProductTagResponse);
+  // Renames the tag of the store. INVALID_ARGUMENT with INVALID_PRODUCT,
+  // NOT_FOUND with PRODUCT_TAG_NOT_FOUND, ALREADY_EXISTS with
+  // PRODUCT_TAG_VALUE_ALREADY_USED, UNAVAILABLE with
+  // PRODUCT_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateProductTagRequest) returns (UpdateProductTagResponse);
+}
+
+message CreateManyProductTagRequest {
+  repeated CreateProductTag product_tags = 1;
+  string store_id = 2;
+}
+
+message CreateManyProductTagResponse {
+  repeated ProductTag product_tags = 1;
+}
+
+message DeleteManyProductTagRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyProductTagResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ProductTagFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+  // Matches values that contain this text, ignoring case.
+  optional string value_like = 3;
+}
+
+message ProductTagFindQuery {
+  ProductTagFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyProductTagResponse {
+  repeated ProductTag product_tags = 1;
+}
+
+message FindOneProductTagResponse {
+  // Unset when no product tag matches.
+  ProductTag product_tag = 1;
+}
+
+message UpdateProductTagRequest {
+  string id = 1;
+  string store_id = 2;
+  string value = 3;
+}
+
+message UpdateProductTagResponse {
+  ProductTag product_tag = 1;
+}
+
+message CreateProductTag {
+  string value = 1;
+}
+
+message ProductTag {
+  string id = 1;
+  string store_id = 2;
+  // Unique in the store.
+  string value = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}

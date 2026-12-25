@@ -222,3 +222,145 @@ export const shippingOptionUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObjec
     },
     required: true,
   };
+
+export const productCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ProductCreation',
+      },
+    },
+  },
+  required: true,
+};
+
+export const productUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ProductUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const productVariantCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductVariantCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productVariantUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductVariantUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productOptionCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductOptionCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productOptionUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductOptionUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productCategoryCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductCategoryCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productCategoryUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductCategoryUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productTagCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductTagCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productTagUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductTagUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productTypeCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductTypeCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const productTypeUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductTypeUpdate',
+        },
+      },
+    },
+    required: true,
+  };

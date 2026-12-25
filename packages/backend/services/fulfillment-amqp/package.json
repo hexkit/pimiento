@@ -13,6 +13,7 @@
     "@pimiento/backend-amqp": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-fulfillment-application": "workspace:*",
+    "@pimiento/backend-fulfillment-events": "workspace:*",
     "@pimiento/backend-metrics": "workspace:*",
     "@pimiento/backend-store-store-events": "workspace:*",
     "inversify": "8.3.1",

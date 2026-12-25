@@ -1,6 +1,7 @@
 import { type Server, ServerCredentials } from '@grpc/grpc-js';
 import { InversifyGrpcJsAdapter } from '@inversifyjs/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
+import { EnvironmentService as AmqpEnvironmentService } from '@pimiento/backend-amqp';
 import { buildServerCallDurationInterceptor } from '@pimiento/backend-grpc';
 import {
   type Environment as MetricsEnvironment,
@@ -20,6 +21,7 @@ export interface StartedFulfillmentGrpcServer {
   metricsPort: number;
   port: number;
   server: Server;
+  stop: () => Promise<void>;
 }
 
 export async function startFulfillmentGrpcServer(
@@ -32,6 +34,8 @@ export async function startFulfillmentGrpcServer(
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)
     .get();
+  container.get(AmqpEnvironmentService).get();
+
   const adapter: InversifyGrpcJsAdapter = new InversifyGrpcJsAdapter(
     container,
     {
@@ -60,7 +64,27 @@ export async function startFulfillmentGrpcServer(
     metricsPort: metricsEnvironment.port,
     port,
     server,
+    stop: async (): Promise<void> => {
+      await shutDownGrpcServer(server);
+      await container.unbindAllAsync();
+    },
   };
+}
+
+async function shutDownGrpcServer(server: Server): Promise<void> {
+  return new Promise<void>(
+    (resolve: () => void, reject: (error: Error) => void): void => {
+      server.tryShutdown((error?: Error): void => {
+        if (error !== undefined) {
+          reject(error);
+
+          return;
+        }
+
+        resolve();
+      });
+    },
+  );
 }
 
 async function bindGrpcServer(

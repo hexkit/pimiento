@@ -50,6 +50,128 @@ export class GrpcServiceErrorFixtures {
     );
   }
 
+  public static get withInvalidProductQuery(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid product query', {
+      domain: 'product.product.v1',
+      reason: 'INVALID_PRODUCT_QUERY',
+    });
+  }
+
+  public static get withInvalidProductVariantOptions(): ServiceError {
+    return buildServiceError(
+      status.FAILED_PRECONDITION,
+      'invalid product variant options',
+      {
+        domain: 'product.product.v1',
+        reason: 'INVALID_PRODUCT_VARIANT_OPTIONS',
+      },
+    );
+  }
+
+  public static get withProductCategoryHasChildren(): ServiceError {
+    return buildServiceError(
+      status.FAILED_PRECONDITION,
+      'product category has children',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_CATEGORY_HAS_CHILDREN',
+      },
+    );
+  }
+
+  public static get withProductCategoryNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'product category not found', {
+      domain: 'product.product.v1',
+      reason: 'PRODUCT_CATEGORY_NOT_FOUND',
+    });
+  }
+
+  public static get withProductHandleAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'product handle already used',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_HANDLE_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withProductNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'product not found', {
+      domain: 'product.product.v1',
+      reason: 'PRODUCT_NOT_FOUND',
+    });
+  }
+
+  public static get withProductOptionInUse(): ServiceError {
+    return buildServiceError(
+      status.FAILED_PRECONDITION,
+      'product option in use',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_OPTION_IN_USE',
+      },
+    );
+  }
+
+  public static get withProductOptionNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'product option not found', {
+      domain: 'product.product.v1',
+      reason: 'PRODUCT_OPTION_NOT_FOUND',
+    });
+  }
+
+  public static get withProductStoreNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'store not found', {
+      domain: 'product.product.v1',
+      reason: 'STORE_NOT_FOUND',
+    });
+  }
+
+  public static get withProductTagNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'product tag not found', {
+      domain: 'product.product.v1',
+      reason: 'PRODUCT_TAG_NOT_FOUND',
+    });
+  }
+
+  public static get withProductTagValueAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'product tag value already used',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_TAG_VALUE_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withProductTypeNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'product type not found', {
+      domain: 'product.product.v1',
+      reason: 'PRODUCT_TYPE_NOT_FOUND',
+    });
+  }
+
+  public static get withProductTypeValueAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'product type value already used',
+      {
+        domain: 'product.product.v1',
+        reason: 'PRODUCT_TYPE_VALUE_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withProductVariantNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'product variant not found', {
+      domain: 'product.product.v1',
+      reason: 'PRODUCT_VARIANT_NOT_FOUND',
+    });
+  }
+
   public static get withServiceZoneNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'service zone not found', {
       domain: 'fulfillment.fulfillment.v1',

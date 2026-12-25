@@ -2,16 +2,15 @@ import {
   type Currency,
   type ShippingOption,
   type ShippingOptionPage,
-  type ShippingOptionPrice,
   type ShippingProfile,
 } from '@pimiento/backend-http';
 import { Truck } from 'lucide-react';
 
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
+import { PriceList } from '../../prices/components/PriceList.tsx';
 import { deleteShippingOption } from '../actions/deleteShippingOption.ts';
 import { buildShippingProfileHref } from '../calculations/buildShippingProfileHref.ts';
 import { describeServiceZoneChoice } from '../calculations/describeServiceZoneChoice.ts';
-import { formatPriceAmount } from '../calculations/formatPriceAmount.ts';
 import { type ServiceZoneChoice } from '../models/ServiceZoneChoice.ts';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
 import { ShippingOptionForm } from './ShippingOptionForm.tsx';
@@ -68,25 +67,10 @@ export function ShippingOptionList({
                           shippingOption.serviceZoneId,
                         ) ?? shippingOption.serviceZoneId}
                       </p>
-                      <ul
-                        aria-label={`Prices of ${shippingOption.name}`}
-                        className="mt-1 flex flex-wrap gap-1.5"
-                      >
-                        {shippingOption.priceSet.prices.map(
-                          (
-                            price: ShippingOptionPrice,
-                            index: number,
-                          ): React.JSX.Element => (
-                            <li
-                              className="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-900"
-                              key={`${price.currencyCode}-${String(index)}`}
-                            >
-                              {formatPriceAmount(price)}{' '}
-                              {price.currencyCode.toUpperCase()}
-                            </li>
-                          ),
-                        )}
-                      </ul>
+                      <PriceList
+                        label={`Prices of ${shippingOption.name}`}
+                        prices={shippingOption.priceSet.prices}
+                      />
                     </div>
                   </div>
                   <FulfillmentDeletionButton

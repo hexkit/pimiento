@@ -18,6 +18,7 @@
   },
   "scripts": {
     "start:dev": "docker compose up --wait && pnpm -w run db:migrate",
+    "start:integration": "docker compose up --wait dev-db && pnpm -w run db:migrate",
     "stop:dev": "docker compose down"
   },
   "type": "module"

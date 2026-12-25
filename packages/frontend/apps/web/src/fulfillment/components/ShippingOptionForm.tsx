@@ -13,6 +13,7 @@ import { SelectField } from '../../common/components/SelectField.tsx';
 import { SubmitButton } from '../../common/components/SubmitButton.tsx';
 import { TextField } from '../../common/components/TextField.tsx';
 import { type SelectChoice } from '../../common/models/SelectChoice.ts';
+import { PriceFields } from '../../prices/components/PriceFields.tsx';
 import { createShippingOption } from '../actions/createShippingOption.ts';
 import { updateShippingOption } from '../actions/updateShippingOption.ts';
 import { describeServiceZoneChoice } from '../calculations/describeServiceZoneChoice.ts';
@@ -20,7 +21,6 @@ import { describeShippingOptionFormFailure } from '../calculations/describeShipp
 import { initialShippingOptionFormState } from '../data/initialShippingOptionFormState.ts';
 import { MAXIMUM_SHIPPING_OPTION_NAME_LENGTH } from '../models/fulfillmentAdministrationLimits.ts';
 import { type ServiceZoneChoice } from '../models/ServiceZoneChoice.ts';
-import { ShippingOptionPriceFields } from './ShippingOptionPriceFields.tsx';
 
 interface ShippingOptionFormProps {
   currencies: readonly Currency[];
@@ -93,8 +93,9 @@ export function ShippingOptionForm({
           name="serviceZoneId"
         />
         {currencies.length === 0 ? null : (
-          <ShippingOptionPriceFields
+          <PriceFields
             currencies={currencies}
+            isPriceRequired
             prices={shippingOption?.priceSet.prices ?? []}
           />
         )}

@@ -13,6 +13,7 @@ import { ShippingProfileFixtures } from '../fixtures/ShippingProfileFixtures.js'
 import { DeleteManyShippingProfileCommand } from '../models/DeleteManyShippingProfileCommand.js';
 import { ShippingProfileFindQuery } from '../models/ShippingProfileFindQuery.js';
 import { ShippingProfileNotFoundError } from '../models/ShippingProfileNotFoundError.js';
+import { type ShippingProfileEventOutputPort } from '../ports/ShippingProfileEventOutputPort.js';
 import { type ShippingProfilePersistenceOutputPort } from '../ports/ShippingProfilePersistenceOutputPort.js';
 import { DeleteManyShippingProfileCommandHandler } from './DeleteManyShippingProfileCommandHandler.js';
 
@@ -24,11 +25,16 @@ function buildCommandFixture(
 }
 
 describe(DeleteManyShippingProfileCommandHandler, () => {
+  let shippingProfileEventOutputPortMock: Mocked<ShippingProfileEventOutputPort>;
   let shippingProfilePersistenceOutputPortMock: Mocked<ShippingProfilePersistenceOutputPort>;
   let shippingOptionRemovalServiceMock: Mocked<ShippingOptionRemovalService>;
   let deleteManyShippingProfileCommandHandler: DeleteManyShippingProfileCommandHandler;
 
   beforeAll(() => {
+    shippingProfileEventOutputPortMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+    };
     shippingProfilePersistenceOutputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -46,6 +52,7 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
     deleteManyShippingProfileCommandHandler =
       new DeleteManyShippingProfileCommandHandler(
         shippingProfilePersistenceOutputPortMock,
+        shippingProfileEventOutputPortMock,
         shippingOptionRemovalServiceMock,
       );
   });
@@ -108,6 +115,17 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
           ).toHaveBeenCalledExactlyOnceWith(commandFixture);
         });
 
+        it('should publish each deleted shipping profile once after the deletion', () => {
+          expect(
+            shippingProfileEventOutputPortMock.publishDeleted,
+          ).toHaveBeenCalledExactlyOnceWith([ShippingProfileFixtures.any.id]);
+          expect(
+            shippingProfileEventOutputPortMock.publishDeleted,
+          ).toHaveBeenCalledAfter(
+            shippingProfilePersistenceOutputPortMock.deleteMany,
+          );
+        });
+
         it('should return undefined', () => {
           expect(result).toBeUndefined();
         });
@@ -134,6 +152,12 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
           ).not.toHaveBeenCalled();
           expect(
             shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call shippingProfileEventOutputPort.publishDeleted()', () => {
+          expect(
+            shippingProfileEventOutputPortMock.publishDeleted,
           ).not.toHaveBeenCalled();
         });
 
@@ -181,6 +205,12 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
             ).not.toHaveBeenCalled();
           });
 
+          it('should not call shippingProfileEventOutputPort.publishDeleted()', () => {
+            expect(
+              shippingProfileEventOutputPortMock.publishDeleted,
+            ).not.toHaveBeenCalled();
+          });
+
           it('should throw a ShippingProfileNotFoundError', () => {
             expect(result).toStrictEqual(new ShippingProfileNotFoundError());
           });
@@ -216,6 +246,12 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
         it('should not call shippingProfilePersistenceOutputPort.deleteMany()', () => {
           expect(
             shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call shippingProfileEventOutputPort.publishDeleted()', () => {
+          expect(
+            shippingProfileEventOutputPortMock.publishDeleted,
           ).not.toHaveBeenCalled();
         });
 
@@ -256,6 +292,52 @@ describe(DeleteManyShippingProfileCommandHandler, () => {
         it('should not call shippingProfilePersistenceOutputPort.deleteMany()', () => {
           expect(
             shippingProfilePersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not call shippingProfileEventOutputPort.publishDeleted()', () => {
+          expect(
+            shippingProfileEventOutputPortMock.publishDeleted,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should propagate the error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+      });
+    });
+
+    describe('having shipping profiles that cannot be deleted', () => {
+      describe('when called', () => {
+        let errorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('database unavailable');
+
+          shippingProfilePersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+            [ShippingProfileFixtures.any],
+          );
+          shippingProfilePersistenceOutputPortMock.deleteMany.mockRejectedValueOnce(
+            errorFixture,
+          );
+
+          try {
+            await deleteManyShippingProfileCommandHandler.handle(
+              buildCommandFixture([ShippingProfileFixtures.any.id]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call shippingProfileEventOutputPort.publishDeleted()', () => {
+          expect(
+            shippingProfileEventOutputPortMock.publishDeleted,
           ).not.toHaveBeenCalled();
         });
 

@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+import "google/protobuf/timestamp.proto";
+import "product/product/v1/nullable.proto";
+import "product/product/v1/pagination.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain product.product.v1 and one
+// ProductErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport. Every write that names a product
+// category checks it against the store, so a caller allowed on a store changes
+// only that store's product categories. A find is scoped by its filters: such a
+// caller sets store_ids.
+service ProductCategoryService {
+  // Creates every category or none. Answers the categories in the order of the
+  // request. INVALID_ARGUMENT with INVALID_PRODUCT, NOT_FOUND with
+  // STORE_NOT_FOUND or, for a parent, PRODUCT_CATEGORY_NOT_FOUND,
+  // ALREADY_EXISTS with PRODUCT_CATEGORY_HANDLE_ALREADY_USED, UNAVAILABLE with
+  // STORE_DIRECTORY_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyProductCategoryRequest) returns (CreateManyProductCategoryResponse);
+  // Deletes every category of the store. Its products remain, without it.
+  // NOT_FOUND with PRODUCT_CATEGORY_NOT_FOUND when an identifier names no
+  // category of the store, FAILED_PRECONDITION with
+  // PRODUCT_CATEGORY_HAS_CHILDREN when one has a child that is not deleted too:
+  // nothing is deleted then. UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyProductCategoryRequest) returns (DeleteManyProductCategoryResponse);
+  // The product categories that meet every filter, ordered by rank, then by
+  // name, then by identifier. A parent that does not exist has none.
+  // INVALID_ARGUMENT with INVALID_PRODUCT_QUERY when name_like has fewer than 3
+  // code points once trimmed, or a set pagination has a page or page_size that
+  // is not a natural number, a page_size above 50, or comes with more than 50
+  // ids. UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ProductCategoryFindQuery) returns (FindManyProductCategoryResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any product category. Fails like FindMany.
+  rpc FindOne(ProductCategoryFindQuery) returns (FindOneProductCategoryResponse);
+  // Changes the fields that are set of the category of the store. A new parent
+  // moves the category with its descendants. INVALID_ARGUMENT with
+  // INVALID_PRODUCT, NOT_FOUND with PRODUCT_CATEGORY_NOT_FOUND, also for a
+  // parent, ALREADY_EXISTS with PRODUCT_CATEGORY_HANDLE_ALREADY_USED,
+  // FAILED_PRECONDITION with INVALID_PRODUCT_CATEGORY_PARENT, UNAVAILABLE with
+  // PRODUCT_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateProductCategoryRequest) returns (UpdateProductCategoryResponse);
+}
+
+message CreateManyProductCategoryRequest {
+  repeated CreateProductCategory product_categories = 1;
+  string store_id = 2;
+}
+
+message CreateManyProductCategoryResponse {
+  repeated ProductCategory product_categories = 1;
+}
+
+message DeleteManyProductCategoryRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyProductCategoryResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ProductCategoryFindFilters {
+  repeated string ids = 1;
+  // Matches names that contain this text, ignoring case.
+  optional string name_like = 2;
+  repeated string store_ids = 3;
+}
+
+message ProductCategoryFindQuery {
+  ProductCategoryFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyProductCategoryResponse {
+  repeated ProductCategory product_categories = 1;
+}
+
+message FindOneProductCategoryResponse {
+  // Unset when no product category matches.
+  ProductCategory product_category = 1;
+}
+
+message UpdateProductCategoryRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+  optional string description = 4;
+  // Lowercase letters and digits, in words joined by hyphens.
+  optional string handle = 5;
+  optional bool is_active = 6;
+  optional bool is_internal = 7;
+  optional uint32 rank = 8;
+  // Another category of the store. A category without a parent is a root.
+  NullableString parent_category_id = 9;
+}
+
+message UpdateProductCategoryResponse {
+  ProductCategory product_category = 1;
+}
+
+message CreateProductCategory {
+  string name = 1;
+  // Empty when unset.
+  optional string description = 2;
+  // Lowercase letters and digits, in words joined by hyphens. Built from the
+  // name when unset.
+  optional string handle = 3;
+  // False when unset.
+  bool is_active = 4;
+  // False when unset.
+  bool is_internal = 5;
+  // Orders the categories. 0 when unset.
+  optional uint32 rank = 6;
+  // A category of the store. A root category when unset.
+  optional string parent_category_id = 7;
+}
+
+message ProductCategory {
+  string id = 1;
+  string store_id = 2;
+  string name = 3;
+  string description = 4;
+  // Unique in the store.
+  string handle = 5;
+  // The identifiers from the root category to this one, joined by dots.
+  string mpath = 6;
+  bool is_active = 7;
+  // Only administrators see an internal category.
+  bool is_internal = 8;
+  uint32 rank = 9;
+  // Unset for a root category.
+  optional string parent_category_id = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}

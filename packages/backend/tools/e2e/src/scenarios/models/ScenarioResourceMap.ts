@@ -5,6 +5,11 @@ import { type ScenarioServiceZone } from '../../fulfillment/models/ScenarioServi
 import { type ScenarioShippingOption } from '../../fulfillment/models/ScenarioShippingOption.js';
 import { type ScenarioShippingProfile } from '../../fulfillment/models/ScenarioShippingProfile.js';
 import { type ScenarioPriceRegion } from '../../priceRegions/models/ScenarioPriceRegion.js';
+import { type ScenarioProduct } from '../../products/models/ScenarioProduct.js';
+import { type ScenarioProductCategory } from '../../products/models/ScenarioProductCategory.js';
+import { type ScenarioProductOption } from '../../products/models/ScenarioProductOption.js';
+import { type ScenarioProductValue } from '../../products/models/ScenarioProductValue.js';
+import { type ScenarioProductVariant } from '../../products/models/ScenarioProductVariant.js';
 import { type ScenarioStore } from '../../stores/models/ScenarioStore.js';
 import { type ScenarioAccountMail } from '../../users/models/ScenarioAccountMail.js';
 import { type ScenarioAuthentication } from '../../users/models/ScenarioAuthentication.js';
@@ -18,6 +23,12 @@ export interface ScenarioResourceMap {
   geoZone: ScenarioGeoZone;
   passwordResetMail: ScenarioAccountMail;
   priceRegion: ScenarioPriceRegion;
+  product: ScenarioProduct;
+  productCategory: ScenarioProductCategory;
+  productOption: ScenarioProductOption;
+  productTag: ScenarioProductValue;
+  productType: ScenarioProductValue;
+  productVariant: ScenarioProductVariant;
   serviceZone: ScenarioServiceZone;
   shippingOption: ScenarioShippingOption;
   shippingProfile: ScenarioShippingProfile;

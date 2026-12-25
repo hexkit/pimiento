@@ -5,10 +5,13 @@ import 'reflect-metadata';
 import {
   type CommandBus,
   CqrsProvider,
+  type EventBus,
   type QueryBus,
 } from '@inversifyjs/framework-cqrs';
+import { amqpConnectionIdentifier } from '@pimiento/backend-amqp';
 import {
   commandBusIdentifier,
+  eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import { Container, type Newable } from 'inversify';
@@ -21,13 +24,14 @@ import { DeleteManyShippingProfileCommandHandler } from '../../../application/ha
 import { ShippingProfileFindQueryHandler } from '../../../application/handlers/ShippingProfileFindQueryHandler.js';
 import { UpdateShippingProfileCommandHandler } from '../../../application/handlers/UpdateShippingProfileCommandHandler.js';
 import { DeleteManyShippingProfileCommand } from '../../../application/models/DeleteManyShippingProfileCommand.js';
+import { ShippingProfilesDeletedEvent } from '../../../application/models/ShippingProfilesDeletedEvent.js';
 import { ShippingProfileManagementInputPort } from '../../../application/ports/ShippingProfileManagementInputPort.js';
 import {
-  type ShippingProfilePersistenceOutputPort,
-  shippingProfilePersistenceOutputPortIdentifier,
-} from '../../../application/ports/ShippingProfilePersistenceOutputPort.js';
-import { ShippingProfilePersistencePrismaAdapter } from '../../prisma/adapters/ShippingProfilePersistencePrismaAdapter.js';
+  type RecordedSend,
+  RecordingAmqpTransportProvider,
+} from '../../amqp/fixtures/RecordingAmqpTransportProvider.js';
 import { ShippingProfileContainerModule } from './ShippingProfileContainerModule.js';
+import { ShippingProfileRemovalContainerModule } from './ShippingProfileRemovalContainerModule.js';
 
 const SHIPPING_PROFILE_ID_FIXTURE: string =
   '50000000-0000-4000-8000-000000000001';
@@ -58,6 +62,9 @@ describe(ShippingProfileContainerModule, () => {
         const commandBus: CommandBus = {
           send: async (): Promise<void> => undefined,
         };
+        const eventBus: EventBus = {
+          send: (): void => undefined,
+        };
         const queryBus: QueryBus = {
           send: async <TResult = unknown>(): Promise<TResult> =>
             undefined as TResult,
@@ -66,12 +73,14 @@ describe(ShippingProfileContainerModule, () => {
         container = new Container();
 
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
+        container.bind(eventBusIdentifier).toConstantValue(eventBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
         bindStoreReferenceResolver(container);
         bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
+          new ShippingProfileRemovalContainerModule(),
           new ShippingProfileContainerModule(),
         );
       });
@@ -107,27 +116,17 @@ describe(ShippingProfileContainerModule, () => {
           expect(container.get(serviceIdentifier)).toBe(firstBinding);
         },
       );
-
-      it('should bind shippingProfilePersistenceOutputPortIdentifier to the Prisma adapter as a singleton', () => {
-        const firstBinding: ShippingProfilePersistenceOutputPort =
-          container.get(shippingProfilePersistenceOutputPortIdentifier);
-
-        expect(firstBinding).toBeInstanceOf(
-          ShippingProfilePersistencePrismaAdapter,
-        );
-        expect(
-          container.get(shippingProfilePersistenceOutputPortIdentifier),
-        ).toBe(firstBinding);
-      });
     });
   });
 
   describe('having a sync command bus', () => {
     describe('when a DeleteManyShippingProfileCommand is sent', () => {
       let deleteManyMock: ReturnType<typeof vitest.fn>;
+      let transportProvider: RecordingAmqpTransportProvider;
 
       beforeAll(async () => {
         deleteManyMock = vitest.fn(async () => ({ count: 1 }));
+        transportProvider = new RecordingAmqpTransportProvider();
 
         const container: Container = new Container();
 
@@ -150,14 +149,20 @@ describe(ShippingProfileContainerModule, () => {
         bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
+          new ShippingProfileRemovalContainerModule(),
           new ShippingProfileContainerModule(),
         );
 
-        const provider: CqrsProvider = new CqrsProvider([], {
+        const provider: CqrsProvider = new CqrsProvider([transportProvider], {
           logger: false,
         });
 
         await provider.provide(container);
+
+        container
+          .bind(eventBusIdentifier)
+          .toConstantValue(provider.getEventBus());
+
         await provider.getCommandBus().send(
           new DeleteManyShippingProfileCommand({
             ids: [SHIPPING_PROFILE_ID_FIXTURE],
@@ -174,6 +179,21 @@ describe(ShippingProfileContainerModule, () => {
             },
           },
         });
+      });
+
+      it('should send one ShippingProfilesDeletedEvent through the AMQP transport', () => {
+        expect(transportProvider.sends).toStrictEqual<RecordedSend[]>([
+          {
+            message: new ShippingProfilesDeletedEvent([
+              SHIPPING_PROFILE_ID_FIXTURE,
+            ]),
+            params: {
+              address:
+                '/exchanges/shipping-profiles.events/fulfillment.shipping-profiles.deleted',
+              connectionIdentifier: amqpConnectionIdentifier,
+            },
+          },
+        ]);
       });
     });
   });

@@ -1,0 +1,335 @@
+import assert from 'node:assert/strict';
+
+import { Given, Then, When } from '@cucumber/cucumber';
+import {
+  type ProductCategory,
+  type ProductCategoryUpdate,
+} from '@pimiento/backend-http';
+
+import { requireContractBody } from '../../http/calculations/requireContractBody.js';
+import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
+import { createProductCategory } from '../actions/createProductCategory.js';
+import { readProductCategories } from '../actions/readProductCategories.js';
+import { sendProductOperation } from '../actions/sendProductOperation.js';
+import {
+  createProductCategoryOperation,
+  deleteProductCategoryOperation,
+  searchProductCategoriesOperation,
+  updateProductCategoryOperation,
+} from '../data/productHttpOperations.js';
+import { type ScenarioProductCategory } from '../models/ScenarioProductCategory.js';
+
+function requireProductCategory(
+  world: E2eWorld,
+  productCategoryAlias: string,
+): ScenarioProductCategory {
+  return world.resources.require('productCategory', productCategoryAlias);
+}
+
+function requireStoreId(world: E2eWorld, storeAlias: string): string {
+  return world.resources.require('store', storeAlias).id;
+}
+
+function readFoundIds(world: E2eWorld, name: string): string[] {
+  return requireContractBody(
+    world.requireResponse(searchProductCategoriesOperation, name),
+    'ProductCategoryPage',
+  ).items.map((productCategory: ProductCategory): string => productCategory.id);
+}
+
+async function sendProductCategoryUpdate(
+  world: E2eWorld,
+  name: string,
+  productCategoryAlias: string,
+  productCategoryUpdate: ProductCategoryUpdate,
+): Promise<void> {
+  const productCategory: ScenarioProductCategory = requireProductCategory(
+    world,
+    productCategoryAlias,
+  );
+
+  await sendProductOperation(world, name, updateProductCategoryOperation, {
+    body: productCategoryUpdate,
+    pathParameters: {
+      productCategoryId: productCategory.id,
+      storeId: productCategory.storeId,
+    },
+  });
+}
+
+async function readParentCategoryIds(
+  world: E2eWorld,
+  name: string,
+  productCategoryAlias: string,
+): Promise<(string | null)[]> {
+  return (await readProductCategories(world, name, productCategoryAlias)).map(
+    (productCategory: ProductCategory): string | null =>
+      productCategory.parentCategoryId,
+  );
+}
+
+Given(
+  '{string} created the product category {string} of the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await createProductCategory(
+      this,
+      name,
+      productCategoryAlias,
+      requireStoreId(this, storeAlias),
+      { name: productCategoryAlias },
+    );
+  },
+);
+
+Given(
+  '{string} created the product category {string} of the store {string} under {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    storeAlias: string,
+    parentAlias: string,
+  ): Promise<void> {
+    await createProductCategory(
+      this,
+      name,
+      productCategoryAlias,
+      requireStoreId(this, storeAlias),
+      {
+        name: productCategoryAlias,
+        parentCategoryId: requireProductCategory(this, parentAlias).id,
+      },
+    );
+  },
+);
+
+When(
+  '{string} creates the product category {string} of the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryName: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, createProductCategoryOperation, {
+      body: { name: productCategoryName },
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+    });
+  },
+);
+
+When(
+  '{string} creates the product category {string} of the store {string} under {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryName: string,
+    storeAlias: string,
+    parentAlias: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, createProductCategoryOperation, {
+      body: {
+        name: productCategoryName,
+        parentCategoryId: requireProductCategory(this, parentAlias).id,
+      },
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+    });
+  },
+);
+
+When(
+  '{string} renames the product category {string} to {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    newName: string,
+  ): Promise<void> {
+    await sendProductCategoryUpdate(this, name, productCategoryAlias, {
+      name: newName,
+    });
+  },
+);
+
+When(
+  '{string} moves the product category {string} under {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    parentAlias: string,
+  ): Promise<void> {
+    await sendProductCategoryUpdate(this, name, productCategoryAlias, {
+      parentCategoryId: requireProductCategory(this, parentAlias).id,
+    });
+  },
+);
+
+When(
+  '{string} moves the product category {string} to the top',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+  ): Promise<void> {
+    await sendProductCategoryUpdate(this, name, productCategoryAlias, {
+      parentCategoryId: null,
+    });
+  },
+);
+
+When(
+  '{string} deletes the product category {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+  ): Promise<void> {
+    const productCategory: ScenarioProductCategory = requireProductCategory(
+      this,
+      productCategoryAlias,
+    );
+
+    await sendProductOperation(this, name, deleteProductCategoryOperation, {
+      pathParameters: {
+        productCategoryId: productCategory.id,
+        storeId: productCategory.storeId,
+      },
+    });
+  },
+);
+
+When(
+  '{string} deletes the product category {string} through the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, deleteProductCategoryOperation, {
+      pathParameters: {
+        productCategoryId: requireProductCategory(this, productCategoryAlias)
+          .id,
+        storeId: requireStoreId(this, storeAlias),
+      },
+    });
+  },
+);
+
+When(
+  '{string} lists the product categories of the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, searchProductCategoriesOperation, {
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+    });
+  },
+);
+
+When(
+  '{string} searches the product categories of the store {string} by {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+    nameLike: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, searchProductCategoriesOperation, {
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+      query: { nameLike },
+    });
+  },
+);
+
+Then(
+  'the product category search of {string} finds {string} and {string}, in that order',
+  function (
+    this: E2eWorld,
+    name: string,
+    firstProductCategoryAlias: string,
+    secondProductCategoryAlias: string,
+  ): void {
+    assert.deepEqual(readFoundIds(this, name), [
+      requireProductCategory(this, firstProductCategoryAlias).id,
+      requireProductCategory(this, secondProductCategoryAlias).id,
+    ]);
+  },
+);
+
+Then(
+  'the product category search of {string} finds only {string}',
+  function (this: E2eWorld, name: string, productCategoryAlias: string): void {
+    assert.deepEqual(readFoundIds(this, name), [
+      requireProductCategory(this, productCategoryAlias).id,
+    ]);
+  },
+);
+
+Then(
+  'the product category {string} is named {string} for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    productCategoryName: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      (await readProductCategories(this, name, productCategoryAlias)).map(
+        (productCategory: ProductCategory): string => productCategory.name,
+      ),
+      [productCategoryName],
+    );
+  },
+);
+
+Then(
+  'the product category {string} is under {string} for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    parentAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readParentCategoryIds(this, name, productCategoryAlias),
+      [requireProductCategory(this, parentAlias).id],
+    );
+  },
+);
+
+Then(
+  'the product category {string} is at the top for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readParentCategoryIds(this, name, productCategoryAlias),
+      [null],
+    );
+  },
+);
+
+Then(
+  'the product category {string} is not found by {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readProductCategories(this, name, productCategoryAlias),
+      [],
+    );
+  },
+);

@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+import "google/protobuf/timestamp.proto";
+import "product/product/v1/pagination.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain product.product.v1 and one
+// ProductErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport. Every write that names a product option
+// checks it against the store, so a caller allowed on a store changes only that
+// store's product options. A find is scoped by its filters: such a caller sets
+// store_ids.
+//
+// ProductService creates the exclusive options of a product.
+service ProductOptionService {
+  // Creates every option with its values, or none. The products of the store
+  // share these options. Answers the options in the order of the request.
+  // INVALID_ARGUMENT with INVALID_PRODUCT, NOT_FOUND with STORE_NOT_FOUND,
+  // UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or
+  // PRODUCT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyProductOptionRequest) returns (CreateManyProductOptionResponse);
+  // Deletes every option of the store, with its values. NOT_FOUND with
+  // PRODUCT_OPTION_NOT_FOUND when an identifier names no option of the store,
+  // FAILED_PRECONDITION with PRODUCT_OPTION_IN_USE when a product uses one:
+  // nothing is deleted then. UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyProductOptionRequest) returns (DeleteManyProductOptionResponse);
+  // The product options that meet every filter, ordered by title, then by
+  // identifier. A parent that does not exist has none. INVALID_ARGUMENT with
+  // INVALID_PRODUCT_QUERY when title_like has fewer than 3 code points once
+  // trimmed, or a set pagination has a page or page_size that is not a natural
+  // number, a page_size above 50, or comes with more than 50 ids. UNAVAILABLE
+  // with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ProductOptionFindQuery) returns (FindManyProductOptionResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any product option. Fails like FindMany.
+  rpc FindOne(ProductOptionFindQuery) returns (FindOneProductOptionResponse);
+  // Changes the fields that are set of the option of the store.
+  // INVALID_ARGUMENT with INVALID_PRODUCT, NOT_FOUND with
+  // PRODUCT_OPTION_NOT_FOUND, also when a value names no value of the option,
+  // FAILED_PRECONDITION with PRODUCT_OPTION_IN_USE when a product offers a
+  // value that would be deleted, UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateProductOptionRequest) returns (UpdateProductOptionResponse);
+}
+
+message CreateManyProductOptionRequest {
+  repeated CreateProductOption product_options = 1;
+  string store_id = 2;
+}
+
+message CreateManyProductOptionResponse {
+  repeated ProductOption product_options = 1;
+}
+
+message DeleteManyProductOptionRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyProductOptionResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ProductOptionFindFilters {
+  repeated string ids = 1;
+  optional bool is_exclusive = 2;
+  repeated string store_ids = 3;
+  // Matches titles that contain this text, ignoring case.
+  optional string title_like = 4;
+}
+
+message ProductOptionFindQuery {
+  ProductOptionFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyProductOptionResponse {
+  repeated ProductOption product_options = 1;
+}
+
+message FindOneProductOptionResponse {
+  // Unset when no product option matches.
+  ProductOption product_option = 1;
+}
+
+message UpdateProductOptionRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string title = 3;
+  // Replaces every value when set: a value that is not listed is deleted.
+  SetProductOptionValues values = 4;
+}
+
+message UpdateProductOptionResponse {
+  ProductOption product_option = 1;
+}
+
+message CreateProductOption {
+  string title = 1;
+  // One or more, in order. None is repeated.
+  repeated string values = 2;
+}
+
+message SetProductOptionValues {
+  // One or more, in order. None is repeated.
+  repeated SetProductOptionValue values = 1;
+}
+
+message SetProductOptionValue {
+  // A value of the option to keep, with its new text. A new value when unset.
+  optional string id = 1;
+  string value = 2;
+}
+
+message ProductOptionValue {
+  string id = 1;
+  string value = 2;
+  // The position of the value, from 0.
+  uint32 rank = 3;
+}
+
+message ProductOption {
+  string id = 1;
+  string store_id = 2;
+  string title = 3;
+  // Only one product uses an exclusive option, and it is deleted once that
+  // product stops using it.
+  bool is_exclusive = 4;
+  // Ordered by rank.
+  repeated ProductOptionValue values = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}

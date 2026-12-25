@@ -1,0 +1,196 @@
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
+
+import { ProductFindQueryInvalidError } from '../../../finds/application/models/ProductFindQueryInvalidError.js';
+import { type ProductCategory } from '../../domain/models/ProductCategory.js';
+import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.js';
+import { ProductCategoryFindQuery } from '../models/ProductCategoryFindQuery.js';
+import { type ProductCategoryPersistenceOutputPort } from '../ports/ProductCategoryPersistenceOutputPort.js';
+import { ProductCategoryFindQueryHandler } from './ProductCategoryFindQueryHandler.js';
+
+describe(ProductCategoryFindQueryHandler, () => {
+  let productCategoryPersistenceOutputPortMock: Mocked<ProductCategoryPersistenceOutputPort>;
+  let productCategoryFindQueryHandler: ProductCategoryFindQueryHandler;
+
+  beforeAll(() => {
+    productCategoryPersistenceOutputPortMock = {
+      createMany: vitest.fn(),
+      deleteMany: vitest.fn(),
+      findMany: vitest.fn(),
+      findOne: vitest.fn(),
+      update: vitest.fn(),
+    };
+
+    productCategoryFindQueryHandler = new ProductCategoryFindQueryHandler(
+      productCategoryPersistenceOutputPortMock,
+    );
+  });
+
+  describe('.handle', () => {
+    describe.each<[string, ProductCategoryFindQuery, ProductCategoryFindQuery]>(
+      [
+        [
+          'no filters',
+          new ProductCategoryFindQuery({ filters: {} }),
+          new ProductCategoryFindQuery({ filters: {} }),
+        ],
+        [
+          'ids and a pagination',
+          new ProductCategoryFindQuery({
+            filters: { ids: [ProductCategoryFixtures.any.id] },
+            pagination: { page: 2, pageSize: 5 },
+          }),
+          new ProductCategoryFindQuery({
+            filters: { ids: [ProductCategoryFixtures.any.id] },
+            pagination: { page: 2, pageSize: 5 },
+          }),
+        ],
+        [
+          'ids, one of them not a UUID',
+          new ProductCategoryFindQuery({
+            filters: { ids: ['not-a-uuid', ProductCategoryFixtures.any.id] },
+          }),
+          new ProductCategoryFindQuery({
+            filters: { ids: [ProductCategoryFixtures.any.id] },
+          }),
+        ],
+        [
+          'storeIds, one of them not a UUID',
+          new ProductCategoryFindQuery({
+            filters: {
+              storeIds: ['not-a-uuid', ProductCategoryFixtures.any.storeId],
+            },
+          }),
+          new ProductCategoryFindQuery({
+            filters: { storeIds: [ProductCategoryFixtures.any.storeId] },
+          }),
+        ],
+        [
+          'a name surrounded by spaces',
+          new ProductCategoryFindQuery({ filters: { nameLike: '  Summ  ' } }),
+          new ProductCategoryFindQuery({ filters: { nameLike: 'Summ' } }),
+        ],
+      ],
+    )(
+      'having %s',
+      (
+        _: string,
+        queryFixture: ProductCategoryFindQuery,
+        expectedQuery: ProductCategoryFindQuery,
+      ) => {
+        describe('when called', () => {
+          let entitiesFixture: ProductCategory[];
+          let result: unknown;
+
+          beforeAll(async () => {
+            entitiesFixture = [ProductCategoryFixtures.any];
+
+            productCategoryPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
+              entitiesFixture,
+            );
+
+            result = await productCategoryFindQueryHandler.handle(queryFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should call productCategoryPersistenceOutputPort.findMany()', () => {
+            expect(
+              productCategoryPersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
+          });
+
+          it('should return the result', () => {
+            expect(result).toBe(entitiesFixture);
+          });
+        });
+      },
+    );
+
+    describe.each<[string, ProductCategoryFindQuery]>([
+      [
+        'an empty id list',
+        new ProductCategoryFindQuery({ filters: { ids: [] } }),
+      ],
+      [
+        'only ids that are not UUIDs',
+        new ProductCategoryFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only storeIds that are not UUIDs',
+        new ProductCategoryFindQuery({ filters: { storeIds: ['not-a-uuid'] } }),
+      ],
+    ])('having %s', (_: string, queryFixture: ProductCategoryFindQuery) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await productCategoryFindQueryHandler.handle(queryFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call productCategoryPersistenceOutputPort.findMany()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should return an empty list', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe.each<[string, ProductCategoryFindQuery]>([
+      [
+        'an invalid pagination',
+        new ProductCategoryFindQuery({
+          filters: {},
+          pagination: { page: 0, pageSize: 5 },
+        }),
+      ],
+      [
+        'a name of fewer than 3 characters',
+        new ProductCategoryFindQuery({ filters: { nameLike: 'Pi' } }),
+      ],
+    ])('having %s', (_: string, queryFixture: ProductCategoryFindQuery) => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await productCategoryFindQueryHandler.handle(queryFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ProductFindQueryInvalidError', () => {
+          expect(ProductFindQueryInvalidError.is(thrown)).toBe(true);
+        });
+
+        it('should not call productCategoryPersistenceOutputPort.findMany()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+  });
+});

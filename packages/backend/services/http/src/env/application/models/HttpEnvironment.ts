@@ -6,6 +6,7 @@ export interface HttpEnvironment {
   host: string;
   port: number;
   priceGrpcAddress: string;
+  productGrpcAddress: string;
   storeGrpcAddress: string;
   trustProxyHops: number;
 }

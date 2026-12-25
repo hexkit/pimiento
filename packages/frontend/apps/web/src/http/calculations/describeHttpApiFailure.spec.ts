@@ -63,6 +63,47 @@ describe(describeHttpApiFailure, () => {
       'Some prices or price regions use that currency, so it cannot be deleted.',
     ],
     [
+      'invalid-product-category-parent',
+      'A category cannot be under itself or under one of its own subcategories.',
+    ],
+    [
+      'invalid-product-variant-options',
+      'Choose exactly one value of each option of the product.',
+    ],
+    [
+      'product-category-handle-already-used',
+      'Another category already has that handle.',
+    ],
+    [
+      'product-category-has-children',
+      'That category has subcategories. Move or delete them first.',
+    ],
+    ['product-category-not-found', 'We could not find that category.'],
+    ['product-handle-already-used', 'Another product already has that handle.'],
+    ['product-image-not-found', 'We could not find that product image.'],
+    ['product-not-found', 'We could not find that product.'],
+    [
+      'product-option-in-use',
+      'A product or variant still uses that option or one of its values.',
+    ],
+    ['product-option-not-found', 'We could not find that option.'],
+    ['product-tag-not-found', 'We could not find that tag.'],
+    ['product-tag-value-already-used', 'A tag with that name already exists.'],
+    ['product-type-not-found', 'We could not find that type.'],
+    [
+      'product-type-value-already-used',
+      'A type with that name already exists.',
+    ],
+    [
+      'product-variant-code-already-used',
+      'Another variant already has that SKU, barcode, EAN or UPC.',
+    ],
+    ['product-variant-not-found', 'We could not find that variant.'],
+    [
+      'product-variant-options-already-used',
+      'Another variant already has that combination of option values.',
+    ],
+    [
       'cannot-delete-current-user',
       'Something went wrong on our side. Please try again in a moment.',
     ],

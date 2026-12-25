@@ -9,6 +9,18 @@ import {
   type PriceRegion,
   type PriceRegionPage,
   type Problem,
+  type Product,
+  type ProductCategory,
+  type ProductCategoryPage,
+  type ProductOption,
+  type ProductOptionPage,
+  type ProductPage,
+  type ProductTag,
+  type ProductTagPage,
+  type ProductType,
+  type ProductTypePage,
+  type ProductVariant,
+  type ProductVariantPage,
   type ServiceZone,
   type ServiceZonePage,
   type ShippingOption,
@@ -33,6 +45,18 @@ export interface ContractBodyBySchemaName {
   PriceRegion: PriceRegion;
   PriceRegionPage: PriceRegionPage;
   Problem: Problem;
+  Product: Product;
+  ProductCategory: ProductCategory;
+  ProductCategoryPage: ProductCategoryPage;
+  ProductOption: ProductOption;
+  ProductOptionPage: ProductOptionPage;
+  ProductPage: ProductPage;
+  ProductTag: ProductTag;
+  ProductTagPage: ProductTagPage;
+  ProductType: ProductType;
+  ProductTypePage: ProductTypePage;
+  ProductVariant: ProductVariant;
+  ProductVariantPage: ProductVariantPage;
   ServiceZone: ServiceZone;
   ServiceZonePage: ServiceZonePage;
   ShippingOption: ShippingOption;

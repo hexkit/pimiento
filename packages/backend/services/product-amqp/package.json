@@ -1,0 +1,77 @@
+{
+  "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
+  "description": "Pimiento product AMQP listener service",
+  "dependencies": {
+    "@inversifyjs/config": "2.0.0",
+    "@inversifyjs/config-dotenv": "2.0.0",
+    "@inversifyjs/framework-cqrs": "0.2.0",
+    "@inversifyjs/framework-cqrs-amqp": "0.4.0",
+    "@inversifyjs/logger": "2.0.2",
+    "@pimiento/backend-amqp": "workspace:*",
+    "@pimiento/backend-common": "workspace:*",
+    "@pimiento/backend-fulfillment-events": "workspace:*",
+    "@pimiento/backend-metrics": "workspace:*",
+    "@pimiento/backend-product-application": "workspace:*",
+    "@pimiento/backend-store-store-events": "workspace:*",
+    "inversify": "8.3.1",
+    "reflect-metadata": "0.2.2"
+  },
+  "devDependencies": {
+    "@inversifyjs/foundation-oxfmt-config": "0.2.1",
+    "@inversifyjs/foundation-oxlint-config": "0.2.1",
+    "@inversifyjs/foundation-typescript-config": "0.2.2",
+    "@inversifyjs/foundation-vitest-config": "0.2.5",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "rimraf": "6.1.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "devEngines": {
+    "node": "^26.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "keywords": [
+    "amqp",
+    "javascript",
+    "node",
+    "product",
+    "typescript"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "name": "@pimiento/backend-product-amqp",
+  "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "directory": "packages/backend/services/product-amqp",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:clean": "rimraf lib",
+    "format": "oxfmt --write ./src",
+    "lint": "oxlint ./src",
+    "prebuild": "pnpm run build:clean",
+    "start": "node ./lib/index.js",
+    "start:dev": "pnpm run start",
+    "test": "vitest run",
+    "test:coverage": "pnpm run test:unit --coverage",
+    "test:integration": "pnpm run test --project Integration",
+    "test:uncommitted": "pnpm run test --changed=HEAD",
+    "test:unit": "pnpm run test --project Unit"
+  },
+  "version": "0.0.0"
+}

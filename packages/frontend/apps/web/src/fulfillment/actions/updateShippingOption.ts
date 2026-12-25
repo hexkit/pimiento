@@ -7,9 +7,9 @@ import {
 import { revalidatePath } from 'next/cache';
 
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
+import { readPrices } from '../../prices/calculations/readPrices.ts';
 import { runWithSessionToken } from '../../sessions/server/runWithSessionToken.ts';
 import { readFormText } from '../../users/calculations/readFormText.ts';
-import { readShippingOptionPrices } from '../calculations/readShippingOptionPrices.ts';
 import { type ShippingOptionFormState } from '../models/ShippingOptionFormState.ts';
 import { updateShippingOption as updateShippingOptionInHttpApi } from '../server/shippingOptionHttpApi.ts';
 
@@ -17,8 +17,7 @@ export async function updateShippingOption(
   previousState: ShippingOptionFormState,
   formData: FormData,
 ): Promise<ShippingOptionFormState> {
-  const prices: ShippingOptionPrice[] | undefined =
-    readShippingOptionPrices(formData);
+  const prices: ShippingOptionPrice[] | undefined = readPrices(formData);
 
   if (prices === undefined) {
     return {

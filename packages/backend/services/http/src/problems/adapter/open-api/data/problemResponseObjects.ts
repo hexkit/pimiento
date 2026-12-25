@@ -259,6 +259,242 @@ export const priceRegionServiceUnavailableResponseObject: OpenApi3Dot1ResponseOb
       'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
 
+export const productBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the body is not JSON or does not match the schema, `originCountry` is not an assigned ISO 3166-1 alpha-2 code, a product option is repeated, or the URL has a query string.',
+};
+
+export const productVariantBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: the body is not JSON or does not match the schema, `originCountry` is not an assigned ISO 3166-1 alpha-2 code, a price is not valid, or the URL has a query string.',
+  };
+
+export const productOptionBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: the body is not JSON or does not match the schema, a value is repeated, or the URL has a query string.',
+  };
+
+export const productSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `titleLike` has fewer than 3 characters once trimmed, `ids` has more than 50 identifiers, `statuses` has an unknown status, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const productVariantSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const productOptionSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `titleLike` has fewer than 3 characters once trimmed, `ids` has more than 50 identifiers, `isExclusive` is neither `true` nor `false`, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const productCategorySearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` has fewer than 3 characters once trimmed, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const productValueSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `valueLike` has fewer than 3 characters once trimmed, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const productCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `product-category-not-found`: the store has no product category with an identifier in the body. Code `product-option-not-found`: the store has no product option, or the option no value, with an identifier in the body. Code `product-tag-not-found`: the store has no product tag with an identifier in the body. Code `product-type-not-found`: the store has no product type with the identifier in the body. Code `shipping-profile-not-found`: the store has no shipping profile with the identifier in the body.',
+  };
+
+export const productNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-not-found`: the store has no product with this identifier, or an identifier is not a UUID.',
+};
+
+export const productUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-not-found`: the store has no product with this identifier, or an identifier is not a UUID. Code `product-category-not-found`: the store has no product category with an identifier in the body. Code `product-option-not-found`: the store has no product option, or the option no value, with an identifier in the body. Code `product-tag-not-found`: the store has no product tag with an identifier in the body. Code `product-type-not-found`: the store has no product type with the identifier in the body. Code `shipping-profile-not-found`: the store has no shipping profile with the identifier in the body.',
+};
+
+export const productVariantCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-not-found`: the store has no product with this identifier, or an identifier is not a UUID. Code `product-image-not-found`: the product has no image with an identifier in the body. Code `currency-not-found`: no currency has the code of a price.',
+  };
+
+export const productVariantNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-variant-not-found`: the product of the store has no product variant with this identifier, or an identifier is not a UUID.',
+  };
+
+export const productVariantUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-variant-not-found`: the product of the store has no product variant with this identifier, or an identifier is not a UUID. Code `product-image-not-found`: the product has no image with an identifier in the body. Code `currency-not-found`: no currency has the code of a price.',
+  };
+
+export const productOptionNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-option-not-found`: the store has no product option with this identifier, or an identifier is not a UUID.',
+};
+
+export const productOptionUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-option-not-found`: the store has no product option with this identifier, an identifier is not a UUID, or the option has no value with an identifier in the body.',
+  };
+
+export const productCategoryCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `product-category-not-found`: the store has no product category with the parent identifier in the body.',
+  };
+
+export const productCategoryNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-category-not-found`: the store has no product category with this identifier, or an identifier is not a UUID.',
+  };
+
+export const productCategoryUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-category-not-found`: the store has no product category with this identifier or with the parent identifier in the body, or an identifier is not a UUID.',
+  };
+
+export const productTagNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-tag-not-found`: the store has no product tag with this identifier, or an identifier is not a UUID.',
+};
+
+export const productTypeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-type-not-found`: the store has no product type with this identifier, or an identifier is not a UUID.',
+};
+
+export const productCreationConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-handle-already-used`: another product of the store has the handle.',
+  };
+
+export const productUpdateConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `product-handle-already-used`: another product of the store has the handle. Code `product-option-in-use`: a variant of the product uses an option value the product would no longer have. Nothing changes.',
+};
+
+export const productVariantConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-variant-code-already-used`: another variant of the store has the SKU, the barcode, the EAN, or the UPC. Code `product-variant-options-already-used`: another variant of the product has the same option values. Nothing changes.',
+  };
+
+export const productOptionUpdateConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-option-in-use`: a product offers a value that would be deleted. Nothing changes.',
+  };
+
+export const productOptionDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-option-in-use`: a product uses the option. Nothing is deleted.',
+  };
+
+export const productCategoryCreationConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-category-handle-already-used`: another product category of the store has the handle.',
+  };
+
+export const productCategoryUpdateConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-category-handle-already-used`: another product category of the store has the handle. Code `invalid-product-category-parent`: the parent is the category itself or one of its descendants. Nothing changes.',
+  };
+
+export const productCategoryDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-category-has-children`: another product category has this one as its parent. Nothing is deleted.',
+  };
+
+export const productTagConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `product-tag-value-already-used`: another product tag of the store has the value.',
+};
+
+export const productTypeConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `product-type-value-already-used`: another product type of the store has the value.',
+};
+
+export const unprocessableProductVariantResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-product-variant-options`: the variant does not have exactly one value of each option of the product, among the values the product offers.',
+  };
+
+export const productServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the product service, the product database, the fulfillment service when the body names a shipping profile, or the price service when variants are deleted is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const productVariantServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the product service, the product database, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const productClassificationServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the product service, or the product database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
 export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,
   description:

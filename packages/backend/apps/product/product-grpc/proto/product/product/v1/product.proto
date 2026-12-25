@@ -1,0 +1,308 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+import "google/protobuf/timestamp.proto";
+import "product/product/v1/nullable.proto";
+import "product/product/v1/pagination.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain product.product.v1 and one
+// ProductErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport. Every write that names a product
+// checks it against the store, so a caller allowed on a store changes only that
+// store's products. A find is scoped by its filters: such a caller sets
+// store_ids.
+//
+// An exclusive option belongs to one product: it is created with the product's
+// options, and it is deleted once the product stops using it.
+service ProductService {
+  // Creates every product or none. Answers the products in the order of the
+  // request. INVALID_ARGUMENT with INVALID_PRODUCT, NOT_FOUND with
+  // STORE_NOT_FOUND, PRODUCT_CATEGORY_NOT_FOUND, PRODUCT_OPTION_NOT_FOUND,
+  // PRODUCT_TAG_NOT_FOUND, PRODUCT_TYPE_NOT_FOUND or
+  // SHIPPING_PROFILE_NOT_FOUND, ALREADY_EXISTS with
+  // PRODUCT_HANDLE_ALREADY_USED, UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE,
+  // SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyProductRequest) returns (CreateManyProductResponse);
+  // Deletes every product of the store, with its variants, their price sets,
+  // its images and its exclusive options. NOT_FOUND with PRODUCT_NOT_FOUND when
+  // an identifier names no product of the store: nothing is deleted then.
+  // UNAVAILABLE with PRICE_SERVICE_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE:
+  // the same request can be sent again.
+  rpc DeleteMany(DeleteManyProductRequest) returns (DeleteManyProductResponse);
+  // The products that meet every filter, ordered by title, then by identifier.
+  // A parent that does not exist has none. INVALID_ARGUMENT with
+  // INVALID_PRODUCT_QUERY when title_like has fewer than 3 code points once
+  // trimmed, or a set pagination has a page or page_size that is not a natural
+  // number, a page_size above 50, or comes with more than 50 ids. UNAVAILABLE
+  // with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc FindMany(ProductFindQuery) returns (FindManyProductResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any product. Fails like FindMany.
+  rpc FindOne(ProductFindQuery) returns (FindOneProductResponse);
+  // Changes the fields that are set of the product of the store. Fails like
+  // CreateMany, and also NOT_FOUND with PRODUCT_NOT_FOUND, and
+  // FAILED_PRECONDITION with PRODUCT_OPTION_IN_USE when a variant of the
+  // product uses an option value the product would no longer have.
+  rpc Update(UpdateProductRequest) returns (UpdateProductResponse);
+}
+
+// The reason of a failed call. Each value names the status code it comes with.
+enum ProductErrorReason {
+  PRODUCT_ERROR_REASON_UNSPECIFIED = 0;
+  // NOT_FOUND.
+  STORE_NOT_FOUND = 1;
+  // UNAVAILABLE.
+  STORE_DIRECTORY_UNAVAILABLE = 2;
+  // UNAVAILABLE.
+  PRODUCT_DATABASE_UNAVAILABLE = 3;
+  // INVALID_ARGUMENT. A field of a product, or of an entity that describes
+  // it, breaks a rule of the contract.
+  INVALID_PRODUCT = 4;
+  // INVALID_ARGUMENT.
+  INVALID_PRODUCT_QUERY = 5;
+  // NOT_FOUND.
+  PRODUCT_NOT_FOUND = 6;
+  // ALREADY_EXISTS.
+  PRODUCT_HANDLE_ALREADY_USED = 7;
+  // NOT_FOUND.
+  PRODUCT_IMAGE_NOT_FOUND = 8;
+  // NOT_FOUND.
+  PRODUCT_VARIANT_NOT_FOUND = 9;
+  // ALREADY_EXISTS. Another variant of the store has the SKU, barcode, EAN or
+  // UPC.
+  PRODUCT_VARIANT_CODE_ALREADY_USED = 10;
+  // ALREADY_EXISTS. Another variant of the product has the same option values.
+  PRODUCT_VARIANT_OPTIONS_ALREADY_USED = 11;
+  // INVALID_ARGUMENT. A variant has exactly one value of each option of its
+  // product.
+  INVALID_PRODUCT_VARIANT_OPTIONS = 12;
+  // NOT_FOUND.
+  PRODUCT_OPTION_NOT_FOUND = 13;
+  // FAILED_PRECONDITION.
+  PRODUCT_OPTION_IN_USE = 14;
+  // NOT_FOUND.
+  PRODUCT_CATEGORY_NOT_FOUND = 15;
+  // ALREADY_EXISTS.
+  PRODUCT_CATEGORY_HANDLE_ALREADY_USED = 16;
+  // FAILED_PRECONDITION.
+  PRODUCT_CATEGORY_HAS_CHILDREN = 17;
+  // FAILED_PRECONDITION. A category cannot be its own parent or the child of
+  // one of its descendants.
+  INVALID_PRODUCT_CATEGORY_PARENT = 18;
+  // NOT_FOUND.
+  PRODUCT_TAG_NOT_FOUND = 19;
+  // ALREADY_EXISTS.
+  PRODUCT_TAG_VALUE_ALREADY_USED = 20;
+  // NOT_FOUND.
+  PRODUCT_TYPE_NOT_FOUND = 21;
+  // ALREADY_EXISTS.
+  PRODUCT_TYPE_VALUE_ALREADY_USED = 22;
+  // NOT_FOUND.
+  SHIPPING_PROFILE_NOT_FOUND = 23;
+  // UNAVAILABLE.
+  SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE = 24;
+  // NOT_FOUND.
+  CURRENCY_NOT_FOUND = 25;
+  // INVALID_ARGUMENT.
+  INVALID_PRICE = 26;
+  // UNAVAILABLE.
+  PRICE_SERVICE_UNAVAILABLE = 27;
+}
+
+enum ProductStatus {
+  PRODUCT_STATUS_UNSPECIFIED = 0;
+  PRODUCT_STATUS_DRAFT = 1;
+  PRODUCT_STATUS_PROPOSED = 2;
+  PRODUCT_STATUS_PUBLISHED = 3;
+  PRODUCT_STATUS_REJECTED = 4;
+}
+
+message CreateManyProductRequest {
+  repeated CreateProduct products = 1;
+  string store_id = 2;
+}
+
+message CreateManyProductResponse {
+  repeated Product products = 1;
+}
+
+message DeleteManyProductRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyProductResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message ProductFindFilters {
+  repeated string ids = 1;
+  repeated ProductStatus statuses = 2;
+  repeated string store_ids = 3;
+  // Matches titles that contain this text, ignoring case.
+  optional string title_like = 4;
+}
+
+message ProductFindQuery {
+  ProductFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyProductResponse {
+  repeated Product products = 1;
+}
+
+message FindOneProductResponse {
+  // Unset when no product matches.
+  Product product = 1;
+}
+
+message UpdateProductRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string title = 3;
+  // Lowercase letters and digits, in words joined by hyphens.
+  optional string handle = 4;
+  NullableString subtitle = 5;
+  NullableString description = 6;
+  // Unchanged when unset or unspecified.
+  optional ProductStatus status = 7;
+  NullableString thumbnail = 8;
+  NullableString origin_country = 9;
+  NullableString hs_code = 10;
+  NullableString mid_code = 11;
+  NullableString material = 12;
+  NullableDouble weight = 13;
+  NullableDouble length = 14;
+  NullableDouble height = 15;
+  NullableDouble width = 16;
+  // A type of the store.
+  NullableString type_id = 17;
+  // A shipping profile of the store.
+  NullableString shipping_profile_id = 18;
+  // Replaces every category when set.
+  ProductRelatedIds category_ids = 19;
+  // Replaces every tag when set.
+  ProductRelatedIds tag_ids = 20;
+  // Replaces every image when set. An image whose URL remains keeps its
+  // identifier.
+  ProductImageUrls image_urls = 21;
+  // Replaces every option when set.
+  SetProductOptionSelections options = 22;
+}
+
+message UpdateProductResponse {
+  Product product = 1;
+}
+
+message CreateProduct {
+  string title = 1;
+  // Lowercase letters and digits, in words joined by hyphens. Built from the
+  // title when unset.
+  optional string handle = 2;
+  optional string subtitle = 3;
+  optional string description = 4;
+  // Draft when unspecified.
+  ProductStatus status = 5;
+  // An HTTP or HTTPS URL.
+  optional string thumbnail = 6;
+  optional string origin_country = 7;
+  optional string hs_code = 8;
+  optional string mid_code = 9;
+  optional string material = 10;
+  optional double weight = 11;
+  optional double length = 12;
+  optional double height = 13;
+  optional double width = 14;
+  // A type of the store.
+  optional string type_id = 15;
+  // A shipping profile of the store.
+  optional string shipping_profile_id = 16;
+  // Categories of the store.
+  repeated string category_ids = 17;
+  // Tags of the store.
+  repeated string tag_ids = 18;
+  // HTTP or HTTPS URLs, in the order of the images. None is repeated.
+  repeated string image_urls = 19;
+  // In the order of the options.
+  repeated SetProductOptionSelection options = 20;
+}
+
+message ProductImageUrls {
+  // HTTP or HTTPS URLs, in the order of the images. None is repeated.
+  repeated string values = 1;
+}
+
+message ProductRelatedIds {
+  repeated string values = 1;
+}
+
+message SetProductOptionSelections {
+  // In the order of the options.
+  repeated SetProductOptionSelection values = 1;
+}
+
+message SetProductOptionSelection {
+  oneof selection {
+    ProductOptionSelection existing = 1;
+    ExclusiveProductOption exclusive = 2;
+  }
+}
+
+// An option the product uses, with the values it offers.
+message ProductOptionSelection {
+  // An option of the store. An exclusive option only if the product already has
+  // it.
+  string option_id = 1;
+  // One or more values of the option.
+  repeated string value_ids = 2;
+}
+
+// A new option that only this product uses. The product offers all its values.
+message ExclusiveProductOption {
+  string title = 1;
+  // One or more, in order. None is repeated.
+  repeated string values = 2;
+}
+
+message ProductImage {
+  string id = 1;
+  string url = 2;
+  // The position of the image, from 0.
+  uint32 rank = 3;
+}
+
+message Product {
+  string id = 1;
+  string store_id = 2;
+  string title = 3;
+  // Unique in the store.
+  string handle = 4;
+  optional string subtitle = 5;
+  optional string description = 6;
+  ProductStatus status = 7;
+  optional string thumbnail = 8;
+  optional string origin_country = 9;
+  optional string hs_code = 10;
+  optional string mid_code = 11;
+  optional string material = 12;
+  optional double weight = 13;
+  optional double length = 14;
+  optional double height = 15;
+  optional double width = 16;
+  optional string type_id = 17;
+  // Unset once the shipping profile is deleted.
+  optional string shipping_profile_id = 18;
+  repeated string category_ids = 19;
+  repeated string tag_ids = 20;
+  // Ordered by rank.
+  repeated ProductImage images = 21;
+  // In the order of the options. The values of each are ordered by rank.
+  repeated ProductOptionSelection options = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}

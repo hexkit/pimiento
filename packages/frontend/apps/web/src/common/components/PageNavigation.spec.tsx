@@ -119,4 +119,30 @@ describe(PageNavigation, () => {
       });
     });
   });
+
+  describe('having a query', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <PageNavigation
+            hasNextPage
+            label="Store pages"
+            page={1}
+            path={PATH_FIXTURE}
+            query={{ nameLike: 'a&b' }}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should keep the query in the links', () => {
+        expect(
+          screen.getByRole('link', { name: 'Next' }).getAttribute('href'),
+        ).toBe('/admin/stores?nameLike=a%26b&page=2');
+      });
+    });
+  });
 });

@@ -1,5 +1,8 @@
 import { type HttpOperation } from '../models/HttpOperation.js';
 
+const PRODUCT_MAX_BODY_BYTES: number = 524_288;
+const PRODUCT_OPTION_MAX_BODY_BYTES: number = 65_536;
+
 export const httpOperations: readonly HttpOperation[] = [
   {
     body: true,
@@ -177,6 +180,148 @@ export const httpOperations: readonly HttpOperation[] = [
     body: false,
     method: 'DELETE',
     path: '/v1/stores/:storeId/price-regions/:priceRegionId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/product-categories',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/product-categories',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/product-categories/:productCategoryId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/product-categories/:productCategoryId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    maxBodyBytes: PRODUCT_OPTION_MAX_BODY_BYTES,
+    method: 'POST',
+    path: '/v1/stores/:storeId/product-options',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/product-options',
+    queryParameters: ['isExclusive', 'page', 'pageSize', 'titleLike'],
+  },
+  {
+    body: true,
+    maxBodyBytes: PRODUCT_OPTION_MAX_BODY_BYTES,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/product-options/:productOptionId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/product-options/:productOptionId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/product-tags',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/product-tags',
+    queryParameters: ['page', 'pageSize', 'valueLike'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/product-tags/:productTagId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/product-tags/:productTagId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/product-types',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/product-types',
+    queryParameters: ['page', 'pageSize', 'valueLike'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/product-types/:productTypeId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/product-types/:productTypeId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    maxBodyBytes: PRODUCT_MAX_BODY_BYTES,
+    method: 'POST',
+    path: '/v1/stores/:storeId/products',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids', 'statuses'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/products',
+    queryParameters: ['page', 'pageSize', 'titleLike'],
+  },
+  {
+    body: true,
+    maxBodyBytes: PRODUCT_MAX_BODY_BYTES,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/products/:productId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/products/:productId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/products/:productId/variants',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/products/:productId/variants',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/products/:productId/variants/:productVariantId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/products/:productId/variants/:productVariantId',
     refusesBody: true,
   },
   {

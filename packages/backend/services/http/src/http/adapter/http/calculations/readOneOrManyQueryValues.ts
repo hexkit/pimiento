@@ -1,6 +1,6 @@
-export function readOneOrManyQueryValues(
-  value: string | readonly string[] | undefined,
-): string[] {
+export function readOneOrManyQueryValues<TValue extends string>(
+  value: TValue | readonly TValue[] | undefined,
+): TValue[] {
   if (value === undefined) {
     return [];
   }

@@ -4,9 +4,9 @@ import {
   type ShippingProfile,
 } from '@pimiento/backend-http';
 
+import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { type ServiceZoneChoice } from '../models/ServiceZoneChoice.ts';
-import { FulfillmentBreadcrumbs } from './FulfillmentBreadcrumbs.tsx';
 import { ShippingOptionCreationPanel } from './ShippingOptionCreationPanel.tsx';
 import { ShippingOptionList } from './ShippingOptionList.tsx';
 import { ShippingProfileRenameForm } from './ShippingProfileRenameForm.tsx';
@@ -26,7 +26,7 @@ export function ShippingProfileOverview({
 }: ShippingProfileOverviewProps): React.JSX.Element {
   return (
     <div className="space-y-6">
-      <FulfillmentBreadcrumbs
+      <Breadcrumbs
         breadcrumbs={[
           {
             href: buildStoreSectionHref(

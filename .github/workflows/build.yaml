@@ -56,6 +56,9 @@ jobs:
       - name: Launch Unit Tests
         run: pnpm run test:unit --filter ${{ join(matrix.packages, ' --filter ') }}
 
+      - name: Start integration test services
+        run: pnpm --filter @pimiento/backend-docker run start:integration
+
       - name: Launch Integration Tests
         run: pnpm run test:integration --filter ${{ join(matrix.packages, ' --filter ') }}
 

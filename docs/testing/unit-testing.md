@@ -1,6 +1,6 @@
 # Unit testing
 
-Almost every module created must include its tests. Test modules must be written at the same directory using `vitest`.
+Almost every module created must include its tests. Test modules must be written at the same directory using `vitest`. A test is [never skipped](./integration-testing.md#never-skip-a-test).
 
 ## Structure of a test module
 

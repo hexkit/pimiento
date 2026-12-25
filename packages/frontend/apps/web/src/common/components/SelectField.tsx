@@ -1,11 +1,13 @@
 import { useId } from 'react';
 
+import { buildFieldClassName } from '../calculations/buildFieldClassName.ts';
 import { type SelectChoice } from '../models/SelectChoice.ts';
 
 interface SelectFieldProps {
   choices: readonly SelectChoice[];
   defaultValue?: string;
   hint?: string;
+  isRequired?: boolean;
   label: string;
   name: string;
 }
@@ -14,6 +16,7 @@ export function SelectField({
   choices,
   defaultValue,
   hint,
+  isRequired = true,
   label,
   name,
 }: SelectFieldProps): React.JSX.Element {
@@ -30,11 +33,11 @@ export function SelectField({
       </label>
       <select
         aria-describedby={hint === undefined ? undefined : hintId}
-        className="block w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-ink shadow-xs transition focus:border-purple-500 focus:ring-4 focus:ring-purple-200 focus:outline-none"
+        className={buildFieldClassName()}
         defaultValue={defaultValue}
         id={selectId}
         name={name}
-        required
+        required={isRequired}
       >
         {choices.map((choice: SelectChoice): React.JSX.Element => (
           <option key={choice.value} value={choice.value}>

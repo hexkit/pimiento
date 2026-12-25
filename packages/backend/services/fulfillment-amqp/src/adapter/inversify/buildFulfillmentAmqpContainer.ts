@@ -28,8 +28,10 @@ import {
   FulfillmentPrismaContainerModule,
   PriceSetContainerModule,
   ShippingOptionRemovalContainerModule,
+  ShippingProfileRemovalContainerModule,
   StoreEntityRefContainerModule,
 } from '@pimiento/backend-fulfillment-application';
+import { shippingProfilesEventsSerializers } from '@pimiento/backend-fulfillment-events';
 import {
   EnvContainerModule as MetricsEnvContainerModule,
   MetricsPrometheusContainerModule,
@@ -64,6 +66,7 @@ export async function buildFulfillmentAmqpContainer(
     new FulfillmentPrismaContainerModule(),
     new PriceSetContainerModule(),
     new ShippingOptionRemovalContainerModule(),
+    new ShippingProfileRemovalContainerModule(),
     new StoreEntityRefContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
@@ -73,6 +76,7 @@ export async function buildFulfillmentAmqpContainer(
     new AmqpContainerModule(logger, {
       handlerErrorOutcome: 'release',
       listenersEnabled: true,
+      serializers: shippingProfilesEventsSerializers,
     }),
     new StoreAmqpContainerModule(),
   );

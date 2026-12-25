@@ -17,16 +17,16 @@ vitest.mock(import('../actions/deleteServiceZone.ts'), () => ({
 vitest.mock(import('./FulfillmentDeletionButton.tsx'), () => ({
   FulfillmentDeletionButton: vitest.fn((): React.JSX.Element => <div />),
 }));
-vitest.mock(import('./FulfillmentBreadcrumbs.tsx'), () => ({
-  FulfillmentBreadcrumbs: vitest.fn((): React.JSX.Element => <div />),
+vitest.mock(import('../../common/components/Breadcrumbs.tsx'), () => ({
+  Breadcrumbs: vitest.fn((): React.JSX.Element => <div />),
 }));
 
 import { cleanup, render, screen } from '@testing-library/react';
 
+import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { deleteServiceZone } from '../actions/deleteServiceZone.ts';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.ts';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.ts';
-import { FulfillmentBreadcrumbs } from './FulfillmentBreadcrumbs.tsx';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
 import { ServiceZoneCreationForm } from './ServiceZoneCreationForm.tsx';
 import { ServiceZoneDirectory } from './ServiceZoneDirectory.tsx';
@@ -60,9 +60,7 @@ describe(ServiceZoneDirectory, () => {
       });
 
       it('should render breadcrumbs back to the fulfillment sets', () => {
-        expect(
-          (FulfillmentBreadcrumbs as Mock).mock.calls[0]?.[0],
-        ).toStrictEqual({
+        expect((Breadcrumbs as Mock).mock.calls[0]?.[0]).toStrictEqual({
           breadcrumbs: [
             { href: FULFILLMENT_SETS_PATH, label: 'Fulfillment sets' },
             { href: undefined, label: FulfillmentSetFixtures.any.name },

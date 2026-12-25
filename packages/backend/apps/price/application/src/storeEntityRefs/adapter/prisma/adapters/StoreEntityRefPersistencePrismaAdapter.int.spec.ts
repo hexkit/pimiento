@@ -11,11 +11,9 @@ import { processEnvironmentSchema } from '../../../../env/application/schemas/pr
 import { PrismaClient } from '../../../../generated/prisma/client.js';
 import { StoreEntityRefPersistencePrismaAdapter } from './StoreEntityRefPersistencePrismaAdapter.js';
 
-const hasDatabaseUrl: boolean =
-  env['PIMIENTO_PRICE_DATABASE_URL'] !== undefined;
 const RACE_ROUNDS: number = 20;
 
-describe.skipIf(!hasDatabaseUrl)(StoreEntityRefPersistencePrismaAdapter, () => {
+describe(StoreEntityRefPersistencePrismaAdapter, () => {
   let prismaClient: PrismaClient;
   let storeEntityRefPersistencePrismaAdapter: StoreEntityRefPersistencePrismaAdapter;
 

@@ -1,0 +1,128 @@
+import 'reflect-metadata';
+
+import {
+  ConfigContainerModule,
+  firstPresent,
+  processEnv,
+} from '@inversifyjs/config';
+import { envFile } from '@inversifyjs/config-dotenv';
+import {
+  type CommandBus,
+  CqrsProvider,
+  type EventBus,
+  type QueryBus,
+} from '@inversifyjs/framework-cqrs';
+import { type Logger } from '@inversifyjs/logger';
+import {
+  commandBusIdentifier,
+  eventBusIdentifier,
+  queryBusIdentifier,
+} from '@pimiento/backend-common';
+import {
+  EnvContainerModule as MetricsEnvContainerModule,
+  MetricsPrometheusContainerModule,
+} from '@pimiento/backend-metrics';
+import {
+  EnvContainerModule,
+  PriceSetContainerModule,
+  ProductCategoryContainerModule,
+  ProductContainerModule,
+  ProductOptionContainerModule,
+  ProductPrismaContainerModule,
+  ProductRemovalContainerModule,
+  ProductTagContainerModule,
+  ProductTypeContainerModule,
+  ProductVariantContainerModule,
+  ShippingProfileDirectoryContainerModule,
+  ShippingProfileEntityRefContainerModule,
+  StoreDirectoryContainerModule,
+  StoreEntityRefContainerModule,
+  UuidContainerModule,
+} from '@pimiento/backend-product-application';
+import { Container } from 'inversify';
+
+import { ProductGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/ProductGrpcEnvContainerModule.js';
+import { ErrorGrpcContainerModule } from '../../errors/adapter/inversify/modules/ErrorGrpcContainerModule.js';
+import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
+import { ProductCategoryGrpcContainerModule } from '../../productCategories/adapter/inversify/modules/ProductCategoryGrpcContainerModule.js';
+import { ProductOptionGrpcContainerModule } from '../../productOptions/adapter/inversify/modules/ProductOptionGrpcContainerModule.js';
+import { ProductGrpcContainerModule } from '../../products/adapter/inversify/modules/ProductGrpcContainerModule.js';
+import { ProductTagGrpcContainerModule } from '../../productTags/adapter/inversify/modules/ProductTagGrpcContainerModule.js';
+import { ProductTypeGrpcContainerModule } from '../../productTypes/adapter/inversify/modules/ProductTypeGrpcContainerModule.js';
+import { ProductVariantGrpcContainerModule } from '../../productVariants/adapter/inversify/modules/ProductVariantGrpcContainerModule.js';
+
+const METRICS_SERVICE_NAME: string = 'product-grpc';
+
+const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_METRICS_HOST',
+  'PIMIENTO_METRICS_PORT',
+  'PIMIENTO_PRODUCT_DATABASE_URL',
+  'PIMIENTO_PRODUCT_FULFILLMENT_GRPC_ADDRESS',
+  'PIMIENTO_PRODUCT_GRPC_HOST',
+  'PIMIENTO_PRODUCT_GRPC_PORT',
+  'PIMIENTO_PRODUCT_PRICE_GRPC_ADDRESS',
+  'PIMIENTO_PRODUCT_STORE_GRPC_ADDRESS',
+];
+
+export async function buildProductGrpcContainer(
+  logger: Logger,
+): Promise<Container> {
+  const container: Container = new Container();
+
+  container.bind(loggerServiceIdentifier).toConstantValue(logger);
+
+  await container.loadAsync(
+    ConfigContainerModule.fromOptions({
+      source: firstPresent([
+        envFile(),
+        processEnv({ pick: [...PROCESS_ENVIRONMENT_NAMES] }),
+      ]),
+    }),
+    new EnvContainerModule(),
+    new ProductGrpcEnvContainerModule(),
+    new ProductPrismaContainerModule(),
+    new UuidContainerModule(),
+    new PriceSetContainerModule(),
+    new StoreDirectoryContainerModule(),
+    new StoreEntityRefContainerModule(),
+    new ShippingProfileDirectoryContainerModule(),
+    new ShippingProfileEntityRefContainerModule(),
+    new ProductRemovalContainerModule(),
+    new ProductContainerModule(),
+    new ProductVariantContainerModule(),
+    new ProductOptionContainerModule(),
+    new ProductCategoryContainerModule(),
+    new ProductTagContainerModule(),
+    new ProductTypeContainerModule(),
+    new MetricsEnvContainerModule(),
+    new MetricsPrometheusContainerModule({
+      serviceName: METRICS_SERVICE_NAME,
+    }),
+  );
+
+  const provider: CqrsProvider = new CqrsProvider([], {
+    logger: false,
+  });
+
+  await provider.provide(container);
+
+  const commandBus: CommandBus = provider.getCommandBus();
+  const eventBus: EventBus = provider.getEventBus();
+  const queryBus: QueryBus = provider.getQueryBus();
+
+  container.bind(commandBusIdentifier).toConstantValue(commandBus);
+  container.bind(eventBusIdentifier).toConstantValue(eventBus);
+  container.bind(queryBusIdentifier).toConstantValue(queryBus);
+
+  await container.loadAsync(
+    new ErrorGrpcContainerModule(),
+    new ProductCategoryGrpcContainerModule(),
+    new ProductOptionGrpcContainerModule(),
+    new ProductGrpcContainerModule(),
+    new ProductTagGrpcContainerModule(),
+    new ProductTypeGrpcContainerModule(),
+    new ProductVariantGrpcContainerModule(),
+  );
+
+  return container;
+}

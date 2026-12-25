@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+// A change to a field that can be empty. An unset message leaves the field as
+// it is. A message without a value clears the field.
+message NullableDouble {
+  optional double value = 1;
+}
+
+// A change to a field that can be empty. An unset message leaves the field as
+// it is. A message without a value clears the field.
+message NullableString {
+  optional string value = 1;
+}

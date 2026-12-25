@@ -6,12 +6,12 @@ import {
 import { ChevronRight, MapPinned } from 'lucide-react';
 import Link from 'next/link';
 
+import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { deleteServiceZone } from '../actions/deleteServiceZone.ts';
 import { buildFulfillmentSetHref } from '../calculations/buildFulfillmentSetHref.ts';
 import { buildServiceZoneHref } from '../calculations/buildServiceZoneHref.ts';
-import { FulfillmentBreadcrumbs } from './FulfillmentBreadcrumbs.tsx';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
 import { ServiceZoneCreationForm } from './ServiceZoneCreationForm.tsx';
 
@@ -30,7 +30,7 @@ export function ServiceZoneDirectory({
 
   return (
     <div className="space-y-6">
-      <FulfillmentBreadcrumbs
+      <Breadcrumbs
         breadcrumbs={[
           {
             href: buildStoreSectionHref(

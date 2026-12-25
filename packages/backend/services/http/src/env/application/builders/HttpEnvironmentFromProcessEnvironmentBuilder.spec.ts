@@ -18,6 +18,7 @@ const ANY_PROCESS_ENVIRONMENT: HttpProcessEnvironment = {
   PIMIENTO_HTTP_HOST: ANY_HTTP_ENVIRONMENT.host,
   PIMIENTO_HTTP_PORT: ANY_HTTP_ENVIRONMENT.port.toString(),
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.priceGrpcAddress,
+  PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.productGrpcAddress,
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.storeGrpcAddress,
   PIMIENTO_HTTP_TRUST_PROXY_HOPS:
     ANY_HTTP_ENVIRONMENT.trustProxyHops.toString(),
@@ -56,6 +57,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
             PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
+            PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: '127.0.0.1:50055',
             PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
             PIMIENTO_HTTP_TRUST_PROXY_HOPS: '0',
           });
@@ -70,6 +72,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             host: '127.0.0.1',
             port: 20021,
             priceGrpcAddress: '127.0.0.1:50052',
+            productGrpcAddress: '127.0.0.1:50055',
             storeGrpcAddress: 'store-grpc.internal:50054',
             trustProxyHops: 0,
           };

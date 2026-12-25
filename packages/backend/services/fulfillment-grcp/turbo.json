@@ -4,6 +4,7 @@
   "tasks": {
     "start": {
       "env": [
+        "PIMIENTO_AMQP_URL",
         "PIMIENTO_FULFILLMENT_DATABASE_URL",
         "PIMIENTO_FULFILLMENT_GRPC_HOST",
         "PIMIENTO_FULFILLMENT_GRPC_PORT",
@@ -16,6 +17,7 @@
     "start:dev": {
       "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
       "env": [
+        "PIMIENTO_AMQP_URL",
         "PIMIENTO_FULFILLMENT_DATABASE_URL",
         "PIMIENTO_FULFILLMENT_GRPC_HOST",
         "PIMIENTO_FULFILLMENT_GRPC_PORT",

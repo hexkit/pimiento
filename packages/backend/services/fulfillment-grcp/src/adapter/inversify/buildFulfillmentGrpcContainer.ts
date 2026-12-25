@@ -14,6 +14,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AmqpContainerModule,
+  EnvContainerModule as AmqpEnvContainerModule,
+  amqpTransportProviderIdentifier,
+} from '@pimiento/backend-amqp';
+import {
   commandBusIdentifier,
   eventBusIdentifier,
   queryBusIdentifier,
@@ -27,10 +32,12 @@ import {
   ShippingOptionContainerModule,
   ShippingOptionRemovalContainerModule,
   ShippingProfileContainerModule,
+  ShippingProfileRemovalContainerModule,
   StoreDirectoryContainerModule,
   StoreEntityRefContainerModule,
   UuidContainerModule,
 } from '@pimiento/backend-fulfillment-application';
+import { shippingProfilesEventsSerializers } from '@pimiento/backend-fulfillment-events';
 import {
   EnvContainerModule as MetricsEnvContainerModule,
   MetricsPrometheusContainerModule,
@@ -47,6 +54,7 @@ import { ShippingProfileGrpcContainerModule } from '../../shippingProfiles/adapt
 const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_AMQP_URL',
   'PIMIENTO_FULFILLMENT_DATABASE_URL',
   'PIMIENTO_FULFILLMENT_GRPC_HOST',
   'PIMIENTO_FULFILLMENT_GRPC_PORT',
@@ -78,6 +86,7 @@ export async function buildFulfillmentGrpcContainer(
     new StoreEntityRefContainerModule(),
     new FulfillmentSetContainerModule(),
     new ServiceZoneContainerModule(),
+    new ShippingProfileRemovalContainerModule(),
     new ShippingProfileContainerModule(),
     new PriceSetContainerModule(),
     new ShippingOptionRemovalContainerModule(),
@@ -86,11 +95,18 @@ export async function buildFulfillmentGrpcContainer(
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
     }),
+    new AmqpEnvContainerModule(),
+    new AmqpContainerModule(logger, {
+      serializers: shippingProfilesEventsSerializers,
+    }),
   );
 
-  const provider: CqrsProvider = new CqrsProvider([], {
-    logger: false,
-  });
+  const provider: CqrsProvider = new CqrsProvider(
+    [container.get(amqpTransportProviderIdentifier)],
+    {
+      logger: false,
+    },
+  );
 
   await provider.provide(container);
 

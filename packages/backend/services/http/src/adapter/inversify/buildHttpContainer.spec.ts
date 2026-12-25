@@ -27,6 +27,14 @@ import {
   PriceServiceClient,
 } from '@pimiento/backend-price-currency-grpc';
 import {
+  ProductServiceClient,
+  ProductCategoryServiceClient,
+  ProductOptionServiceClient,
+  ProductTagServiceClient,
+  ProductTypeServiceClient,
+  ProductVariantServiceClient,
+} from '@pimiento/backend-product-grpc';
+import {
   StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
@@ -42,6 +50,12 @@ import { loggerServiceIdentifier } from '../../logger/application/ports/loggerSe
 import { CurrencyHttpController } from '../../prices/adapter/http/controllers/CurrencyHttpController.js';
 import { PriceRegionHttpController } from '../../prices/adapter/http/controllers/PriceRegionHttpController.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
+import { ProductCategoryHttpController } from '../../products/adapter/http/controllers/ProductCategoryHttpController.js';
+import { ProductHttpController } from '../../products/adapter/http/controllers/ProductHttpController.js';
+import { ProductOptionHttpController } from '../../products/adapter/http/controllers/ProductOptionHttpController.js';
+import { ProductTagHttpController } from '../../products/adapter/http/controllers/ProductTagHttpController.js';
+import { ProductTypeHttpController } from '../../products/adapter/http/controllers/ProductTypeHttpController.js';
+import { ProductVariantHttpController } from '../../products/adapter/http/controllers/ProductVariantHttpController.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../stores/adapter/http/controllers/StoreManagerHttpController.js';
 import { AuthenticationHttpController } from '../../users/adapter/http/controllers/AuthenticationHttpController.js';
@@ -68,6 +82,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_HOST: '127.0.0.1',
   PIMIENTO_HTTP_PORT: '20021',
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
+  PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: '127.0.0.1:50055',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
 };
@@ -79,6 +94,7 @@ const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_HOST: '0.0.0.0',
   PIMIENTO_HTTP_PORT: '8999',
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: 'price-grpc.internal:50052',
+  PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: 'product-grpc.internal:50055',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '2',
 };
@@ -148,6 +164,18 @@ describe(buildHttpContainer, () => {
       ['PriceRegionServiceClient', PriceRegionServiceClient],
       ['PriceServiceClient', PriceServiceClient],
       ['ProblemHttpErrorFilter', ProblemHttpErrorFilter],
+      ['ProductHttpController', ProductHttpController],
+      ['ProductServiceClient', ProductServiceClient],
+      ['ProductCategoryHttpController', ProductCategoryHttpController],
+      ['ProductCategoryServiceClient', ProductCategoryServiceClient],
+      ['ProductOptionHttpController', ProductOptionHttpController],
+      ['ProductOptionServiceClient', ProductOptionServiceClient],
+      ['ProductTagHttpController', ProductTagHttpController],
+      ['ProductTagServiceClient', ProductTagServiceClient],
+      ['ProductTypeHttpController', ProductTypeHttpController],
+      ['ProductTypeServiceClient', ProductTypeServiceClient],
+      ['ProductVariantHttpController', ProductVariantHttpController],
+      ['ProductVariantServiceClient', ProductVariantServiceClient],
       ['ServiceZoneHttpController', ServiceZoneHttpController],
       ['ServiceZoneServiceClient', ServiceZoneServiceClient],
       ['ShippingOptionHttpController', ShippingOptionHttpController],
@@ -179,6 +207,7 @@ describe(buildHttpContainer, () => {
         host: '127.0.0.1',
         port: 20021,
         priceGrpcAddress: '127.0.0.1:50052',
+        productGrpcAddress: '127.0.0.1:50055',
         storeGrpcAddress: '127.0.0.1:50054',
         trustProxyHops: 1,
       });
@@ -215,6 +244,7 @@ describe(buildHttpContainer, () => {
         host: '0.0.0.0',
         port: 8999,
         priceGrpcAddress: 'price-grpc.internal:50052',
+        productGrpcAddress: 'product-grpc.internal:50055',
         storeGrpcAddress: 'store-grpc.internal:50054',
         trustProxyHops: 2,
       });

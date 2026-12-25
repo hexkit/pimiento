@@ -1165,6 +1165,1348 @@
           }
         }
       },
+      "ProductStatus": {
+        "type": "string",
+        "enum": ["draft", "proposed", "published", "rejected"],
+        "description": "A draft or proposed product is not for sale yet, a published one is, and a rejected one was turned down."
+      },
+      "ExistingProductOptionSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["optionId", "valueIds"],
+        "description": "An option of the store the product uses.",
+        "properties": {
+          "optionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An option of the store. An exclusive option only if the product already has it."
+          },
+          "valueIds": {
+            "type": "array",
+            "maxItems": 100,
+            "uniqueItems": true,
+            "description": "The values of the option the product offers.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "ExclusiveProductOptionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "values"],
+        "description": "A new option that only this product uses. It is deleted once the product stops using it.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "description": "In order. None is repeated.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "1 to 128 characters."
+            }
+          }
+        }
+      },
+      "ProductOptionSelectionCreation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ExistingProductOptionSelection"
+          },
+          {
+            "$ref": "#/components/schemas/ExclusiveProductOptionCreation"
+          }
+        ]
+      },
+      "ProductCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "description": "A product without a status is a draft.",
+        "properties": {
+          "categoryIds": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product categories of the store.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "1 to 10000 characters."
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 255,
+            "description": "Lowercase letters and digits, in words joined by hyphens. Unique in the store. Built from the title when it is not sent."
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "hsCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Harmonized System code, for customs. 1 to 64 characters."
+          },
+          "imageUrls": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "The images of the product, in order.",
+            "items": {
+              "type": "string",
+              "pattern": "^https?://[^\\s]+$",
+              "maxLength": 2048,
+              "description": "An HTTP or HTTPS URL."
+            }
+          },
+          "length": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "material": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "midCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Manufacturer Identification code, for customs. 1 to 64 characters."
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 25,
+            "description": "The options of the product, in order. A variant has one value of each.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOptionSelectionCreation"
+            }
+          },
+          "originCountry": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "shippingProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A shipping profile of the store."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductStatus"
+          },
+          "subtitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "tagIds": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product tags of the store.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "thumbnail": {
+            "type": "string",
+            "pattern": "^https?://[^\\s]+$",
+            "maxLength": 2048,
+            "description": "An HTTP or HTTPS URL."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "typeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A product type of the store."
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          }
+        }
+      },
+      "ProductUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change, and `null` clears a field. The categories, tags, images, and options each replace every one of the product. An image whose URL remains keeps its identifier.",
+        "properties": {
+          "categoryIds": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product categories of the store.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "description": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "1 to 10000 characters."
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 255,
+            "description": "Lowercase letters and digits, in words joined by hyphens. Unique in the store."
+          },
+          "height": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "hsCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Harmonized System code, for customs. 1 to 64 characters."
+          },
+          "imageUrls": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "The images of the product, in order.",
+            "items": {
+              "type": "string",
+              "pattern": "^https?://[^\\s]+$",
+              "maxLength": 2048,
+              "description": "An HTTP or HTTPS URL."
+            }
+          },
+          "length": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "material": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "midCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Manufacturer Identification code, for customs. 1 to 64 characters."
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 25,
+            "description": "The options of the product, in order. A variant has one value of each.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOptionSelectionCreation"
+            }
+          },
+          "originCountry": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "shippingProfileId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "A shipping profile of the store."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductStatus"
+          },
+          "subtitle": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "tagIds": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product tags of the store.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "thumbnail": {
+            "type": ["string", "null"],
+            "pattern": "^https?://[^\\s]+$",
+            "maxLength": 2048,
+            "description": "An HTTP or HTTPS URL."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "typeId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "A product type of the store."
+          },
+          "weight": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "width": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          }
+        }
+      },
+      "ProductImage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "url"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductOptionSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["optionId", "valueIds"],
+        "properties": {
+          "optionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "valueIds": {
+            "type": "array",
+            "description": "In the order of the values of the option.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "categoryIds",
+          "description",
+          "handle",
+          "height",
+          "hsCode",
+          "id",
+          "images",
+          "length",
+          "material",
+          "midCode",
+          "options",
+          "originCountry",
+          "shippingProfileId",
+          "status",
+          "storeId",
+          "subtitle",
+          "tagIds",
+          "thumbnail",
+          "title",
+          "typeId",
+          "weight",
+          "width"
+        ],
+        "properties": {
+          "categoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "handle": {
+            "type": "string"
+          },
+          "height": {
+            "type": ["number", "null"]
+          },
+          "hsCode": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "images": {
+            "type": "array",
+            "description": "In order.",
+            "items": {
+              "$ref": "#/components/schemas/ProductImage"
+            }
+          },
+          "length": {
+            "type": ["number", "null"]
+          },
+          "material": {
+            "type": ["string", "null"]
+          },
+          "midCode": {
+            "type": ["string", "null"]
+          },
+          "options": {
+            "type": "array",
+            "description": "In order.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOptionSelection"
+            }
+          },
+          "originCountry": {
+            "type": ["string", "null"]
+          },
+          "shippingProfileId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "`null` once the shipping profile is deleted."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductStatus"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtitle": {
+            "type": ["string", "null"]
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "thumbnail": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "weight": {
+            "type": ["number", "null"]
+          },
+          "width": {
+            "type": ["number", "null"]
+          }
+        }
+      },
+      "ProductPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by title, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ProductVariantPrice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currencyCode", "decimals", "value"],
+        "description": "The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `usd`."
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ProductVariantPriceSetCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prices"],
+        "properties": {
+          "prices": {
+            "type": "array",
+            "description": "At most 50 prices.",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ProductVariantPrice"
+            }
+          }
+        }
+      },
+      "ProductVariantCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["priceSet", "title"],
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "ean": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "hsCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Harmonized System code, for customs. 1 to 64 characters."
+          },
+          "imageIds": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Images of the product.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "length": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "material": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "midCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Manufacturer Identification code, for customs. 1 to 64 characters."
+          },
+          "optionValueIds": {
+            "type": "array",
+            "maxItems": 25,
+            "uniqueItems": true,
+            "description": "Exactly one value of each option of the product, among the values the product offers.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "originCountry": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "priceSet": {
+            "$ref": "#/components/schemas/ProductVariantPriceSetCreation"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Orders the variants of the product."
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "thumbnail": {
+            "type": "string",
+            "pattern": "^https?://[^\\s]+$",
+            "maxLength": 2048,
+            "description": "An HTTP or HTTPS URL."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "upc": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          }
+        }
+      },
+      "ProductVariantUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change, and `null` clears a field. The option values, images, and prices each replace every one of the variant.",
+        "properties": {
+          "barcode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "ean": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "height": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "hsCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Harmonized System code, for customs. 1 to 64 characters."
+          },
+          "imageIds": {
+            "type": "array",
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Images of the product.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "length": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "material": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "midCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Manufacturer Identification code, for customs. 1 to 64 characters."
+          },
+          "optionValueIds": {
+            "type": "array",
+            "maxItems": 25,
+            "uniqueItems": true,
+            "description": "Exactly one value of each option of the product, among the values the product offers.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "originCountry": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "priceSet": {
+            "$ref": "#/components/schemas/ProductVariantPriceSetCreation"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Orders the variants of the product."
+          },
+          "sku": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "thumbnail": {
+            "type": ["string", "null"],
+            "pattern": "^https?://[^\\s]+$",
+            "maxLength": 2048,
+            "description": "An HTTP or HTTPS URL."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "upc": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          },
+          "weight": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          },
+          "width": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Zero or more. Pimiento stores no unit."
+          }
+        }
+      },
+      "ProductVariantPriceSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "prices"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prices": {
+            "type": "array",
+            "description": "Ordered by currency code.",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariantPrice"
+            }
+          }
+        }
+      },
+      "ProductVariant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "barcode",
+          "ean",
+          "height",
+          "hsCode",
+          "id",
+          "imageIds",
+          "length",
+          "material",
+          "midCode",
+          "optionValueIds",
+          "originCountry",
+          "priceSet",
+          "productId",
+          "rank",
+          "sku",
+          "storeId",
+          "thumbnail",
+          "title",
+          "upc",
+          "weight",
+          "width"
+        ],
+        "properties": {
+          "barcode": {
+            "type": ["string", "null"]
+          },
+          "ean": {
+            "type": ["string", "null"]
+          },
+          "height": {
+            "type": ["number", "null"]
+          },
+          "hsCode": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "length": {
+            "type": ["number", "null"]
+          },
+          "material": {
+            "type": ["string", "null"]
+          },
+          "midCode": {
+            "type": ["string", "null"]
+          },
+          "optionValueIds": {
+            "type": "array",
+            "description": "The value of each option of the product. An option added to the product later has no value here until the variant is updated.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "originCountry": {
+            "type": ["string", "null"]
+          },
+          "priceSet": {
+            "$ref": "#/components/schemas/ProductVariantPriceSet"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sku": {
+            "type": ["string", "null"]
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thumbnail": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "upc": {
+            "type": ["string", "null"]
+          },
+          "weight": {
+            "type": ["number", "null"]
+          },
+          "width": {
+            "type": ["number", "null"]
+          }
+        }
+      },
+      "ProductVariantPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by rank, then by title, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariant"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ProductOptionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "values"],
+        "description": "An option that the products of the store share.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "description": "In order. None is repeated.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "1 to 128 characters."
+            }
+          }
+        }
+      },
+      "ProductOptionValueUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A value of the option to keep. A new value when it is not sent."
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "ProductOptionUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. The values replace every value.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "In order. None is repeated. A value that is not listed is deleted.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOptionValueUpdate"
+            }
+          }
+        }
+      },
+      "ProductOptionValue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "value"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "isExclusive", "storeId", "title", "values"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isExclusive": {
+            "type": "boolean",
+            "description": "Whether only one product uses the option. An exclusive option is deleted once that product stops using it."
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "description": "In order.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOptionValue"
+            }
+          }
+        }
+      },
+      "ProductOptionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by title, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOption"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ProductCategoryCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "description": "A category is neither active nor internal, and is a root, unless the fields say otherwise.",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "At most 2000 characters."
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 255,
+            "description": "Lowercase letters and digits, in words joined by hyphens. Unique in the store. Built from the name when it is not sent."
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isInternal": {
+            "type": "boolean",
+            "description": "Whether only administrators see the category."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "parentCategoryId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Another category of the store."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Orders the categories."
+          }
+        }
+      },
+      "ProductCategoryUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. A new parent moves the category with its descendants.",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "At most 2000 characters."
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 255,
+            "description": "Lowercase letters and digits, in words joined by hyphens. Unique in the store."
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isInternal": {
+            "type": "boolean",
+            "description": "Whether only administrators see the category."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "parentCategoryId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Another category of the store that is not a descendant of this one. `null` makes the category a root."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Orders the categories."
+          }
+        }
+      },
+      "ProductCategory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description",
+          "handle",
+          "id",
+          "isActive",
+          "isInternal",
+          "name",
+          "parentCategoryId",
+          "rank",
+          "storeId"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isInternal": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentCategoryId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "`null` for a root category."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ProductCategoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by rank, then by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ProductCategory"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ProductTagCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          }
+        }
+      },
+      "ProductTagUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          }
+        }
+      },
+      "ProductTag": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "storeId", "value"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductTagPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by value, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ProductTag"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ProductTypeCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          }
+        }
+      },
+      "ProductTypeUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          }
+        }
+      },
+      "ProductType": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "storeId", "value"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductTypePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by value, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/ProductType"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -1213,6 +2555,23 @@
               "currency-in-use",
               "price-region-not-found",
               "price-region-country-already-used",
+              "product-not-found",
+              "product-handle-already-used",
+              "product-image-not-found",
+              "product-variant-not-found",
+              "product-variant-code-already-used",
+              "product-variant-options-already-used",
+              "invalid-product-variant-options",
+              "product-option-not-found",
+              "product-option-in-use",
+              "product-category-not-found",
+              "product-category-handle-already-used",
+              "product-category-has-children",
+              "invalid-product-category-parent",
+              "product-tag-not-found",
+              "product-tag-value-already-used",
+              "product-type-not-found",
+              "product-type-value-already-used",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -1250,6 +2609,10 @@
     {
       "name": "price-regions",
       "description": "The price regions of a store, each with its currency and countries, managed by an admin or a manager of the store."
+    },
+    {
+      "name": "products",
+      "description": "The products of a store, their variants with their prices, and the product options, categories, tags, and types of the store, managed by an admin or a manager of the store."
     }
   ]
 }
