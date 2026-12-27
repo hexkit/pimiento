@@ -1,0 +1,255 @@
+syntax = "proto3";
+
+package tax.tax.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tax/tax/v1/pagination.proto";
+import "tax/tax/v1/tax_condition.proto";
+
+// A tax is one levy, such as Spanish VAT. Its tax rules say how each line is
+// treated, and its relations say how it combines with other taxes.
+//
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain tax.tax.v1 and one
+// TaxErrorReason name as its reason. A failure without that detail is INTERNAL
+// or comes from the transport. Every write names the store, so a caller allowed
+// on a store changes only that store's taxes. A find is scoped by its filters:
+// such a caller sets store_ids.
+service TaxService {
+  // Creates every tax with its relations, or none, and answers them in the
+  // order of the request. INVALID_ARGUMENT with INVALID_TAX or
+  // TAX_RELATION_CYCLE, NOT_FOUND with STORE_NOT_FOUND, TAX_ZONE_NOT_FOUND or
+  // TAX_NOT_FOUND, UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyTaxRequest) returns (CreateManyTaxResponse);
+  // Deletes every tax of the store with its tax rules and its relations, or
+  // none. NOT_FOUND with TAX_NOT_FOUND, FAILED_PRECONDITION with TAX_IN_USE
+  // when a remaining tax has a relation to one, UNAVAILABLE with
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyTaxRequest) returns (DeleteManyTaxResponse);
+  // The taxes that meet every filter, ordered by name, then by identifier.
+  // INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc FindMany(TaxFindQuery) returns (FindManyTaxResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter. Fails like FindMany.
+  rpc FindOne(TaxFindQuery) returns (FindOneTaxResponse);
+  // Changes the fields that are set. Fails like CreateMany, except for the
+  // store.
+  rpc Update(UpdateTaxRequest) returns (UpdateTaxResponse);
+}
+
+message CreateManyTaxRequest {
+  repeated CreateTax taxes = 1;
+  string store_id = 2;
+}
+
+message CreateManyTaxResponse {
+  repeated Tax taxes = 1;
+}
+
+message CreateTax {
+  string name = 1;
+  // A tax zone of the store.
+  string tax_zone_id = 2;
+  // The place that must be in the tax zone.
+  TaxPlace place = 3;
+  TaxScope scope = 4;
+  TaxEffect effect = 5;
+  // True for a tax that is added even to an amount that includes tax.
+  bool never_included = 6;
+  TaxRounding rounding = 7;
+  repeated TaxRelation relations = 8;
+}
+
+message DeleteManyTaxRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyTaxResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message TaxFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+  repeated string tax_zone_ids = 3;
+}
+
+message TaxFindQuery {
+  TaxFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyTaxResponse {
+  repeated Tax taxes = 1;
+}
+
+message FindOneTaxResponse {
+  // Unset when no tax matches.
+  Tax tax = 1;
+}
+
+// The scope of a tax never changes, because its tax rules depend on it.
+message UpdateTaxRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+  optional string tax_zone_id = 4;
+  optional TaxPlace place = 5;
+  optional TaxEffect effect = 6;
+  optional bool never_included = 7;
+  TaxRounding rounding = 8;
+  // Replaces every relation when set.
+  TaxRelations relations = 9;
+}
+
+message UpdateTaxResponse {
+  Tax tax = 1;
+}
+
+message TaxRelations {
+  repeated TaxRelation values = 1;
+}
+
+enum TaxScope {
+  TAX_SCOPE_UNSPECIFIED = 0;
+  // Calculated for each line.
+  TAX_SCOPE_LINE = 1;
+  // One fixed fee for the whole order. Its first tax rule that matches any item
+  // decides, and shipping charges are not looked at. It has no relations and is
+  // never included.
+  TAX_SCOPE_ORDER = 2;
+}
+
+enum TaxEffect {
+  TAX_EFFECT_UNSPECIFIED = 0;
+  // Part of what the buyer pays.
+  TAX_EFFECT_CHARGE = 1;
+  // Kept by the buyer, who pays it to the authority.
+  TAX_EFFECT_WITHHOLD = 2;
+  // Changes no amount of the line. Other taxes can refer to it.
+  TAX_EFFECT_REPORT = 3;
+}
+
+message TaxRounding {
+  TaxRoundingLevel level = 1;
+  TaxRoundingMode mode = 2;
+}
+
+enum TaxRoundingLevel {
+  TAX_ROUNDING_LEVEL_UNSPECIFIED = 0;
+  TAX_ROUNDING_LEVEL_LINE = 1;
+  // Once for each rate of the tax in the order. The result is split among the
+  // lines, so the lines always add up to it. While a line has several options
+  // the order is not settled, and the amounts are rounded per line.
+  TAX_ROUNDING_LEVEL_ORDER = 2;
+}
+
+enum TaxRoundingMode {
+  TAX_ROUNDING_MODE_UNSPECIFIED = 0;
+  TAX_ROUNDING_MODE_HALF_UP = 1;
+  TAX_ROUNDING_MODE_HALF_EVEN = 2;
+  TAX_ROUNDING_MODE_DOWN = 3;
+  TAX_ROUNDING_MODE_UP = 4;
+}
+
+// How this tax combines with another tax of the store, when both apply to the
+// same line. The relations of a store never form a cycle.
+message TaxRelation {
+  TaxRelationKind kind = 1;
+  // A tax of the store with the scope TAX_SCOPE_LINE.
+  string related_tax_id = 2;
+  // The relation counts only when all hold.
+  repeated TaxCondition conditions = 3;
+}
+
+enum TaxRelationKind {
+  TAX_RELATION_KIND_UNSPECIFIED = 0;
+  // The base of this tax also contains the amount of the related tax.
+  TAX_RELATION_KIND_BASE_INCLUDES = 1;
+  // The base of this tax is only the amount of the related tax, and zero when
+  // the related tax does not apply.
+  TAX_RELATION_KIND_BASE_IS = 2;
+  // The amount of the related tax is subtracted from this tax, never below
+  // zero.
+  TAX_RELATION_KIND_CREDITS = 3;
+  // The related tax does not apply when this tax does.
+  TAX_RELATION_KIND_REPLACES = 4;
+}
+
+message Tax {
+  string id = 1;
+  string store_id = 2;
+  string name = 3;
+  string tax_zone_id = 4;
+  TaxPlace place = 5;
+  TaxScope scope = 6;
+  TaxEffect effect = 7;
+  bool never_included = 8;
+  TaxRounding rounding = 9;
+  repeated TaxRelation relations = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// The reasons of every tax service. Each call names the ones it answers. A name
+// is invalid when it is empty or longer than 128 characters.
+enum TaxErrorReason {
+  TAX_ERROR_REASON_UNSPECIFIED = 0;
+  // INVALID_ARGUMENT: a tax class has an invalid name.
+  INVALID_TAX_CLASS = 1;
+  // ALREADY_EXISTS: another tax class of the store has the name.
+  TAX_CLASS_NAME_ALREADY_USED = 2;
+  // NOT_FOUND: no tax class of the store has the identifier.
+  TAX_CLASS_NOT_FOUND = 3;
+  // FAILED_PRECONDITION: a tax rule names the tax class.
+  TAX_CLASS_IN_USE = 4;
+  // INVALID_ARGUMENT: a tax zone has an invalid name, no included area, a
+  // code that is not assigned, or a malformed postal code or range of them.
+  INVALID_TAX_ZONE = 5;
+  // NOT_FOUND: no tax zone of the store has the identifier.
+  TAX_ZONE_NOT_FOUND = 6;
+  // FAILED_PRECONDITION: a tax or a condition names the tax zone.
+  TAX_ZONE_IN_USE = 7;
+  // INVALID_ARGUMENT: a tax has an invalid name, an unspecified value, a
+  // malformed condition, or relations its scope does not allow.
+  INVALID_TAX = 8;
+  // INVALID_ARGUMENT: the relations between the taxes would form a cycle.
+  TAX_RELATION_CYCLE = 9;
+  // NOT_FOUND: no tax of the store has the identifier.
+  TAX_NOT_FOUND = 10;
+  // FAILED_PRECONDITION: another tax has a relation to the tax.
+  TAX_IN_USE = 11;
+  // INVALID_ARGUMENT: a tax rule has an invalid name, a malformed condition,
+  // treatment or validity, or a formula the scope of its tax does not allow.
+  INVALID_TAX_RULE = 12;
+  // ALREADY_EXISTS: another tax rule of the tax has the rank.
+  TAX_RULE_RANK_ALREADY_USED = 13;
+  // NOT_FOUND: no tax rule of the store has the identifier.
+  TAX_RULE_NOT_FOUND = 14;
+  // INVALID_ARGUMENT: a tax requirement has an invalid name, an unspecified
+  // scope, or a malformed step.
+  INVALID_TAX_REQUIREMENT = 15;
+  // NOT_FOUND: no tax requirement of the store has the identifier.
+  TAX_REQUIREMENT_NOT_FOUND = 16;
+  // FAILED_PRECONDITION: a tax rule names the tax requirement.
+  TAX_REQUIREMENT_IN_USE = 17;
+  // INVALID_ARGUMENT: a find query has an invalid pagination.
+  INVALID_TAX_QUERY = 18;
+  // INVALID_ARGUMENT: the order of a calculation is malformed, or its amounts
+  // are too large for the answer.
+  INVALID_TAXABLE_ORDER = 19;
+  // FAILED_PRECONDITION: a tax rule that matches has an amount in another
+  // currency than the order.
+  TAX_CURRENCY_MISMATCH = 20;
+  // NOT_FOUND: no store has the identifier.
+  STORE_NOT_FOUND = 21;
+  // UNAVAILABLE: the store service cannot be reached to check that a store
+  // exists. Retry later.
+  STORE_DIRECTORY_UNAVAILABLE = 22;
+  // UNAVAILABLE: the tax database cannot be reached. Retry later.
+  TAX_DATABASE_UNAVAILABLE = 23;
+}

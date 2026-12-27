@@ -49,6 +49,8 @@ Prometheus reads it as `rpc_server_call_duration`.
 | `price-amqp`       | 9471         |
 | `product-grpc`     | 9472         |
 | `product-amqp`     | 9473         |
+| `tax-grpc`         | 9474         |
+| `tax-amqp`         | 9475         |
 
 Prometheus runs in Docker and reaches the services at `host.docker.internal`, so each `.env.example` sets `PIMIENTO_METRICS_HOST=0.0.0.0`. Each service's `.env` holds its own port.
 

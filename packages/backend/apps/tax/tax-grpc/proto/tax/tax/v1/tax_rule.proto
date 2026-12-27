@@ -1,0 +1,235 @@
+syntax = "proto3";
+
+package tax.tax.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tax/tax/v1/decimal.proto";
+import "tax/tax/v1/pagination.proto";
+import "tax/tax/v1/tax_condition.proto";
+
+// A tax rule says how its tax treats the lines it matches. The rules of a tax
+// are read by rank, and the first one that matches a line decides. A tax with
+// no matching rule does not apply to the line.
+//
+// Failures follow TaxService. Every write names the store, so a caller allowed
+// on a store changes only that store's tax rules. A find is scoped by its
+// filters: such a caller sets store_ids.
+service TaxRuleService {
+  // Creates every tax rule, or none, and answers them in the order of the
+  // request. INVALID_ARGUMENT with INVALID_TAX_RULE, NOT_FOUND with
+  // TAX_NOT_FOUND, TAX_CLASS_NOT_FOUND, TAX_REQUIREMENT_NOT_FOUND or
+  // TAX_ZONE_NOT_FOUND, ALREADY_EXISTS with TAX_RULE_RANK_ALREADY_USED,
+  // UNAVAILABLE with TAX_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyTaxRuleRequest) returns (CreateManyTaxRuleResponse);
+  // Deletes every tax rule of the store, or none. NOT_FOUND with
+  // TAX_RULE_NOT_FOUND, UNAVAILABLE with TAX_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyTaxRuleRequest) returns (DeleteManyTaxRuleResponse);
+  // The tax rules that meet every filter, ordered by tax, then by rank.
+  // INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc FindMany(TaxRuleFindQuery) returns (FindManyTaxRuleResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter. Fails like FindMany.
+  rpc FindOne(TaxRuleFindQuery) returns (FindOneTaxRuleResponse);
+  // Changes the fields that are set. Fails like CreateMany, and also NOT_FOUND
+  // with TAX_RULE_NOT_FOUND.
+  rpc Update(UpdateTaxRuleRequest) returns (UpdateTaxRuleResponse);
+}
+
+message CreateManyTaxRuleRequest {
+  repeated CreateTaxRule tax_rules = 1;
+  string store_id = 2;
+}
+
+message CreateManyTaxRuleResponse {
+  repeated TaxRule tax_rules = 1;
+}
+
+message CreateTaxRule {
+  // A tax of the store.
+  string tax_id = 1;
+  string name = 2;
+  // Unique in the tax. Leave gaps, such as 10, 20 and 30, to insert rules
+  // later.
+  uint32 rank = 3;
+  TaxRuleValidity validity = 4;
+  TaxRuleMatch match = 5;
+  TaxTreatment treatment = 6;
+}
+
+message DeleteManyTaxRuleRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyTaxRuleResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message TaxRuleFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+  repeated string tax_ids = 3;
+}
+
+message TaxRuleFindQuery {
+  TaxRuleFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyTaxRuleResponse {
+  repeated TaxRule tax_rules = 1;
+}
+
+message FindOneTaxRuleResponse {
+  // Unset when no tax rule matches.
+  TaxRule tax_rule = 1;
+}
+
+message UpdateTaxRuleRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+  optional uint32 rank = 4;
+  // Replaces both dates when set.
+  TaxRuleValidity validity = 5;
+  // Replaces the whole match when set.
+  TaxRuleMatch match = 6;
+  // Replaces the whole treatment when set.
+  TaxTreatment treatment = 7;
+}
+
+message UpdateTaxRuleResponse {
+  TaxRule tax_rule = 1;
+}
+
+// Calendar dates, as yyyy-mm-dd. An unset end is open.
+message TaxRuleValidity {
+  // Included.
+  optional string from = 1;
+  // Excluded.
+  optional string to = 2;
+}
+
+// Matches a line when all three hold. An empty match has no restrictions.
+message TaxRuleMatch {
+  // The line has one of these tax classes. Any line when empty.
+  repeated string tax_class_ids = 1;
+  // All hold. Write two tax rules to express an or.
+  repeated TaxCondition conditions = 2;
+  // All are met. A calculation answers both possibilities while it does not
+  // know.
+  repeated string tax_requirement_ids = 3;
+}
+
+message TaxTreatment {
+  oneof treatment {
+    TaxedTreatment taxed = 1;
+    UntaxedTreatment untaxed = 2;
+    FollowItemsTreatment follow_items = 3;
+  }
+}
+
+message TaxedTreatment {
+  oneof formula {
+    TaxPercentageFormula percentage = 1;
+    TaxUnitFormula unit = 2;
+    // The only formula of a tax with the scope TAX_SCOPE_ORDER, and of no other
+    // tax.
+    TaxOrderFeeFormula order_fee = 3;
+  }
+}
+
+// base = (net amount or related tax amounts - deduction) * multiplier
+// tax = base * rate
+message TaxPercentageFormula {
+  oneof rate {
+    // 21% is 0.21.
+    Decimal flat = 1;
+    TaxBrackets brackets = 2;
+  }
+  // The key of a line attribute with an amount for the whole line, such as its
+  // purchase cost. The base is never below zero.
+  optional string deduction_attribute_key = 3;
+  // 1 when unset.
+  Decimal base_multiplier = 4;
+  // The rate applies to a base that already contains this tax.
+  bool rate_includes_itself = 5;
+}
+
+// The thresholds compare the base of one unit: the base of the line divided by
+// its quantity.
+message TaxBrackets {
+  TaxBracketMode mode = 1;
+  // In ascending order. The first starts at zero.
+  repeated TaxBracket values = 2;
+  // The currency of the thresholds.
+  string currency_code = 3;
+}
+
+enum TaxBracketMode {
+  TAX_BRACKET_MODE_UNSPECIFIED = 0;
+  // The bracket reached taxes the whole base.
+  TAX_BRACKET_MODE_WHOLE = 1;
+  // Each bracket taxes only the part of the base inside it.
+  TAX_BRACKET_MODE_SLICE = 2;
+}
+
+message TaxBracket {
+  // Included.
+  Decimal from = 1;
+  Decimal rate = 2;
+}
+
+// tax = amount * units
+message TaxUnitFormula {
+  Decimal amount = 1;
+  string currency_code = 2;
+  // The key of a line attribute with the units of the whole line, such as its
+  // litres of pure alcohol. The quantity of the line when unset.
+  optional string units_attribute_key = 3;
+}
+
+message TaxOrderFeeFormula {
+  Decimal amount = 1;
+  string currency_code = 2;
+}
+
+message UntaxedTreatment {
+  UntaxedCategory category = 1;
+  // A code for the invoice, such as VATEX-EU-IC.
+  optional string reason_code = 2;
+  // A text for the invoice.
+  optional string reason = 3;
+}
+
+enum UntaxedCategory {
+  UNTAXED_CATEGORY_UNSPECIFIED = 0;
+  UNTAXED_CATEGORY_ZERO_RATED = 1;
+  UNTAXED_CATEGORY_EXEMPT = 2;
+  UNTAXED_CATEGORY_REVERSE_CHARGE = 3;
+  UNTAXED_CATEGORY_INTRA_COMMUNITY = 4;
+  UNTAXED_CATEGORY_EXPORT = 5;
+  UNTAXED_CATEGORY_OUT_OF_SCOPE = 6;
+}
+
+// For shipping charges. Splits the charge among the items of its delivery in
+// proportion to their net amounts, and taxes each part at the rate this tax has
+// on that item, with the same base multiplier. A deduction of the item does not
+// reduce it. Matches no item, and no charge of a delivery whose items have no
+// amount.
+message FollowItemsTreatment {}
+
+message TaxRule {
+  string id = 1;
+  string store_id = 2;
+  string tax_id = 3;
+  string name = 4;
+  uint32 rank = 5;
+  TaxRuleValidity validity = 6;
+  TaxRuleMatch match = 7;
+  TaxTreatment treatment = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}

@@ -1,10 +1,10 @@
-import { ISO_3166_1_ALPHA_2_CODES } from '../data/iso3166CountryCodes.js';
+import { isIso3166CountryCode } from '@pimiento/backend-iso-3166';
 
 export function areValidCountryCodes(countryCodes: readonly string[]): boolean {
   return (
     new Set(countryCodes).size === countryCodes.length &&
     countryCodes.every((countryCode: string): boolean =>
-      ISO_3166_1_ALPHA_2_CODES.has(countryCode),
+      isIso3166CountryCode(countryCode),
     )
   );
 }

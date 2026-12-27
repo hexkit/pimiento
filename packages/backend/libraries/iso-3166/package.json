@@ -1,0 +1,63 @@
+{
+  "author": "Roberto Pintos López",
+  "bugs": {
+    "url": "https://github.com/hexkit/pimiento/issues"
+  },
+  "description": "ISO 3166 country and subdivision codes",
+  "dependencies": {
+    "iso-3166": "4.4.0"
+  },
+  "devDependencies": {
+    "@inversifyjs/foundation-oxfmt-config": "0.2.1",
+    "@inversifyjs/foundation-oxlint-config": "0.2.1",
+    "@inversifyjs/foundation-typescript-config": "0.2.2",
+    "@inversifyjs/foundation-vitest-config": "0.2.5",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "rimraf": "6.1.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "devEngines": {
+    "node": "^26.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "keywords": [
+    "countries",
+    "iso-3166",
+    "javascript",
+    "node",
+    "typescript"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "name": "@pimiento/backend-iso-3166",
+  "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "directory": "packages/backend/libraries/iso-3166",
+    "type": "git",
+    "url": "git+https://github.com/hexkit/pimiento.git"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:clean": "rimraf lib",
+    "format": "oxfmt --write ./src",
+    "lint": "oxlint ./src",
+    "prebuild": "pnpm run build:clean",
+    "test": "vitest run",
+    "test:coverage": "pnpm run test:unit --coverage",
+    "test:integration": "pnpm run test --project Integration",
+    "test:uncommitted": "pnpm run test --changed=HEAD",
+    "test:unit": "pnpm run test --project Unit"
+  },
+  "version": "0.0.0"
+}

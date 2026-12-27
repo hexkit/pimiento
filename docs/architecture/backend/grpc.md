@@ -15,6 +15,7 @@ One gRPC service has exactly one contract package, named for the application, ne
 | `@pimiento/backend-price-grcp` | `@pimiento/backend-price-currency-grpc` (`packages/backend/apps/price/currency-grpc`) | `price.currency.v1` | `CurrencyService`, `PriceService`, `PriceSetService`, `PriceRegionService`, `PriceRegionCountryService` |
 | `@pimiento/backend-product-grcp` | `@pimiento/backend-product-grpc` (`packages/backend/apps/product/product-grpc`) | `product.product.v1` | `ProductService`, `ProductVariantService`, `ProductOptionService`, `ProductCategoryService`, `ProductTagService`, `ProductTypeService` |
 | `@pimiento/backend-store-grcp` | `@pimiento/backend-store-store-grpc` (`packages/backend/apps/store/store-grpc`) | `store.store.v1` | `StoreService`, `StoreManagerService` |
+| `@pimiento/backend-tax-grcp` | `@pimiento/backend-tax-grpc` (`packages/backend/apps/tax/tax-grpc`) | `tax.tax.v1` | `TaxCalculationService`, `TaxClassService`, `TaxZoneService`, `TaxRequirementService`, `TaxService`, `TaxRuleService` |
 
 A new protobuf service of an existing gRPC service is a new `.proto` file in that service's contract package, in the same proto package, exported from the same `index.ts`. It answers with the package's one reason enum and the service applies its one error filter, as [failures](#failures) describes. A new contract package comes only with a new gRPC service process. A caller of a gRPC service depends on one package for it and binds one address.
 

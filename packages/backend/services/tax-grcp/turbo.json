@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "start": {
+      "env": [
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT",
+        "PIMIENTO_TAX_DATABASE_URL",
+        "PIMIENTO_TAX_GRPC_HOST",
+        "PIMIENTO_TAX_GRPC_PORT",
+        "PIMIENTO_TAX_STORE_GRPC_ADDRESS"
+      ]
+    },
+    "start:dev": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
+      "env": [
+        "PIMIENTO_METRICS_HOST",
+        "PIMIENTO_METRICS_PORT",
+        "PIMIENTO_TAX_DATABASE_URL",
+        "PIMIENTO_TAX_GRPC_HOST",
+        "PIMIENTO_TAX_GRPC_PORT",
+        "PIMIENTO_TAX_STORE_GRPC_ADDRESS"
+      ]
+    }
+  }
+}
