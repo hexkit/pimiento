@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package tax.tax.v1;
+
+// An exact number: value / 10^decimals. 10.50 is the value 1050 with 2
+// decimals, and a rate of 21% is the value 21 with 2 decimals. Never negative in
+// a request.
+message Decimal {
+  int64 value = 1;
+  // From 0 to 8.
+  int32 decimals = 2;
+}

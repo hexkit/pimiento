@@ -1,0 +1,132 @@
+syntax = "proto3";
+
+package tax.tax.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tax/tax/v1/pagination.proto";
+
+// A tax requirement is something that must be proven before a tax rule applies,
+// such as a recognition by the tax agency. Tax describes the steps. It neither
+// follows them nor records who completed them: the caller of a calculation says
+// whether the requirement is met.
+//
+// Failures follow TaxService. Every write names the store, so a caller allowed
+// on a store changes only that store's tax requirements. A find is scoped by
+// its filters: such a caller sets store_ids.
+service TaxRequirementService {
+  // Creates every tax requirement with its steps, or none, and answers them in
+  // the order of the request. INVALID_ARGUMENT with INVALID_TAX_REQUIREMENT,
+  // NOT_FOUND with STORE_NOT_FOUND, UNAVAILABLE with
+  // STORE_DIRECTORY_UNAVAILABLE or TAX_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyTaxRequirementRequest) returns (CreateManyTaxRequirementResponse);
+  // Deletes every tax requirement of the store, or none. NOT_FOUND with
+  // TAX_REQUIREMENT_NOT_FOUND, FAILED_PRECONDITION with TAX_REQUIREMENT_IN_USE
+  // when a tax rule names one, UNAVAILABLE with TAX_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyTaxRequirementRequest) returns (DeleteManyTaxRequirementResponse);
+  // The tax requirements that meet every filter, ordered by name, then by
+  // identifier. INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc FindMany(TaxRequirementFindQuery) returns (FindManyTaxRequirementResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter. Fails like FindMany.
+  rpc FindOne(TaxRequirementFindQuery) returns (FindOneTaxRequirementResponse);
+  // Changes the fields that are set. INVALID_ARGUMENT with
+  // INVALID_TAX_REQUIREMENT, NOT_FOUND with TAX_REQUIREMENT_NOT_FOUND,
+  // UNAVAILABLE with TAX_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateTaxRequirementRequest) returns (UpdateTaxRequirementResponse);
+}
+
+message CreateManyTaxRequirementRequest {
+  repeated CreateTaxRequirement tax_requirements = 1;
+  string store_id = 2;
+}
+
+message CreateManyTaxRequirementResponse {
+  repeated TaxRequirement tax_requirements = 1;
+}
+
+message CreateTaxRequirement {
+  string name = 1;
+  TaxRequirementScope scope = 2;
+  // In order.
+  repeated TaxRequirementStep steps = 3;
+}
+
+message DeleteManyTaxRequirementRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyTaxRequirementResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message TaxRequirementFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+}
+
+message TaxRequirementFindQuery {
+  TaxRequirementFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyTaxRequirementResponse {
+  repeated TaxRequirement tax_requirements = 1;
+}
+
+message FindOneTaxRequirementResponse {
+  // Unset when no tax requirement matches.
+  TaxRequirement tax_requirement = 1;
+}
+
+// The scope of a tax requirement never changes, because callers answer it for
+// that scope.
+message UpdateTaxRequirementRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+  // Replaces every step when set.
+  TaxRequirementSteps steps = 4;
+}
+
+message UpdateTaxRequirementResponse {
+  TaxRequirement tax_requirement = 1;
+}
+
+message TaxRequirementSteps {
+  repeated TaxRequirementStep values = 1;
+}
+
+enum TaxRequirementScope {
+  TAX_REQUIREMENT_SCOPE_UNSPECIFIED = 0;
+  // Met or not for each line, such as a recognition for one vehicle.
+  TAX_REQUIREMENT_SCOPE_LINE = 1;
+  // Met or not for the whole order, such as a valid VAT number of the buyer.
+  TAX_REQUIREMENT_SCOPE_ORDER = 2;
+}
+
+message TaxRequirementStep {
+  string name = 1;
+  optional string instructions = 2;
+  TaxRequirementActor actor = 3;
+}
+
+// Who completes a step.
+enum TaxRequirementActor {
+  TAX_REQUIREMENT_ACTOR_UNSPECIFIED = 0;
+  TAX_REQUIREMENT_ACTOR_BUYER = 1;
+  TAX_REQUIREMENT_ACTOR_STORE = 2;
+  TAX_REQUIREMENT_ACTOR_AUTHORITY = 3;
+}
+
+message TaxRequirement {
+  string id = 1;
+  string store_id = 2;
+  string name = 3;
+  TaxRequirementScope scope = 4;
+  repeated TaxRequirementStep steps = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}

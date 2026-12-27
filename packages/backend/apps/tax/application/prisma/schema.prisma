@@ -1,0 +1,286 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model StoreEntityRef {
+  id                     String                  @id @db.Uuid
+  created_at             DateTime                @default(now())
+  taxClasses             TaxClass[]
+  taxZones               TaxZone[]
+  taxZoneAreas           TaxZoneArea[]
+  taxRequirements        TaxRequirement[]
+  taxRequirementSteps    TaxRequirementStep[]
+  taxes                  Tax[]
+  taxRelations           TaxRelation[]
+  taxRelationTaxZones    TaxRelationTaxZone[]
+  taxRules               TaxRule[]
+  taxRuleTaxClasses      TaxRuleTaxClass[]
+  taxRuleTaxRequirements TaxRuleTaxRequirement[]
+  taxRuleTaxZones        TaxRuleTaxZone[]
+}
+
+model StoreEntityRefTombstone {
+  id         String   @id @db.Uuid
+  deleted_at DateTime @default(now())
+}
+
+model TaxClass {
+  id         String            @id @db.Uuid
+  store_id   String            @db.Uuid
+  store      StoreEntityRef    @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  name       String
+  taxRules   TaxRuleTaxClass[]
+  created_at DateTime          @default(now())
+  updated_at DateTime          @updatedAt
+
+  @@unique([id, store_id])
+  @@unique([store_id, name])
+}
+
+model TaxZone {
+  id           String               @id @db.Uuid
+  store_id     String               @db.Uuid
+  store        StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  name         String
+  areas        TaxZoneArea[]
+  taxes        Tax[]
+  taxRelations TaxRelationTaxZone[]
+  taxRules     TaxRuleTaxZone[]
+  created_at   DateTime             @default(now())
+  updated_at   DateTime             @updatedAt
+
+  @@unique([id, store_id])
+  @@index([store_id, name, id])
+}
+
+enum TaxZoneAreaEffect {
+  include
+  exclude
+}
+
+enum TaxZonePostalCodeType {
+  exact
+  prefix
+  range
+}
+
+model TaxZoneArea {
+  tax_zone_id      String                 @db.Uuid
+  store_id         String                 @db.Uuid
+  position         Int
+  taxZone          TaxZone                @relation(fields: [tax_zone_id, store_id], references: [id, store_id], onDelete: Cascade)
+  store            StoreEntityRef         @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  effect           TaxZoneAreaEffect
+  country_code     String                 @db.VarChar(2)
+  province_code    String?
+  city             String?
+  postal_code_type TaxZonePostalCodeType?
+  postal_code      String?
+  postal_code_to   String?
+
+  @@id([tax_zone_id, position])
+  @@index([store_id])
+}
+
+enum TaxRequirementScope {
+  line
+  order
+}
+
+enum TaxRequirementActor {
+  buyer
+  store
+  authority
+}
+
+model TaxRequirement {
+  id         String                  @id @db.Uuid
+  store_id   String                  @db.Uuid
+  store      StoreEntityRef          @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  name       String
+  scope      TaxRequirementScope
+  steps      TaxRequirementStep[]
+  taxRules   TaxRuleTaxRequirement[]
+  created_at DateTime                @default(now())
+  updated_at DateTime                @updatedAt
+
+  @@unique([id, store_id])
+  @@index([store_id, name, id])
+}
+
+model TaxRequirementStep {
+  tax_requirement_id String              @db.Uuid
+  store_id           String              @db.Uuid
+  position           Int
+  taxRequirement     TaxRequirement      @relation(fields: [tax_requirement_id, store_id], references: [id, store_id], onDelete: Cascade)
+  store              StoreEntityRef      @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  name               String
+  instructions       String?
+  actor              TaxRequirementActor
+
+  @@id([tax_requirement_id, position])
+  @@index([store_id])
+}
+
+enum TaxPlace {
+  origin
+  destination
+  buyer
+  seller
+}
+
+enum TaxScope {
+  line
+  order
+}
+
+enum TaxEffect {
+  charge
+  withhold
+  report
+}
+
+enum TaxRoundingLevel {
+  line
+  order
+}
+
+enum TaxRoundingMode {
+  half_up
+  half_even
+  down
+  up
+}
+
+model Tax {
+  id                String               @id @db.Uuid
+  store_id          String               @db.Uuid
+  store             StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  name              String
+  tax_zone_id       String               @db.Uuid
+  taxZone           TaxZone              @relation(fields: [tax_zone_id, store_id], references: [id, store_id], onDelete: NoAction)
+  place             TaxPlace
+  scope             TaxScope
+  effect            TaxEffect
+  is_never_included Boolean
+  rounding_level    TaxRoundingLevel
+  rounding_mode     TaxRoundingMode
+  relations         TaxRelation[]        @relation("TaxRelationOwner")
+  relatedBy         TaxRelation[]        @relation("TaxRelationTarget")
+  relationTaxZones  TaxRelationTaxZone[]
+  taxRules          TaxRule[]
+  created_at        DateTime             @default(now())
+  updated_at        DateTime             @updatedAt
+
+  @@unique([id, store_id])
+  @@index([store_id, name, id])
+  @@index([tax_zone_id])
+}
+
+enum TaxRelationKind {
+  base_includes
+  base_is
+  credits
+  replaces
+}
+
+model TaxRelation {
+  tax_id         String          @db.Uuid
+  store_id       String          @db.Uuid
+  position       Int
+  tax            Tax             @relation("TaxRelationOwner", fields: [tax_id, store_id], references: [id, store_id], onDelete: Cascade)
+  store          StoreEntityRef  @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  kind           TaxRelationKind
+  related_tax_id String          @db.Uuid
+  relatedTax     Tax             @relation("TaxRelationTarget", fields: [related_tax_id, store_id], references: [id, store_id], onDelete: NoAction)
+  conditions     Json
+
+  @@id([tax_id, position])
+  @@index([related_tax_id])
+  @@index([store_id])
+}
+
+model TaxRelationTaxZone {
+  tax_id      String         @db.Uuid
+  tax_zone_id String         @db.Uuid
+  store_id    String         @db.Uuid
+  tax         Tax            @relation(fields: [tax_id, store_id], references: [id, store_id], onDelete: Cascade)
+  taxZone     TaxZone        @relation(fields: [tax_zone_id, store_id], references: [id, store_id], onDelete: NoAction)
+  store       StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+
+  @@id([tax_id, tax_zone_id])
+  @@index([tax_zone_id])
+  @@index([store_id])
+}
+
+model TaxRule {
+  id              String                  @id @db.Uuid
+  store_id        String                  @db.Uuid
+  store           StoreEntityRef          @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  tax_id          String                  @db.Uuid
+  tax             Tax                     @relation(fields: [tax_id, store_id], references: [id, store_id], onDelete: Cascade)
+  name            String
+  rank            BigInt
+  valid_from      String?                 @db.VarChar(10)
+  valid_to        String?                 @db.VarChar(10)
+  conditions      Json
+  treatment       Json
+  taxClasses      TaxRuleTaxClass[]
+  taxRequirements TaxRuleTaxRequirement[]
+  taxZones        TaxRuleTaxZone[]
+  created_at      DateTime                @default(now())
+  updated_at      DateTime                @updatedAt
+
+  @@unique([id, store_id])
+  @@unique([tax_id, rank])
+  @@index([store_id])
+}
+
+model TaxRuleTaxClass {
+  tax_rule_id  String         @db.Uuid
+  tax_class_id String         @db.Uuid
+  store_id     String         @db.Uuid
+  position     Int
+  taxRule      TaxRule        @relation(fields: [tax_rule_id, store_id], references: [id, store_id], onDelete: Cascade)
+  taxClass     TaxClass       @relation(fields: [tax_class_id, store_id], references: [id, store_id], onDelete: NoAction)
+  store        StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+
+  @@id([tax_rule_id, tax_class_id])
+  @@index([tax_class_id])
+  @@index([store_id])
+}
+
+model TaxRuleTaxRequirement {
+  tax_rule_id        String         @db.Uuid
+  tax_requirement_id String         @db.Uuid
+  store_id           String         @db.Uuid
+  position           Int
+  taxRule            TaxRule        @relation(fields: [tax_rule_id, store_id], references: [id, store_id], onDelete: Cascade)
+  taxRequirement     TaxRequirement @relation(fields: [tax_requirement_id, store_id], references: [id, store_id], onDelete: NoAction)
+  store              StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+
+  @@id([tax_rule_id, tax_requirement_id])
+  @@index([tax_requirement_id])
+  @@index([store_id])
+}
+
+model TaxRuleTaxZone {
+  tax_rule_id String         @db.Uuid
+  tax_zone_id String         @db.Uuid
+  store_id    String         @db.Uuid
+  taxRule     TaxRule        @relation(fields: [tax_rule_id, store_id], references: [id, store_id], onDelete: Cascade)
+  taxZone     TaxZone        @relation(fields: [tax_zone_id, store_id], references: [id, store_id], onDelete: NoAction)
+  store       StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+
+  @@id([tax_rule_id, tax_zone_id])
+  @@index([tax_zone_id])
+  @@index([store_id])
+}

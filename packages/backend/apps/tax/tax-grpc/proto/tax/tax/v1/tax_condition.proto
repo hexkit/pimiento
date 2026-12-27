@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package tax.tax.v1;
+
+import "tax/tax/v1/decimal.proto";
+
+// Where a tax or a condition looks. Each line of an order has the four.
+enum TaxPlace {
+  TAX_PLACE_UNSPECIFIED = 0;
+  // Where a delivery leaves from, the site of an on-site supply, or the seller
+  // address of a remote supply.
+  TAX_PLACE_ORIGIN = 1;
+  // Where a delivery arrives, the site of an on-site supply, or the buyer
+  // address of a remote supply.
+  TAX_PLACE_DESTINATION = 2;
+  TAX_PLACE_BUYER = 3;
+  TAX_PLACE_SELLER = 4;
+}
+
+enum TaxBuyerKind {
+  TAX_BUYER_KIND_UNSPECIFIED = 0;
+  TAX_BUYER_KIND_CONSUMER = 1;
+  TAX_BUYER_KIND_BUSINESS = 2;
+}
+
+// How a line reaches the buyer.
+enum TaxSupplyKind {
+  TAX_SUPPLY_KIND_UNSPECIFIED = 0;
+  // Physical goods sent to an address, and the shipping charges themselves.
+  TAX_SUPPLY_KIND_DELIVERY = 1;
+  // Handed over or performed at a place: store pickup, a haircut, an event.
+  TAX_SUPPLY_KIND_ON_SITE = 2;
+  // Nothing moves: a download, a subscription, online support.
+  TAX_SUPPLY_KIND_REMOTE = 3;
+}
+
+enum TaxAttributeSubject {
+  TAX_ATTRIBUTE_SUBJECT_UNSPECIFIED = 0;
+  TAX_ATTRIBUTE_SUBJECT_LINE = 1;
+  TAX_ATTRIBUTE_SUBJECT_BUYER = 2;
+}
+
+// A fact about a line, the buyer, or the order.
+message TaxCondition {
+  oneof condition {
+    TaxBuyerKindCondition buyer_kind = 1;
+    TaxSupplyKindCondition supply_kind = 2;
+    TaxPlaceCondition place = 3;
+    TaxSamePlaceCondition same_place = 4;
+    TaxOrderAmountCondition order_amount = 5;
+    TaxAttributeCondition attribute = 6;
+  }
+}
+
+message TaxBuyerKindCondition {
+  TaxBuyerKind kind = 1;
+}
+
+message TaxSupplyKindCondition {
+  // One of these.
+  repeated TaxSupplyKind kinds = 1;
+}
+
+// The place is in one of the tax zones, or in none of them when negated.
+message TaxPlaceCondition {
+  TaxPlace place = 1;
+  // Tax zones of the store.
+  repeated string tax_zone_ids = 2;
+  bool negated = 3;
+}
+
+enum TaxPlaceLevel {
+  TAX_PLACE_LEVEL_UNSPECIFIED = 0;
+  TAX_PLACE_LEVEL_COUNTRY = 1;
+  // The same province of the same country. A country without ISO 3166-2 codes
+  // is one province.
+  TAX_PLACE_LEVEL_PROVINCE = 2;
+}
+
+// Both places are in the same country or province, or in different ones when
+// negated.
+message TaxSamePlaceCondition {
+  TaxPlace first = 1;
+  TaxPlace second = 2;
+  TaxPlaceLevel level = 3;
+  bool negated = 4;
+}
+
+// The sum of the item amounts as the caller sends them, without the shipping
+// charges.
+message TaxOrderAmountCondition {
+  TaxNumberRange range = 1;
+  string currency_code = 2;
+}
+
+// At least one end is set.
+message TaxNumberRange {
+  // Included.
+  Decimal from = 1;
+  // Excluded.
+  Decimal to = 2;
+}
+
+message TaxAttributeCondition {
+  TaxAttributeSubject subject = 1;
+  string key = 2;
+  oneof test {
+    // Whether the attribute is sent. The other tests need its value.
+    bool present = 3;
+    bool flag = 4;
+    TaxNumberRange number = 5;
+    TaxTextSet text = 6;
+  }
+}
+
+// One of the values, or none of them when negated.
+message TaxTextSet {
+  repeated string values = 1;
+  bool negated = 2;
+}

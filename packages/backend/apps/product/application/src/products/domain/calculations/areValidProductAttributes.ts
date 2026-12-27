@@ -1,5 +1,6 @@
+import { isIso3166CountryCode } from '@pimiento/backend-iso-3166';
+
 import { isUnsetOr } from '../../../fields/domain/calculations/isUnsetOr.js';
-import { isValidCountryCode } from '../../../fields/domain/calculations/isValidCountryCode.js';
 import { isValidMeasure } from '../../../fields/domain/calculations/isValidMeasure.js';
 import { isValidText } from '../../../fields/domain/calculations/isValidText.js';
 import { type ProductAttributesChanges } from '../models/ProductAttributesChanges.js';
@@ -24,7 +25,7 @@ export function areValidProductAttributes(
     isUnsetOr(attributes.length, isValidMeasure) &&
     isUnsetOr(attributes.material, isValidMaterial) &&
     isUnsetOr(attributes.midCode, isValidCustomsCode) &&
-    isUnsetOr(attributes.originCountry, isValidCountryCode) &&
+    isUnsetOr(attributes.originCountry, isIso3166CountryCode) &&
     isUnsetOr(attributes.weight, isValidMeasure) &&
     isUnsetOr(attributes.width, isValidMeasure)
   );

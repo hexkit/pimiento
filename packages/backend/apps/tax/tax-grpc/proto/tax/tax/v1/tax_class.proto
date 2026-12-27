@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package tax.tax.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tax/tax/v1/pagination.proto";
+
+// A tax class says what an item is for tax purposes: vehicles, books,
+// spirits, shipping. The store creates it, its tax rules name it, and each item
+// and shipping charge of a calculation carries one. It has no rate, because the
+// same tax class is taxed differently in each tax zone.
+//
+// Failures follow TaxService. Every write names the store, so a caller allowed
+// on a store changes only that store's tax classes. A find is scoped by
+// its filters: such a caller sets store_ids.
+service TaxClassService {
+  // Creates every tax class, or none, and answers them in the order of
+  // the request. INVALID_ARGUMENT with INVALID_TAX_CLASS, NOT_FOUND with
+  // STORE_NOT_FOUND, ALREADY_EXISTS with TAX_CLASS_NAME_ALREADY_USED,
+  // UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or TAX_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyTaxClassRequest) returns (CreateManyTaxClassResponse);
+  // Deletes every tax class of the store, or none. NOT_FOUND with
+  // TAX_CLASS_NOT_FOUND, FAILED_PRECONDITION with
+  // TAX_CLASS_IN_USE when a tax rule names one, UNAVAILABLE with
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyTaxClassRequest) returns (DeleteManyTaxClassResponse);
+  // The tax classes that meet every filter, ordered by name, then by
+  // identifier. INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // TAX_DATABASE_UNAVAILABLE.
+  rpc FindMany(TaxClassFindQuery) returns (FindManyTaxClassResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter. Fails like FindMany.
+  rpc FindOne(TaxClassFindQuery) returns (FindOneTaxClassResponse);
+  // Changes the fields that are set. Fails like CreateMany, except for the
+  // store, and also NOT_FOUND with TAX_CLASS_NOT_FOUND.
+  rpc Update(UpdateTaxClassRequest) returns (UpdateTaxClassResponse);
+}
+
+message CreateManyTaxClassRequest {
+  repeated CreateTaxClass tax_classes = 1;
+  string store_id = 2;
+}
+
+message CreateManyTaxClassResponse {
+  repeated TaxClass tax_classes = 1;
+}
+
+message CreateTaxClass {
+  // Unique in the store.
+  string name = 1;
+}
+
+message DeleteManyTaxClassRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyTaxClassResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message TaxClassFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+}
+
+message TaxClassFindQuery {
+  TaxClassFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyTaxClassResponse {
+  repeated TaxClass tax_classes = 1;
+}
+
+message FindOneTaxClassResponse {
+  // Unset when no tax class matches.
+  TaxClass tax_class = 1;
+}
+
+message UpdateTaxClassRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+}
+
+message UpdateTaxClassResponse {
+  TaxClass tax_class = 1;
+}
+
+message TaxClass {
+  string id = 1;
+  string store_id = 2;
+  string name = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
