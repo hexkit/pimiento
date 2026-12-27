@@ -1,18 +1,15 @@
 import 'server-only';
 
 import { type User } from '@pimiento/backend-http';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
-import { getCurrentUser } from './getCurrentUser.ts';
+import { isAdminUser } from '../calculations/isAdminUser.ts';
+import { requireCurrentUser } from './requireCurrentUser.ts';
 
 export async function requireAdminUser(): Promise<void> {
-  const user: User | undefined = await getCurrentUser();
+  const user: User = await requireCurrentUser();
 
-  if (user === undefined) {
-    redirect('/session-ended');
-  }
-
-  if (!user.roles.includes('admin')) {
+  if (!isAdminUser(user)) {
     notFound();
   }
 }

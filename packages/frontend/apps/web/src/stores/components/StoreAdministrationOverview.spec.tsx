@@ -64,4 +64,33 @@ describe(StoreAdministrationOverview, () => {
       });
     });
   });
+
+  describe('having no managers to show', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <StoreAdministrationOverview
+            administration={{ managers: undefined, store: StoreFixtures.any }}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+        vitest.clearAllMocks();
+      });
+
+      it('should not render the manager sections', () => {
+        expect(StoreManagerList).not.toHaveBeenCalled();
+        expect(ManagerCandidateSearch).not.toHaveBeenCalled();
+      });
+
+      it('should pass the store to StoreDeletionForm', () => {
+        expect((StoreDeletionForm as Mock).mock.calls[0]?.[0]).toStrictEqual({
+          storeId: StoreFixtures.any.id,
+          storeName: StoreFixtures.any.name,
+        });
+      });
+    });
+  });
 });

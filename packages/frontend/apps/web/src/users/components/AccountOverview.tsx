@@ -1,23 +1,21 @@
 import { type User } from '@pimiento/backend-http';
-import {
-  BadgeCheck,
-  CircleAlert,
-  KeyRound,
-  ShieldCheck,
-  ShoppingBag,
-} from 'lucide-react';
+import { BadgeCheck, CircleAlert, KeyRound, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
+import { Suspense } from 'react';
 
 import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
+import { AdministrationLink } from './AdministrationLink.tsx';
 import { PasswordResetRequest } from './PasswordResetRequest.tsx';
 import { SignOutButton } from './SignOutButton.tsx';
 
 interface AccountOverviewProps {
+  canOpenAdministration: Promise<boolean>;
   httpApiUrl: string;
   user: User;
 }
 
 export function AccountOverview({
+  canOpenAdministration,
   httpApiUrl,
   user,
 }: AccountOverviewProps): React.JSX.Element {
@@ -34,12 +32,9 @@ export function AccountOverview({
           <p className="text-stone-700">{user.email}</p>
         </div>
         <div className="flex flex-wrap items-start gap-3">
-          {user.roles.includes('admin') ? (
-            <Link className={buildButtonClassName('secondary')} href="/admin">
-              <ShieldCheck aria-hidden className="size-4" />
-              Administration
-            </Link>
-          ) : null}
+          <Suspense fallback={null}>
+            <AdministrationLink canOpenAdministration={canOpenAdministration} />
+          </Suspense>
           <SignOutButton />
         </div>
       </div>

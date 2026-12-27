@@ -2,6 +2,7 @@ import { type User } from '@pimiento/backend-http';
 import { type Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { canOpenAdministration } from '../../../admin/server/canOpenAdministration.ts';
 import { type WebEnvironment } from '../../../environment/models/WebEnvironment.ts';
 import { readWebEnvironment } from '../../../environment/server/readWebEnvironment.ts';
 import { AccountOverview } from '../../../users/components/AccountOverview.tsx';
@@ -20,5 +21,11 @@ export default async function AccountPage(): Promise<React.JSX.Element> {
 
   const { publicHttpApiUrl }: WebEnvironment = await readWebEnvironment();
 
-  return <AccountOverview httpApiUrl={publicHttpApiUrl} user={user} />;
+  return (
+    <AccountOverview
+      canOpenAdministration={canOpenAdministration(user)}
+      httpApiUrl={publicHttpApiUrl}
+      user={user}
+    />
+  );
 }

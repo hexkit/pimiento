@@ -1602,7 +1602,8 @@ describe(buildHttpHonoApp, () => {
 
     describe.each<[string, string]>([
       ['no query string', ''],
-      ['every search parameter', '?page=2&pageSize=20'],
+      ['every search parameter', '?nameLike=acme&page=2&pageSize=20'],
+      ['repeated ids', '?ids=a&ids=b'],
     ])(
       'when called, and a store search with %s is sent',
       (_: string, search: string) => {

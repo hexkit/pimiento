@@ -57,7 +57,7 @@ Then(
 );
 
 Then(
-  'the store search of {string} finds only {string}',
+  'the store list/search of {string} finds only {string}',
   function (this: E2eWorld, name: string, storeAlias: string): void {
     const storePage: StorePage = requireContractBody(
       this.requireResponse(searchStoresOperation, name),
@@ -68,5 +68,17 @@ Then(
       storePage.items.map((store: Store): string => store.id),
       [this.resources.require('store', storeAlias).id],
     );
+  },
+);
+
+Then(
+  'the store search of {string} finds nothing',
+  function (this: E2eWorld, name: string): void {
+    const storePage: StorePage = requireContractBody(
+      this.requireResponse(searchStoresOperation, name),
+      'StorePage',
+    );
+
+    assert.deepEqual(storePage.items, []);
   },
 );

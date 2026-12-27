@@ -20,7 +20,7 @@ export function AdminOverview({
           Administration
         </h1>
         <p className="text-stone-700">
-          Everything an admin can manage in Pimiento. Pick an area to start.
+          Everything you can manage in Pimiento. Pick an area to start.
         </p>
       </div>
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

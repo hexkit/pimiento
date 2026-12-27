@@ -1,5 +1,8 @@
 import { type OpenApi3Dot1ParameterObject } from '@inversifyjs/open-api-types/v3Dot1';
 
+import { buildOneOrManyQuerySchema } from '../../../../http/adapter/open-api/calculations/buildOneOrManyQuerySchema.js';
+
+const MAXIMUM_IDS: number = 50;
 const MAXIMUM_NAME_LIKE_LENGTH: number = 128;
 const MINIMUM_NAME_LIKE_LENGTH: number = 3;
 
@@ -14,6 +17,22 @@ export const nameLikeParameterObject: OpenApi3Dot1ParameterObject = {
     minLength: MINIMUM_NAME_LIKE_LENGTH,
     type: 'string',
   },
+};
+
+export const storeIdsParameterObject: OpenApi3Dot1ParameterObject = {
+  description: `Only stores with one of these identifiers, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?ids=a&ids=b\`. An identifier that is not a UUID matches no store.`,
+  explode: true,
+  in: 'query',
+  name: 'ids',
+  required: false,
+  schema: buildOneOrManyQuerySchema(
+    {
+      minLength: 1,
+      type: 'string',
+    },
+    MAXIMUM_IDS,
+  ),
+  style: 'form',
 };
 
 export const storeIdParameterObject: OpenApi3Dot1ParameterObject = {

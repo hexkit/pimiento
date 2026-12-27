@@ -21,7 +21,7 @@ export function StoreWorkspace({
           href="/admin/stores"
         >
           <ArrowLeft aria-hidden className="size-4" />
-          All stores
+          Stores
         </Link>
         <div className="space-y-1 rounded-3xl bg-purple-100 p-8">
           <p className="text-sm font-semibold tracking-wide text-purple-700 uppercase">

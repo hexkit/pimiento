@@ -7,12 +7,14 @@ import { StoreCreationForm } from './StoreCreationForm.tsx';
 import { StoreNameSearch } from './StoreNameSearch.tsx';
 
 interface StoreDirectoryProps {
+  isAdmin: boolean;
   storePage: StorePage;
 }
 
 const FIRST_PAGE: number = 1;
 
 export function StoreDirectory({
+  isAdmin,
   storePage,
 }: StoreDirectoryProps): React.JSX.Element {
   const hasPreviousPage: boolean = storePage.page > FIRST_PAGE;
@@ -36,7 +38,9 @@ export function StoreDirectory({
             Stores
           </h1>
           <p className="text-stone-700">
-            Create stores, remove them, and choose who manages each one.
+            {isAdmin
+              ? 'Create stores, remove them, and choose who manages each one.'
+              : 'Open a store you manage to set it up.'}
           </p>
         </div>
       </div>
@@ -49,13 +53,15 @@ export function StoreDirectory({
             className="font-display text-xl font-bold"
             id="store-list-heading"
           >
-            All stores
+            {isAdmin ? 'All stores' : 'Your stores'}
           </h2>
           {storePage.items.length === 0 ? (
             <p className="text-sm text-stone-600">
               {hasPreviousPage
                 ? 'There are no more stores.'
-                : 'There are no stores yet. Create the first one.'}
+                : isAdmin
+                  ? 'There are no stores yet. Create the first one.'
+                  : 'You do not manage any store.'}
             </p>
           ) : (
             <ul className="divide-y divide-stone-200">
@@ -99,18 +105,20 @@ export function StoreDirectory({
             </h2>
             <StoreNameSearch />
           </section>
-          <section
-            aria-labelledby="store-creation-heading"
-            className="space-y-4 rounded-3xl bg-white p-6 ring-1 ring-stone-200"
-          >
-            <h2
-              className="font-display text-xl font-bold"
-              id="store-creation-heading"
+          {isAdmin ? (
+            <section
+              aria-labelledby="store-creation-heading"
+              className="space-y-4 rounded-3xl bg-white p-6 ring-1 ring-stone-200"
             >
-              New store
-            </h2>
-            <StoreCreationForm />
-          </section>
+              <h2
+                className="font-display text-xl font-bold"
+                id="store-creation-heading"
+              >
+                New store
+              </h2>
+              <StoreCreationForm />
+            </section>
+          ) : null}
         </div>
       </div>
     </div>

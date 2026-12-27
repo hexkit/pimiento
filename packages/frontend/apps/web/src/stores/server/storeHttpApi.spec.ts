@@ -38,7 +38,6 @@ import {
   addStoreManager,
   createStore,
   deleteStore,
-  findStore,
   listStoreManagers,
   removeStoreManager,
   searchStores,
@@ -186,41 +185,6 @@ describe(deleteStore, () => {
   });
 });
 
-describe(findStore, () => {
-  describe('when called', () => {
-    let result: unknown;
-
-    beforeAll(async () => {
-      arrangeWebEnvironment();
-      (getFromHttpApi as Mock<typeof getFromHttpApi>).mockResolvedValueOnce({
-        isSuccess: true,
-        value: StoreFixtures.any,
-      });
-
-      result = await findStore(ACCESS_TOKEN_FIXTURE, STORE_ID_FIXTURE);
-    });
-
-    afterAll(() => {
-      vitest.clearAllMocks();
-    });
-
-    it('should call getFromHttpApi() with the store path and the bearer token', () => {
-      expect(getFromHttpApi).toHaveBeenCalledExactlyOnceWith(
-        WebEnvironmentFixtures.any.httpApiUrl,
-        `/v1/stores/${STORE_ID_FIXTURE}`,
-        BEARER_HEADERS_FIXTURE,
-      );
-    });
-
-    it('should return the HttpApiResult', () => {
-      expect(result).toStrictEqual({
-        isSuccess: true,
-        value: StoreFixtures.any,
-      });
-    });
-  });
-});
-
 describe(listStoreManagers, () => {
   describe('when called', () => {
     let result: unknown;
@@ -298,6 +262,11 @@ describe(searchStores, () => {
       'a page and a name',
       { nameLike: 'Market & co', page: 1, pageSize: 5 },
       '/v1/stores?nameLike=Market+%26+co&page=1&pageSize=5',
+    ],
+    [
+      'a page and many ids',
+      { ids: ['a', 'b&c'], page: 1, pageSize: 2 },
+      '/v1/stores?page=1&pageSize=2&ids=a&ids=b%26c',
     ],
   ])(
     'having %s',

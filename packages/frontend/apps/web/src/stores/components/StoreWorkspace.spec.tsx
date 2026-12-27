@@ -38,7 +38,7 @@ describe(StoreWorkspace, () => {
         StoreFixtures.any.name,
       );
       expect(
-        screen.getByRole('link', { name: 'All stores' }).getAttribute('href'),
+        screen.getByRole('link', { name: 'Stores' }).getAttribute('href'),
       ).toBe('/admin/stores');
     });
 

@@ -106,6 +106,7 @@ import { buildHttpStore } from '../stores/adapter/http/calculations/buildHttpSto
 import { StoreHttpController } from '../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../stores/adapter/http/controllers/StoreManagerHttpController.js';
 import { StoreFixtures } from '../stores/adapter/http/fixtures/StoreFixtures.js';
+import { AnyStoreManagerOrAdminUserGuard } from '../stores/adapter/http/guards/AnyStoreManagerOrAdminUserGuard.js';
 import { StoreManagerOrAdminUserGuard } from '../stores/adapter/http/guards/StoreManagerOrAdminUserGuard.js';
 import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
@@ -344,6 +345,15 @@ function buildProblem(
   };
 }
 
+function buildStoreManagerServiceClientMock(): StoreManagerServiceClientMock {
+  return {
+    add: vitest.fn(),
+    findMany: vitest.fn(),
+    findOne: vitest.fn(),
+    remove: vitest.fn(),
+  };
+}
+
 async function handle(app: Hono, appRequest: AppRequest): Promise<AppResponse> {
   const requestInit: RequestInit = {
     method: appRequest.method,
@@ -385,7 +395,7 @@ async function buildApp(
     findMany: vitest.fn(),
     findOne: vitest.fn(),
   },
-  storeManagerServiceClient?: StoreManagerServiceClientMock,
+  storeManagerServiceClient: StoreManagerServiceClientMock = buildStoreManagerServiceClientMock(),
   productClients?: ProductClientMocks,
 ): Promise<Hono> {
   const container: Container = new Container();
@@ -410,17 +420,15 @@ async function buildApp(
     container
       .bind(StoreServiceClient)
       .toConstantValue(storeServiceClient as unknown as StoreServiceClient);
-    container.bind(StoreHttpController).toSelf().inSingletonScope();
-    container.bind(StoreManagerOrAdminUserGuard).toSelf().inSingletonScope();
-  }
-
-  if (storeManagerServiceClient !== undefined) {
     container
       .bind(StoreManagerServiceClient)
       .toConstantValue(
         storeManagerServiceClient as unknown as StoreManagerServiceClient,
       );
+    container.bind(StoreHttpController).toSelf().inSingletonScope();
     container.bind(StoreManagerHttpController).toSelf().inSingletonScope();
+    container.bind(AnyStoreManagerOrAdminUserGuard).toSelf().inSingletonScope();
+    container.bind(StoreManagerOrAdminUserGuard).toSelf().inSingletonScope();
   }
 
   if (productClients !== undefined) {
@@ -2143,14 +2151,19 @@ describe(buildHttpApp, () => {
   });
   describe('having an allowed origin and the store search', () => {
     let app: Hono;
+    let storeManagerServiceClientMock: StoreManagerServiceClientMock;
 
     beforeAll(async () => {
+      storeManagerServiceClientMock = buildStoreManagerServiceClientMock();
+
       app = await buildApp(
         HttpEnvironmentFixtures.withAllowedOriginApp,
         loggerMock as unknown as Logger,
         userSelfServiceClientMock,
         accessTokenServiceClientMock,
         storeServiceClientMock,
+        undefined,
+        storeManagerServiceClientMock,
       );
     });
 
@@ -2165,9 +2178,12 @@ describe(buildHttpApp, () => {
       ],
       [
         'every search parameter',
-        '?nameLike=OUTLET&page=2&pageSize=50',
+        `?ids=${StoreFixtures.any.id}&ids=not-a-uuid&nameLike=OUTLET&page=2&pageSize=50`,
         {
-          filters: { ids: [], nameLike: 'OUTLET' },
+          filters: {
+            ids: [StoreFixtures.any.id, 'not-a-uuid'],
+            nameLike: 'OUTLET',
+          },
           pagination: { page: 2, pageSize: 50 },
         },
       ],
@@ -2177,9 +2193,17 @@ describe(buildHttpApp, () => {
         let response: AppResponse;
 
         beforeAll(async () => {
-          accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
-          );
+          accessTokenServiceClientMock.authenticateAdmin
+            .mockImplementationOnce(
+              answerGrpcUnaryWith({
+                user: UserFixtures.withRolesAdminAndMember,
+              }),
+            )
+            .mockImplementationOnce(
+              answerGrpcUnaryWith({
+                user: UserFixtures.withRolesAdminAndMember,
+              }),
+            );
           storeServiceClientMock.findMany.mockImplementationOnce(
             answerGrpcUnaryWith({ stores: [StoreFixtures.any] }),
           );
@@ -2195,7 +2219,7 @@ describe(buildHttpApp, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call storeServiceClient.findMany() with the nameLike and the page', () => {
+        it('should call storeServiceClient.findMany() with the filters and the page', () => {
           expect(
             storeServiceClientMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith(
@@ -2229,6 +2253,7 @@ describe(buildHttpApp, () => {
       ['a nameLike of 2 characters', '?nameLike=ou'],
       ['a nameLike of 129 characters', `?nameLike=${'a'.repeat(129)}`],
       ['a repeated nameLike', '?nameLike=outlet&nameLike=north'],
+      ['a repeated id', '?ids=a&ids=a'],
       ['an unknown parameter', '?emailLike=acme'],
     ])(
       'when called, and a store search by an admin with %s is handled',
@@ -2269,9 +2294,13 @@ describe(buildHttpApp, () => {
       let response: AppResponse;
 
       beforeAll(async () => {
-        accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
-          answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
-        );
+        accessTokenServiceClientMock.authenticateAdmin
+          .mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          )
+          .mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.withRolesAdminAndMember }),
+          );
         storeServiceClientMock.findMany.mockImplementationOnce(
           failGrpcUnaryWith(GrpcServiceErrorFixtures.withInvalidStoreQuery),
         );
@@ -2296,12 +2325,86 @@ describe(buildHttpApp, () => {
       });
     });
 
-    describe('when called, and a store search by a member is handled', () => {
+    describe('when called, and a store search by a store manager is handled', () => {
+      let response: AppResponse;
+
+      beforeAll(async () => {
+        accessTokenServiceClientMock.authenticateAdmin
+          .mockImplementationOnce(
+            failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+          )
+          .mockImplementationOnce(
+            failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+          );
+        accessTokenServiceClientMock.authenticate
+          .mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.any }),
+          )
+          .mockImplementationOnce(
+            answerGrpcUnaryWith({ user: UserFixtures.any }),
+          );
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({ manager: StoreFixtures.anyManager }),
+        );
+        storeManagerServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ managers: [StoreFixtures.anyManager] }),
+        );
+        storeServiceClientMock.findMany.mockImplementationOnce(
+          answerGrpcUnaryWith({ stores: [StoreFixtures.any] }),
+        );
+
+        response = await handle(app, {
+          headers: BEARER_HEADERS,
+          method: 'GET',
+          path: '/v1/stores',
+        });
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call storeServiceClient.findMany() with the managed store ids', () => {
+        const expected: PaginatedStoreFindQuery = {
+          filters: { ids: [StoreFixtures.any.id], nameLike: undefined },
+          pagination: { page: 1, pageSize: 10 },
+        };
+
+        expect(storeServiceClientMock.findMany).toHaveBeenCalledExactlyOnceWith(
+          expected,
+          new Metadata(),
+          { deadline: expect.any(Number) },
+          expect.any(Function),
+        );
+      });
+
+      it('should answer 200 with the store page', () => {
+        const expected: StorePage = {
+          items: [buildHttpStore({ store: StoreFixtures.any })],
+          page: 1,
+          pageSize: 10,
+        };
+
+        expect(response).toStrictEqual({
+          body: expected,
+          headers: expect.any(Headers),
+          status: 200,
+        });
+      });
+    });
+
+    describe('when called, and a store search by a member who manages no store is handled', () => {
       let response: AppResponse;
 
       beforeAll(async () => {
         accessTokenServiceClientMock.authenticateAdmin.mockImplementationOnce(
           failGrpcUnaryWith(GrpcServiceErrorFixtures.withAccessForbidden),
+        );
+        accessTokenServiceClientMock.authenticate.mockImplementationOnce(
+          answerGrpcUnaryWith({ user: UserFixtures.any }),
+        );
+        storeManagerServiceClientMock.findOne.mockImplementationOnce(
+          answerGrpcUnaryWith({}),
         );
 
         response = await handle(app, {
@@ -2337,12 +2440,7 @@ describe(buildHttpApp, () => {
     let storeManagerServiceClientMock: StoreManagerServiceClientMock;
 
     beforeAll(async () => {
-      storeManagerServiceClientMock = {
-        add: vitest.fn(),
-        findMany: vitest.fn(),
-        findOne: vitest.fn(),
-        remove: vitest.fn(),
-      };
+      storeManagerServiceClientMock = buildStoreManagerServiceClientMock();
 
       app = await buildApp(
         HttpEnvironmentFixtures.withAllowedOriginApp,

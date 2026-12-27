@@ -68,6 +68,7 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
+    explodedQueryParameters: ['ids'],
     method: 'GET',
     path: '/v1/stores',
     queryParameters: ['nameLike', 'page', 'pageSize'],

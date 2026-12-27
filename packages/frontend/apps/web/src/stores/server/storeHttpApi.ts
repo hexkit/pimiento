@@ -58,19 +58,6 @@ export async function deleteStore(
   );
 }
 
-export async function findStore(
-  accessToken: string,
-  storeId: string,
-): Promise<HttpApiResult<Store>> {
-  const { httpApiUrl }: WebEnvironment = await readWebEnvironment();
-
-  return getFromHttpApi<Store>(
-    httpApiUrl,
-    buildStorePath(storeId),
-    buildHttpApiBearerHeaders(accessToken),
-  );
-}
-
 export async function listStoreManagers(
   accessToken: string,
   storeId: string,
@@ -108,6 +95,10 @@ export async function searchStores(
     page: String(criteria.page),
     pageSize: String(criteria.pageSize),
   });
+
+  for (const id of criteria.ids ?? []) {
+    query.append('ids', id);
+  }
 
   return getFromHttpApi<StorePage>(
     httpApiUrl,
