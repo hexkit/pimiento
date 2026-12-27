@@ -35,7 +35,7 @@ The features today are:
 
 | Feature | Responsibility |
 | --- | --- |
-| `admin` | The `/admin` overview: one card per admin area, listed in `adminSections`. |
+| `admin` | The `/admin` overview: one card per admin area the user can open, listed in `adminSectionsByRole`, and who can open the administration. |
 | `catalog` | The landing page: hero, categories, featured products. Static data for now. |
 | `common` | Site chrome and UI primitives: header, footer, logo, buttons, fields, alerts. |
 | `currencies` | Currency administration under `/admin/currencies`, for admins only: list, create, edit and delete currencies. Its list also feeds the prices of shipping options and product variants, and the currency of price regions. |
@@ -47,7 +47,7 @@ The features today are:
 | `products` | Product administration under `/admin/stores/[storeId]/products`: list, search, filter by status, create and delete the products of a store; on a product's page, edit its details, organization, images, attributes and options, and list, create, edit and delete its variants with their prices. Also the options, categories, tags and types the products of a store share, each on its own page. |
 | `redis` | The Redis client and the call timeout. |
 | `sessions` | The session store, the session cookie, the current session, and `runWithSessionToken` for calls made with its token. |
-| `stores` | Store administration under `/admin/stores`: list, create and delete stores, add or remove managers found by email, and the store layout that every store section shares. |
+| `stores` | Store administration under `/admin/stores`: list and delete stores, create them and add or remove managers found by email as an admin, and the store layout that every store section shares. |
 | `users` | Sign-up, sign-in, sign-out, email verification, password reset, account page. |
 
 ### Dependency direction
@@ -70,13 +70,22 @@ The backend's ports and container modules are not used here. Next.js has no comp
 
 ## Administration
 
-`/admin` introduces every admin area, and the account page links to it when the signed-in user has the `admin` role. Add a new admin area as an entry in `admin/data/adminSections.ts` and a route under `app/(shop)/admin/`.
+Admins and store managers open the administration, and each sees only what the HTTP API lets them do:
 
-The HTTP API decides who is an admin; the storefront never grants access on its own. The overview page and the currencies page call `requireAdminUser`, which reads the current user and answers 404 to anyone without the `admin` role: the currencies page needs it because the API also lists currencies to store managers. Every other admin page and Server Action calls the API with the session token through `runWithSessionToken`, and a page answers 404 when the API answers `forbidden`. An admin area runs on the storefront server, because its calls need the session token.
+| Area | Admin | Store manager |
+| --- | --- | --- |
+| `/admin/stores` | Every store, and the form that creates one | The stores they manage |
+| `/admin/stores/[storeId]` | Managers and deletion | Deletion |
+| The other sections of a store | All | All, in the stores they manage |
+| `/admin/currencies` | All | 404 |
+
+`/admin` introduces the admin areas of the user's `AdministrationRole`, and the account page links to it when the user has one. The account page does not wait for that answer: it passes the promise of `canOpenAdministration` to `AdministrationLink` inside `Suspense`, so a slow store service delays only the link. `findAdministrationRole` answers `admin` for a user with the `admin` role, `store-manager` for a user the API lists a store to, and `undefined` for anyone else. Add a new admin area as an entry in `admin/data/adminSectionsByRole.ts`, under each role that can open it, and a route under `app/(shop)/admin/`.
+
+The HTTP API decides who is an admin and who manages a store; the storefront never grants access on its own, and only hides what the API would refuse. The overview page calls `requireAdministrationRole`, which answers 404 to a user without a role. The currencies page calls `requireAdminUser`, which reads the current user and answers 404 to anyone without the `admin` role, because the API also lists currencies to store managers. The store list and the store page read the current user with `requireCurrentUser` and leave out the admin-only parts for a store manager. Every other admin page and Server Action calls the API with the session token through `runWithSessionToken`, and a page answers 404 when the API answers `forbidden`. An admin area runs on the storefront server, because its calls need the session token.
 
 ### Store sections
 
-A store has many resources, so every page of one store sits under `/admin/stores/[storeId]` and shares its layout. The layout reads the store once, answers 404 the same way the pages do, and renders `StoreWorkspace`: the link back to all stores, the store header, and `StoreSectionNav`, one tab per entry of `stores/data/storeSections.ts`. The tab of the current path has `aria-current="page"`. Each section is a route of its own: `Overview` (managers and deletion) is the store page, `Products` is `/admin/stores/[storeId]/products`, `Fulfillment sets` is `/admin/stores/[storeId]/fulfillment-sets`, `Shipping profiles` is `/admin/stores/[storeId]/shipping-profiles`, and `Price regions` is `/admin/stores/[storeId]/price-regions`. Add a resource of a store as a feature folder, a route under `app/(shop)/admin/stores/[storeId]/`, and an entry in `storeSections`. A resource that belongs to another one nests its route under its parent's, as `fulfillment-sets/[fulfillmentSetId]/service-zones/[serviceZoneId]` does, and shows `Breadcrumbs` from `common/components` back up the chain; the section tab stays marked with `aria-current="true"` on those nested paths. A nested page reads its parents through their lists with an `ids` filter (`findFulfillmentSet`, `findServiceZone`), reads everything in one `runWithSessionToken` call joined by `combineHttpApiResults`, and answers 404 through `readFulfillmentAdministrationResult` when a parent is gone.
+A store has many resources, so every page of one store sits under `/admin/stores/[storeId]` and shares its layout. The layout reads the store once with `findAdministeredStore`, which asks the store list for its identifier, so a store the user does not administer answers 404 the same way the pages do. It renders `StoreWorkspace`: the link back to the stores, the store header, and `StoreSectionNav`, one tab per entry of `stores/data/storeSections.ts`. The tab of the current path has `aria-current="page"`. Each section is a route of its own: `Overview` (deletion, and the managers for an admin) is the store page, `Products` is `/admin/stores/[storeId]/products`, `Fulfillment sets` is `/admin/stores/[storeId]/fulfillment-sets`, `Shipping profiles` is `/admin/stores/[storeId]/shipping-profiles`, and `Price regions` is `/admin/stores/[storeId]/price-regions`. Add a resource of a store as a feature folder, a route under `app/(shop)/admin/stores/[storeId]/`, and an entry in `storeSections`. A resource that belongs to another one nests its route under its parent's, as `fulfillment-sets/[fulfillmentSetId]/service-zones/[serviceZoneId]` does, and shows `Breadcrumbs` from `common/components` back up the chain; the section tab stays marked with `aria-current="true"` on those nested paths. A nested page reads its parents through their lists with an `ids` filter (`findFulfillmentSet`, `findServiceZone`), reads everything in one `runWithSessionToken` call joined by `combineHttpApiResults`, and answers 404 through `readFulfillmentAdministrationResult` when a parent is gone.
 
 The shipping profile page also reads every service zone of the store, for the service zone field of its shipping options, with `readEveryHttpApiPage`, and the currencies. The API lists currencies to an admin and to a manager of any store, so both set prices there and choose the currency of a price region, while only an admin opens `/admin/currencies` to change the currencies themselves. An amount is typed as a decimal such as `10.50`, and `parsePriceAmount` splits its digits into the `value` and `decimals` the API takes, never through a floating-point number.
 

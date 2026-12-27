@@ -17,7 +17,10 @@ describe(StoreDirectory, () => {
     describe('when called', () => {
       beforeAll(() => {
         render(
-          <StoreDirectory storePage={{ items: [], page: 1, pageSize: 20 }} />,
+          <StoreDirectory
+            isAdmin
+            storePage={{ items: [], page: 1, pageSize: 20 }}
+          />,
         );
       });
 
@@ -28,6 +31,12 @@ describe(StoreDirectory, () => {
       it('should invite to create the first store', () => {
         expect(
           screen.getByText('There are no stores yet. Create the first one.'),
+        ).toBeDefined();
+      });
+
+      it('should offer to create a store', () => {
+        expect(
+          screen.getByRole('heading', { name: 'New store' }),
         ).toBeDefined();
       });
 
@@ -47,11 +56,62 @@ describe(StoreDirectory, () => {
     });
   });
 
+  describe('having a user who is not an admin', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <StoreDirectory isAdmin={false} storePage={StoreFixtures.anyPage} />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should list the stores the user manages', () => {
+        expect(
+          screen.getByRole('heading', { name: 'Your stores' }),
+        ).toBeDefined();
+        expect(
+          screen
+            .getByRole('link', { name: StoreFixtures.any.name })
+            .getAttribute('href'),
+        ).toBe(`/admin/stores/${StoreFixtures.any.id}`);
+      });
+
+      it('should not offer to create a store', () => {
+        expect(screen.queryByRole('heading', { name: 'New store' })).toBeNull();
+      });
+    });
+  });
+
+  describe('having a user who is not an admin, and a first page without stores', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <StoreDirectory
+            isAdmin={false}
+            storePage={{ items: [], page: 1, pageSize: 20 }}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should say the user manages no store', () => {
+        expect(screen.getByText('You do not manage any store.')).toBeDefined();
+      });
+    });
+  });
+
   describe('having a later, full page', () => {
     describe('when called', () => {
       beforeAll(() => {
         render(
           <StoreDirectory
+            isAdmin
             storePage={{ items: [StoreFixtures.any], page: 2, pageSize: 1 }}
           />,
         );
@@ -84,7 +144,10 @@ describe(StoreDirectory, () => {
     describe('when called', () => {
       beforeAll(() => {
         render(
-          <StoreDirectory storePage={{ items: [], page: 3, pageSize: 20 }} />,
+          <StoreDirectory
+            isAdmin
+            storePage={{ items: [], page: 3, pageSize: 20 }}
+          />,
         );
       });
 

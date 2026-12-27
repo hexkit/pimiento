@@ -49,8 +49,8 @@ describe(ShippingOptionCreationPanel, () => {
       'no currencies',
       [],
       [ShippingOptionFixtures.anyServiceZoneChoice],
-      'A shipping option needs a price, and there are no currencies yet. An admin can add one in Currencies.',
-      ['/admin/currencies'],
+      'A shipping option needs a price, and there are no currencies yet. An admin can add one.',
+      [],
     ],
     [
       'no service zones',

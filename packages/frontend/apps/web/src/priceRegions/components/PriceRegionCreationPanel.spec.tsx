@@ -38,11 +38,8 @@ describe(PriceRegionCreationPanel, () => {
 
       it('should say what is missing', () => {
         expect(screen.getByRole('status').textContent).toBe(
-          'A price region needs a currency, and there are no currencies yet. An admin can add one in Currencies.',
+          'A price region needs a currency, and there are no currencies yet. An admin can add one.',
         );
-        expect(
-          screen.getByRole('link', { name: 'Currencies' }).getAttribute('href'),
-        ).toBe('/admin/currencies');
       });
 
       it('should not render the form', () => {

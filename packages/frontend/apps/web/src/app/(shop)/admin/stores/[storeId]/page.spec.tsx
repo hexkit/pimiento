@@ -33,59 +33,80 @@ vitest.mock(
   }),
 );
 
+vitest.mock(
+  import('../../../../../users/server/requireCurrentUser.ts'),
+  () => ({
+    requireCurrentUser: vitest.fn(),
+  }),
+);
+
+import { type User } from '@pimiento/backend-http';
+
 import { SessionFixtures } from '../../../../../sessions/fixtures/SessionFixtures.ts';
 import { runWithSessionToken } from '../../../../../sessions/server/runWithSessionToken.ts';
 import { StoreAdministrationOverview } from '../../../../../stores/components/StoreAdministrationOverview.tsx';
 import { StoreFixtures } from '../../../../../stores/fixtures/StoreFixtures.ts';
 import { getStoreAdministration } from '../../../../../stores/server/getStoreAdministration.ts';
 import { readStoreAdministrationResult } from '../../../../../stores/server/readStoreAdministrationResult.ts';
+import { UserFixtures } from '../../../../../users/fixtures/UserFixtures.ts';
+import { requireCurrentUser } from '../../../../../users/server/requireCurrentUser.ts';
 import AdminStorePage from './page.tsx';
 
 describe(AdminStorePage, () => {
-  describe('when called', () => {
-    let result: unknown;
+  describe.each<[string, User, boolean]>([
+    ['an admin', UserFixtures.withRolesAdmin, true],
+    ['a member', UserFixtures.any, false],
+  ])(
+    'when called, and requireCurrentUser() resolves %s',
+    (_: string, userFixture: User, expectedIsAdmin: boolean) => {
+      let result: unknown;
 
-    beforeAll(async () => {
-      (
-        runWithSessionToken as Mock<typeof runWithSessionToken>
-      ).mockImplementationOnce(async (call) =>
-        call(SessionFixtures.any.accessToken),
-      );
-      (
-        getStoreAdministration as Mock<typeof getStoreAdministration>
-      ).mockResolvedValueOnce({
-        isSuccess: true,
-        value: StoreFixtures.anyAdministration,
+      beforeAll(async () => {
+        (
+          requireCurrentUser as Mock<typeof requireCurrentUser>
+        ).mockResolvedValueOnce(userFixture);
+        (
+          runWithSessionToken as Mock<typeof runWithSessionToken>
+        ).mockImplementationOnce(async (call) =>
+          call(SessionFixtures.any.accessToken),
+        );
+        (
+          getStoreAdministration as Mock<typeof getStoreAdministration>
+        ).mockResolvedValueOnce({
+          isSuccess: true,
+          value: StoreFixtures.anyAdministration,
+        });
+        (
+          readStoreAdministrationResult as Mock<
+            typeof readStoreAdministrationResult
+          >
+        ).mockReturnValueOnce(StoreFixtures.anyAdministration);
+
+        result = await AdminStorePage({
+          params: Promise.resolve({ storeId: StoreFixtures.any.id }),
+          searchParams: Promise.resolve({}),
+        });
       });
-      (
-        readStoreAdministrationResult as Mock<
-          typeof readStoreAdministrationResult
-        >
-      ).mockReturnValueOnce(StoreFixtures.anyAdministration);
 
-      result = await AdminStorePage({
-        params: Promise.resolve({ storeId: StoreFixtures.any.id }),
-        searchParams: Promise.resolve({}),
+      afterAll(() => {
+        vitest.clearAllMocks();
       });
-    });
 
-    afterAll(() => {
-      vitest.clearAllMocks();
-    });
+      it('should call getStoreAdministration() with the session token, the store id and whether the user is an admin', () => {
+        expect(getStoreAdministration).toHaveBeenCalledExactlyOnceWith(
+          SessionFixtures.any.accessToken,
+          StoreFixtures.any.id,
+          expectedIsAdmin,
+        );
+      });
 
-    it('should call getStoreAdministration() with the session token and the store id', () => {
-      expect(getStoreAdministration).toHaveBeenCalledExactlyOnceWith(
-        SessionFixtures.any.accessToken,
-        StoreFixtures.any.id,
-      );
-    });
-
-    it('should render StoreAdministrationOverview with the administration', () => {
-      expect(result).toStrictEqual(
-        <StoreAdministrationOverview
-          administration={StoreFixtures.anyAdministration}
-        />,
-      );
-    });
-  });
+      it('should render StoreAdministrationOverview with the administration', () => {
+        expect(result).toStrictEqual(
+          <StoreAdministrationOverview
+            administration={StoreFixtures.anyAdministration}
+          />,
+        );
+      });
+    },
+  );
 });

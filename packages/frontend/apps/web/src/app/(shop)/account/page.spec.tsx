@@ -19,6 +19,9 @@ vitest.mock(
     readWebEnvironment: vitest.fn(),
   }),
 );
+vitest.mock(import('../../../admin/server/canOpenAdministration.ts'), () => ({
+  canOpenAdministration: vitest.fn(),
+}));
 vitest.mock(import('../../../users/server/getCurrentUser.ts'), () => ({
   getCurrentUser: vitest.fn(),
 }));
@@ -28,6 +31,7 @@ vitest.mock(import('../../../users/components/AccountOverview.tsx'), () => ({
 
 import { redirect } from 'next/navigation';
 
+import { canOpenAdministration } from '../../../admin/server/canOpenAdministration.ts';
 import { WebEnvironmentFixtures } from '../../../environment/fixtures/WebEnvironmentFixtures.ts';
 import { readWebEnvironment } from '../../../environment/server/readWebEnvironment.ts';
 import { AccountOverview } from '../../../users/components/AccountOverview.tsx';
@@ -61,16 +65,22 @@ describe(AccountPage, () => {
     });
   });
 
-  describe('when called, and getCurrentUser() resolves a user', () => {
+  describe('when called, and getCurrentUser() resolves a user, and canOpenAdministration() is pending', () => {
+    let pendingFixture: Promise<boolean>;
     let result: unknown;
 
     beforeAll(async () => {
+      pendingFixture = new Promise<boolean>((): void => undefined);
+
       (getCurrentUser as Mock<typeof getCurrentUser>).mockResolvedValueOnce(
         UserFixtures.any,
       );
       (
         readWebEnvironment as Mock<typeof readWebEnvironment>
       ).mockResolvedValueOnce(WebEnvironmentFixtures.any);
+      (
+        canOpenAdministration as Mock<typeof canOpenAdministration>
+      ).mockReturnValueOnce(pendingFixture);
 
       result = await AccountPage();
     });
@@ -79,13 +89,24 @@ describe(AccountPage, () => {
       vitest.clearAllMocks();
     });
 
-    it('should return the account overview of the current user', () => {
+    it('should call canOpenAdministration() with the current user', () => {
+      expect(canOpenAdministration).toHaveBeenCalledExactlyOnceWith(
+        UserFixtures.any,
+      );
+    });
+
+    it('should return the account overview without waiting for canOpenAdministration()', () => {
       expect(result).toStrictEqual(
         <AccountOverview
+          canOpenAdministration={pendingFixture}
           httpApiUrl={WebEnvironmentFixtures.any.publicHttpApiUrl}
           user={UserFixtures.any}
         />,
       );
+      expect(
+        (result as React.ReactElement<{ canOpenAdministration: unknown }>).props
+          .canOpenAdministration,
+      ).toBe(pendingFixture);
     });
   });
 

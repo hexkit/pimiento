@@ -22,11 +22,7 @@ export function ShippingOptionCreationPanel({
       <Alert tone="info">
         <p>
           A shipping option needs a price, and there are no currencies yet. An
-          admin can add one in{' '}
-          <Link className="font-semibold underline" href="/admin/currencies">
-            Currencies
-          </Link>
-          .
+          admin can add one.
         </p>
       </Alert>
     );

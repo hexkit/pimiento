@@ -14,9 +14,12 @@ vitest.mock(
     runWithSessionToken: vitest.fn(),
   }),
 );
-vitest.mock(import('../../../../../stores/server/storeHttpApi.ts'), () => ({
-  findStore: vitest.fn(),
-}));
+vitest.mock(
+  import('../../../../../stores/server/findAdministeredStore.ts'),
+  () => ({
+    findAdministeredStore: vitest.fn(),
+  }),
+);
 vitest.mock(
   import('../../../../../stores/server/readStoreAdministrationResult.ts'),
   () => ({
@@ -35,8 +38,8 @@ import { SessionFixtures } from '../../../../../sessions/fixtures/SessionFixture
 import { runWithSessionToken } from '../../../../../sessions/server/runWithSessionToken.ts';
 import { StoreWorkspace } from '../../../../../stores/components/StoreWorkspace.tsx';
 import { StoreFixtures } from '../../../../../stores/fixtures/StoreFixtures.ts';
+import { findAdministeredStore } from '../../../../../stores/server/findAdministeredStore.ts';
 import { readStoreAdministrationResult } from '../../../../../stores/server/readStoreAdministrationResult.ts';
-import { findStore } from '../../../../../stores/server/storeHttpApi.ts';
 import AdminStoreLayout from './layout.tsx';
 
 describe(AdminStoreLayout, () => {
@@ -49,7 +52,9 @@ describe(AdminStoreLayout, () => {
       ).mockImplementationOnce(async (call) =>
         call(SessionFixtures.any.accessToken),
       );
-      (findStore as Mock<typeof findStore>).mockResolvedValueOnce({
+      (
+        findAdministeredStore as Mock<typeof findAdministeredStore>
+      ).mockResolvedValueOnce({
         isSuccess: true,
         value: StoreFixtures.any,
       });
@@ -69,8 +74,8 @@ describe(AdminStoreLayout, () => {
       vitest.clearAllMocks();
     });
 
-    it('should call findStore() with the session token and the store id', () => {
-      expect(findStore).toHaveBeenCalledExactlyOnceWith(
+    it('should call findAdministeredStore() with the session token and the store id', () => {
+      expect(findAdministeredStore).toHaveBeenCalledExactlyOnceWith(
         SessionFixtures.any.accessToken,
         StoreFixtures.any.id,
       );
@@ -92,7 +97,7 @@ describe(AdminStoreLayout, () => {
     });
   });
 
-  describe('when called, and findStore() resolves a failure', () => {
+  describe('when called, and findAdministeredStore() resolves a failure', () => {
     let thrown: unknown;
     let errorFixture: Error;
 

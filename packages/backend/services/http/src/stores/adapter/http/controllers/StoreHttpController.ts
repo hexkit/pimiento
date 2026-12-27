@@ -24,6 +24,7 @@ import {
   ValidatedBody,
   ValidatedQuery,
 } from '@inversifyjs/open-api-validation';
+import { AccessTokenServiceClient } from '@pimiento/backend-auth-user-grpc';
 import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '@pimiento/backend-common';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
@@ -36,11 +37,14 @@ import {
   type CreateStoreResponse,
   type FindManyStoreResponse,
   type Store,
+  StoreManagerServiceClient,
   StoreServiceClient,
   type UpdateStoreResponse,
 } from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
+import { readOneOrManyQueryValues } from '../../../../http/adapter/http/calculations/readOneOrManyQueryValues.js';
+import { BearerToken } from '../../../../http/adapter/http/decorators/BearerToken.js';
 import {
   pageParameterObject,
   pageSizeParameterObject,
@@ -50,6 +54,7 @@ import {
   storeUpdateRequestBodyObject,
 } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
+  anyStoreManagementForbiddenResponseObject,
   authenticationRequiredResponseObject,
   badRequestResponseObject,
   contentTooLargeResponseObject,
@@ -64,13 +69,16 @@ import {
   unprocessableStoreResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { isAdminAccessToken } from '../../../../users/adapter/grpc/calculations/isAdminAccessToken.js';
 import { AdminUserGuard } from '../../../../users/adapter/http/guards/AdminUserGuard.js';
 import { AuthenticatedUserGuard } from '../../../../users/adapter/http/guards/AuthenticatedUserGuard.js';
+import { findManagedStoreIds } from '../../grpc/calculations/findManagedStoreIds.js';
 import { findStoreOrThrow } from '../../grpc/calculations/findStoreOrThrow.js';
 import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/storeGrpcTimeoutMilliseconds.js';
 import {
   nameLikeParameterObject,
   storeIdParameterObject,
+  storeIdsParameterObject,
 } from '../../open-api/data/storeParameterObjects.js';
 import {
   createdStoreResponseObject,
@@ -80,6 +88,7 @@ import {
   storeResponseObject,
 } from '../../open-api/data/storeResponseObjects.js';
 import { buildHttpStore } from '../calculations/buildHttpStore.js';
+import { AnyStoreManagerOrAdminUserGuard } from '../guards/AnyStoreManagerOrAdminUserGuard.js';
 import { StoreManagerOrAdminUserGuard } from '../guards/StoreManagerOrAdminUserGuard.js';
 import { type StoreSearchParameters } from '../models/StoreSearchParameters.js';
 
@@ -88,12 +97,20 @@ const STORES_TAG: string = 'stores';
 
 @Controller('/v1/stores')
 export class StoreHttpController {
+  readonly #accessTokenServiceClient: AccessTokenServiceClient;
+  readonly #storeManagerServiceClient: StoreManagerServiceClient;
   readonly #storeServiceClient: StoreServiceClient;
 
   constructor(
+    @inject(AccessTokenServiceClient)
+    accessTokenServiceClient: AccessTokenServiceClient,
+    @inject(StoreManagerServiceClient)
+    storeManagerServiceClient: StoreManagerServiceClient,
     @inject(StoreServiceClient)
     storeServiceClient: StoreServiceClient,
   ) {
+    this.#accessTokenServiceClient = accessTokenServiceClient;
+    this.#storeManagerServiceClient = storeManagerServiceClient;
     this.#storeServiceClient = storeServiceClient;
   }
 
@@ -218,11 +235,14 @@ export class StoreHttpController {
   }
 
   @OasOperationId('searchStores')
-  @OasSummary('List stores, one page at a time, as an admin')
+  @OasSummary(
+    'List stores, one page at a time: every store as an admin, or the stores the user manages as a store manager',
+  )
   @OasTag(STORES_TAG)
   @OasSecurity({
     bearerAuth: [],
   })
+  @OasParameter(storeIdsParameterObject)
   @OasParameter(nameLikeParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
@@ -232,7 +252,10 @@ export class StoreHttpController {
     HttpStatusCode.UNAUTHORIZED,
     authenticationRequiredResponseObject,
   )
-  @OasResponse(HttpStatusCode.FORBIDDEN, roleForbiddenResponseObject)
+  @OasResponse(
+    HttpStatusCode.FORBIDDEN,
+    anyStoreManagementForbiddenResponseObject,
+  )
   @OasResponse(
     HttpStatusCode.INTERNAL_SERVER_ERROR,
     internalServerErrorResponseObject,
@@ -242,17 +265,37 @@ export class StoreHttpController {
     storeServiceUnavailableResponseObject,
   )
   @Get()
-  @UseGuard(AdminUserGuard)
+  @UseGuard(AnyStoreManagerOrAdminUserGuard)
   public async searchStores(
     @ValidatedQuery() parameters: StoreSearchParameters,
+    @BearerToken() accessToken: string,
   ): Promise<StorePage> {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
+    const requestedStoreIds: string[] = readOneOrManyQueryValues(
+      parameters.ids,
+    );
+    const isAdmin: boolean = await isAdminAccessToken(
+      this.#accessTokenServiceClient,
+      accessToken,
+    );
+    const visibleStoreIds: string[] = isAdmin
+      ? requestedStoreIds
+      : await findManagedStoreIds(
+          this.#accessTokenServiceClient,
+          this.#storeManagerServiceClient,
+          accessToken,
+          requestedStoreIds,
+        );
+
+    if (!isAdmin && visibleStoreIds.length === 0) {
+      return { items: [], page, pageSize };
+    }
 
     const response: FindManyStoreResponse = await callGrpcUnary(
       this.#storeServiceClient.findMany.bind(this.#storeServiceClient),
       {
-        filters: { ids: [], nameLike: parameters.nameLike },
+        filters: { ids: visibleStoreIds, nameLike: parameters.nameLike },
         pagination: { page, pageSize },
       },
       STORE_GRPC_TIMEOUT_MILLISECONDS,

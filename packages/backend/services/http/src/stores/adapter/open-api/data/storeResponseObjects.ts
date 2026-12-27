@@ -59,5 +59,5 @@ export const storePageResponseObject: OpenApi3Dot1ResponseObject = {
     },
   },
   description:
-    'One page of stores ordered by name, then by identifier, with the page and the page size it was read with. A page past the last store has no items.',
+    'One page of stores ordered by name, then by identifier, with the page and the page size it was read with. An admin gets every store, and a store manager only the stores they manage. A page past the last store has no items.',
 };

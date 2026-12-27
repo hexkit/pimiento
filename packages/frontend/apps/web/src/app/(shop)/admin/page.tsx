@@ -1,15 +1,16 @@
 import { type Metadata } from 'next';
 
 import { AdminOverview } from '../../../admin/components/AdminOverview.tsx';
-import { adminSections } from '../../../admin/data/adminSections.ts';
-import { requireAdminUser } from '../../../users/server/requireAdminUser.ts';
+import { adminSectionsByRole } from '../../../admin/data/adminSectionsByRole.ts';
+import { type AdministrationRole } from '../../../admin/models/AdministrationRole.ts';
+import { requireAdministrationRole } from '../../../admin/server/requireAdministrationRole.ts';
 
 export const metadata: Metadata = {
   title: 'Administration',
 };
 
 export default async function AdminPage(): Promise<React.JSX.Element> {
-  await requireAdminUser();
+  const role: AdministrationRole = await requireAdministrationRole();
 
-  return <AdminOverview sections={adminSections} />;
+  return <AdminOverview sections={adminSectionsByRole[role]} />;
 }

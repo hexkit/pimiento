@@ -17,9 +17,37 @@ import { buildStoreManagerProfiles } from '../calculations/buildStoreManagerProf
 import { chunkUserIds } from '../calculations/chunkUserIds.ts';
 import { type StoreAdministration } from '../models/StoreAdministration.ts';
 import { MAXIMUM_USER_IDS_PER_SEARCH } from '../models/storeAdministrationLimits.ts';
-import { findStore, listStoreManagers } from './storeHttpApi.ts';
+import { findAdministeredStore } from './findAdministeredStore.ts';
+import { listStoreManagers } from './storeHttpApi.ts';
 
 export async function getStoreAdministration(
+  accessToken: string,
+  storeId: string,
+  isAdmin: boolean,
+): Promise<HttpApiResult<StoreAdministration>> {
+  return isAdmin
+    ? getStoreWithManagers(accessToken, storeId)
+    : getStoreWithoutManagers(accessToken, storeId);
+}
+
+async function getStoreWithoutManagers(
+  accessToken: string,
+  storeId: string,
+): Promise<HttpApiResult<StoreAdministration>> {
+  const storeResult: HttpApiResult<Store> = await findAdministeredStore(
+    accessToken,
+    storeId,
+  );
+
+  return storeResult.isSuccess
+    ? {
+        isSuccess: true,
+        value: { managers: undefined, store: storeResult.value },
+      }
+    : storeResult;
+}
+
+async function getStoreWithManagers(
   accessToken: string,
   storeId: string,
 ): Promise<HttpApiResult<StoreAdministration>> {
@@ -27,7 +55,7 @@ export async function getStoreAdministration(
     HttpApiResult<Store>,
     HttpApiResult<StoreManagerList>,
   ] = await Promise.all([
-    findStore(accessToken, storeId),
+    findAdministeredStore(accessToken, storeId),
     listStoreManagers(accessToken, storeId),
   ]);
 
