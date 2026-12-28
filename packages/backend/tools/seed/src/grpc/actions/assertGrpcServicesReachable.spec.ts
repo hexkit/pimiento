@@ -17,6 +17,7 @@ function buildGrpcClientsFixture(storeWaitForReadyMock: Mock): GrpcClients {
     fulfillmentSet: { waitForReady: buildWaitForReadyMock(undefined) },
     product: { waitForReady: buildWaitForReadyMock(undefined) },
     store: { waitForReady: storeWaitForReadyMock },
+    tax: { waitForReady: buildWaitForReadyMock(undefined) },
     user: { waitForReady: buildWaitForReadyMock(undefined) },
   } as unknown as GrpcClients;
 }

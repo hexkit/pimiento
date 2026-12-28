@@ -2,6 +2,7 @@ import { type CreateGeoZone } from '@pimiento/backend-fulfillment-grpc';
 import { ProductStatus } from '@pimiento/backend-product-grpc';
 
 import { buildCountryGeoZones } from '../../fulfillment/calculations/buildCountryGeoZones.js';
+import { SPAIN_TAX_SETUP } from '../../taxes/data/spainTaxSetup.js';
 import { type SeedStore } from '../models/SeedStore.js';
 
 const EDINBURGH_GEO_ZONES: readonly CreateGeoZone[] = [
@@ -150,4 +151,5 @@ export const PAPER_LANTERN_STORE: SeedStore = {
     { countryCodes: ['IE'], currencyCode: 'eur', name: 'Ireland' },
   ],
   shippingProfileNames: ['Flat mail', 'Fragile'],
+  taxSetup: SPAIN_TAX_SETUP,
 };

@@ -8,6 +8,7 @@ import { type GrpcClients } from '../../grpc/models/GrpcClients.js';
 import { createPriceRegions } from '../../priceRegions/actions/createPriceRegions.js';
 import { createCatalog } from '../../products/actions/createCatalog.js';
 import { requireReference } from '../../references/calculations/requireReference.js';
+import { createTaxSetup } from '../../taxes/actions/createTaxSetup.js';
 import { type SeedStore } from '../models/SeedStore.js';
 
 export async function createStore(
@@ -60,4 +61,6 @@ export async function createStore(
     seedStore.catalog,
     shippingProfileIdByName,
   );
+
+  await createTaxSetup(grpcClients, store.id, seedStore.taxSetup);
 }

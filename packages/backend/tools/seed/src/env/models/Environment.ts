@@ -5,5 +5,6 @@ export interface Environment {
   priceGrpcAddress: string;
   productGrpcAddress: string;
   storeGrpcAddress: string;
+  taxGrpcAddress: string;
   userPassword: string;
 }

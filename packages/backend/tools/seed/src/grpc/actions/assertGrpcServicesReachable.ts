@@ -33,5 +33,6 @@ export async function assertGrpcServicesReachable(
     assertReachable('price', grpcClients.currency),
     assertReachable('product', grpcClients.product),
     assertReachable('store', grpcClients.store),
+    assertReachable('tax', grpcClients.tax),
   ]);
 }

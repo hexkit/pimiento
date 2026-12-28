@@ -39,6 +39,11 @@ describe(buildGrpcClients, () => {
         ['shippingProfile', '127.0.0.1:50051'],
         ['store', '127.0.0.1:50054'],
         ['storeManager', '127.0.0.1:50054'],
+        ['tax', '127.0.0.1:50056'],
+        ['taxClass', '127.0.0.1:50056'],
+        ['taxRequirement', '127.0.0.1:50056'],
+        ['taxRule', '127.0.0.1:50056'],
+        ['taxZone', '127.0.0.1:50056'],
         ['user', '127.0.0.1:50053'],
       ])(
         'should point the %s client at its service',

@@ -9,6 +9,7 @@ export class EnvironmentFixtures {
       priceGrpcAddress: '127.0.0.1:50052',
       productGrpcAddress: '127.0.0.1:50055',
       storeGrpcAddress: '127.0.0.1:50054',
+      taxGrpcAddress: '127.0.0.1:50056',
       userPassword: 'correct horse battery staple',
     };
 

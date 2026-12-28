@@ -12,6 +12,7 @@ vitest.mock(import('../../fulfillment/actions/createFulfillmentSet.js'));
 vitest.mock(import('../../fulfillment/actions/createShippingProfiles.js'));
 vitest.mock(import('../../priceRegions/actions/createPriceRegions.js'));
 vitest.mock(import('../../products/actions/createCatalog.js'));
+vitest.mock(import('../../taxes/actions/createTaxSetup.js'));
 
 import { createFulfillmentSet } from '../../fulfillment/actions/createFulfillmentSet.js';
 import { createShippingProfiles } from '../../fulfillment/actions/createShippingProfiles.js';
@@ -20,6 +21,7 @@ import { readRequests } from '../../grpc/fixtures/readRequests.js';
 import { type GrpcClients } from '../../grpc/models/GrpcClients.js';
 import { createPriceRegions } from '../../priceRegions/actions/createPriceRegions.js';
 import { createCatalog } from '../../products/actions/createCatalog.js';
+import { createTaxSetup } from '../../taxes/actions/createTaxSetup.js';
 import { type SeedStore } from '../models/SeedStore.js';
 import { createStore } from './createStore.js';
 
@@ -36,6 +38,7 @@ const SEED_STORE_FIXTURE: SeedStore = {
   name: 'Harbor & Pine [seed]',
   priceRegions: [],
   shippingProfileNames: ['Parcels'],
+  taxSetup: { classNames: [], requirements: [], taxes: [], zones: [] },
 };
 
 describe(createStore, () => {
@@ -111,6 +114,14 @@ describe(createStore, () => {
         'store-id',
         SEED_STORE_FIXTURE.catalog,
         shippingProfileIdByNameFixture,
+      );
+    });
+
+    it('should create its tax setup', () => {
+      expect(createTaxSetup).toHaveBeenCalledExactlyOnceWith(
+        grpcClientsFixture,
+        'store-id',
+        SEED_STORE_FIXTURE.taxSetup,
       );
     });
   });

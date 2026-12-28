@@ -1,6 +1,7 @@
 import { ProductStatus } from '@pimiento/backend-product-grpc';
 
 import { buildProvinceGeoZones } from '../../fulfillment/calculations/buildProvinceGeoZones.js';
+import { SPAIN_TAX_SETUP } from '../../taxes/data/spainTaxSetup.js';
 import { type SeedStore } from '../models/SeedStore.js';
 
 export const CIRCUIT_ALLEY_STORE: SeedStore = {
@@ -159,4 +160,5 @@ export const CIRCUIT_ALLEY_STORE: SeedStore = {
     { countryCodes: ['US'], currencyCode: 'usd', name: 'United States' },
   ],
   shippingProfileNames: ['Lithium batteries', 'Small electronics'],
+  taxSetup: SPAIN_TAX_SETUP,
 };
