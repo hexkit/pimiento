@@ -11,8 +11,8 @@
     "@inversifyjs/foundation-changelog-generator": "0.2.3",
     "@pimiento/foundation-scripts": "workspace:*",
     "husky": "9.1.7",
-    "knip": "6.56.2",
-    "lint-staged": "17.7.0",
+    "knip": "6.58.0",
+    "lint-staged": "17.7.1",
     "turbo": "2.11.17"
   },
   "scripts": {
@@ -47,7 +47,7 @@
     "type": "git",
     "url": "git+https://github.com/hexkit/pimiento.git"
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "private": true,
   "type": "module"
 }
