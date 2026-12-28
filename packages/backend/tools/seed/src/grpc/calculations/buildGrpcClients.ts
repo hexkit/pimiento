@@ -22,6 +22,13 @@ import {
   StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
+import {
+  TaxClassServiceClient,
+  TaxRequirementServiceClient,
+  TaxRuleServiceClient,
+  TaxServiceClient,
+  TaxZoneServiceClient,
+} from '@pimiento/backend-tax-grpc';
 
 import { type Environment } from '../../env/models/Environment.js';
 import { type GrpcClients } from '../models/GrpcClients.js';
@@ -32,6 +39,7 @@ export function buildGrpcClients({
   priceGrpcAddress,
   productGrpcAddress,
   storeGrpcAddress,
+  taxGrpcAddress,
 }: Environment): GrpcClients {
   const insecure: ChannelCredentials = credentials.createInsecure();
 
@@ -65,6 +73,11 @@ export function buildGrpcClients({
     ),
     store: new StoreServiceClient(storeGrpcAddress, insecure),
     storeManager: new StoreManagerServiceClient(storeGrpcAddress, insecure),
+    tax: new TaxServiceClient(taxGrpcAddress, insecure),
+    taxClass: new TaxClassServiceClient(taxGrpcAddress, insecure),
+    taxRequirement: new TaxRequirementServiceClient(taxGrpcAddress, insecure),
+    taxRule: new TaxRuleServiceClient(taxGrpcAddress, insecure),
+    taxZone: new TaxZoneServiceClient(taxGrpcAddress, insecure),
     user: new UserServiceClient(authGrpcAddress, insecure),
   };
 }

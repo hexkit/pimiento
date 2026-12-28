@@ -11,6 +11,7 @@ import {
 vitest.mock(import('../../fulfillment/actions/deleteFulfillment.js'));
 vitest.mock(import('../../priceRegions/actions/deletePriceRegions.js'));
 vitest.mock(import('../../products/actions/deleteCatalog.js'));
+vitest.mock(import('../../taxes/actions/deleteTaxSetup.js'));
 
 import { deleteFulfillment } from '../../fulfillment/actions/deleteFulfillment.js';
 import { GrpcUnaryMethodFixtures } from '../../grpc/fixtures/GrpcUnaryMethodFixtures.js';
@@ -18,6 +19,7 @@ import { readRequests } from '../../grpc/fixtures/readRequests.js';
 import { type GrpcClients } from '../../grpc/models/GrpcClients.js';
 import { deletePriceRegions } from '../../priceRegions/actions/deletePriceRegions.js';
 import { deleteCatalog } from '../../products/actions/deleteCatalog.js';
+import { deleteTaxSetup } from '../../taxes/actions/deleteTaxSetup.js';
 import { deleteSeededStores } from './deleteSeededStores.js';
 
 describe(deleteSeededStores, () => {
@@ -65,6 +67,10 @@ describe(deleteSeededStores, () => {
         grpcClientsFixture,
         'seeded-id',
       );
+      expect(deleteTaxSetup).toHaveBeenCalledExactlyOnceWith(
+        grpcClientsFixture,
+        'seeded-id',
+      );
     });
 
     it('should delete only the seeded store, last', () => {
@@ -76,6 +82,7 @@ describe(deleteSeededStores, () => {
       expect(deleteMock).toHaveBeenCalledAfter(
         vitest.mocked(deletePriceRegions),
       );
+      expect(deleteMock).toHaveBeenCalledAfter(vitest.mocked(deleteTaxSetup));
     });
 
     it('should return how many stores it deleted', () => {

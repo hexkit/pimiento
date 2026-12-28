@@ -36,6 +36,10 @@ describe(readEnvironment, () => {
         environmentFixture.storeGrpcAddress,
       );
       vitest.stubEnv(
+        'PIMIENTO_SEED_TAX_GRPC_ADDRESS',
+        environmentFixture.taxGrpcAddress,
+      );
+      vitest.stubEnv(
         'PIMIENTO_SEED_USER_PASSWORD',
         environmentFixture.userPassword,
       );

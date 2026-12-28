@@ -9,6 +9,7 @@ import { GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/grpcTimeoutMillisecon
 import { type GrpcClients } from '../../grpc/models/GrpcClients.js';
 import { deletePriceRegions } from '../../priceRegions/actions/deletePriceRegions.js';
 import { deleteCatalog } from '../../products/actions/deleteCatalog.js';
+import { deleteTaxSetup } from '../../taxes/actions/deleteTaxSetup.js';
 import { isSeededStoreName } from '../calculations/isSeededStoreName.js';
 import { SEED_STORE_NAME_SUFFIX } from '../data/seedStoreNameSuffix.js';
 
@@ -29,6 +30,7 @@ export async function deleteSeededStores(
     await deleteCatalog(grpcClients, id);
     await deleteFulfillment(grpcClients, id);
     await deletePriceRegions(grpcClients, id);
+    await deleteTaxSetup(grpcClients, id);
     await callGrpcUnary(
       grpcClients.store.delete.bind(grpcClients.store),
       { id },

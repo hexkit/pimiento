@@ -21,6 +21,13 @@ import {
   type StoreManagerServiceClient,
   type StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
+import {
+  type TaxClassServiceClient,
+  type TaxRequirementServiceClient,
+  type TaxRuleServiceClient,
+  type TaxServiceClient,
+  type TaxZoneServiceClient,
+} from '@pimiento/backend-tax-grpc';
 
 export interface GrpcClients {
   currency: CurrencyServiceClient;
@@ -37,5 +44,10 @@ export interface GrpcClients {
   shippingProfile: ShippingProfileServiceClient;
   store: StoreServiceClient;
   storeManager: StoreManagerServiceClient;
+  tax: TaxServiceClient;
+  taxClass: TaxClassServiceClient;
+  taxRequirement: TaxRequirementServiceClient;
+  taxRule: TaxRuleServiceClient;
+  taxZone: TaxZoneServiceClient;
   user: UserServiceClient;
 }

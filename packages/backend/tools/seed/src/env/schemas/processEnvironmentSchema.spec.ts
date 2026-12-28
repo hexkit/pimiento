@@ -10,6 +10,7 @@ const PROCESS_ENVIRONMENT_FIXTURE: Record<string, string> = {
   PIMIENTO_SEED_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
   PIMIENTO_SEED_PRODUCT_GRPC_ADDRESS: '127.0.0.1:50055',
   PIMIENTO_SEED_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
+  PIMIENTO_SEED_TAX_GRPC_ADDRESS: '127.0.0.1:50056',
   PIMIENTO_SEED_USER_PASSWORD: 'correct horse battery staple',
 };
 
@@ -49,6 +50,7 @@ describe('the process environment schema', () => {
       ['no price address', 'PIMIENTO_SEED_PRICE_GRPC_ADDRESS', undefined],
       ['no product address', 'PIMIENTO_SEED_PRODUCT_GRPC_ADDRESS', undefined],
       ['no store address', 'PIMIENTO_SEED_STORE_GRPC_ADDRESS', undefined],
+      ['no tax address', 'PIMIENTO_SEED_TAX_GRPC_ADDRESS', undefined],
       ['no password', 'PIMIENTO_SEED_USER_PASSWORD', undefined],
       ['a blank password', 'PIMIENTO_SEED_USER_PASSWORD', ''],
       ['a password of 7 characters', 'PIMIENTO_SEED_USER_PASSWORD', '1234567'],

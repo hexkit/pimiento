@@ -2,6 +2,7 @@ import { ProductStatus } from '@pimiento/backend-product-grpc';
 
 import { buildCountryGeoZones } from '../../fulfillment/calculations/buildCountryGeoZones.js';
 import { buildProvinceGeoZones } from '../../fulfillment/calculations/buildProvinceGeoZones.js';
+import { SPAIN_TAX_SETUP } from '../../taxes/data/spainTaxSetup.js';
 import { type SeedStore } from '../models/SeedStore.js';
 
 export const HARBOR_AND_PINE_STORE: SeedStore = {
@@ -188,4 +189,5 @@ export const HARBOR_AND_PINE_STORE: SeedStore = {
     { countryCodes: ['GB'], currencyCode: 'gbp', name: 'United Kingdom' },
   ],
   shippingProfileNames: ['Bulky goods', 'Standard parcels'],
+  taxSetup: SPAIN_TAX_SETUP,
 };

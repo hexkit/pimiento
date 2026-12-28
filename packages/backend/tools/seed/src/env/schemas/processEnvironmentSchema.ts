@@ -28,6 +28,7 @@ const processEnvironmentVariablesSchema = z.object({
   PIMIENTO_SEED_PRICE_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_SEED_PRODUCT_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_SEED_STORE_GRPC_ADDRESS: nonEmptyStringSchema,
+  PIMIENTO_SEED_TAX_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_SEED_USER_PASSWORD: z
     .string({ error: USER_PASSWORD_ERROR })
     .refine(hasAcceptedPasswordLength, { error: USER_PASSWORD_ERROR }),
@@ -45,6 +46,7 @@ export const processEnvironmentSchema: z.ZodType<Environment> =
       priceGrpcAddress: processEnvironment.PIMIENTO_SEED_PRICE_GRPC_ADDRESS,
       productGrpcAddress: processEnvironment.PIMIENTO_SEED_PRODUCT_GRPC_ADDRESS,
       storeGrpcAddress: processEnvironment.PIMIENTO_SEED_STORE_GRPC_ADDRESS,
+      taxGrpcAddress: processEnvironment.PIMIENTO_SEED_TAX_GRPC_ADDRESS,
       userPassword: processEnvironment.PIMIENTO_SEED_USER_PASSWORD,
     }),
   );
