@@ -50,7 +50,7 @@ services:
         - /dev/null
         - http://127.0.0.1:1080/api/healthz
       timeout: 5s
-    image: maildev/maildev:3.0.0
+    image: maildev/maildev:3.0.1
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:1080:1080"
