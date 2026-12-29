@@ -175,6 +175,43 @@ describe(TaxZonePersistencePrismaAdapter, () => {
         });
       });
     });
+
+    describe.each<[string, string, string[]]>([
+      [
+        'a part of two names in another letter case',
+        'OOK',
+        ['Books', 'Notebooks'],
+      ],
+      ['a LIKE wildcard that no name contains', 'B%s', []],
+      ['a LIKE wildcard that a name contains', '5% o', ['5% off']],
+    ])(
+      'having %s',
+      (_: string, nameLikeFixture: string, expected: string[]) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            const ids: string[] = [];
+
+            for (const name of ['Notebooks', 'Books', 'Clothing', '5% off']) {
+              ids.push(await createTaxZone(name));
+            }
+
+            result = (
+              await taxZonePersistencePrismaAdapter.findMany(
+                new TaxZoneFindQuery({
+                  filters: { ids, nameLike: nameLikeFixture },
+                }),
+              )
+            ).map((taxZone: TaxZone): string => taxZone.name);
+          });
+
+          it('should return the matches, by name', () => {
+            expect(result).toStrictEqual(expected);
+          });
+        });
+      },
+    );
   });
 
   describe('.update', () => {

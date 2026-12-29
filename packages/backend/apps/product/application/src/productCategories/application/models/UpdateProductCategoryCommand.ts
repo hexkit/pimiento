@@ -15,6 +15,7 @@ export class UpdateProductCategoryCommand {
   public readonly parentCategoryId: string | null | undefined;
   public readonly rank: number | undefined;
   public readonly storeId: string;
+  public readonly taxClassId: string | null | undefined;
 
   constructor(properties: UpdateProductCategoryCommand) {
     this.description = properties.description;
@@ -26,5 +27,6 @@ export class UpdateProductCategoryCommand {
     this.parentCategoryId = properties.parentCategoryId;
     this.rank = properties.rank;
     this.storeId = properties.storeId;
+    this.taxClassId = properties.taxClassId;
   }
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
+  type EffectiveTaxClass,
   type ProductCategory,
   type ProductCategoryUpdate,
 } from '@pimiento/backend-http';
@@ -11,6 +12,8 @@ import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { createProductCategory } from '../actions/createProductCategory.js';
 import { readProductCategories } from '../actions/readProductCategories.js';
 import { sendProductOperation } from '../actions/sendProductOperation.js';
+import { waitForProductCategoryTaxClassRemoval } from '../actions/waitForProductCategoryTaxClassRemoval.js';
+import { buildEffectiveTaxClass } from '../calculations/buildEffectiveTaxClass.js';
 import {
   createProductCategoryOperation,
   deleteProductCategoryOperation,
@@ -24,6 +27,10 @@ function requireProductCategory(
   productCategoryAlias: string,
 ): ScenarioProductCategory {
   return world.resources.require('productCategory', productCategoryAlias);
+}
+
+function requireTaxClassId(world: E2eWorld, taxClassAlias: string): string {
+  return world.resources.require('taxClass', taxClassAlias).id;
 }
 
 function requireStoreId(world: E2eWorld, storeAlias: string): string {
@@ -68,6 +75,17 @@ async function readParentCategoryIds(
   );
 }
 
+async function readEffectiveTaxClasses(
+  world: E2eWorld,
+  name: string,
+  productCategoryAlias: string,
+): Promise<(EffectiveTaxClass | null)[]> {
+  return (await readProductCategories(world, name, productCategoryAlias)).map(
+    (productCategory: ProductCategory): EffectiveTaxClass | null =>
+      productCategory.effectiveTaxClass,
+  );
+}
+
 Given(
   '{string} created the product category {string} of the store {string}',
   async function (
@@ -105,6 +123,74 @@ Given(
         parentCategoryId: requireProductCategory(this, parentAlias).id,
       },
     );
+  },
+);
+
+Given(
+  '{string} created the product category {string} of the store {string} with the tax class {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    storeAlias: string,
+    taxClassAlias: string,
+  ): Promise<void> {
+    await createProductCategory(
+      this,
+      name,
+      productCategoryAlias,
+      requireStoreId(this, storeAlias),
+      {
+        name: productCategoryAlias,
+        taxClassId: requireTaxClassId(this, taxClassAlias),
+      },
+    );
+  },
+);
+
+When(
+  '{string} creates the product category {string} of the store {string} with the tax class {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryName: string,
+    storeAlias: string,
+    taxClassAlias: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, createProductCategoryOperation, {
+      body: {
+        name: productCategoryName,
+        taxClassId: requireTaxClassId(this, taxClassAlias),
+      },
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+    });
+  },
+);
+
+When(
+  '{string} sets the tax class of the product category {string} to {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+    taxClassAlias: string,
+  ): Promise<void> {
+    await sendProductCategoryUpdate(this, name, productCategoryAlias, {
+      taxClassId: requireTaxClassId(this, taxClassAlias),
+    });
+  },
+);
+
+When(
+  '{string} clears the tax class of the product category {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productCategoryAlias: string,
+  ): Promise<void> {
+    await sendProductCategoryUpdate(this, name, productCategoryAlias, {
+      taxClassId: null,
+    });
   },
 );
 
@@ -330,6 +416,51 @@ Then(
     assert.deepEqual(
       await readProductCategories(this, name, productCategoryAlias),
       [],
+    );
+  },
+);
+
+Then(
+  'the product category {string} has the tax class {string} from {string} for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    taxClassAlias: string,
+    sourceAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readEffectiveTaxClasses(this, name, productCategoryAlias),
+      [buildEffectiveTaxClass(this, taxClassAlias, sourceAlias)],
+    );
+  },
+);
+
+Then(
+  'the product category {string} has no tax class for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readEffectiveTaxClasses(this, name, productCategoryAlias),
+      [null],
+    );
+  },
+);
+
+Then(
+  'the product category {string} soon has no tax class of its own for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    name: string,
+  ): Promise<void> {
+    await waitForProductCategoryTaxClassRemoval(
+      this,
+      name,
+      productCategoryAlias,
     );
   },
 );

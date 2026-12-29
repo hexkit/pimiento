@@ -15,10 +15,16 @@ export const HARBOR_AND_PINE_STORE: SeedStore = {
         ],
         handle: 'clothing',
         name: 'Clothing',
+        taxClassName: 'Clothing',
       },
       {
         children: [
-          { children: [], handle: 'backpacks', name: 'Backpacks' },
+          {
+            children: [],
+            handle: 'backpacks',
+            name: 'Backpacks',
+            taxClassName: 'Bags',
+          },
           { children: [], handle: 'camp-kitchen', name: 'Camp kitchen' },
         ],
         handle: 'gear',

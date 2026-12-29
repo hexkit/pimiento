@@ -15,9 +15,9 @@ vitest.mock(
   }),
 );
 vitest.mock(
-  import('../../../../../../../products/server/listProductCategories.ts'),
+  import('../../../../../../../products/server/getProductCategoryAdministration.ts'),
   () => ({
-    listProductCategories: vitest.fn(),
+    getProductCategoryAdministration: vitest.fn(),
   }),
 );
 vitest.mock(
@@ -35,12 +35,19 @@ vitest.mock(
 
 import { ProductCategoryDirectory } from '../../../../../../../products/components/ProductCategoryDirectory.tsx';
 import { ProductCategoryFixtures } from '../../../../../../../products/fixtures/ProductCategoryFixtures.ts';
-import { listProductCategories } from '../../../../../../../products/server/listProductCategories.ts';
+import { type ProductCategoryAdministration } from '../../../../../../../products/models/ProductCategoryAdministration.ts';
+import { getProductCategoryAdministration } from '../../../../../../../products/server/getProductCategoryAdministration.ts';
 import { SessionFixtures } from '../../../../../../../sessions/fixtures/SessionFixtures.ts';
 import { runWithSessionToken } from '../../../../../../../sessions/server/runWithSessionToken.ts';
 import { StoreFixtures } from '../../../../../../../stores/fixtures/StoreFixtures.ts';
 import { readStoreAdministrationResult } from '../../../../../../../stores/server/readStoreAdministrationResult.ts';
+import { TaxClassFixtures } from '../../../../../../../taxes/fixtures/TaxClassFixtures.ts';
 import AdminStoreProductCategoriesPage from './page.tsx';
+
+const ADMINISTRATION_FIXTURE: ProductCategoryAdministration = {
+  categories: [ProductCategoryFixtures.any],
+  taxClasses: [TaxClassFixtures.any],
+};
 
 describe(AdminStoreProductCategoriesPage, () => {
   describe('having a store', () => {
@@ -54,16 +61,18 @@ describe(AdminStoreProductCategoriesPage, () => {
           call(SessionFixtures.any.accessToken),
         );
         (
-          listProductCategories as Mock<typeof listProductCategories>
+          getProductCategoryAdministration as Mock<
+            typeof getProductCategoryAdministration
+          >
         ).mockResolvedValueOnce({
           isSuccess: true,
-          value: [ProductCategoryFixtures.any],
+          value: ADMINISTRATION_FIXTURE,
         });
         (
           readStoreAdministrationResult as Mock<
             typeof readStoreAdministrationResult
           >
-        ).mockReturnValueOnce([ProductCategoryFixtures.any]);
+        ).mockReturnValueOnce(ADMINISTRATION_FIXTURE);
 
         result = await AdminStoreProductCategoriesPage({
           params: Promise.resolve({ storeId: StoreFixtures.any.id }),
@@ -75,8 +84,10 @@ describe(AdminStoreProductCategoriesPage, () => {
         vitest.clearAllMocks();
       });
 
-      it('should call listProductCategories() with the session token', () => {
-        expect(listProductCategories).toHaveBeenCalledExactlyOnceWith(
+      it('should call getProductCategoryAdministration() with the session token', () => {
+        expect(
+          getProductCategoryAdministration,
+        ).toHaveBeenCalledExactlyOnceWith(
           SessionFixtures.any.accessToken,
           StoreFixtures.any.id,
         );
@@ -85,14 +96,14 @@ describe(AdminStoreProductCategoriesPage, () => {
       it('should call readStoreAdministrationResult() with the result', () => {
         expect(readStoreAdministrationResult).toHaveBeenCalledExactlyOnceWith({
           isSuccess: true,
-          value: [ProductCategoryFixtures.any],
+          value: ADMINISTRATION_FIXTURE,
         });
       });
 
       it('should render ProductCategoryDirectory', () => {
         expect(result).toStrictEqual(
           <ProductCategoryDirectory
-            categories={[ProductCategoryFixtures.any]}
+            administration={ADMINISTRATION_FIXTURE}
             storeId={StoreFixtures.any.id}
           />,
         );

@@ -7,6 +7,7 @@ import {
   type ProductType,
   type ProductVariantPage,
   type ShippingProfile,
+  type TaxClass,
 } from '@pimiento/backend-http';
 
 export interface ProductAdministration {
@@ -17,6 +18,7 @@ export interface ProductAdministration {
   sharedOptions: readonly ProductOption[];
   shippingProfiles: readonly ShippingProfile[];
   tags: readonly ProductTag[];
+  taxClass: TaxClass | undefined;
   types: readonly ProductType[];
   variantPage: ProductVariantPage;
 }

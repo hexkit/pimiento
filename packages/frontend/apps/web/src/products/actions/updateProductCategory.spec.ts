@@ -148,6 +148,7 @@ describe(updateProductCategory, () => {
           name: 'Clothing',
           parentCategoryId: null,
           rank: 1,
+          taxClassId: null,
         },
       );
     });

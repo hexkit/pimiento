@@ -127,6 +127,7 @@ describe(TaxRuleGrpcService, () => {
           request: {
             ids: [TaxRuleGrpcFixtures.taxRule.id],
             storeId: TaxRuleGrpcFixtures.taxRule.storeId,
+            taxId: TaxRuleGrpcFixtures.taxRule.taxId,
           },
         });
       });
@@ -141,6 +142,7 @@ describe(TaxRuleGrpcService, () => {
         ).toHaveBeenCalledExactlyOnceWith({
           ids: [TaxRuleGrpcFixtures.taxRule.id],
           storeId: TaxRuleGrpcFixtures.taxRule.storeId,
+          taxId: TaxRuleGrpcFixtures.taxRule.taxId,
         });
       });
 
@@ -260,6 +262,7 @@ describe(TaxRuleGrpcService, () => {
               id: TaxRuleGrpcFixtures.taxRule.id,
               match: TaxRuleGrpcFixtures.createTaxRule.match,
               storeId: TaxRuleGrpcFixtures.taxRule.storeId,
+              taxId: TaxRuleGrpcFixtures.taxRule.taxId,
               treatment: TaxRuleGrpcFixtures.createTaxRule.treatment,
               validity: TaxRuleGrpcFixtures.createTaxRule.validity,
             },
@@ -279,6 +282,7 @@ describe(TaxRuleGrpcService, () => {
             name: undefined,
             rank: undefined,
             storeId: TaxRuleGrpcFixtures.taxRule.storeId,
+            taxId: TaxRuleGrpcFixtures.taxRule.taxId,
             treatment: TaxRuleGrpcFixtures.taxRuleToCreate.treatment,
             validity: TaxRuleGrpcFixtures.taxRuleToCreate.validity,
           });
@@ -323,6 +327,7 @@ describe(TaxRuleGrpcService, () => {
             name: 'Name',
             rank: undefined,
             storeId: TaxRuleGrpcFixtures.taxRule.storeId,
+            taxId: undefined,
             treatment: undefined,
             validity: undefined,
           });

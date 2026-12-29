@@ -101,6 +101,7 @@ export class TaxRulePersistencePrismaAdapter implements TaxRulePersistenceOutput
         where: this.#taxRuleWhereInputBuilder.build({
           ids: command.ids,
           storeIds: [command.storeId],
+          taxIds: command.taxId === undefined ? undefined : [command.taxId],
         }),
       });
     } catch (error: unknown) {
@@ -144,7 +145,11 @@ export class TaxRulePersistencePrismaAdapter implements TaxRulePersistenceOutput
               valid_from: command.validity?.from,
               valid_to: command.validity?.to,
             }),
-            where: { id: command.id, store_id: command.storeId },
+            where: {
+              ...(command.taxId === undefined ? {} : { tax_id: command.taxId }),
+              id: command.id,
+              store_id: command.storeId,
+            },
           });
 
           if (command.match !== undefined) {

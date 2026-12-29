@@ -13,6 +13,7 @@ export class UpdateProductCategoryCommandFixtures {
       parentCategoryId: undefined,
       rank: undefined,
       storeId: ProductCategoryFixtures.any.storeId,
+      taxClassId: undefined,
     };
   }
 }

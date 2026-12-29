@@ -24,6 +24,7 @@ import {
 import { FulfillmentFixtures } from '../../../../fulfillment/adapter/http/fixtures/FulfillmentFixtures.js';
 import { PriceFixtures } from '../../../../prices/adapter/http/fixtures/PriceFixtures.js';
 import { StoreFixtures } from '../../../../stores/adapter/http/fixtures/StoreFixtures.js';
+import { TaxFixtures } from '../../../../taxes/adapter/http/fixtures/TaxFixtures.js';
 import { type GrpcPhysicalAttributes } from '../models/GrpcPhysicalAttributes.js';
 import { type HttpPhysicalAttributes } from '../models/HttpPhysicalAttributes.js';
 
@@ -66,6 +67,10 @@ export class ProductFixtures {
     const fixture: ProductCategory = {
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       description: 'Everything with sleeves',
+      effectiveTaxClass: {
+        productCategoryId: 'a1000000-0000-4000-8000-000000000001',
+        taxClassId: TaxFixtures.anyTaxClass.id,
+      },
       handle: 'shirts',
       id: 'a1000000-0000-4000-8000-000000000001',
       isActive: true,
@@ -76,6 +81,7 @@ export class ProductFixtures {
       parentCategoryId: 'a1000000-0000-4000-8000-000000000002',
       rank: 3,
       storeId: StoreFixtures.any.id,
+      taxClassId: TaxFixtures.anyTaxClass.id,
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     };
 
@@ -91,6 +97,7 @@ export class ProductFixtures {
       name: 'Shirts',
       parentCategoryId: 'a1000000-0000-4000-8000-000000000002',
       rank: 3,
+      taxClassId: TaxFixtures.anyTaxClass.id,
     };
 
     return fixture;
@@ -99,6 +106,10 @@ export class ProductFixtures {
   public static get anyHttpProductCategory(): HttpProductCategory {
     const fixture: HttpProductCategory = {
       description: 'Everything with sleeves',
+      effectiveTaxClass: {
+        productCategoryId: 'a1000000-0000-4000-8000-000000000001',
+        taxClassId: TaxFixtures.anyTaxClass.id,
+      },
       handle: 'shirts',
       id: ProductFixtures.anyProductCategory.id,
       isActive: true,
@@ -107,6 +118,7 @@ export class ProductFixtures {
       parentCategoryId: 'a1000000-0000-4000-8000-000000000002',
       rank: 3,
       storeId: StoreFixtures.any.id,
+      taxClassId: TaxFixtures.anyTaxClass.id,
     };
 
     return fixture;
@@ -194,6 +206,10 @@ export class ProductFixtures {
       categoryIds: [ProductFixtures.anyProductCategory.id],
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       description: 'A plain shirt',
+      effectiveTaxClass: {
+        productCategoryId: 'a1000000-0000-4000-8000-000000000001',
+        taxClassId: TaxFixtures.anyTaxClass.id,
+      },
       handle: 'plain-shirt',
       id: 'e1000000-0000-4000-8000-000000000001',
       images: [
@@ -306,6 +322,10 @@ export class ProductFixtures {
       ...ProductFixtures.anyPhysicalAttributes,
       categoryIds: [ProductFixtures.anyProductCategory.id],
       description: 'A plain shirt',
+      effectiveTaxClass: {
+        productCategoryId: 'a1000000-0000-4000-8000-000000000001',
+        taxClassId: TaxFixtures.anyTaxClass.id,
+      },
       handle: 'plain-shirt',
       id: ProductFixtures.anyProduct.id,
       images: [
@@ -338,6 +358,7 @@ export class ProductFixtures {
       ...ProductFixtures.httpPhysicalAttributesWithNulls,
       categoryIds: [],
       description: null,
+      effectiveTaxClass: null,
       handle: 'plain-shirt',
       id: ProductFixtures.anyProduct.id,
       images: [],

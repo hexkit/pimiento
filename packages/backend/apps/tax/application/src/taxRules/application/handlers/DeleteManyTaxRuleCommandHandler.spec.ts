@@ -18,8 +18,9 @@ import { DeleteManyTaxRuleCommandHandler } from './DeleteManyTaxRuleCommandHandl
 function buildCommandFixture(
   ids: readonly string[],
   storeId: string = TaxRuleFixtures.any.storeId,
+  taxId?: string,
 ): DeleteManyTaxRuleCommand {
-  return new DeleteManyTaxRuleCommand({ ids, storeId });
+  return new DeleteManyTaxRuleCommand({ ids, storeId, taxId });
 }
 
 describe(DeleteManyTaxRuleCommandHandler, () => {
@@ -41,47 +42,63 @@ describe(DeleteManyTaxRuleCommandHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('having tax rules of the store', () => {
-      describe('when called', () => {
-        let commandFixture: DeleteManyTaxRuleCommand;
+    describe.each<[string, string | undefined, string[] | undefined]>([
+      ['tax rules of the store', undefined, undefined],
+      [
+        'tax rules of the store and their tax',
+        TaxRuleFixtures.any.taxId,
+        [TaxRuleFixtures.any.taxId],
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        taxIdFixture: string | undefined,
+        expectedTaxIds: string[] | undefined,
+      ) => {
+        describe('when called', () => {
+          let commandFixture: DeleteManyTaxRuleCommand;
 
-        beforeAll(async () => {
-          commandFixture = buildCommandFixture([
-            TaxRuleFixtures.any.id,
-            TaxRuleFixtures.any.id.toUpperCase(),
-          ]);
+          beforeAll(async () => {
+            commandFixture = buildCommandFixture(
+              [TaxRuleFixtures.any.id, TaxRuleFixtures.any.id.toUpperCase()],
+              TaxRuleFixtures.any.storeId,
+              taxIdFixture,
+            );
 
-          taxRulePersistenceOutputPortMock.findMany.mockResolvedValueOnce([
-            TaxRuleFixtures.any,
-          ]);
+            taxRulePersistenceOutputPortMock.findMany.mockResolvedValueOnce([
+              TaxRuleFixtures.any,
+            ]);
 
-          await deleteManyTaxRuleCommandHandler.handle(commandFixture);
+            await deleteManyTaxRuleCommandHandler.handle(commandFixture);
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should find the tax rules in the store and the tax', () => {
+            expect(
+              taxRulePersistenceOutputPortMock.findMany,
+            ).toHaveBeenCalledExactlyOnceWith(
+              new TaxRuleFindQuery({
+                filters: {
+                  ids: commandFixture.ids,
+                  storeIds: [commandFixture.storeId],
+                  taxIds: expectedTaxIds,
+                },
+              }),
+            );
+          });
+
+          it('should call taxRulePersistenceOutputPort.deleteMany()', () => {
+            expect(
+              taxRulePersistenceOutputPortMock.deleteMany,
+            ).toHaveBeenCalledExactlyOnceWith(commandFixture);
+          });
         });
-
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
-
-        it('should find the tax rules in the store', () => {
-          expect(
-            taxRulePersistenceOutputPortMock.findMany,
-          ).toHaveBeenCalledExactlyOnceWith(
-            new TaxRuleFindQuery({
-              filters: {
-                ids: commandFixture.ids,
-                storeIds: [commandFixture.storeId],
-              },
-            }),
-          );
-        });
-
-        it('should call taxRulePersistenceOutputPort.deleteMany()', () => {
-          expect(
-            taxRulePersistenceOutputPortMock.deleteMany,
-          ).toHaveBeenCalledExactlyOnceWith(commandFixture);
-        });
-      });
-    });
+      },
+    );
 
     describe('having no ids', () => {
       describe('when called', () => {
@@ -102,6 +119,14 @@ describe(DeleteManyTaxRuleCommandHandler, () => {
       [
         'a malformed store id',
         buildCommandFixture([TaxRuleFixtures.any.id], 'not-a-uuid'),
+      ],
+      [
+        'a malformed tax id',
+        buildCommandFixture(
+          [TaxRuleFixtures.any.id],
+          TaxRuleFixtures.any.storeId,
+          'not-a-uuid',
+        ),
       ],
       [
         'an id that is not of the store',

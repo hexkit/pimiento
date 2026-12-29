@@ -16,6 +16,7 @@ import { readProducts } from '../actions/readProducts.js';
 import { sendProductOperation } from '../actions/sendProductOperation.js';
 import { updateProduct } from '../actions/updateProduct.js';
 import { waitForProductShippingProfileRemoval } from '../actions/waitForProductShippingProfileRemoval.js';
+import { buildEffectiveTaxClass } from '../calculations/buildEffectiveTaxClass.js';
 import {
   createProductOperation,
   deleteProductOperation,
@@ -211,6 +212,29 @@ Given(
           productTypeAlias,
         ),
       ),
+      PRODUCT_UPDATED_STATUS,
+    );
+  },
+);
+
+Given(
+  '{string} put the product {string} in the categories {string} and {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+    firstProductCategoryAlias: string,
+    secondProductCategoryAlias: string,
+  ): Promise<void> {
+    assertStatus(
+      await updateProduct(this, name, productAlias, {
+        categoryIds: [
+          this.resources.require('productCategory', firstProductCategoryAlias)
+            .id,
+          this.resources.require('productCategory', secondProductCategoryAlias)
+            .id,
+        ],
+      }),
       PRODUCT_UPDATED_STATUS,
     );
   },
@@ -686,5 +710,45 @@ Then(
     name: string,
   ): Promise<void> {
     assert.deepEqual(await readProducts(this, name, productAlias), []);
+  },
+);
+
+Then(
+  'the product {string} has the tax class {string} from the category {string} for {string}',
+  async function (
+    this: E2eWorld,
+    productAlias: string,
+    taxClassAlias: string,
+    productCategoryAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readProductProperties(
+        this,
+        name,
+        productAlias,
+        'effectiveTaxClass',
+      ),
+      [buildEffectiveTaxClass(this, taxClassAlias, productCategoryAlias)],
+    );
+  },
+);
+
+Then(
+  'the product {string} has no tax class for {string}',
+  async function (
+    this: E2eWorld,
+    productAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      await readProductProperties(
+        this,
+        name,
+        productAlias,
+        'effectiveTaxClass',
+      ),
+      [null],
+    );
   },
 );

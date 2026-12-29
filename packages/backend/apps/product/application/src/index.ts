@@ -10,6 +10,7 @@ export type { PriceToCreate } from './priceSets/application/models/PriceToCreate
 export { PriceSetEnvironmentService } from './priceSets/application/services/PriceSetEnvironmentService.js';
 export { PriceSetContainerModule } from './priceSets/adapter/inversify/modules/PriceSetContainerModule.js';
 export { ProductPrismaContainerModule } from './prisma/adapter/inversify/modules/ProductPrismaContainerModule.js';
+export type { ClassifiedProduct } from './products/domain/models/ClassifiedProduct.js';
 export type { Product } from './products/domain/models/Product.js';
 export type { ProductAttributes } from './products/domain/models/ProductAttributes.js';
 export type { ProductAttributesChanges } from './products/domain/models/ProductAttributesChanges.js';
@@ -74,6 +75,8 @@ export type { ProductOptionValueToSet } from './productOptions/application/model
 export { UpdateProductOptionCommand } from './productOptions/application/models/UpdateProductOptionCommand.js';
 export { ProductOptionManagementInputPort } from './productOptions/application/ports/ProductOptionManagementInputPort.js';
 export { ProductOptionContainerModule } from './productOptions/adapter/inversify/modules/ProductOptionContainerModule.js';
+export type { ClassifiedProductCategory } from './productCategories/domain/models/ClassifiedProductCategory.js';
+export type { EffectiveTaxClass } from './productCategories/domain/models/EffectiveTaxClass.js';
 export type { ProductCategory } from './productCategories/domain/models/ProductCategory.js';
 export { CreateManyProductCategoryCommand } from './productCategories/application/models/CreateManyProductCategoryCommand.js';
 export type { CreateProductCategoryCommand } from './productCategories/application/models/CreateProductCategoryCommand.js';
@@ -127,6 +130,15 @@ export { ShippingProfileEntityRefPersistenceUnavailableError } from './shippingP
 export { ShippingProfileNotFoundError } from './shippingProfileEntityRefs/application/models/ShippingProfileNotFoundError.js';
 export { ShippingProfileEntityRefInputPort } from './shippingProfileEntityRefs/application/ports/ShippingProfileEntityRefInputPort.js';
 export { ShippingProfileEntityRefContainerModule } from './shippingProfileEntityRefs/adapter/inversify/modules/ShippingProfileEntityRefContainerModule.js';
+export { TaxClassDirectoryUnavailableError } from './taxClassDirectory/application/models/TaxClassDirectoryUnavailableError.js';
+export { TaxClassDirectoryEnvironmentService } from './taxClassDirectory/application/services/TaxClassDirectoryEnvironmentService.js';
+export { TaxClassDirectoryContainerModule } from './taxClassDirectory/adapter/inversify/modules/TaxClassDirectoryContainerModule.js';
+export { AddTaxClassEntityRefsCommand } from './taxClassEntityRefs/application/models/AddTaxClassEntityRefsCommand.js';
+export { RemoveTaxClassEntityRefsCommand } from './taxClassEntityRefs/application/models/RemoveTaxClassEntityRefsCommand.js';
+export { TaxClassEntityRefPersistenceUnavailableError } from './taxClassEntityRefs/application/models/TaxClassEntityRefPersistenceUnavailableError.js';
+export { TaxClassNotFoundError } from './taxClassEntityRefs/application/models/TaxClassNotFoundError.js';
+export { TaxClassEntityRefInputPort } from './taxClassEntityRefs/application/ports/TaxClassEntityRefInputPort.js';
+export { TaxClassEntityRefContainerModule } from './taxClassEntityRefs/adapter/inversify/modules/TaxClassEntityRefContainerModule.js';
 export { StoreDirectoryUnavailableError } from './storeDirectory/application/models/StoreDirectoryUnavailableError.js';
 export { StoreDirectoryEnvironmentService } from './storeDirectory/application/services/StoreDirectoryEnvironmentService.js';
 export { StoreDirectoryContainerModule } from './storeDirectory/adapter/inversify/modules/StoreDirectoryContainerModule.js';

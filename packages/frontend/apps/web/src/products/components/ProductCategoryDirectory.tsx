@@ -1,18 +1,19 @@
-import { type ProductCategory } from '@pimiento/backend-http';
+import { type ProductCategory, type TaxClass } from '@pimiento/backend-http';
 import { FolderTree } from 'lucide-react';
 
+import { EditDisclosure } from '../../common/components/EditDisclosure.tsx';
+import { Panel } from '../../common/components/Panel.tsx';
 import { deleteProductCategory } from '../actions/deleteProductCategory.ts';
 import { buildProductCategoryBranches } from '../calculations/buildProductCategoryBranches.ts';
 import { buildProductCategoryChoices } from '../calculations/buildProductCategoryChoices.ts';
+import { type ProductCategoryAdministration } from '../models/ProductCategoryAdministration.ts';
 import { type ProductCategoryBranch } from '../models/ProductCategoryBranch.ts';
 import { ProductBadge } from './ProductBadge.tsx';
 import { ProductCategoryForm } from './ProductCategoryForm.tsx';
 import { ProductDeletionButton } from './ProductDeletionButton.tsx';
-import { ProductEditDisclosure } from './ProductEditDisclosure.tsx';
-import { ProductPanel } from './ProductPanel.tsx';
 
 interface ProductCategoryDirectoryProps {
-  categories: readonly ProductCategory[];
+  administration: ProductCategoryAdministration;
   storeId: string;
 }
 
@@ -29,8 +30,28 @@ function listPossibleParents(
   );
 }
 
+function buildDeletionPrompt(
+  category: ProductCategory,
+  effectiveTaxClass: TaxClass | undefined,
+): string {
+  const question: string = `Delete “${category.name}”?`;
+
+  return effectiveTaxClass === undefined
+    ? question
+    : `${question} Its products no longer get the tax class “${effectiveTaxClass.name}” through it.`;
+}
+
+function describeTaxClass(
+  effectiveTaxClass: TaxClass,
+  source: ProductCategory | undefined,
+): string {
+  return source === undefined
+    ? `Tax class: ${effectiveTaxClass.name}`
+    : `Tax class: ${effectiveTaxClass.name}, inherited from ${source.name}`;
+}
+
 export function ProductCategoryDirectory({
-  categories,
+  administration: { categories, taxClasses },
   storeId,
 }: ProductCategoryDirectoryProps): React.JSX.Element {
   const branches: ProductCategoryBranch[] =
@@ -38,7 +59,7 @@ export function ProductCategoryDirectory({
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <ProductPanel
+      <Panel
         description="How shoppers browse this store. A category can have subcategories, sorted by rank and name."
         heading="Categories"
         isWide
@@ -55,6 +76,16 @@ export function ProductCategoryDirectory({
                 category,
               }: ProductCategoryBranch): React.JSX.Element => {
                 const parentName: string | undefined = ancestors.at(-1)?.name;
+                const effectiveTaxClass: TaxClass | undefined = taxClasses.find(
+                  (taxClass: TaxClass): boolean =>
+                    taxClass.id === category.effectiveTaxClass?.taxClassId,
+                );
+                const taxClassSource: ProductCategory | undefined =
+                  ancestors.find(
+                    (ancestor: ProductCategory): boolean =>
+                      ancestor.id ===
+                      category.effectiveTaxClass?.productCategoryId,
+                  );
 
                 return (
                   <li
@@ -90,6 +121,14 @@ export function ProductCategoryDirectory({
                                 Internal
                               </ProductBadge>
                             ) : null}
+                            {effectiveTaxClass === undefined ? null : (
+                              <ProductBadge tone="neutral">
+                                {describeTaxClass(
+                                  effectiveTaxClass,
+                                  taxClassSource,
+                                )}
+                              </ProductBadge>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -97,31 +136,36 @@ export function ProductCategoryDirectory({
                         action={deleteProductCategory}
                         fields={{ productCategoryId: category.id, storeId }}
                         itemName={category.name}
-                        prompt={`Delete “${category.name}”?`}
+                        prompt={buildDeletionPrompt(
+                          category,
+                          effectiveTaxClass,
+                        )}
                       />
                     </div>
-                    <ProductEditDisclosure itemName={category.name}>
+                    <EditDisclosure itemName={category.name}>
                       <ProductCategoryForm
                         parentChoices={buildProductCategoryChoices(
                           listPossibleParents(branches, category),
                         )}
                         productCategory={category}
                         storeId={storeId}
+                        taxClasses={taxClasses}
                       />
-                    </ProductEditDisclosure>
+                    </EditDisclosure>
                   </li>
                 );
               },
             )}
           </ul>
         )}
-      </ProductPanel>
-      <ProductPanel heading="New category">
+      </Panel>
+      <Panel heading="New category">
         <ProductCategoryForm
           parentChoices={buildProductCategoryChoices(branches)}
           storeId={storeId}
+          taxClasses={taxClasses}
         />
-      </ProductPanel>
+      </Panel>
     </div>
   );
 }

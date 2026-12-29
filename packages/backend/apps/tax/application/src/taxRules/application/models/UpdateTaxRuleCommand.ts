@@ -15,6 +15,7 @@ export class UpdateTaxRuleCommand {
   public readonly name: string | undefined;
   public readonly rank: number | undefined;
   public readonly storeId: string;
+  public readonly taxId: string | undefined;
   public readonly treatment: TaxTreatment | undefined;
   public readonly validity: TaxRuleValidity | undefined;
 
@@ -24,6 +25,7 @@ export class UpdateTaxRuleCommand {
     this.name = properties.name;
     this.rank = properties.rank;
     this.storeId = properties.storeId;
+    this.taxId = properties.taxId;
     this.treatment = properties.treatment;
     this.validity = properties.validity;
   }

@@ -200,6 +200,8 @@ model ProductCategory {
   parentCategory     ProductCategory?         @relation("ProductCategoryChildren", fields: [parent_category_id], references: [id], onDelete: NoAction)
   categoryChildren   ProductCategory[]        @relation("ProductCategoryChildren")
   products           ProductCategoryProduct[]
+  tax_class_id       String?                  @db.Uuid
+  taxClass           TaxClassEntityRef?       @relation(fields: [tax_class_id], references: [id], onDelete: SetNull)
   created_at         DateTime                 @default(now())
   updated_at         DateTime                 @updatedAt
 
@@ -207,6 +209,7 @@ model ProductCategory {
   @@index([parent_category_id])
   @@index([store_id, rank, name, id])
   @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "ProductCategory_store_id_name_trgm_idx", type: Gin)
+  @@index([tax_class_id])
 }
 
 model ProductCategoryProduct {
@@ -277,6 +280,17 @@ model ShippingProfileEntityRef {
 }
 
 model ShippingProfileEntityRefTombstone {
+  id         String   @id @db.Uuid
+  deleted_at DateTime @default(now())
+}
+
+model TaxClassEntityRef {
+  id         String            @id @db.Uuid
+  created_at DateTime          @default(now())
+  categories ProductCategory[]
+}
+
+model TaxClassEntityRefTombstone {
   id         String   @id @db.Uuid
   deleted_at DateTime @default(now())
 }

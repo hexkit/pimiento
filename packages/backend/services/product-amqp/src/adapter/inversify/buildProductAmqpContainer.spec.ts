@@ -17,6 +17,7 @@ import {
 import {
   ShippingProfileEntityRefInputPort,
   StoreEntityRefInputPort,
+  TaxClassEntityRefInputPort,
 } from '@pimiento/backend-product-application';
 import {
   type Container,
@@ -28,6 +29,8 @@ import { ShippingProfilesCreatedAmqpHandler } from '../../shippingProfiles/adapt
 import { ShippingProfilesDeletedAmqpHandler } from '../../shippingProfiles/adapter/amqp/handlers/ShippingProfilesDeletedAmqpHandler.js';
 import { StoresCreatedAmqpHandler } from '../../stores/adapter/amqp/handlers/StoresCreatedAmqpHandler.js';
 import { StoresDeletedAmqpHandler } from '../../stores/adapter/amqp/handlers/StoresDeletedAmqpHandler.js';
+import { TaxClassesCreatedAmqpHandler } from '../../taxClasses/adapter/amqp/handlers/TaxClassesCreatedAmqpHandler.js';
+import { TaxClassesDeletedAmqpHandler } from '../../taxClasses/adapter/amqp/handlers/TaxClassesDeletedAmqpHandler.js';
 import { buildProductAmqpContainer } from './buildProductAmqpContainer.js';
 
 interface AmqpTransportDeclarationFields {
@@ -151,6 +154,16 @@ describe(buildProductAmqpContainer, () => {
           connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
           handler: StoresDeletedAmqpHandler,
         },
+        {
+          address: '/queues/product.tax-classes.events',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          handler: TaxClassesCreatedAmqpHandler,
+        },
+        {
+          address: '/queues/product.tax-classes.events',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          handler: TaxClassesDeletedAmqpHandler,
+        },
       ]);
     });
 
@@ -178,6 +191,9 @@ describe(buildProductAmqpContainer, () => {
       ['StoreEntityRefInputPort', StoreEntityRefInputPort],
       ['StoresCreatedAmqpHandler', StoresCreatedAmqpHandler],
       ['StoresDeletedAmqpHandler', StoresDeletedAmqpHandler],
+      ['TaxClassEntityRefInputPort', TaxClassEntityRefInputPort],
+      ['TaxClassesCreatedAmqpHandler', TaxClassesCreatedAmqpHandler],
+      ['TaxClassesDeletedAmqpHandler', TaxClassesDeletedAmqpHandler],
     ])('should bind %s', (_: string, serviceType: Newable<object>) => {
       expect(container.get(serviceType)).toBeInstanceOf(serviceType);
     });

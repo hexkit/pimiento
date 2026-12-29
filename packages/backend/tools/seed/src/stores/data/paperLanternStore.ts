@@ -31,7 +31,12 @@ export const PAPER_LANTERN_STORE: SeedStore = {
       { children: [], handle: 'lighting', name: 'Lighting' },
       {
         children: [
-          { children: [], handle: 'notebooks', name: 'Notebooks' },
+          {
+            children: [],
+            handle: 'notebooks',
+            name: 'Notebooks',
+            taxClassName: 'Notebooks',
+          },
           { children: [], handle: 'prints', name: 'Prints' },
         ],
         handle: 'paper',

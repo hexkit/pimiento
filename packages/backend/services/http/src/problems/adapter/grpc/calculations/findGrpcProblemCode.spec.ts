@@ -334,6 +334,19 @@ describe(findGrpcProblemCode, () => {
       'store-not-found',
     ],
     [
+      'the TAX_CLASS_DIRECTORY_UNAVAILABLE product reason',
+      {
+        domain: 'product.product.v1',
+        reason: 'TAX_CLASS_DIRECTORY_UNAVAILABLE',
+      },
+      'service-unavailable',
+    ],
+    [
+      'the TAX_CLASS_NOT_FOUND product reason',
+      { domain: 'product.product.v1', reason: 'TAX_CLASS_NOT_FOUND' },
+      'tax-class-not-found',
+    ],
+    [
       'the INVALID_STORE store reason',
       { domain: 'store.store.v1', reason: 'INVALID_STORE' },
       'invalid-store',
@@ -480,6 +493,121 @@ describe(findGrpcProblemCode, () => {
       'the USER_NOT_FOUND user reason',
       { domain: 'auth.user.v1', reason: 'USER_NOT_FOUND' },
       undefined,
+    ],
+    [
+      'the INVALID_TAX_CLASS tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAX_CLASS' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_TAX_QUERY tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAX_QUERY' },
+      'invalid-request',
+    ],
+    [
+      'the STORE_DIRECTORY_UNAVAILABLE tax reason',
+      { domain: 'tax.tax.v1', reason: 'STORE_DIRECTORY_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the STORE_NOT_FOUND tax reason',
+      { domain: 'tax.tax.v1', reason: 'STORE_NOT_FOUND' },
+      'store-not-found',
+    ],
+    [
+      'the TAX_CLASS_IN_USE tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_CLASS_IN_USE' },
+      'tax-class-in-use',
+    ],
+    [
+      'the TAX_CLASS_NAME_ALREADY_USED tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_CLASS_NAME_ALREADY_USED' },
+      'tax-class-name-already-used',
+    ],
+    [
+      'the TAX_CLASS_NOT_FOUND tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_CLASS_NOT_FOUND' },
+      'tax-class-not-found',
+    ],
+    [
+      'the TAX_DATABASE_UNAVAILABLE tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_DATABASE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the INVALID_TAX tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAX' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_TAXABLE_ORDER tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAXABLE_ORDER' },
+      undefined,
+    ],
+    [
+      'the INVALID_TAX_REQUIREMENT tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAX_REQUIREMENT' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_TAX_RULE tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAX_RULE' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_TAX_ZONE tax reason',
+      { domain: 'tax.tax.v1', reason: 'INVALID_TAX_ZONE' },
+      'invalid-request',
+    ],
+    [
+      'the TAX_CURRENCY_MISMATCH tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_CURRENCY_MISMATCH' },
+      undefined,
+    ],
+    [
+      'the TAX_IN_USE tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_IN_USE' },
+      'tax-in-use',
+    ],
+    [
+      'the TAX_NOT_FOUND tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_NOT_FOUND' },
+      'tax-not-found',
+    ],
+    [
+      'the TAX_RELATION_CYCLE tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_RELATION_CYCLE' },
+      'tax-relation-cycle',
+    ],
+    [
+      'the TAX_REQUIREMENT_IN_USE tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_REQUIREMENT_IN_USE' },
+      'tax-requirement-in-use',
+    ],
+    [
+      'the TAX_REQUIREMENT_NOT_FOUND tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_REQUIREMENT_NOT_FOUND' },
+      'tax-requirement-not-found',
+    ],
+    [
+      'the TAX_RULE_NOT_FOUND tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_RULE_NOT_FOUND' },
+      'tax-rule-not-found',
+    ],
+    [
+      'the TAX_RULE_RANK_ALREADY_USED tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_RULE_RANK_ALREADY_USED' },
+      'tax-rule-rank-already-used',
+    ],
+    [
+      'the TAX_ZONE_IN_USE tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_ZONE_IN_USE' },
+      'tax-zone-in-use',
+    ],
+    [
+      'the TAX_ZONE_NOT_FOUND tax reason',
+      { domain: 'tax.tax.v1', reason: 'TAX_ZONE_NOT_FOUND' },
+      'tax-zone-not-found',
     ],
     [
       'an unknown domain',

@@ -9,7 +9,10 @@ import {
 } from 'vitest';
 
 import { ProductFindQueryInvalidError } from '../../../finds/application/models/ProductFindQueryInvalidError.js';
+import { type EffectiveTaxClassService } from '../../../productCategories/application/services/EffectiveTaxClassService.js';
+import { type ClassifiedProduct } from '../../domain/models/ClassifiedProduct.js';
 import { type Product } from '../../domain/models/Product.js';
+import { ClassifiedProductFixtures } from '../fixtures/ClassifiedProductFixtures.js';
 import { ProductFixtures } from '../fixtures/ProductFixtures.js';
 import { ProductFindQuery } from '../models/ProductFindQuery.js';
 import { type ProductPersistenceOutputPort } from '../ports/ProductPersistenceOutputPort.js';
@@ -17,6 +20,7 @@ import { ProductFindQueryHandler } from './ProductFindQueryHandler.js';
 
 describe(ProductFindQueryHandler, () => {
   let productPersistenceOutputPortMock: Mocked<ProductPersistenceOutputPort>;
+  let classifyProductsMock: ReturnType<typeof vitest.fn>;
   let productFindQueryHandler: ProductFindQueryHandler;
 
   beforeAll(() => {
@@ -27,9 +31,13 @@ describe(ProductFindQueryHandler, () => {
       findOne: vitest.fn(),
       update: vitest.fn(),
     };
+    classifyProductsMock = vitest.fn();
 
     productFindQueryHandler = new ProductFindQueryHandler(
       productPersistenceOutputPortMock,
+      {
+        classifyProducts: classifyProductsMock,
+      } as unknown as EffectiveTaxClassService,
     );
   });
 
@@ -84,14 +92,19 @@ describe(ProductFindQueryHandler, () => {
         expectedQuery: ProductFindQuery,
       ) => {
         describe('when called', () => {
+          let classifiedEntitiesFixture: ClassifiedProduct[];
           let entitiesFixture: Product[];
           let result: unknown;
 
           beforeAll(async () => {
+            classifiedEntitiesFixture = [ClassifiedProductFixtures.any];
             entitiesFixture = [ProductFixtures.any];
 
             productPersistenceOutputPortMock.findMany.mockResolvedValueOnce(
               entitiesFixture,
+            );
+            classifyProductsMock.mockResolvedValueOnce(
+              classifiedEntitiesFixture,
             );
 
             result = await productFindQueryHandler.handle(queryFixture);
@@ -107,8 +120,14 @@ describe(ProductFindQueryHandler, () => {
             ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
           });
 
-          it('should return the result', () => {
-            expect(result).toBe(entitiesFixture);
+          it('should call effectiveTaxClassService.classifyProducts()', () => {
+            expect(classifyProductsMock).toHaveBeenCalledExactlyOnceWith(
+              entitiesFixture,
+            );
+          });
+
+          it('should return the classified entities', () => {
+            expect(result).toBe(classifiedEntitiesFixture);
           });
         });
       },

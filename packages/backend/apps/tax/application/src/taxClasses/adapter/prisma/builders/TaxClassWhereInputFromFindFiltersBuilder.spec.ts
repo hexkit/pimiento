@@ -16,6 +16,11 @@ describe(TaxClassWhereInputFromFindFiltersBuilder, () => {
     describe.each<[string, TaxClassFindFilters, Prisma.TaxClassWhereInput]>([
       ['no filters', {}, {}],
       ['ids', { ids: ['id'] }, { id: { in: ['id'] } }],
+      [
+        'a name with LIKE special characters',
+        { nameLike: '100%' },
+        { name: { contains: '100\\%', mode: 'insensitive' } },
+      ],
       ['store ids', { storeIds: ['id'] }, { store_id: { in: ['id'] } }],
     ])(
       'having %s',

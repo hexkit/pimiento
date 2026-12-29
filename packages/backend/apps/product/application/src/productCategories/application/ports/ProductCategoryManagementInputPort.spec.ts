@@ -11,6 +11,7 @@ import {
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
 import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
+import { ClassifiedProductCategoryFixtures } from '../fixtures/ClassifiedProductCategoryFixtures.js';
 import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.js';
 import { UpdateProductCategoryCommandFixtures } from '../fixtures/UpdateProductCategoryCommandFixtures.js';
 import { CreateManyProductCategoryCommand } from '../models/CreateManyProductCategoryCommand.js';
@@ -51,8 +52,8 @@ describe(ProductCategoryManagementInputPort, () => {
               ProductCategoryFixtures.withParentCategoryId.id,
             );
           queryBusMock.send.mockResolvedValueOnce([
-            ProductCategoryFixtures.withParentCategoryId,
-            ProductCategoryFixtures.any,
+            ClassifiedProductCategoryFixtures.withInheritedTaxClass,
+            ClassifiedProductCategoryFixtures.any,
           ]);
 
           result = await productCategoryManagementInputPort.createMany([
@@ -65,6 +66,7 @@ describe(ProductCategoryManagementInputPort, () => {
               parentCategoryId: undefined,
               rank: undefined,
               storeId: ProductCategoryFixtures.any.storeId,
+              taxClassId: ProductCategoryFixtures.any.taxClassId ?? undefined,
             },
             {
               description: undefined,
@@ -75,6 +77,7 @@ describe(ProductCategoryManagementInputPort, () => {
               parentCategoryId: ProductCategoryFixtures.any.id,
               rank: 1,
               storeId: ProductCategoryFixtures.any.storeId,
+              taxClassId: undefined,
             },
           ]);
         });
@@ -96,6 +99,7 @@ describe(ProductCategoryManagementInputPort, () => {
                 parentCategoryId: ProductCategoryFixtures.any.parentCategoryId,
                 rank: ProductCategoryFixtures.any.rank,
                 storeId: ProductCategoryFixtures.any.storeId,
+                taxClassId: ProductCategoryFixtures.any.taxClassId,
               },
               {
                 description:
@@ -109,6 +113,8 @@ describe(ProductCategoryManagementInputPort, () => {
                   ProductCategoryFixtures.withParentCategoryId.parentCategoryId,
                 rank: ProductCategoryFixtures.withParentCategoryId.rank,
                 storeId: ProductCategoryFixtures.withParentCategoryId.storeId,
+                taxClassId:
+                  ProductCategoryFixtures.withParentCategoryId.taxClassId,
               },
             ]),
           );
@@ -129,8 +135,8 @@ describe(ProductCategoryManagementInputPort, () => {
 
         it('should return the product categories in the order of the request', () => {
           expect(result).toStrictEqual([
-            ProductCategoryFixtures.any,
-            ProductCategoryFixtures.withParentCategoryId,
+            ClassifiedProductCategoryFixtures.any,
+            ClassifiedProductCategoryFixtures.withInheritedTaxClass,
           ]);
         });
       });
@@ -160,6 +166,7 @@ describe(ProductCategoryManagementInputPort, () => {
                 parentCategoryId: undefined,
                 rank: undefined,
                 storeId: ProductCategoryFixtures.any.storeId,
+                taxClassId: ProductCategoryFixtures.any.taxClassId ?? undefined,
               },
               {
                 description: undefined,
@@ -170,6 +177,7 @@ describe(ProductCategoryManagementInputPort, () => {
                 parentCategoryId: ProductCategoryFixtures.any.id,
                 rank: 1,
                 storeId: ProductCategoryFixtures.any.storeId,
+                taxClassId: undefined,
               },
             ]);
           } catch (error: unknown) {
@@ -231,7 +239,7 @@ describe(ProductCategoryManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ProductCategoryFixtures.any,
+            ClassifiedProductCategoryFixtures.any,
           ]);
 
           result = await productCategoryManagementInputPort.findMany(
@@ -254,7 +262,7 @@ describe(ProductCategoryManagementInputPort, () => {
         });
 
         it('should return the product categories', () => {
-          expect(result).toStrictEqual([ProductCategoryFixtures.any]);
+          expect(result).toStrictEqual([ClassifiedProductCategoryFixtures.any]);
         });
       });
     });
@@ -267,8 +275,8 @@ describe(ProductCategoryManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ProductCategoryFixtures.any,
-            ProductCategoryFixtures.withParentCategoryId,
+            ClassifiedProductCategoryFixtures.any,
+            ClassifiedProductCategoryFixtures.withInheritedTaxClass,
           ]);
 
           result = await productCategoryManagementInputPort.findOne(
@@ -283,7 +291,7 @@ describe(ProductCategoryManagementInputPort, () => {
         });
 
         it('should return the first match', () => {
-          expect(result).toStrictEqual(ProductCategoryFixtures.any);
+          expect(result).toStrictEqual(ClassifiedProductCategoryFixtures.any);
         });
       });
 
@@ -327,7 +335,7 @@ describe(ProductCategoryManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ProductCategoryFixtures.any,
+            ClassifiedProductCategoryFixtures.any,
           ]);
 
           result =
@@ -356,7 +364,7 @@ describe(ProductCategoryManagementInputPort, () => {
         });
 
         it('should return it', () => {
-          expect(result).toStrictEqual(ProductCategoryFixtures.any);
+          expect(result).toStrictEqual(ClassifiedProductCategoryFixtures.any);
         });
       });
 

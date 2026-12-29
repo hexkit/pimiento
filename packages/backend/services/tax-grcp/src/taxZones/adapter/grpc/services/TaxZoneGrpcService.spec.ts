@@ -171,6 +171,7 @@ describe(TaxZoneGrpcService, () => {
             request: {
               filters: {
                 ids: [],
+                nameLike: 'iva',
                 storeIds: [TaxZoneGrpcFixtures.taxZone.storeId],
               },
               pagination: { page: 1, pageSize: 10 },
@@ -188,6 +189,7 @@ describe(TaxZoneGrpcService, () => {
           ).toHaveBeenCalledExactlyOnceWith({
             filters: {
               ids: undefined,
+              nameLike: 'iva',
               storeIds: [TaxZoneGrpcFixtures.taxZone.storeId],
             },
             pagination: { page: 1, pageSize: 10 },
@@ -233,7 +235,11 @@ describe(TaxZoneGrpcService, () => {
             expect(
               taxZoneManagementInputPortMock.findOne,
             ).toHaveBeenCalledExactlyOnceWith({
-              filters: { ids: undefined, storeIds: undefined },
+              filters: {
+                ids: undefined,
+                nameLike: undefined,
+                storeIds: undefined,
+              },
               pagination: undefined,
             });
           });

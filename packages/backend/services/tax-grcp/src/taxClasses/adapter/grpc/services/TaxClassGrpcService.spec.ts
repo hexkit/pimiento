@@ -125,6 +125,7 @@ describe(TaxClassGrpcService, () => {
             request: {
               filters: {
                 ids: [],
+                nameLike: 'boo',
                 storeIds: [TaxClassGrpcFixtures.taxClass.storeId],
               },
               pagination: { page: 1, pageSize: 10 },
@@ -142,6 +143,7 @@ describe(TaxClassGrpcService, () => {
           ).toHaveBeenCalledExactlyOnceWith({
             filters: {
               ids: undefined,
+              nameLike: 'boo',
               storeIds: [TaxClassGrpcFixtures.taxClass.storeId],
             },
             pagination: { page: 1, pageSize: 10 },
@@ -187,7 +189,11 @@ describe(TaxClassGrpcService, () => {
             expect(
               taxClassManagementInputPortMock.findOne,
             ).toHaveBeenCalledExactlyOnceWith({
-              filters: { ids: undefined, storeIds: undefined },
+              filters: {
+                ids: undefined,
+                nameLike: undefined,
+                storeIds: undefined,
+              },
               pagination: undefined,
             });
           });

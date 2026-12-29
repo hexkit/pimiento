@@ -371,7 +371,7 @@ export const productCategoryCreationNotFoundResponseObject: OpenApi3Dot1Response
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `product-category-not-found`: the store has no product category with the parent identifier in the body.',
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `product-category-not-found`: the store has no product category with the parent identifier in the body. Code `tax-class-not-found`: the store has no tax class with the identifier in the body.',
   };
 
 export const productCategoryNotFoundResponseObject: OpenApi3Dot1ResponseObject =
@@ -385,7 +385,7 @@ export const productCategoryUpdateNotFoundResponseObject: OpenApi3Dot1ResponseOb
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-category-not-found`: the store has no product category with this identifier or with the parent identifier in the body, or an identifier is not a UUID.',
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `product-category-not-found`: the store has no product category with this identifier or with the parent identifier in the body, or an identifier is not a UUID. Code `tax-class-not-found`: the store has no tax class with the identifier in the body.',
   };
 
 export const productTagNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
@@ -488,12 +488,178 @@ export const productVariantServiceUnavailableResponseObject: OpenApi3Dot1Respons
       'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the product service, the product database, the price service, or the price database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
 
+export const productCategoryChangeServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the product service, the product database, or the tax service when the body names a tax class is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
 export const productClassificationServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
     description:
       'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the product service, or the product database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
   };
+
+export const taxNameSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` has fewer than 3 characters once trimmed, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const taxClassNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-class-not-found`: the store has no tax class with this identifier, or an identifier is not a UUID.',
+};
+
+export const taxClassNameConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `tax-class-name-already-used`: another tax class of the store has the name.',
+};
+
+export const taxClassDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `tax-class-in-use`: a tax rule names the tax class. Nothing is deleted.',
+  };
+
+export const taxZoneBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the body is not JSON or does not match the schema, no area is included, a country code is not an assigned ISO 3166-1 alpha-2 code, a province code is not an ISO 3166-2 subdivision of its country, the ends of a postal code range are out of order or have different lengths, or the URL has a query string.',
+};
+
+export const taxRequirementBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: the body is not JSON or does not match the schema, a name is blank, or the URL has a query string.',
+  };
+
+export const taxBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the body is not JSON or does not match the schema, a relation or its conditions are not valid, a tax with the scope `order` has or is named by a relation, or the URL has a query string.',
+};
+
+export const taxRuleBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: the body is not JSON or does not match the schema, the formula does not suit the scope of the tax, the brackets are not in ascending order from zero, the validity ends before it starts, a condition is not valid, or the URL has a query string.',
+};
+
+export const taxRuleSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has more than 50 values, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const taxZoneNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-zone-not-found`: the store has no tax zone with this identifier, or an identifier is not a UUID.',
+};
+
+export const taxRequirementNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-requirement-not-found`: the store has no tax requirement with this identifier, or an identifier is not a UUID.',
+  };
+
+export const taxNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-not-found`: the store has no tax with this identifier, or an identifier is not a UUID.',
+};
+
+export const taxCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `tax-zone-not-found`: the store has no tax zone with an identifier in the body. Code `tax-not-found`: the store has no tax with an identifier in the body.',
+};
+
+export const taxUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-not-found`: the store has no tax with this identifier or with one in the body, or an identifier is not a UUID. Code `tax-zone-not-found`: the store has no tax zone with an identifier in the body.',
+};
+
+export const taxRuleNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-rule-not-found`: the tax has no tax rule with this identifier, the store has no such tax, or an identifier is not a UUID.',
+};
+
+export const taxRuleCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `tax-not-found`: the store has no tax with this identifier, or an identifier is not a UUID. Code `tax-class-not-found`, `tax-requirement-not-found`, or `tax-zone-not-found`: the store has none with an identifier in the body.',
+  };
+
+export const taxRuleUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `tax-rule-not-found`: the tax has no tax rule with this identifier, the store has no such tax, or an identifier is not a UUID. Code `tax-class-not-found`, `tax-requirement-not-found`, or `tax-zone-not-found`: the store has none with an identifier in the body.',
+};
+
+export const taxZoneDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `tax-zone-in-use`: a tax or a condition names the tax zone. Nothing is deleted.',
+  };
+
+export const taxRequirementDeletionConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `tax-requirement-in-use`: a tax rule names the tax requirement. Nothing is deleted.',
+  };
+
+export const taxDeletionConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `tax-in-use`: a relation of another tax names the tax. Nothing is deleted.',
+};
+
+export const taxRelationCycleConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `tax-relation-cycle`: the relations would make the tax depend on itself.',
+  };
+
+export const taxRuleRankConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `tax-rule-rank-already-used`: another tax rule of the tax has the rank.',
+};
+
+export const taxZoneContentTooLargeResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `payload-too-large`: the body is larger than 131072 bytes.',
+  };
+
+export const taxContentTooLargeResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description: 'Code `payload-too-large`: the body is larger than 65536 bytes.',
+};
+
+export const taxServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `service-unavailable`: the auth service, its shared record of access tokens, the store service, the tax service, or the tax database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+};
 
 export const storeNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
   content: PROBLEM_CONTENT,

@@ -39,6 +39,7 @@ export class TaxClassFindQueryHandler implements CqrsQueryHandler<
 
     const filters: TaxClassFindFilters = {
       ids: filterUuids(query.filters.ids),
+      nameLike: query.filters.nameLike?.trim(),
       storeIds: filterUuids(query.filters.storeIds),
     };
 

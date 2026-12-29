@@ -9,7 +9,7 @@ import {
 } from 'vitest';
 
 import {
-  type ProductCategory,
+  type ClassifiedProductCategory,
   type ProductCategoryFindQuery,
   type ProductCategoryManagementInputPort,
 } from '@pimiento/backend-product-application';
@@ -20,9 +20,13 @@ import {
 
 import { ProductCategoryGrpcService } from './ProductCategoryGrpcService.js';
 
-const ENTITY_FIXTURE: ProductCategory = {
+const ENTITY_FIXTURE: ClassifiedProductCategory = {
   createdAt: new Date('2026-12-20T00:00:00.000Z'),
   description: '',
+  effectiveTaxClass: {
+    productCategoryId: '10000000-0000-4000-8000-000000000001',
+    taxClassId: 'taxClassId',
+  },
   handle: 'shirts',
   id: '10000000-0000-4000-8000-000000000001',
   isActive: true,
@@ -32,11 +36,16 @@ const ENTITY_FIXTURE: ProductCategory = {
   parentCategoryId: null,
   rank: 1,
   storeId: '10000000-0000-4000-8000-000000000002',
+  taxClassId: 'taxClassId',
   updatedAt: new Date('2026-12-21T00:00:00.000Z'),
 };
 const MESSAGE_FIXTURE: ProductCategoryMessage = {
   createdAt: new Date('2026-12-20T00:00:00.000Z'),
   description: '',
+  effectiveTaxClass: {
+    productCategoryId: '10000000-0000-4000-8000-000000000001',
+    taxClassId: 'taxClassId',
+  },
   handle: 'shirts',
   id: '10000000-0000-4000-8000-000000000001',
   isActive: true,
@@ -46,6 +55,7 @@ const MESSAGE_FIXTURE: ProductCategoryMessage = {
   parentCategoryId: undefined,
   rank: 1,
   storeId: '10000000-0000-4000-8000-000000000002',
+  taxClassId: 'taxClassId',
   updatedAt: new Date('2026-12-21T00:00:00.000Z'),
 };
 
@@ -95,6 +105,7 @@ describe(ProductCategoryGrpcService, () => {
                   name: 'Shirts',
                   parentCategoryId: 'parent',
                   rank: 1,
+                  taxClassId: 'taxClassId',
                 },
               ],
               storeId: ENTITY_FIXTURE.storeId,
@@ -119,6 +130,7 @@ describe(ProductCategoryGrpcService, () => {
               parentCategoryId: 'parent',
               rank: 1,
               storeId: ENTITY_FIXTURE.storeId,
+              taxClassId: 'taxClassId',
             },
           ]);
         });
@@ -153,6 +165,7 @@ describe(ProductCategoryGrpcService, () => {
                     name: 'Shirts',
                     parentCategoryId: 'parent',
                     rank: 1,
+                    taxClassId: 'taxClassId',
                   },
                 ],
                 storeId: ENTITY_FIXTURE.storeId,
@@ -377,6 +390,7 @@ describe(ProductCategoryGrpcService, () => {
               parentCategoryId: { value: 'parent' },
               rank: 1,
               storeId: ENTITY_FIXTURE.storeId,
+              taxClassId: { value: 'taxClassId' },
             },
           });
         });
@@ -398,6 +412,7 @@ describe(ProductCategoryGrpcService, () => {
             parentCategoryId: 'parent',
             rank: 1,
             storeId: ENTITY_FIXTURE.storeId,
+            taxClassId: 'taxClassId',
           });
         });
 
@@ -429,6 +444,7 @@ describe(ProductCategoryGrpcService, () => {
                 parentCategoryId: { value: 'parent' },
                 rank: 1,
                 storeId: ENTITY_FIXTURE.storeId,
+                taxClassId: { value: 'taxClassId' },
               },
             });
           } catch (error: unknown) {
@@ -480,6 +496,52 @@ describe(ProductCategoryGrpcService, () => {
 
         it('should return it', () => {
           expect(result).toStrictEqual({ productCategory: MESSAGE_FIXTURE });
+        });
+      });
+    });
+
+    describe('having a cleared tax class', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          productCategoryManagementInputPortMock.update.mockResolvedValueOnce({
+            ...ENTITY_FIXTURE,
+            effectiveTaxClass: null,
+            taxClassId: null,
+          });
+
+          result = await productCategoryGrpcService.update({
+            request: {
+              id: ENTITY_FIXTURE.id,
+              storeId: ENTITY_FIXTURE.storeId,
+              taxClassId: {},
+            },
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call productCategoryManagementInputPort.update()', () => {
+          expect(
+            productCategoryManagementInputPortMock.update,
+          ).toHaveBeenCalledExactlyOnceWith({
+            id: ENTITY_FIXTURE.id,
+            storeId: ENTITY_FIXTURE.storeId,
+            taxClassId: null,
+          });
+        });
+
+        it('should return it', () => {
+          expect(result).toStrictEqual({
+            productCategory: {
+              ...MESSAGE_FIXTURE,
+              effectiveTaxClass: undefined,
+              taxClassId: undefined,
+            },
+          });
         });
       });
     });

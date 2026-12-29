@@ -182,6 +182,54 @@ describe(TaxClassPersistencePrismaAdapter, () => {
         });
       });
     });
+
+    describe.each<[string, string, string[]]>([
+      [
+        'a part of two names in another letter case',
+        'OOK',
+        ['Books', 'Notebooks'],
+      ],
+      ['a LIKE wildcard that no name contains', 'B%s', []],
+      ['a LIKE wildcard that a name contains', '5% o', ['5% off']],
+    ])(
+      'having %s',
+      (_: string, nameLikeFixture: string, expected: string[]) => {
+        describe('when called', () => {
+          let result: unknown;
+
+          beforeAll(async () => {
+            const storeId: string = randomUUID();
+            const anotherStoreId: string = randomUUID();
+
+            await prismaClient.storeEntityRef.createMany({
+              data: [{ id: storeId }, { id: anotherStoreId }],
+            });
+
+            for (const name of ['Notebooks', 'Books', 'Clothing', '5% off']) {
+              await createTaxClass(storeId, name);
+            }
+
+            await createTaxClass(anotherStoreId, 'Books');
+
+            result = (
+              await taxClassPersistencePrismaAdapter.findMany(
+                new TaxClassFindQuery({
+                  filters: { nameLike: nameLikeFixture, storeIds: [storeId] },
+                }),
+              )
+            ).map((taxClass: TaxClass): string => taxClass.name);
+
+            await prismaClient.storeEntityRef.deleteMany({
+              where: { id: { in: [storeId, anotherStoreId] } },
+            });
+          });
+
+          it('should return the matches of the store, by name', () => {
+            expect(result).toStrictEqual(expected);
+          });
+        });
+      },
+    );
   });
 
   describe('.findOne', () => {

@@ -44,6 +44,9 @@ import {
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
+  TaxClassDirectoryUnavailableError,
+  TaxClassEntityRefPersistenceUnavailableError,
+  TaxClassNotFoundError,
 } from '@pimiento/backend-product-application';
 import {
   productErrorDomain,
@@ -114,6 +117,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'shipping profile not found',
     errorType: ShippingProfileNotFoundError,
     reason: ProductErrorReason.SHIPPING_PROFILE_NOT_FOUND,
+  },
+  {
+    code: GrpcStatusCode.NOT_FOUND,
+    details: 'tax class not found',
+    errorType: TaxClassNotFoundError,
+    reason: ProductErrorReason.TAX_CLASS_NOT_FOUND,
   },
   {
     code: GrpcStatusCode.NOT_FOUND,
@@ -213,6 +222,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
   },
   {
     code: GrpcStatusCode.UNAVAILABLE,
+    details: 'tax class directory unavailable',
+    errorType: TaxClassDirectoryUnavailableError,
+    reason: ProductErrorReason.TAX_CLASS_DIRECTORY_UNAVAILABLE,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
     details: 'price service unavailable',
     errorType: PriceServiceUnavailableError,
     reason: ProductErrorReason.PRICE_SERVICE_UNAVAILABLE,
@@ -257,6 +272,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     code: GrpcStatusCode.UNAVAILABLE,
     details: 'product database unavailable',
     errorType: ShippingProfileEntityRefPersistenceUnavailableError,
+    reason: ProductErrorReason.PRODUCT_DATABASE_UNAVAILABLE,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
+    details: 'product database unavailable',
+    errorType: TaxClassEntityRefPersistenceUnavailableError,
     reason: ProductErrorReason.PRODUCT_DATABASE_UNAVAILABLE,
   },
   {

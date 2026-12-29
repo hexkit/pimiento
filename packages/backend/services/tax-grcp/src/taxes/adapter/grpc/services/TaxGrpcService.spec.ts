@@ -160,6 +160,7 @@ describe(TaxGrpcService, () => {
             request: {
               filters: {
                 ids: [],
+                nameLike: 'iva',
                 storeIds: [TaxGrpcFixtures.tax.storeId],
                 taxZoneIds: [],
               },
@@ -178,6 +179,7 @@ describe(TaxGrpcService, () => {
           ).toHaveBeenCalledExactlyOnceWith({
             filters: {
               ids: undefined,
+              nameLike: 'iva',
               storeIds: [TaxGrpcFixtures.tax.storeId],
               taxZoneIds: undefined,
             },
@@ -216,6 +218,7 @@ describe(TaxGrpcService, () => {
           ).toHaveBeenCalledExactlyOnceWith({
             filters: {
               ids: undefined,
+              nameLike: undefined,
               storeIds: undefined,
               taxZoneIds: undefined,
             },

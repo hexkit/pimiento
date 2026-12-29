@@ -3,6 +3,7 @@ Feature: Product categories
   An admin, or a manager of the store, creates, changes, deletes and lists the
   product categories of a store. A category may be under another one of the same
   store, never under itself or its own children, and stays while it has children.
+  It may name a tax class of the store, which the categories below it inherit.
 
   Background:
     Given "Ada" is a verified admin with password "correct horse battery staple"
@@ -102,3 +103,54 @@ Feature: Product categories
     And the product category search of "Alice" is refused with 403 "forbidden"
     And the product category update of "Alice" is refused with 403 "forbidden"
     And the product category deletion of "Alice" is refused with 403 "forbidden"
+
+  Scenario: A store manager sets the tax class of a product category
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the tax class "Clothing" of the store "Corner shop"
+    And "Alice" created the product category "Clothes" of the store "Corner shop"
+    And "Alice" created the product category "Shirts" of the store "Corner shop" under "Clothes"
+    Then the product category "Clothes" has no tax class for "Alice"
+    When "Alice" sets the tax class of the product category "Clothes" to "Clothing"
+    Then the product category update of "Alice" succeeds with 200
+    And the product category "Clothes" has the tax class "Clothing" from "Clothes" for "Alice"
+    And the product category "Shirts" has the tax class "Clothing" from "Clothes" for "Alice"
+
+  Scenario: The own tax class of a product category wins over an inherited one
+    Given "Ada" created the tax class "Books" of the store "Corner shop"
+    And "Ada" created the tax class "Notebooks" of the store "Corner shop"
+    And "Ada" created the product category "Paper" of the store "Corner shop" with the tax class "Books"
+    And "Ada" created the product category "Writing" of the store "Corner shop" under "Paper"
+    When "Ada" sets the tax class of the product category "Writing" to "Notebooks"
+    Then the product category "Writing" has the tax class "Notebooks" from "Writing" for "Ada"
+    When "Ada" clears the tax class of the product category "Writing"
+    Then the product category update of "Ada" succeeds with 200
+    And the product category "Writing" has the tax class "Books" from "Paper" for "Ada"
+
+  Scenario: A renamed product category keeps its tax class
+    Given "Ada" created the tax class "Books" of the store "Corner shop"
+    And "Ada" created the product category "Paper" of the store "Corner shop" with the tax class "Books"
+    When "Ada" renames the product category "Paper" to "Stationery"
+    Then the product category "Paper" has the tax class "Books" from "Paper" for "Ada"
+
+  Scenario: A product category cannot have a tax class of another store
+    Given "Ada" created the store "Market stall"
+    And "Ada" created the tax class "Books" of the store "Market stall"
+    And "Ada" created the product category "Paper" of the store "Corner shop"
+    When "Ada" creates the product category "Books" of the store "Corner shop" with the tax class "Books"
+    And "Ada" sets the tax class of the product category "Paper" to "Books"
+    Then the product category creation of "Ada" is refused with 404 "tax-class-not-found"
+    And the product category update of "Ada" is refused with 404 "tax-class-not-found"
+    And the product category "Paper" has no tax class for "Ada"
+
+  Scenario: A product category outlives its tax class
+    Given "Ada" created the tax class "Books" of the store "Corner shop"
+    And "Ada" created the tax class "Notebooks" of the store "Corner shop"
+    And "Ada" created the product category "Paper" of the store "Corner shop" with the tax class "Books"
+    And "Ada" created the product category "Writing" of the store "Corner shop" under "Paper"
+    And "Ada" sets the tax class of the product category "Writing" to "Notebooks"
+    When "Ada" deletes the tax class "Notebooks"
+    Then the tax class deletion of "Ada" succeeds with 204
+    And the product category "Writing" soon has no tax class of its own for "Ada"
+    And the product category "Writing" has the tax class "Books" from "Paper" for "Ada"
+    When "Ada" sets the tax class of the product category "Writing" to "Notebooks"
+    Then the product category update of "Ada" is refused with 404 "tax-class-not-found"

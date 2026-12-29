@@ -29,6 +29,7 @@ export async function createCatalog(
   storeId: string,
   catalog: SeedCatalog,
   shippingProfileIdByName: ReadonlyMap<string, string>,
+  taxClassIdByName: ReadonlyMap<string, string>,
 ): Promise<void> {
   const { productOptions }: CreateManyProductOptionResponse =
     await callGrpcUnary(
@@ -72,6 +73,7 @@ export async function createCatalog(
       grpcClients,
       storeId,
       catalog.categories,
+      taxClassIdByName,
     ),
     sharedOptionByTitle: new Map(
       productOptions.map((option: ProductOption): [string, ProductOption] => [

@@ -32,7 +32,7 @@ describe(TaxFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('having filters with some malformed identifiers', () => {
+    describe('having filters with some malformed identifiers and a name within white space', () => {
       describe('when called', () => {
         let result: unknown;
 
@@ -45,6 +45,7 @@ describe(TaxFindQueryHandler, () => {
             new TaxFindQuery({
               filters: {
                 ids: [TaxFixtures.any.id, 'not-a-uuid'],
+                nameLike: ' Boo ',
                 storeIds: [TaxFixtures.any.storeId],
               },
               pagination: { page: 1, pageSize: 10 },
@@ -56,13 +57,14 @@ describe(TaxFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call taxPersistenceOutputPort.findMany() without them', () => {
+        it('should call taxPersistenceOutputPort.findMany() without them and with the trimmed name', () => {
           expect(
             taxPersistenceOutputPortMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith(
             new TaxFindQuery({
               filters: {
                 ids: [TaxFixtures.any.id],
+                nameLike: 'Boo',
                 storeIds: [TaxFixtures.any.storeId],
                 taxZoneIds: undefined,
               },
@@ -97,6 +99,26 @@ describe(TaxFindQueryHandler, () => {
 
         it('should return an empty array', () => {
           expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe('having a name shorter than 3 characters', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await taxFindQueryHandler.handle(
+              new TaxFindQuery({ filters: { nameLike: ' Bo ' } }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        it('should throw a TaxFindQueryInvalidError', () => {
+          expect(TaxFindQueryInvalidError.is(thrown)).toBe(true);
         });
       });
     });

@@ -98,6 +98,30 @@
     },
     {
       "arguments": {},
+      "destination": "dev.tax-classes.events",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "source": "tax-classes.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "product.tax-classes.events",
+      "destination_type": "queue",
+      "routing_key": "tax.tax-classes.created",
+      "source": "tax-classes.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "product.tax-classes.events",
+      "destination_type": "queue",
+      "routing_key": "tax.tax-classes.deleted",
+      "source": "tax-classes.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
       "destination": "dev.users.events",
       "destination_type": "queue",
       "routing_key": "#",
@@ -137,6 +161,15 @@
       "durable": true,
       "internal": false,
       "name": "stores.events",
+      "type": "topic",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "tax-classes.events",
       "type": "topic",
       "vhost": "pimiento"
     },
@@ -194,6 +227,17 @@
       "auto_delete": false,
       "durable": true,
       "name": "dev.stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-max-length": 1000,
+        "x-overflow": "drop-head",
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "dev.tax-classes.events",
       "vhost": "pimiento"
     },
     {
@@ -285,6 +329,26 @@
       "auto_delete": false,
       "durable": true,
       "name": "product.stores.events.dead",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "product.tax-classes.events.dead",
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "product.tax-classes.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "product.tax-classes.events.dead",
       "vhost": "pimiento"
     },
     {

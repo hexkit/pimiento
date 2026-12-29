@@ -17,6 +17,7 @@ import { TaxTreatmentFixtures } from '../../domain/fixtures/TaxTreatmentFixtures
 import { type TaxRule } from '../../domain/models/TaxRule.js';
 import { TaxRuleCommandFixtures } from '../fixtures/TaxRuleCommandFixtures.js';
 import { TaxRuleFixtures } from '../fixtures/TaxRuleFixtures.js';
+import { TaxRuleFindQuery } from '../models/TaxRuleFindQuery.js';
 import { TaxRuleInvalidError } from '../models/TaxRuleInvalidError.js';
 import { TaxRuleNotFoundError } from '../models/TaxRuleNotFoundError.js';
 import { type UpdateTaxRuleCommand } from '../models/UpdateTaxRuleCommand.js';
@@ -54,6 +55,12 @@ describe(UpdateTaxRuleCommandHandler, () => {
     describe.each<[string, UpdateTaxRuleCommand]>([
       ['every property but the treatment', TaxRuleCommandFixtures.anyUpdate],
       ['no property', TaxRuleCommandFixtures.withoutChanges],
+      [
+        'the tax of the tax rule',
+        TaxRuleCommandFixtures.buildUpdate({
+          taxId: TaxRuleFixtures.any.taxId,
+        }),
+      ],
     ])('having %s', (_: string, commandFixture: UpdateTaxRuleCommand) => {
       describe('when called', () => {
         beforeAll(async () => {
@@ -76,44 +83,75 @@ describe(UpdateTaxRuleCommandHandler, () => {
       });
     });
 
-    describe('having a treatment', () => {
-      describe('when called, and the scope of the tax allows it', () => {
-        let commandFixture: UpdateTaxRuleCommand;
+    describe.each<[string, string | undefined, string[] | undefined]>([
+      ['a treatment', undefined, undefined],
+      [
+        'a treatment and the tax of the tax rule',
+        TaxRuleFixtures.any.taxId,
+        [TaxRuleFixtures.any.taxId],
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        taxIdFixture: string | undefined,
+        expectedTaxIds: string[] | undefined,
+      ) => {
+        describe('when called, and the scope of the tax allows it', () => {
+          let commandFixture: UpdateTaxRuleCommand;
 
-        beforeAll(async () => {
-          commandFixture = TaxRuleCommandFixtures.buildUpdate({
-            treatment: TaxTreatmentFixtures.withTypeTaxed,
+          beforeAll(async () => {
+            commandFixture = TaxRuleCommandFixtures.buildUpdate({
+              taxId: taxIdFixture,
+              treatment: TaxTreatmentFixtures.withTypeTaxed,
+            });
+
+            taxRulePersistenceOutputPortMock.findOne.mockResolvedValueOnce(
+              TaxRuleFixtures.any,
+            );
+            taxPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
+              TaxFixtures.any,
+            );
+
+            await updateTaxRuleCommandHandler.handle(commandFixture);
           });
 
-          taxRulePersistenceOutputPortMock.findOne.mockResolvedValueOnce(
-            TaxRuleFixtures.any,
-          );
-          taxPersistenceOutputPortMock.findOne.mockResolvedValueOnce(
-            TaxFixtures.any,
-          );
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
 
-          await updateTaxRuleCommandHandler.handle(commandFixture);
-        });
+          it('should find the tax rule in the store and the tax', () => {
+            expect(
+              taxRulePersistenceOutputPortMock.findOne,
+            ).toHaveBeenCalledExactlyOnceWith(
+              new TaxRuleFindQuery({
+                filters: {
+                  ids: [commandFixture.id],
+                  storeIds: [commandFixture.storeId],
+                  taxIds: expectedTaxIds,
+                },
+              }),
+            );
+          });
 
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
+          it('should find the tax of the tax rule', () => {
+            expect(
+              taxPersistenceOutputPortMock.findOne,
+            ).toHaveBeenCalledExactlyOnceWith(
+              new TaxFindQuery({
+                filters: { ids: [TaxRuleFixtures.any.taxId] },
+              }),
+            );
+          });
 
-        it('should find the tax of the tax rule', () => {
-          expect(
-            taxPersistenceOutputPortMock.findOne,
-          ).toHaveBeenCalledExactlyOnceWith(
-            new TaxFindQuery({ filters: { ids: [TaxRuleFixtures.any.taxId] } }),
-          );
+          it('should update the tax rule', () => {
+            expect(
+              taxRulePersistenceOutputPortMock.update,
+            ).toHaveBeenCalledExactlyOnceWith(commandFixture);
+          });
         });
-
-        it('should update the tax rule', () => {
-          expect(
-            taxRulePersistenceOutputPortMock.update,
-          ).toHaveBeenCalledExactlyOnceWith(commandFixture);
-        });
-      });
-    });
+      },
+    );
 
     describe.each<
       [
@@ -132,6 +170,12 @@ describe(UpdateTaxRuleCommandHandler, () => {
       [
         'a malformed store id',
         { storeId: 'not-a-uuid' },
+        TaxRuleFixtures.any,
+        TaxRuleNotFoundError.is,
+      ],
+      [
+        'a malformed tax id',
+        { taxId: 'not-a-uuid' },
         TaxRuleFixtures.any,
         TaxRuleNotFoundError.is,
       ],

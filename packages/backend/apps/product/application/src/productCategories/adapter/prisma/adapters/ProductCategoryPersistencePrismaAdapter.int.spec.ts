@@ -8,6 +8,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 import { processEnvironmentSchema } from '../../../../env/application/schemas/processEnvironmentSchema.js';
 import { PrismaClient } from '../../../../generated/prisma/client.js';
+import { TaxClassEntityRefPersistencePrismaAdapter } from '../../../../taxClassEntityRefs/adapter/prisma/adapters/TaxClassEntityRefPersistencePrismaAdapter.js';
+import { TaxClassNotFoundError } from '../../../../taxClassEntityRefs/application/models/TaxClassNotFoundError.js';
 import { UpdateProductCategoryCommandFixtures } from '../../../application/fixtures/UpdateProductCategoryCommandFixtures.js';
 import { CreateManyProductCategoryCommand } from '../../../application/models/CreateManyProductCategoryCommand.js';
 import { DeleteManyProductCategoryCommand } from '../../../application/models/DeleteManyProductCategoryCommand.js';
@@ -39,6 +41,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
   async function createCategory(
     parentCategoryId: string | null,
     handle: string = randomUUID(),
+    taxClassId: string | null = null,
   ): Promise<string> {
     const id: string = randomUUID();
 
@@ -54,6 +57,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
           parentCategoryId,
           rank: 0,
           storeId,
+          taxClassId,
         },
       ]),
     );
@@ -226,6 +230,50 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
 
       it('should throw a ProductCategoryHandleAlreadyUsedError', () => {
         expect(ProductCategoryHandleAlreadyUsedError.is(thrown)).toBe(true);
+      });
+    });
+  });
+
+  describe('having a category with a tax class', () => {
+    describe('when the reference to the tax class is removed', () => {
+      let result: ProductCategory | null;
+
+      beforeAll(async () => {
+        const taxClassId: string = randomUUID();
+        const taxClassEntityRefPersistencePrismaAdapter: TaxClassEntityRefPersistencePrismaAdapter =
+          new TaxClassEntityRefPersistencePrismaAdapter(prismaClient);
+
+        await taxClassEntityRefPersistencePrismaAdapter.add([taxClassId]);
+
+        const id: string = await createCategory(null, randomUUID(), taxClassId);
+
+        await taxClassEntityRefPersistencePrismaAdapter.remove([taxClassId]);
+
+        result = await adapter.findOne(
+          new ProductCategoryFindQuery({ filters: { ids: [id] } }),
+        );
+      });
+
+      it('should keep the category without a tax class', () => {
+        expect(result).toStrictEqual(
+          expect.objectContaining({ taxClassId: null }),
+        );
+      });
+    });
+  });
+
+  describe('having a tax class without a reference', () => {
+    describe('when a category is created', () => {
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        thrown = await catchError(async () =>
+          createCategory(null, randomUUID(), randomUUID()),
+        );
+      });
+
+      it('should throw a TaxClassNotFoundError', () => {
+        expect(TaxClassNotFoundError.is(thrown)).toBe(true);
       });
     });
   });

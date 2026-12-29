@@ -437,6 +437,105 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withInvalidTaxQuery(): ServiceError {
+    return buildServiceError(status.INVALID_ARGUMENT, 'invalid tax query', {
+      domain: 'tax.tax.v1',
+      reason: 'INVALID_TAX_QUERY',
+    });
+  }
+
+  public static get withTaxClassInUse(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'tax class in use', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_CLASS_IN_USE',
+    });
+  }
+
+  public static get withTaxClassNameAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'tax class name already used',
+      {
+        domain: 'tax.tax.v1',
+        reason: 'TAX_CLASS_NAME_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withTaxClassNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'tax class not found', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_CLASS_NOT_FOUND',
+    });
+  }
+
+  public static get withTaxInUse(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'tax in use', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_IN_USE',
+    });
+  }
+
+  public static get withTaxNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'tax not found', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_NOT_FOUND',
+    });
+  }
+
+  public static get withTaxRelationCycle(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'tax relation cycle', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_RELATION_CYCLE',
+    });
+  }
+
+  public static get withTaxRequirementNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'tax requirement not found', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_REQUIREMENT_NOT_FOUND',
+    });
+  }
+
+  public static get withTaxRuleNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'tax rule not found', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_RULE_NOT_FOUND',
+    });
+  }
+
+  public static get withTaxRuleRankAlreadyUsed(): ServiceError {
+    return buildServiceError(
+      status.ALREADY_EXISTS,
+      'tax rule rank already used',
+      {
+        domain: 'tax.tax.v1',
+        reason: 'TAX_RULE_RANK_ALREADY_USED',
+      },
+    );
+  }
+
+  public static get withTaxStoreNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'store not found', {
+      domain: 'tax.tax.v1',
+      reason: 'STORE_NOT_FOUND',
+    });
+  }
+
+  public static get withTaxZoneInUse(): ServiceError {
+    return buildServiceError(status.FAILED_PRECONDITION, 'tax zone in use', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_ZONE_IN_USE',
+    });
+  }
+
+  public static get withTaxZoneNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'tax zone not found', {
+      domain: 'tax.tax.v1',
+      reason: 'TAX_ZONE_NOT_FOUND',
+    });
+  }
+
   public static get withTooManyAttempts(): ServiceError {
     return buildServiceError(status.RESOURCE_EXHAUSTED, 'too many attempts', {
       domain: 'auth.user.v1',

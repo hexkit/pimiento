@@ -10,5 +10,6 @@ export interface ProductCategory {
   parentCategoryId: string | null;
   rank: number;
   storeId: string;
+  taxClassId: string | null;
   updatedAt: Date;
 }

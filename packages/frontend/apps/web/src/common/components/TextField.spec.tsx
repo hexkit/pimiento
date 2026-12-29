@@ -147,4 +147,36 @@ describe(TextField, () => {
       });
     });
   });
+
+  describe('having an error and a hint', () => {
+    describe('when called', () => {
+      let input: HTMLInputElement;
+
+      beforeAll(() => {
+        render(
+          <TextField
+            autoComplete="off"
+            error="Already used."
+            hint="A whole number."
+            label="Rank"
+            name="rank"
+            type="number"
+          />,
+        );
+
+        input = screen.getByLabelText('Rank');
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should mark the input as invalid and describe it with both', () => {
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(input.getAttribute('aria-describedby')).toBe(
+          `${screen.getByText('Already used.').id} ${screen.getByText('A whole number.').id}`,
+        );
+      });
+    });
+  });
 });

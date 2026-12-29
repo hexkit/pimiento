@@ -40,11 +40,13 @@ describe(createCatalog, () => {
     let grpcClientsFixture: GrpcClients;
     let productsFixture: unknown[];
     let shippingProfileIdByNameFixture: Map<string, string>;
+    let taxClassIdByNameFixture: Map<string, string>;
 
     beforeAll(async () => {
       categoryIdByHandleFixture = new Map([['backpacks', 'category-id']]);
       productsFixture = [{ handle: 'switchback-pack', id: 'product-id' }];
       shippingProfileIdByNameFixture = new Map([['Bulky goods', 'profile-id']]);
+      taxClassIdByNameFixture = new Map([['Bags', 'tax-class-id']]);
 
       createManyProductMock = GrpcUnaryMethodFixtures.withResponses({
         products: productsFixture,
@@ -74,6 +76,7 @@ describe(createCatalog, () => {
         'store-id',
         CATALOG_FIXTURE,
         shippingProfileIdByNameFixture,
+        taxClassIdByNameFixture,
       );
     });
 
@@ -101,6 +104,7 @@ describe(createCatalog, () => {
         grpcClientsFixture,
         'store-id',
         CATALOG_FIXTURE.categories,
+        taxClassIdByNameFixture,
       );
     });
 

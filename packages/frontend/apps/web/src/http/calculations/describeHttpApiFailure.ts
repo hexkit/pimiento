@@ -68,6 +68,20 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'shipping-profile-not-found': 'We could not find that shipping profile.',
   'store-name-already-used': 'A store with that name already exists.',
   'store-not-found': 'We could not find that store.',
+  'tax-class-in-use':
+    'A tax rule uses that tax class, so it cannot be deleted.',
+  'tax-class-name-already-used': 'A tax class with that name already exists.',
+  'tax-class-not-found': 'We could not find that tax class.',
+  'tax-in-use': 'A relation of another tax still uses that tax.',
+  'tax-not-found': 'We could not find that tax.',
+  'tax-relation-cycle': 'A tax cannot depend on itself through its relations.',
+  'tax-requirement-in-use': 'A tax rule still uses that tax requirement.',
+  'tax-requirement-not-found': 'We could not find that tax requirement.',
+  'tax-rule-not-found': 'We could not find that tax rule.',
+  'tax-rule-rank-already-used':
+    'Another tax rule of the tax already has that rank.',
+  'tax-zone-in-use': 'A tax or a condition still uses that tax zone.',
+  'tax-zone-not-found': 'We could not find that tax zone.',
   'too-many-attempts':
     'Too many attempts. Please wait a few minutes and try again.',
   unreachable:

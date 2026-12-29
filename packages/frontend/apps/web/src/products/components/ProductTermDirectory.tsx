@@ -1,6 +1,8 @@
 import { Tag } from 'lucide-react';
 
+import { EditDisclosure } from '../../common/components/EditDisclosure.tsx';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
+import { Panel } from '../../common/components/Panel.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { deleteProductTerm } from '../actions/deleteProductTerm.ts';
 import {
@@ -9,8 +11,6 @@ import {
   type ProductTermPage,
 } from '../models/ProductTerm.ts';
 import { ProductDeletionButton } from './ProductDeletionButton.tsx';
-import { ProductEditDisclosure } from './ProductEditDisclosure.tsx';
-import { ProductPanel } from './ProductPanel.tsx';
 import { ProductTermForm } from './ProductTermForm.tsx';
 import { ProductTermSearchForm } from './ProductTermSearchForm.tsx';
 
@@ -69,7 +69,7 @@ export function ProductTermDirectory({
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <ProductPanel description={description} heading={heading} isWide>
+      <Panel description={description} heading={heading} isWide>
         {productTermPage.items.length === 0 ? (
           <p className="text-sm text-stone-600">
             {describeEmptyPage(kind, productTermPage.page, valueLike)}
@@ -96,13 +96,13 @@ export function ProductTermDirectory({
                       prompt={`Delete “${productTerm.value}”?`}
                     />
                   </div>
-                  <ProductEditDisclosure itemName={productTerm.value}>
+                  <EditDisclosure itemName={productTerm.value}>
                     <ProductTermForm
                       kind={kind}
                       productTerm={productTerm}
                       storeId={storeId}
                     />
-                  </ProductEditDisclosure>
+                  </EditDisclosure>
                 </li>
               ),
             )}
@@ -117,18 +117,18 @@ export function ProductTermDirectory({
           path={path}
           {...(valueLike === undefined ? {} : { query: { valueLike } })}
         />
-      </ProductPanel>
+      </Panel>
       <div className="space-y-6 self-start">
-        <ProductPanel heading={`Search ${kind}s`}>
+        <Panel heading={`Search ${kind}s`}>
           <ProductTermSearchForm
             kind={kind}
             path={path}
             valueLike={valueLike}
           />
-        </ProductPanel>
-        <ProductPanel heading={`New ${kind}`}>
+        </Panel>
+        <Panel heading={`New ${kind}`}>
           <ProductTermForm kind={kind} storeId={storeId} />
-        </ProductPanel>
+        </Panel>
       </div>
     </div>
   );

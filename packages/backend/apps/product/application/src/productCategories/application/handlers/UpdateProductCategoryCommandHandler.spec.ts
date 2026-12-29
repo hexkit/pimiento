@@ -9,6 +9,8 @@ import {
 } from 'vitest';
 
 import { ProductInvalidError } from '../../../products/application/models/ProductInvalidError.js';
+import { type TaxClassReferenceResolver } from '../../../taxClassDirectory/application/services/TaxClassReferenceResolver.js';
+import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.js';
 import { UpdateProductCategoryCommandFixtures } from '../fixtures/UpdateProductCategoryCommandFixtures.js';
 import { ProductCategoryNotFoundError } from '../models/ProductCategoryNotFoundError.js';
 import { UpdateProductCategoryCommand } from '../models/UpdateProductCategoryCommand.js';
@@ -22,6 +24,7 @@ const COMMAND_FIXTURE: Readonly<UpdateProductCategoryCommand> = {
 
 describe(UpdateProductCategoryCommandHandler, () => {
   let productCategoryPersistenceOutputPortMock: Mocked<ProductCategoryPersistenceOutputPort>;
+  let resolveMock: ReturnType<typeof vitest.fn>;
   let updateProductCategoryCommandHandler: UpdateProductCategoryCommandHandler;
 
   beforeAll(() => {
@@ -32,10 +35,12 @@ describe(UpdateProductCategoryCommandHandler, () => {
       findOne: vitest.fn(),
       update: vitest.fn(),
     };
+    resolveMock = vitest.fn();
 
     updateProductCategoryCommandHandler =
       new UpdateProductCategoryCommandHandler(
         productCategoryPersistenceOutputPortMock,
+        { resolve: resolveMock } as unknown as TaxClassReferenceResolver,
       );
   });
 
@@ -185,6 +190,10 @@ describe(UpdateProductCategoryCommandHandler, () => {
           vitest.clearAllMocks();
         });
 
+        it('should not resolve a tax class', () => {
+          expect(resolveMock).not.toHaveBeenCalled();
+        });
+
         it('should call productCategoryPersistenceOutputPort.update()', () => {
           expect(
             productCategoryPersistenceOutputPortMock.update,
@@ -193,6 +202,102 @@ describe(UpdateProductCategoryCommandHandler, () => {
 
         it('should return undefined', () => {
           expect(result).toBeUndefined();
+        });
+      });
+    });
+
+    describe('having a null tax class', () => {
+      let commandFixture: UpdateProductCategoryCommand;
+
+      beforeAll(() => {
+        commandFixture = new UpdateProductCategoryCommand({
+          ...COMMAND_FIXTURE,
+          taxClassId: null,
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await updateProductCategoryCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not resolve a tax class', () => {
+          expect(resolveMock).not.toHaveBeenCalled();
+        });
+
+        it('should call productCategoryPersistenceOutputPort.update()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.update,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture);
+        });
+      });
+    });
+
+    describe('having a tax class', () => {
+      let commandFixture: UpdateProductCategoryCommand;
+
+      beforeAll(() => {
+        commandFixture = new UpdateProductCategoryCommand({
+          ...COMMAND_FIXTURE,
+          taxClassId: ProductCategoryFixtures.any.taxClassId,
+        });
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          await updateProductCategoryCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should resolve the tax class in the store', () => {
+          expect(resolveMock).toHaveBeenCalledExactlyOnceWith(
+            commandFixture.storeId,
+            [commandFixture.taxClassId],
+          );
+        });
+
+        it('should call productCategoryPersistenceOutputPort.update()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.update,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture);
+        });
+      });
+
+      describe('when called, and the tax class is not resolved', () => {
+        let errorFixture: Error;
+
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('resolver rejected');
+          resolveMock.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await updateProductCategoryCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the resolver error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+
+        it('should not call productCategoryPersistenceOutputPort.update()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.update,
+          ).not.toHaveBeenCalled();
         });
       });
     });

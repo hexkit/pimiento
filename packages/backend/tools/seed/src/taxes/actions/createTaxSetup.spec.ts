@@ -57,6 +57,7 @@ describe(createTaxSetup, () => {
   describe('when called, and a tax has a relation to an earlier one', () => {
     let createManyTaxMock: Mock;
     let grpcClientsFixture: GrpcClients;
+    let result: unknown;
 
     beforeAll(async () => {
       createManyTaxMock = GrpcUnaryMethodFixtures.withResponses(
@@ -72,7 +73,11 @@ describe(createTaxSetup, () => {
         .mocked(createTaxReferences)
         .mockResolvedValueOnce(TaxReferencesFixtures.any);
 
-      await createTaxSetup(grpcClientsFixture, 'store-id', TAX_SETUP_FIXTURE);
+      result = await createTaxSetup(
+        grpcClientsFixture,
+        'store-id',
+        TAX_SETUP_FIXTURE,
+      );
     });
 
     afterAll(() => {
@@ -85,6 +90,10 @@ describe(createTaxSetup, () => {
         'store-id',
         TAX_SETUP_FIXTURE,
       );
+    });
+
+    it('should return the identifiers of the tax classes by name', () => {
+      expect(result).toStrictEqual(TaxReferencesFixtures.any.classIdByName);
     });
 
     it('should create the taxes in order, with the identifiers of the earlier ones', () => {

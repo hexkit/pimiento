@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+// The tax class that applies, and the category it is set on.
+message EffectiveTaxClass {
+  string product_category_id = 1;
+  string tax_class_id = 2;
+}

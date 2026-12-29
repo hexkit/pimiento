@@ -42,6 +42,7 @@ export class TaxRequirementFindQueryHandler implements CqrsQueryHandler<
 
     const filters: TaxRequirementFindFilters = {
       ids: filterUuids(query.filters.ids),
+      nameLike: query.filters.nameLike?.trim(),
       storeIds: filterUuids(query.filters.storeIds),
     };
 

@@ -4,6 +4,7 @@ import {
   type ProductTag,
   type ProductType,
   type ShippingProfile,
+  type TaxClass,
 } from '@pimiento/backend-http';
 
 import { CheckboxGroupField } from '../../common/components/CheckboxGroupField.tsx';
@@ -14,12 +15,14 @@ import { buildProductCategoryBranches } from '../calculations/buildProductCatego
 import { buildProductCategoryChoices } from '../calculations/buildProductCategoryChoices.ts';
 import { buildProductTermChoices } from '../calculations/buildProductTermChoices.ts';
 import { ProductForm } from './ProductForm.tsx';
+import { ProductTaxClass } from './ProductTaxClass.tsx';
 
 interface ProductOrganizationFormProps {
   categories: readonly ProductCategory[];
   product: Product;
   shippingProfiles: readonly ShippingProfile[];
   tags: readonly ProductTag[];
+  taxClass: TaxClass | undefined;
   types: readonly ProductType[];
 }
 
@@ -30,8 +33,13 @@ export function ProductOrganizationForm({
   product,
   shippingProfiles,
   tags,
+  taxClass,
   types,
 }: ProductOrganizationFormProps): React.JSX.Element {
+  const categoryChoices: readonly SelectChoice[] = buildProductCategoryChoices(
+    buildProductCategoryBranches(categories),
+  );
+
   return (
     <ProductForm
       action={updateProductOrganization}
@@ -48,13 +56,16 @@ export function ProductOrganizationForm({
         name="typeId"
       />
       <CheckboxGroupField
-        choices={buildProductCategoryChoices(
-          buildProductCategoryBranches(categories),
-        )}
+        choices={categoryChoices}
         defaultValues={product.categoryIds}
         emptyText="This store has no categories yet."
         label="Categories"
         name="categoryIds"
+      />
+      <ProductTaxClass
+        categoryChoices={categoryChoices}
+        effectiveTaxClass={product.effectiveTaxClass}
+        taxClass={taxClass}
       />
       <CheckboxGroupField
         choices={buildProductTermChoices(tags)}

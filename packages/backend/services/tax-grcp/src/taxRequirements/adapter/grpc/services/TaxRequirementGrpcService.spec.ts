@@ -171,6 +171,7 @@ describe(TaxRequirementGrpcService, () => {
             request: {
               filters: {
                 ids: [],
+                nameLike: 'iva',
                 storeIds: [TaxRequirementGrpcFixtures.taxRequirement.storeId],
               },
               pagination: { page: 1, pageSize: 10 },
@@ -188,6 +189,7 @@ describe(TaxRequirementGrpcService, () => {
           ).toHaveBeenCalledExactlyOnceWith({
             filters: {
               ids: undefined,
+              nameLike: 'iva',
               storeIds: [TaxRequirementGrpcFixtures.taxRequirement.storeId],
             },
             pagination: { page: 1, pageSize: 10 },
@@ -237,7 +239,11 @@ describe(TaxRequirementGrpcService, () => {
             expect(
               taxRequirementManagementInputPortMock.findOne,
             ).toHaveBeenCalledExactlyOnceWith({
-              filters: { ids: undefined, storeIds: undefined },
+              filters: {
+                ids: undefined,
+                nameLike: undefined,
+                storeIds: undefined,
+              },
               pagination: undefined,
             });
           });

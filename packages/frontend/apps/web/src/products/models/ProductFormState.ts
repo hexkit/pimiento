@@ -1,7 +1,3 @@
-import { type HttpApiFailureCode } from '../../http/models/HttpApiResult.ts';
+import { type ItemFormState } from '../../common/models/ItemFormState.ts';
 
-export interface ProductFormState {
-  failureCode: HttpApiFailureCode | undefined;
-  savedCount: number;
-  savedName: string | undefined;
-}
+export type ProductFormState = ItemFormState;

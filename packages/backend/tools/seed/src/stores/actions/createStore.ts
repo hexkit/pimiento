@@ -55,12 +55,17 @@ export async function createStore(
     );
   }
 
+  const taxClassIdByName: ReadonlyMap<string, string> = await createTaxSetup(
+    grpcClients,
+    store.id,
+    seedStore.taxSetup,
+  );
+
   await createCatalog(
     grpcClients,
     store.id,
     seedStore.catalog,
     shippingProfileIdByName,
+    taxClassIdByName,
   );
-
-  await createTaxSetup(grpcClients, store.id, seedStore.taxSetup);
 }

@@ -9,6 +9,7 @@ import {
 import { Container, type Newable, type ServiceIdentifier } from 'inversify';
 
 import { productCategoryPersistenceOutputPortIdentifier } from '../../../../productCategories/application/ports/ProductCategoryPersistenceOutputPort.js';
+import { EffectiveTaxClassService } from '../../../../productCategories/application/services/EffectiveTaxClassService.js';
 import { productOptionPersistenceOutputPortIdentifier } from '../../../../productOptions/application/ports/ProductOptionPersistenceOutputPort.js';
 import { CreateManyProductCommandHandler } from '../../../../products/application/handlers/CreateManyProductCommandHandler.js';
 import { DeleteManyProductCommandHandler } from '../../../../products/application/handlers/DeleteManyProductCommandHandler.js';
@@ -41,6 +42,7 @@ describe(ProductContainerModule, () => {
           commandBusIdentifier,
           queryBusIdentifier,
           PRISMA_CLIENT_IDENTIFIER,
+          EffectiveTaxClassService,
           productCategoryPersistenceOutputPortIdentifier,
           productOptionPersistenceOutputPortIdentifier,
           productTagPersistenceOutputPortIdentifier,

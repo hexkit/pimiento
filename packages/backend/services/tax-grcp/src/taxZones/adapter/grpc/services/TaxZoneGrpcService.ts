@@ -116,6 +116,7 @@ export class TaxZoneGrpcService {
     return {
       filters: {
         ids: readRepeatedFilter(query.filters?.ids),
+        nameLike: query.filters?.nameLike,
         storeIds: readRepeatedFilter(query.filters?.storeIds),
       },
       pagination: readPagination(query.pagination),

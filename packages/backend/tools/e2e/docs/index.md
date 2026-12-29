@@ -45,6 +45,11 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Create, change, delete, list, and search the product options of a store, shared by its products or exclusive to one, as an admin or a manager of the store; keep an option, or a value, that a product uses; refuse it to managers of another store | `features/products/product-options.feature` |
 | Create, rename, move, delete, list, and search the product categories of a store as an admin or a manager of the store; keep a category that has children; refuse it to managers of another store | `features/products/product-categories.feature` |
 | Create, rename, delete, list, and search the product tags and the product types of a store, each value once per store, as an admin or a manager of the store; refuse it to managers of another store | `features/products/product-tags-and-types.feature` |
+| Create, rename, delete, list, and search the tax classes of a store, each name once per store, as an admin or a manager of the store; refuse it to managers of another store and anonymous shoppers | `features/taxes/tax-classes.feature` |
+| Create, rename, delete, list, and search the tax zones of a store, with included and excluded areas; refuse the deletion of one in use | `features/taxes/tax-zones.feature` |
+| Create, change, delete, list, and search the taxes of a store and their relations; refuse cycles and the deletion of a tax another one depends on | `features/taxes/taxes.feature` |
+| Create, change, delete, and list the tax rules of a tax by rank, each rank once per tax | `features/taxes/tax-rules.feature` |
+| Create, change, delete, list, and search the tax requirements of a store and their steps; refuse the deletion of one in use | `features/taxes/tax-requirements.feature` |
 | Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 
 ## Running the suite

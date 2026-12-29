@@ -193,3 +193,19 @@ Feature: Products
     Given "Bob" has no account
     When "Bob" lists the products of the store "Corner shop"
     Then the product search of "Bob" is refused with 401 "authentication-required"
+
+  Scenario: A product has the most specific tax class of its categories
+    Given "Ada" created the tax class "Bags" of the store "Corner shop"
+    And "Ada" created the tax class "Notebooks" of the store "Corner shop"
+    And "Ada" created the product category "Gifts" of the store "Corner shop" with the tax class "Bags"
+    And "Ada" created the product category "Paper" of the store "Corner shop"
+    And "Ada" created the product category "Writing" of the store "Corner shop" under "Paper"
+    And "Ada" created the product "Gift notebook" of the store "Corner shop"
+    Then the product "Gift notebook" has no tax class for "Ada"
+    Given "Ada" put the product "Gift notebook" in the categories "Gifts" and "Writing"
+    Then the product "Gift notebook" has the tax class "Bags" from the category "Gifts" for "Ada"
+    When "Ada" sets the tax class of the product category "Writing" to "Notebooks"
+    Then the product "Gift notebook" has the tax class "Notebooks" from the category "Writing" for "Ada"
+    When "Ada" deletes the product category "Writing"
+    Then the product category deletion of "Ada" succeeds with 204
+    And the product "Gift notebook" has the tax class "Bags" from the category "Gifts" for "Ada"

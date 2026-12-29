@@ -43,6 +43,7 @@ model TaxClass {
 
   @@unique([id, store_id])
   @@unique([store_id, name])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "TaxClass_store_id_name_trgm_idx", type: Gin)
 }
 
 model TaxZone {
@@ -59,6 +60,7 @@ model TaxZone {
 
   @@unique([id, store_id])
   @@index([store_id, name, id])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "TaxZone_store_id_name_trgm_idx", type: Gin)
 }
 
 enum TaxZoneAreaEffect {
@@ -114,6 +116,7 @@ model TaxRequirement {
 
   @@unique([id, store_id])
   @@index([store_id, name, id])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "TaxRequirement_store_id_name_trgm_idx", type: Gin)
 }
 
 model TaxRequirementStep {
@@ -182,6 +185,7 @@ model Tax {
 
   @@unique([id, store_id])
   @@index([store_id, name, id])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "Tax_store_id_name_trgm_idx", type: Gin)
   @@index([tax_zone_id])
 }
 

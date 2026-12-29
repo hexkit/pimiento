@@ -19,6 +19,7 @@ import {
   storeErrorDomain,
   StoreErrorReason,
 } from '@pimiento/backend-store-store-grpc';
+import { taxErrorDomain, TaxErrorReason } from '@pimiento/backend-tax-grpc';
 
 type FulfillmentFailureReason = Exclude<
   FulfillmentErrorReason,
@@ -42,6 +43,11 @@ type StoreFailureReason = Exclude<
   StoreErrorReason,
   | StoreErrorReason.STORE_ERROR_REASON_UNSPECIFIED
   | StoreErrorReason.UNRECOGNIZED
+>;
+
+type TaxFailureReason = Exclude<
+  TaxErrorReason,
+  TaxErrorReason.TAX_ERROR_REASON_UNSPECIFIED | TaxErrorReason.UNRECOGNIZED
 >;
 
 type UserFailureReason = Exclude<
@@ -137,6 +143,8 @@ const PROBLEM_CODE_BY_PRODUCT_ERROR_REASON: Readonly<
   [ProductErrorReason.SHIPPING_PROFILE_NOT_FOUND]: 'shipping-profile-not-found',
   [ProductErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [ProductErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+  [ProductErrorReason.TAX_CLASS_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [ProductErrorReason.TAX_CLASS_NOT_FOUND]: 'tax-class-not-found',
 };
 
 const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
@@ -149,6 +157,34 @@ const PROBLEM_CODE_BY_STORE_ERROR_REASON: Readonly<
   [StoreErrorReason.STORE_NOT_FOUND]: 'store-not-found',
   [StoreErrorReason.USER_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [StoreErrorReason.USER_NOT_FOUND]: 'user-not-found',
+};
+
+const PROBLEM_CODE_BY_TAX_ERROR_REASON: Readonly<
+  Record<TaxFailureReason, ProblemCode | undefined>
+> = {
+  [TaxErrorReason.INVALID_TAX]: 'invalid-request',
+  [TaxErrorReason.INVALID_TAXABLE_ORDER]: NO_HTTP_OPERATION_CAUSES_IT,
+  [TaxErrorReason.INVALID_TAX_CLASS]: 'invalid-request',
+  [TaxErrorReason.INVALID_TAX_QUERY]: 'invalid-request',
+  [TaxErrorReason.INVALID_TAX_REQUIREMENT]: 'invalid-request',
+  [TaxErrorReason.INVALID_TAX_RULE]: 'invalid-request',
+  [TaxErrorReason.INVALID_TAX_ZONE]: 'invalid-request',
+  [TaxErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [TaxErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+  [TaxErrorReason.TAX_CLASS_IN_USE]: 'tax-class-in-use',
+  [TaxErrorReason.TAX_CLASS_NAME_ALREADY_USED]: 'tax-class-name-already-used',
+  [TaxErrorReason.TAX_CLASS_NOT_FOUND]: 'tax-class-not-found',
+  [TaxErrorReason.TAX_CURRENCY_MISMATCH]: NO_HTTP_OPERATION_CAUSES_IT,
+  [TaxErrorReason.TAX_DATABASE_UNAVAILABLE]: 'service-unavailable',
+  [TaxErrorReason.TAX_IN_USE]: 'tax-in-use',
+  [TaxErrorReason.TAX_NOT_FOUND]: 'tax-not-found',
+  [TaxErrorReason.TAX_RELATION_CYCLE]: 'tax-relation-cycle',
+  [TaxErrorReason.TAX_REQUIREMENT_IN_USE]: 'tax-requirement-in-use',
+  [TaxErrorReason.TAX_REQUIREMENT_NOT_FOUND]: 'tax-requirement-not-found',
+  [TaxErrorReason.TAX_RULE_NOT_FOUND]: 'tax-rule-not-found',
+  [TaxErrorReason.TAX_RULE_RANK_ALREADY_USED]: 'tax-rule-rank-already-used',
+  [TaxErrorReason.TAX_ZONE_IN_USE]: 'tax-zone-in-use',
+  [TaxErrorReason.TAX_ZONE_NOT_FOUND]: 'tax-zone-not-found',
 };
 
 const PROBLEM_CODE_BY_USER_ERROR_REASON: Readonly<
@@ -187,5 +223,6 @@ export const problemCodeByReasonByGrpcErrorDomain: ReadonlyMap<
   [priceErrorDomain, PROBLEM_CODE_BY_PRICE_ERROR_REASON],
   [productErrorDomain, PROBLEM_CODE_BY_PRODUCT_ERROR_REASON],
   [storeErrorDomain, PROBLEM_CODE_BY_STORE_ERROR_REASON],
+  [taxErrorDomain, PROBLEM_CODE_BY_TAX_ERROR_REASON],
   [userErrorDomain, PROBLEM_CODE_BY_USER_ERROR_REASON],
 ]);

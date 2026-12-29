@@ -3,6 +3,7 @@ syntax = "proto3";
 package product.product.v1;
 
 import "google/protobuf/timestamp.proto";
+import "product/product/v1/effective_tax_class.proto";
 import "product/product/v1/nullable.proto";
 import "product/product/v1/pagination.proto";
 
@@ -16,9 +17,11 @@ import "product/product/v1/pagination.proto";
 service ProductCategoryService {
   // Creates every category or none. Answers the categories in the order of the
   // request. INVALID_ARGUMENT with INVALID_PRODUCT, NOT_FOUND with
-  // STORE_NOT_FOUND or, for a parent, PRODUCT_CATEGORY_NOT_FOUND,
-  // ALREADY_EXISTS with PRODUCT_CATEGORY_HANDLE_ALREADY_USED, UNAVAILABLE with
-  // STORE_DIRECTORY_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE.
+  // STORE_NOT_FOUND, TAX_CLASS_NOT_FOUND or, for a parent,
+  // PRODUCT_CATEGORY_NOT_FOUND, ALREADY_EXISTS with
+  // PRODUCT_CATEGORY_HANDLE_ALREADY_USED, UNAVAILABLE with
+  // STORE_DIRECTORY_UNAVAILABLE, TAX_CLASS_DIRECTORY_UNAVAILABLE or
+  // PRODUCT_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyProductCategoryRequest) returns (CreateManyProductCategoryResponse);
   // Deletes every category of the store. Its products remain, without it.
   // NOT_FOUND with PRODUCT_CATEGORY_NOT_FOUND when an identifier names no
@@ -39,10 +42,11 @@ service ProductCategoryService {
   rpc FindOne(ProductCategoryFindQuery) returns (FindOneProductCategoryResponse);
   // Changes the fields that are set of the category of the store. A new parent
   // moves the category with its descendants. INVALID_ARGUMENT with
-  // INVALID_PRODUCT, NOT_FOUND with PRODUCT_CATEGORY_NOT_FOUND, also for a
-  // parent, ALREADY_EXISTS with PRODUCT_CATEGORY_HANDLE_ALREADY_USED,
-  // FAILED_PRECONDITION with INVALID_PRODUCT_CATEGORY_PARENT, UNAVAILABLE with
-  // PRODUCT_DATABASE_UNAVAILABLE.
+  // INVALID_PRODUCT, NOT_FOUND with TAX_CLASS_NOT_FOUND or
+  // PRODUCT_CATEGORY_NOT_FOUND, also for a parent, ALREADY_EXISTS with
+  // PRODUCT_CATEGORY_HANDLE_ALREADY_USED, FAILED_PRECONDITION with
+  // INVALID_PRODUCT_CATEGORY_PARENT, UNAVAILABLE with
+  // TAX_CLASS_DIRECTORY_UNAVAILABLE or PRODUCT_DATABASE_UNAVAILABLE.
   rpc Update(UpdateProductCategoryRequest) returns (UpdateProductCategoryResponse);
 }
 
@@ -98,6 +102,9 @@ message UpdateProductCategoryRequest {
   optional uint32 rank = 8;
   // Another category of the store. A category without a parent is a root.
   NullableString parent_category_id = 9;
+  // A tax class of the store. A category without one inherits that of its
+  // closest ancestor.
+  NullableString tax_class_id = 10;
 }
 
 message UpdateProductCategoryResponse {
@@ -119,6 +126,8 @@ message CreateProductCategory {
   optional uint32 rank = 6;
   // A category of the store. A root category when unset.
   optional string parent_category_id = 7;
+  // A tax class of the store. None when unset.
+  optional string tax_class_id = 8;
 }
 
 message ProductCategory {
@@ -138,4 +147,9 @@ message ProductCategory {
   optional string parent_category_id = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // The tax class set on this category. Unset once the tax class is deleted.
+  optional string tax_class_id = 13;
+  // The tax class of this category or, without one, of its closest ancestor
+  // that has one. Unset when none has.
+  EffectiveTaxClass effective_tax_class = 14;
 }

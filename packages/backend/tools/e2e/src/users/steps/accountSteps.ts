@@ -9,6 +9,7 @@ import { priceRegionHttpOperationByName } from '../../priceRegions/data/priceReg
 import { productHttpOperationByName } from '../../products/data/productHttpOperationByName.js';
 import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { storeHttpOperationByName } from '../../stores/data/storeHttpOperationByName.js';
+import { taxHttpOperationByName } from '../../taxes/data/taxHttpOperationByName.js';
 import { createVerifiedAdmin } from '../actions/createVerifiedAdmin.js';
 import { recordShopperWithoutAccount } from '../actions/recordShopperWithoutAccount.js';
 import { signUpVerifiedShopper } from '../actions/signUpVerifiedShopper.js';
@@ -20,6 +21,7 @@ const httpOperationByName: Readonly<Record<string, HttpOperation>> = {
   ...priceRegionHttpOperationByName,
   ...productHttpOperationByName,
   ...storeHttpOperationByName,
+  ...taxHttpOperationByName,
   ...userHttpOperationByName,
 };
 

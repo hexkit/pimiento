@@ -50,7 +50,11 @@ export class UpdateTaxRuleCommandHandler implements CqrsCommandHandler<UpdateTax
   }
 
   public async handle(command: UpdateTaxRuleCommand): Promise<void> {
-    if (!isUuid(command.id) || !isUuid(command.storeId)) {
+    if (
+      !isUuid(command.id) ||
+      !isUuid(command.storeId) ||
+      (command.taxId !== undefined && !isUuid(command.taxId))
+    ) {
       throw new TaxRuleNotFoundError();
     }
 
@@ -70,6 +74,7 @@ export class UpdateTaxRuleCommandHandler implements CqrsCommandHandler<UpdateTax
         name: command.name,
         rank: command.rank,
         storeId: command.storeId.toLowerCase(),
+        taxId: command.taxId?.toLowerCase(),
         treatment: command.treatment,
         validity: command.validity,
       }),
@@ -99,7 +104,11 @@ export class UpdateTaxRuleCommandHandler implements CqrsCommandHandler<UpdateTax
     const taxRule: TaxRule | null =
       await this.#taxRulePersistenceOutputPort.findOne(
         new TaxRuleFindQuery({
-          filters: { ids: [command.id], storeIds: [command.storeId] },
+          filters: {
+            ids: [command.id],
+            storeIds: [command.storeId],
+            taxIds: command.taxId === undefined ? undefined : [command.taxId],
+          },
         }),
       );
     const tax: Tax | null =

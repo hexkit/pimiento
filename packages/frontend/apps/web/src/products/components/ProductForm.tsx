@@ -1,12 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
-
-import { ActionForm } from '../../common/components/ActionForm.tsx';
-import { Alert } from '../../common/components/Alert.tsx';
-import { SubmitButton } from '../../common/components/SubmitButton.tsx';
+import { ItemForm } from '../../common/components/ItemForm.tsx';
+import { type HttpApiFailureCode } from '../../http/models/HttpApiResult.ts';
 import { describeProductFormFailure } from '../calculations/describeProductFormFailure.ts';
-import { initialProductFormState } from '../data/initialProductFormState.ts';
 import { type ProductFormState } from '../models/ProductFormState.ts';
 
 interface ProductFormProps {
@@ -29,44 +25,16 @@ export function ProductForm({
   isCreation,
   submitLabel,
 }: ProductFormProps): React.JSX.Element {
-  const [state, submit, isPending] = useActionState(
-    action,
-    initialProductFormState,
-  );
-
   return (
-    <ActionForm onAction={submit}>
-      {Object.entries(hiddenFields).map(
-        ([name, value]: [string, string]): React.JSX.Element => (
-          <input key={name} name={name} type="hidden" value={value} />
-        ),
-      )}
-      {state.failureCode === undefined ? null : (
-        <Alert tone="error">
-          <p>
-            {describeProductFormFailure(
-              state.failureCode,
-              invalidRequestMessage,
-            )}
-          </p>
-        </Alert>
-      )}
-      {state.savedName === undefined ? null : (
-        <Alert tone="success">
-          <p className="wrap-anywhere">
-            {`${isCreation ? 'Created' : 'Saved'} “${state.savedName}”.`}
-          </p>
-        </Alert>
-      )}
-      <div className="space-y-4" key={state.savedCount}>
-        {children}
-      </div>
-      <SubmitButton
-        isPending={isPending}
-        pendingLabel={isCreation ? 'Creating…' : 'Saving…'}
-      >
-        {submitLabel}
-      </SubmitButton>
-    </ActionForm>
+    <ItemForm
+      action={action}
+      describeFailure={(code: HttpApiFailureCode): string =>
+        describeProductFormFailure(code, invalidRequestMessage)
+      }
+      hiddenFields={hiddenFields}
+      isCreation={isCreation}
+      renderFields={(): React.ReactNode => children}
+      submitLabel={submitLabel}
+    />
   );
 }

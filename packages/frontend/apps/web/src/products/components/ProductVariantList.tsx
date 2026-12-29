@@ -7,6 +7,7 @@ import {
 } from '@pimiento/backend-http';
 import { Barcode } from 'lucide-react';
 
+import { EditDisclosure } from '../../common/components/EditDisclosure.tsx';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
 import { PriceList } from '../../prices/components/PriceList.tsx';
 import { deleteProductVariant } from '../actions/deleteProductVariant.ts';
@@ -15,7 +16,6 @@ import { buildVariantOptionValues } from '../calculations/buildVariantOptionValu
 import { type VariantOptionValue } from '../models/VariantOptionValue.ts';
 import { ProductBadge } from './ProductBadge.tsx';
 import { ProductDeletionButton } from './ProductDeletionButton.tsx';
-import { ProductEditDisclosure } from './ProductEditDisclosure.tsx';
 import { ProductVariantForm } from './ProductVariantForm.tsx';
 
 interface ProductVariantListProps {
@@ -111,14 +111,14 @@ export function ProductVariantList({
                     prompt={`Delete “${variant.title}” with its prices?`}
                   />
                 </div>
-                <ProductEditDisclosure itemName={variant.title}>
+                <EditDisclosure itemName={variant.title}>
                   <ProductVariantForm
                     currencies={currencies}
                     product={product}
                     productOptions={productOptions}
                     variant={variant}
                   />
-                </ProductEditDisclosure>
+                </EditDisclosure>
               </li>
             ),
           )}

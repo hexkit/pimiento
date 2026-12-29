@@ -11,7 +11,7 @@ import { buildHandle } from '../../../fields/domain/calculations/buildHandle.js'
 import { type CreateProductOptionValueCommand } from '../../../productOptions/application/models/CreateProductOptionValueCommand.js';
 import { UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { sortByIds } from '../../../uuid/domain/calculations/sortByIds.js';
-import { type Product } from '../../domain/models/Product.js';
+import { type ClassifiedProduct } from '../../domain/models/ClassifiedProduct.js';
 import { CreateManyProductCommand } from '../models/CreateManyProductCommand.js';
 import { type CreateProductCommand } from '../models/CreateProductCommand.js';
 import { type CreateProductImageCommand } from '../models/CreateProductImageCommand.js';
@@ -47,7 +47,7 @@ export class ProductManagementInputPort {
   public async createMany({
     products,
     storeId,
-  }: ProductsToCreate): Promise<Product[]> {
+  }: ProductsToCreate): Promise<ClassifiedProduct[]> {
     const command: CreateManyProductCommand = new CreateManyProductCommand({
       products: products.map((product: ProductToCreate): CreateProductCommand =>
         this.#toCreateProductCommand(product),
@@ -71,12 +71,18 @@ export class ProductManagementInputPort {
     await this.#commandBus.send(new DeleteManyProductCommand(properties));
   }
 
-  public async findMany(properties: ProductFindQuery): Promise<Product[]> {
-    return this.#queryBus.send<Product[]>(new ProductFindQuery(properties));
+  public async findMany(
+    properties: ProductFindQuery,
+  ): Promise<ClassifiedProduct[]> {
+    return this.#queryBus.send<ClassifiedProduct[]>(
+      new ProductFindQuery(properties),
+    );
   }
 
-  public async findOne(properties: ProductFindQuery): Promise<Product | null> {
-    const [product]: Product[] = await this.findMany(properties);
+  public async findOne(
+    properties: ProductFindQuery,
+  ): Promise<ClassifiedProduct | null> {
+    const [product]: ClassifiedProduct[] = await this.findMany(properties);
 
     return product ?? null;
   }
@@ -85,7 +91,7 @@ export class ProductManagementInputPort {
     imageUrls,
     options,
     ...product
-  }: ProductToUpdate): Promise<Product> {
+  }: ProductToUpdate): Promise<ClassifiedProduct> {
     await this.#commandBus.send(
       new UpdateProductCommand({
         ...product,
@@ -98,7 +104,7 @@ export class ProductManagementInputPort {
       }),
     );
 
-    const updatedProduct: Product | null = await this.findOne({
+    const updatedProduct: ClassifiedProduct | null = await this.findOne({
       filters: { ids: [product.id], storeIds: [product.storeId] },
       pagination: undefined,
     });

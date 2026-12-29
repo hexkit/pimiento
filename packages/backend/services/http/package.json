@@ -28,6 +28,7 @@
     "@pimiento/backend-price-currency-grpc": "workspace:*",
     "@pimiento/backend-product-grpc": "workspace:*",
     "@pimiento/backend-store-store-grpc": "workspace:*",
+    "@pimiento/backend-tax-grpc": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "hono": "5.0.5",

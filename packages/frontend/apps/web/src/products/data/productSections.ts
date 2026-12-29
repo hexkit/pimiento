@@ -1,6 +1,6 @@
-import { type ProductSection } from '../models/ProductSection.ts';
+import { type StoreSubsection } from '../../stores/models/StoreSubsection.ts';
 
-export const productSections: readonly ProductSection[] = [
+export const productSections: readonly StoreSubsection[] = [
   { label: 'Products', segment: 'products' },
   { label: 'Options', segment: 'products/options' },
   { label: 'Categories', segment: 'products/categories' },

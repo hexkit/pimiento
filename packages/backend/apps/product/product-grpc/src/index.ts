@@ -1,3 +1,4 @@
+export { EffectiveTaxClass } from './generated/product/product/v1/effective_tax_class.js';
 export {
   NullableDouble,
   NullableString,

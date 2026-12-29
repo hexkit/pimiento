@@ -34,6 +34,7 @@ const schemasSource = await compile(
     additionalProperties: false,
     bannerComment: '',
     format: false,
+    maxItems: -1,
     unreachableDefinitions: true,
   },
 );

@@ -38,6 +38,28 @@ describe(buildHttpProductCategory, () => {
     });
   });
 
+  describe('having a product category without a tax class', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        result = buildHttpProductCategory({
+          ...ProductFixtures.anyProductCategory,
+          effectiveTaxClass: undefined,
+          taxClassId: undefined,
+        });
+      });
+
+      it('should return a null tax class and a null effective tax class', () => {
+        expect(result).toStrictEqual({
+          ...ProductFixtures.anyHttpProductCategory,
+          effectiveTaxClass: null,
+          taxClassId: null,
+        });
+      });
+    });
+  });
+
   describe('having undefined', () => {
     describe('when called', () => {
       let result: unknown;
