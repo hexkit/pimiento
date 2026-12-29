@@ -121,6 +121,8 @@ describe(ProductCategoryHttpController, () => {
                   parentCategoryId:
                     ProductFixtures.anyProductCategoryCreation.parentCategoryId,
                   rank: 3,
+                  taxClassId:
+                    ProductFixtures.anyProductCategoryCreation.taxClassId,
                 },
               ],
               storeId: ProductFixtures.anyProduct.storeId,
@@ -172,6 +174,7 @@ describe(ProductCategoryHttpController, () => {
                   name: 'Shirts',
                   parentCategoryId: undefined,
                   rank: undefined,
+                  taxClassId: undefined,
                 },
               ],
               storeId: ProductFixtures.anyProduct.storeId,
@@ -484,6 +487,9 @@ describe(ProductCategoryHttpController, () => {
               },
               rank: 3,
               storeId: ProductFixtures.anyProduct.storeId,
+              taxClassId: {
+                value: ProductFixtures.anyProductCategoryCreation.taxClassId,
+              },
             },
             new Metadata(),
             { deadline: NOW_MILLISECONDS + GRPC_TIMEOUT_MILLISECONDS },
@@ -533,6 +539,57 @@ describe(ProductCategoryHttpController, () => {
               parentCategoryId: {},
               rank: undefined,
               storeId: ProductFixtures.anyProduct.storeId,
+              taxClassId: undefined,
+            },
+            new Metadata(),
+            { deadline: NOW_MILLISECONDS + GRPC_TIMEOUT_MILLISECONDS },
+            expect.any(Function),
+          );
+        });
+
+        it('should return the updated product category', () => {
+          expect(result).toStrictEqual(ProductFixtures.anyHttpProductCategory);
+        });
+      });
+    });
+
+    describe('having a null tax class', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          productCategoryServiceClientMock.update.mockImplementationOnce(
+            answerGrpcUnaryWith({
+              productCategory: ProductFixtures.anyProductCategory,
+            }),
+          );
+
+          result = await productCategoryHttpController.updateProductCategory(
+            ProductFixtures.anyProduct.storeId,
+            ProductFixtures.anyProductCategory.id,
+            { taxClassId: null },
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call productCategoryServiceClient.update() with the deadline', () => {
+          expect(
+            productCategoryServiceClientMock.update,
+          ).toHaveBeenCalledExactlyOnceWith(
+            {
+              description: undefined,
+              handle: undefined,
+              id: ProductFixtures.anyProductCategory.id,
+              isActive: undefined,
+              isInternal: undefined,
+              name: undefined,
+              parentCategoryId: undefined,
+              rank: undefined,
+              storeId: ProductFixtures.anyProduct.storeId,
+              taxClassId: {},
             },
             new Metadata(),
             { deadline: NOW_MILLISECONDS + GRPC_TIMEOUT_MILLISECONDS },
@@ -582,6 +639,7 @@ describe(ProductCategoryHttpController, () => {
               parentCategoryId: undefined,
               rank: undefined,
               storeId: ProductFixtures.anyProduct.storeId,
+              taxClassId: undefined,
             },
             new Metadata(),
             { deadline: NOW_MILLISECONDS + GRPC_TIMEOUT_MILLISECONDS },

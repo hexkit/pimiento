@@ -4,11 +4,16 @@ import {
 } from '@pimiento/backend-http';
 
 import { StoreFixtures } from '../../stores/fixtures/StoreFixtures.ts';
+import { TaxClassFixtures } from '../../taxes/fixtures/TaxClassFixtures.ts';
 
 export class ProductCategoryFixtures {
   public static get any(): ProductCategory {
     const fixture: ProductCategory = {
       description: 'Everything to wear.',
+      effectiveTaxClass: {
+        productCategoryId: '3907d8f9-152c-4dae-b859-344556677889',
+        taxClassId: TaxClassFixtures.any.id,
+      },
       handle: 'clothing',
       id: '3907d8f9-152c-4dae-b859-344556677889',
       isActive: true,
@@ -17,6 +22,7 @@ export class ProductCategoryFixtures {
       parentCategoryId: null,
       rank: 0,
       storeId: StoreFixtures.any.id,
+      taxClassId: TaxClassFixtures.any.id,
     };
 
     return fixture;
@@ -39,6 +45,7 @@ export class ProductCategoryFixtures {
       id: '4a18e90a-263d-4ebf-896a-45566778899a',
       name: 'Sweaters',
       parentCategoryId: ProductCategoryFixtures.any.id,
+      taxClassId: null,
     };
 
     return fixture;
@@ -51,6 +58,7 @@ export class ProductCategoryFixtures {
       id: '5b29fa1b-374e-4fc0-9a7b-566778899aab',
       name: 'Wool sweaters',
       parentCategoryId: ProductCategoryFixtures.withParentCategoryIdAny.id,
+      taxClassId: null,
     };
 
     return fixture;

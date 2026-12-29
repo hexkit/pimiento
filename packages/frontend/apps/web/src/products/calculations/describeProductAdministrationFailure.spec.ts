@@ -17,6 +17,11 @@ describe(describeProductAdministrationFailure, () => {
       'A product or a variant still uses that option, or a value you are removing. Change those products and variants first.',
     ],
     [
+      'code "tax-class-not-found"',
+      'tax-class-not-found',
+      'That tax class no longer exists. Choose another tax class.',
+    ],
+    [
       'code "forbidden"',
       'forbidden',
       'Only admins and managers of this store can manage its products.',

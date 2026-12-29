@@ -14,6 +14,7 @@ import {
 import { Container, type Newable } from 'inversify';
 
 import { StoreReferenceResolver } from '../../../../storeDirectory/application/services/StoreReferenceResolver.js';
+import { TaxClassReferenceResolver } from '../../../../taxClassDirectory/application/services/TaxClassReferenceResolver.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { CreateManyProductCategoryCommandHandler } from '../../../application/handlers/CreateManyProductCategoryCommandHandler.js';
 import { DeleteManyProductCategoryCommandHandler } from '../../../application/handlers/DeleteManyProductCategoryCommandHandler.js';
@@ -25,6 +26,7 @@ import {
   type ProductCategoryPersistenceOutputPort,
   productCategoryPersistenceOutputPortIdentifier,
 } from '../../../application/ports/ProductCategoryPersistenceOutputPort.js';
+import { EffectiveTaxClassService } from '../../../application/services/EffectiveTaxClassService.js';
 import { ProductCategoryPersistencePrismaAdapter } from '../../prisma/adapters/ProductCategoryPersistencePrismaAdapter.js';
 import { ProductCategoryContainerModule } from './ProductCategoryContainerModule.js';
 
@@ -36,10 +38,13 @@ const prismaClientServiceIdentifier: symbol = Symbol.for(
   '@inversifyjs/prisma/PrismaClient',
 );
 
-function bindStoreReferenceResolver(container: Container): void {
+function bindReferenceResolvers(container: Container): void {
   container.bind(StoreReferenceResolver).toConstantValue({
     resolve: vitest.fn(),
   } as unknown as StoreReferenceResolver);
+  container.bind(TaxClassReferenceResolver).toConstantValue({
+    resolve: vitest.fn(),
+  } as unknown as TaxClassReferenceResolver);
 }
 
 describe(ProductCategoryContainerModule, () => {
@@ -61,7 +66,7 @@ describe(ProductCategoryContainerModule, () => {
         container.bind(commandBusIdentifier).toConstantValue(commandBus);
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
-        bindStoreReferenceResolver(container);
+        bindReferenceResolvers(container);
         container.load(
           new UuidContainerModule(),
           new ProductCategoryContainerModule(),
@@ -81,6 +86,7 @@ describe(ProductCategoryContainerModule, () => {
           'DeleteManyProductCategoryCommandHandler',
           DeleteManyProductCategoryCommandHandler,
         ],
+        ['EffectiveTaxClassService', EffectiveTaxClassService],
         ['ProductCategoryFindQueryHandler', ProductCategoryFindQueryHandler],
         [
           'ProductCategoryManagementInputPort',
@@ -138,7 +144,7 @@ describe(ProductCategoryContainerModule, () => {
             findOne: vitest.fn(),
           },
         });
-        bindStoreReferenceResolver(container);
+        bindReferenceResolvers(container);
         container.load(
           new UuidContainerModule(),
           new ProductCategoryContainerModule(),

@@ -34,11 +34,13 @@ import {
   ProductRemovalContainerModule,
   ShippingProfileEntityRefContainerModule,
   StoreEntityRefContainerModule,
+  TaxClassEntityRefContainerModule,
 } from '@pimiento/backend-product-application';
 import { Container } from 'inversify';
 
 import { ShippingProfileAmqpContainerModule } from '../../shippingProfiles/adapter/inversify/modules/ShippingProfileAmqpContainerModule.js';
 import { StoreAmqpContainerModule } from '../../stores/adapter/inversify/modules/StoreAmqpContainerModule.js';
+import { TaxClassAmqpContainerModule } from '../../taxClasses/adapter/inversify/modules/TaxClassAmqpContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'product-amqp';
 
@@ -68,6 +70,7 @@ export async function buildProductAmqpContainer(
     new ProductRemovalContainerModule(),
     new StoreEntityRefContainerModule(),
     new ShippingProfileEntityRefContainerModule(),
+    new TaxClassEntityRefContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
@@ -79,6 +82,7 @@ export async function buildProductAmqpContainer(
     }),
     new ShippingProfileAmqpContainerModule(),
     new StoreAmqpContainerModule(),
+    new TaxClassAmqpContainerModule(),
   );
 
   const provider: CqrsProvider = new CqrsProvider(

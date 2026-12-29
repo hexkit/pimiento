@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price or a price region uses is not deleted. Price regions: an admin or a manager of a store creates, updates, and deletes the store's price regions, each with a name, one currency, and at least one country, and a country is in at most one price region of a store. A price region that does not belong to the store in the path answers 404 as if it did not exist."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price or a price region uses is not deleted. Price regions: an admin or a manager of a store creates, updates, and deletes the store's price regions, each with a name, one currency, and at least one country, and a country is in at most one price region of a store. A price region that does not belong to the store in the path answers 404 as if it did not exist. Taxes: an admin or a manager of a store creates, changes, and deletes the store's tax classes, tax zones, taxes, tax rules, and tax requirements. The names of tax classes are unique in the store and compared exactly. A tax applies in a tax zone, and its tax rules, read by rank, say how it treats each line. A tax class, tax zone, tax, or tax requirement that another item names is not deleted, and deleting a tax deletes its tax rules. An identifier that does not belong to the store, or to the tax, in the path answers 404 as if it did not exist. A product category names at most one tax class, which its subcategories and products inherit unless a more specific category names another, and deleting the tax class clears it."
   },
   "paths": {},
   "components": {
@@ -1538,6 +1538,7 @@
         "required": [
           "categoryIds",
           "description",
+          "effectiveTaxClass",
           "handle",
           "height",
           "hsCode",
@@ -1569,6 +1570,17 @@
           },
           "description": {
             "type": ["string", "null"]
+          },
+          "effectiveTaxClass": {
+            "description": "The tax class set deepest in the tree, on a category of the product or on one of its ancestors. Between categories of the same depth, the first in the order categories are listed in. `null` when none has one.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectiveTaxClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "handle": {
             "type": "string"
@@ -2258,6 +2270,11 @@
             "minimum": 0,
             "maximum": 2147483647,
             "description": "Orders the categories."
+          },
+          "taxClassId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A tax class of the store. The subcategories and the products of the category inherit it."
           }
         }
       },
@@ -2301,6 +2318,27 @@
             "minimum": 0,
             "maximum": 2147483647,
             "description": "Orders the categories."
+          },
+          "taxClassId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "A tax class of the store. `null` clears it, and the category then inherits the one of its closest ancestor that has one."
+          }
+        }
+      },
+      "EffectiveTaxClass": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["productCategoryId", "taxClassId"],
+        "description": "The tax class that applies, and the category it is set on.",
+        "properties": {
+          "productCategoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taxClassId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -2309,6 +2347,7 @@
         "additionalProperties": false,
         "required": [
           "description",
+          "effectiveTaxClass",
           "handle",
           "id",
           "isActive",
@@ -2316,11 +2355,23 @@
           "name",
           "parentCategoryId",
           "rank",
-          "storeId"
+          "storeId",
+          "taxClassId"
         ],
         "properties": {
           "description": {
             "type": "string"
+          },
+          "effectiveTaxClass": {
+            "description": "The tax class of this category or, without one, of its closest ancestor that has one. `null` when none has.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectiveTaxClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "handle": {
             "type": "string"
@@ -2350,6 +2401,11 @@
           "storeId": {
             "type": "string",
             "format": "uuid"
+          },
+          "taxClassId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The tax class set on this category. `null` when none is set, or once the tax class is deleted."
           }
         }
       },
@@ -2507,6 +2563,1841 @@
           }
         }
       },
+      "TaxClassCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          }
+        }
+      },
+      "TaxClassUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters. Unique in the store."
+          }
+        }
+      },
+      "TaxClassPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/TaxClass"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "TaxClass": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "storeId"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TaxDecimal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decimals", "value"],
+        "description": "An exact number, value / 10^decimals: 10.50 is the value 1050 with 2 decimals, and a rate of 21% is the value 21 with 2 decimals.",
+        "properties": {
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "TaxPlace": {
+        "type": "string",
+        "enum": ["origin", "destination", "buyer", "seller"],
+        "description": "`origin` is where a delivery leaves from, `destination` where it arrives, `buyer` the address of the buyer, and `seller` the address of the store."
+      },
+      "TaxBuyerKind": {
+        "type": "string",
+        "enum": ["consumer", "business"],
+        "description": "Who buys."
+      },
+      "TaxSupplyKind": {
+        "type": "string",
+        "enum": ["delivery", "on-site", "remote"],
+        "description": "How a line reaches the buyer: `delivery` for goods sent to an address, `on-site` for what is handed over or performed at a place, and `remote` when nothing moves, such as a download."
+      },
+      "TaxPlaceLevel": {
+        "type": "string",
+        "enum": ["country", "province"],
+        "description": "Whether two places are compared by country or by province."
+      },
+      "TaxAttributeSubject": {
+        "type": "string",
+        "enum": ["line", "buyer"],
+        "description": "Whether an attribute is of the line or of the buyer."
+      },
+      "TaxNumberRangeCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "At least one end is set.",
+        "properties": {
+          "from": {
+            "description": "Included. `null` when open.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "description": "Excluded. `null` when open.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TaxNumberRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "description": "At least one end is set.",
+        "properties": {
+          "from": {
+            "description": "Included. `null` when open.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "description": "Excluded. `null` when open.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TaxBuyerKindCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["buyerKind", "type"],
+        "properties": {
+          "buyerKind": {
+            "$ref": "#/components/schemas/TaxBuyerKind"
+          },
+          "type": {
+            "type": "string",
+            "const": "buyer-kind"
+          }
+        }
+      },
+      "TaxSupplyKindConditionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["supplyKinds", "type"],
+        "properties": {
+          "supplyKinds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "The line has one of them.",
+            "items": {
+              "$ref": "#/components/schemas/TaxSupplyKind"
+            }
+          },
+          "type": {
+            "type": "string",
+            "const": "supply-kind"
+          }
+        }
+      },
+      "TaxSupplyKindCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["supplyKinds", "type"],
+        "properties": {
+          "supplyKinds": {
+            "type": "array",
+            "description": "The line has one of them.",
+            "items": {
+              "$ref": "#/components/schemas/TaxSupplyKind"
+            }
+          },
+          "type": {
+            "type": "string",
+            "const": "supply-kind"
+          }
+        }
+      },
+      "TaxPlaceConditionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["isNegated", "place", "taxZoneIds", "type"],
+        "properties": {
+          "isNegated": {
+            "type": "boolean",
+            "description": "Whether the place is in none of the tax zones instead."
+          },
+          "place": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "taxZoneIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Tax zones of the store. The place is in one of them. At most 50.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "type": {
+            "type": "string",
+            "const": "place"
+          }
+        }
+      },
+      "TaxPlaceCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["isNegated", "place", "taxZoneIds", "type"],
+        "properties": {
+          "isNegated": {
+            "type": "boolean",
+            "description": "Whether the place is in none of the tax zones instead."
+          },
+          "place": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "taxZoneIds": {
+            "type": "array",
+            "description": "Tax zones of the store. The place is in one of them.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "type": {
+            "type": "string",
+            "const": "place"
+          }
+        }
+      },
+      "TaxSamePlaceCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["firstPlace", "isNegated", "level", "secondPlace", "type"],
+        "description": "The two places are in the same country or province.",
+        "properties": {
+          "firstPlace": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "isNegated": {
+            "type": "boolean",
+            "description": "Whether the places are different instead."
+          },
+          "level": {
+            "$ref": "#/components/schemas/TaxPlaceLevel"
+          },
+          "secondPlace": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "type": {
+            "type": "string",
+            "const": "same-place"
+          }
+        }
+      },
+      "TaxOrderAmountConditionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currencyCode", "range", "type"],
+        "description": "The sum of the item amounts of the order, without the shipping charges.",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "range": {
+            "$ref": "#/components/schemas/TaxNumberRangeCreation"
+          },
+          "type": {
+            "type": "string",
+            "const": "order-amount"
+          }
+        }
+      },
+      "TaxOrderAmountCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currencyCode", "range", "type"],
+        "description": "The sum of the item amounts of the order, without the shipping charges.",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "range": {
+            "$ref": "#/components/schemas/TaxNumberRange"
+          },
+          "type": {
+            "type": "string",
+            "const": "order-amount"
+          }
+        }
+      },
+      "TaxAttributePresenceTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["isPresent", "type"],
+        "description": "Whether the attribute is sent.",
+        "properties": {
+          "isPresent": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "const": "presence"
+          }
+        }
+      },
+      "TaxAttributeFlagTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["flag", "type"],
+        "description": "The attribute is exactly this yes or no.",
+        "properties": {
+          "flag": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "const": "flag"
+          }
+        }
+      },
+      "TaxAttributeNumberTestCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["range", "type"],
+        "description": "The attribute is a number in the range.",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/TaxNumberRangeCreation"
+          },
+          "type": {
+            "type": "string",
+            "const": "number"
+          }
+        }
+      },
+      "TaxAttributeNumberTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["range", "type"],
+        "description": "The attribute is a number in the range.",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/TaxNumberRange"
+          },
+          "type": {
+            "type": "string",
+            "const": "number"
+          }
+        }
+      },
+      "TaxAttributeTextTestCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["isNegated", "type", "values"],
+        "properties": {
+          "isNegated": {
+            "type": "boolean",
+            "description": "Whether the attribute is none of the values instead."
+          },
+          "type": {
+            "type": "string",
+            "const": "text"
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "The attribute is one of them. At most 50.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TaxAttributeTextTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["isNegated", "type", "values"],
+        "properties": {
+          "isNegated": {
+            "type": "boolean",
+            "description": "Whether the attribute is none of the values instead."
+          },
+          "type": {
+            "type": "string",
+            "const": "text"
+          },
+          "values": {
+            "type": "array",
+            "description": "The attribute is one of them.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TaxAttributeTestCreation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxAttributePresenceTest"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeFlagTest"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeNumberTestCreation"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeTextTestCreation"
+          }
+        ]
+      },
+      "TaxAttributeConditionCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "subject", "test", "type"],
+        "description": "A fact that the caller of a calculation sends.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key of the attribute, such as `purchase_cost`."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/TaxAttributeSubject"
+          },
+          "test": {
+            "$ref": "#/components/schemas/TaxAttributeTestCreation"
+          },
+          "type": {
+            "type": "string",
+            "const": "attribute"
+          }
+        }
+      },
+      "TaxConditionCreation": {
+        "description": "A fact about a line, the buyer, or the order.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxBuyerKindCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxSupplyKindConditionCreation"
+          },
+          {
+            "$ref": "#/components/schemas/TaxPlaceConditionCreation"
+          },
+          {
+            "$ref": "#/components/schemas/TaxSamePlaceCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxOrderAmountConditionCreation"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeConditionCreation"
+          }
+        ]
+      },
+      "TaxAttributeTest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxAttributePresenceTest"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeFlagTest"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeNumberTest"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeTextTest"
+          }
+        ]
+      },
+      "TaxAttributeCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "subject", "test", "type"],
+        "description": "A fact that the caller of a calculation sends.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key of the attribute, such as `purchase_cost`."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/TaxAttributeSubject"
+          },
+          "test": {
+            "$ref": "#/components/schemas/TaxAttributeTest"
+          },
+          "type": {
+            "type": "string",
+            "const": "attribute"
+          }
+        }
+      },
+      "TaxCondition": {
+        "description": "A fact about a line, the buyer, or the order.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxBuyerKindCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxSupplyKindCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxPlaceCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxSamePlaceCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxOrderAmountCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TaxAttributeCondition"
+          }
+        ]
+      },
+      "TaxZoneAreaEffect": {
+        "type": "string",
+        "enum": ["include", "exclude"],
+        "description": "An address is in the tax zone when an included area covers it and no excluded area does."
+      },
+      "TaxZoneExactPostalCode": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "value"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "exact"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "TaxZonePostalCodePrefix": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "value"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "prefix"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Every postal code that starts with it."
+          }
+        }
+      },
+      "TaxZonePostalCodeRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to", "type"],
+        "description": "Both ends are included, and have the same length.",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "const": "range"
+          }
+        }
+      },
+      "TaxZonePostalCode": {
+        "description": "Compared ignoring case, spaces, and hyphens.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxZoneExactPostalCode"
+          },
+          {
+            "$ref": "#/components/schemas/TaxZonePostalCodePrefix"
+          },
+          {
+            "$ref": "#/components/schemas/TaxZonePostalCodeRange"
+          }
+        ]
+      },
+      "TaxZoneAreaCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["countryCode", "effect"],
+        "description": "Covers an address when every field that is not `null` does.",
+        "properties": {
+          "city": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "Compared ignoring case. `null` for every city."
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "effect": {
+            "$ref": "#/components/schemas/TaxZoneAreaEffect"
+          },
+          "postalCode": {
+            "description": "`null` for every postal code.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxZonePostalCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provinceCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "ISO 3166-2 subdivision code without the country prefix, such as `TF` for `ES-TF`. `null` for every province."
+          }
+        }
+      },
+      "TaxZoneArea": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "city",
+          "countryCode",
+          "effect",
+          "postalCode",
+          "provinceCode"
+        ],
+        "description": "Covers an address when every field that is not `null` does.",
+        "properties": {
+          "city": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "Compared ignoring case. `null` for every city."
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "effect": {
+            "$ref": "#/components/schemas/TaxZoneAreaEffect"
+          },
+          "postalCode": {
+            "description": "`null` for every postal code.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxZonePostalCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provinceCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "ISO 3166-2 subdivision code without the country prefix, such as `TF` for `ES-TF`. `null` for every province."
+          }
+        }
+      },
+      "TaxZoneCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["areas", "name"],
+        "properties": {
+          "areas": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "At least one is included. At most 500.",
+            "items": {
+              "$ref": "#/components/schemas/TaxZoneAreaCreation"
+            }
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "TaxZoneUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change.",
+        "properties": {
+          "areas": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Replaces every area. At least one is included. At most 500.",
+            "items": {
+              "$ref": "#/components/schemas/TaxZoneAreaCreation"
+            }
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "TaxZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["areas", "id", "name", "storeId"],
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxZoneArea"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TaxZonePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/TaxZone"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "TaxRequirementScope": {
+        "type": "string",
+        "enum": ["line", "order"],
+        "description": "`line` when it is met or not for each line, such as a recognition for one vehicle, and `order` when it is for the whole order, such as a valid VAT number."
+      },
+      "TaxRequirementActor": {
+        "type": "string",
+        "enum": ["buyer", "store", "authority"],
+        "description": "Who completes a step."
+      },
+      "TaxRequirementStepCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actor", "name"],
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/TaxRequirementActor"
+          },
+          "instructions": {
+            "type": ["string", "null"],
+            "description": "`null` without instructions."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "TaxRequirementStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actor", "instructions", "name"],
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/TaxRequirementActor"
+          },
+          "instructions": {
+            "type": ["string", "null"],
+            "description": "`null` without instructions."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxRequirementCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "scope"],
+        "description": "The scope never changes afterwards.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TaxRequirementScope"
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "In order. At most 20. None when it is not sent.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRequirementStepCreation"
+            }
+          }
+        }
+      },
+      "TaxRequirementUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. The scope never does.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Replaces every step. In order. At most 20.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRequirementStepCreation"
+            }
+          }
+        }
+      },
+      "TaxRequirement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "scope", "steps", "storeId"],
+        "description": "Something that must be proven before a tax rule applies.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TaxRequirementScope"
+          },
+          "steps": {
+            "type": "array",
+            "description": "In order.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRequirementStep"
+            }
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TaxRequirementPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRequirement"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "TaxScope": {
+        "type": "string",
+        "enum": ["line", "order"],
+        "description": "`line` for a tax calculated for each line, and `order` for one fixed fee for the whole order."
+      },
+      "TaxEffect": {
+        "type": "string",
+        "enum": ["charge", "withhold", "report"],
+        "description": "`charge` is part of what the buyer pays, `withhold` is kept by the buyer, who pays it to the tax authority, and `report` changes no amount."
+      },
+      "TaxRoundingLevel": {
+        "type": "string",
+        "enum": ["line", "order"],
+        "description": "Whether the tax is rounded for each line, or once for each rate in the order."
+      },
+      "TaxRoundingMode": {
+        "type": "string",
+        "enum": ["half-up", "half-even", "down", "up"],
+        "description": "How an amount between two payable ones is rounded."
+      },
+      "TaxRounding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["level", "mode"],
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/TaxRoundingLevel"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TaxRoundingMode"
+          }
+        }
+      },
+      "TaxRelationKind": {
+        "type": "string",
+        "enum": ["base-includes", "base-is", "credits", "replaces"],
+        "description": "`base-includes` adds the amount of the related tax to the base of this one, `base-is` makes it the whole base, `credits` subtracts it from this tax, and `replaces` stops the related tax from applying when this one does."
+      },
+      "TaxRelationCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["conditions", "kind", "relatedTaxId"],
+        "description": "How this tax combines with another one when both apply to the same line.",
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "The relation counts only when all hold. At most 20.",
+            "items": {
+              "$ref": "#/components/schemas/TaxConditionCreation"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaxRelationKind"
+          },
+          "relatedTaxId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Another tax of the store with the scope `line`."
+          }
+        }
+      },
+      "TaxRelation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["conditions", "kind", "relatedTaxId"],
+        "description": "How this tax combines with another one when both apply to the same line.",
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "description": "The relation counts only when all hold.",
+            "items": {
+              "$ref": "#/components/schemas/TaxCondition"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaxRelationKind"
+          },
+          "relatedTaxId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Another tax of the store with the scope `line`."
+          }
+        }
+      },
+      "TaxCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "effect",
+          "name",
+          "place",
+          "rounding",
+          "scope",
+          "taxZoneId"
+        ],
+        "description": "The scope never changes afterwards.",
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/TaxEffect"
+          },
+          "isNeverIncluded": {
+            "type": "boolean",
+            "description": "Whether the tax is added even to an amount that includes tax. `false` when it is not sent."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "place": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "relations": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "At most 20. Always empty with the scope `order`. None when it is not sent.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRelationCreation"
+            }
+          },
+          "rounding": {
+            "$ref": "#/components/schemas/TaxRounding"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TaxScope"
+          },
+          "taxZoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A tax zone of the store. The tax applies when its place is in it."
+          }
+        }
+      },
+      "TaxUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. The scope never does.",
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/TaxEffect"
+          },
+          "isNeverIncluded": {
+            "type": "boolean",
+            "description": "Whether the tax is added even to an amount that includes tax."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "place": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "relations": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Replaces every relation. At most 20.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRelationCreation"
+            }
+          },
+          "rounding": {
+            "$ref": "#/components/schemas/TaxRounding"
+          },
+          "taxZoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A tax zone of the store. The tax applies when its place is in it."
+          }
+        }
+      },
+      "Tax": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "effect",
+          "id",
+          "isNeverIncluded",
+          "name",
+          "place",
+          "relations",
+          "rounding",
+          "scope",
+          "storeId",
+          "taxZoneId"
+        ],
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/TaxEffect"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isNeverIncluded": {
+            "type": "boolean",
+            "description": "Whether the tax is added even to an amount that includes tax."
+          },
+          "name": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/TaxPlace"
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxRelation"
+            }
+          },
+          "rounding": {
+            "$ref": "#/components/schemas/TaxRounding"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TaxScope"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taxZoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A tax zone of the store. The tax applies when its place is in it."
+          }
+        }
+      },
+      "TaxPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/Tax"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "TaxRuleValidityCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Calendar dates, as `yyyy-mm-dd`.",
+        "properties": {
+          "from": {
+            "type": ["string", "null"],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Included. `null` when open."
+          },
+          "to": {
+            "type": ["string", "null"],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Excluded. `null` when open."
+          }
+        }
+      },
+      "TaxRuleValidity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "description": "Calendar dates, as `yyyy-mm-dd`.",
+        "properties": {
+          "from": {
+            "type": ["string", "null"],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Included. `null` when open."
+          },
+          "to": {
+            "type": ["string", "null"],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Excluded. `null` when open."
+          }
+        }
+      },
+      "TaxRuleMatchCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A line matches when all three hold. Empty lists do not restrict. A list that is not sent is empty.",
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "All hold. At most 20.",
+            "items": {
+              "$ref": "#/components/schemas/TaxConditionCreation"
+            }
+          },
+          "taxClassIds": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Tax classes of the store. The line has one of them. At most 50.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "taxRequirementIds": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Tax requirements of the store. All are met. At most 50.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "TaxRuleMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["conditions", "taxClassIds", "taxRequirementIds"],
+        "description": "A line matches when all three hold. Empty lists do not restrict.",
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "description": "All hold.",
+            "items": {
+              "$ref": "#/components/schemas/TaxCondition"
+            }
+          },
+          "taxClassIds": {
+            "type": "array",
+            "description": "The line has one of them.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "taxRequirementIds": {
+            "type": "array",
+            "description": "All are met.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "TaxFlatRate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rate", "type"],
+        "properties": {
+          "rate": {
+            "$ref": "#/components/schemas/TaxDecimal"
+          },
+          "type": {
+            "type": "string",
+            "const": "flat"
+          }
+        }
+      },
+      "TaxBracketMode": {
+        "type": "string",
+        "enum": ["whole", "slice"],
+        "description": "`whole` when the bracket reached taxes the whole base, and `slice` when each bracket taxes only the part of the base inside it."
+      },
+      "TaxBracket": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "rate"],
+        "description": "Taxes from this amount, included, up to the next bracket.",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/TaxDecimal"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/TaxDecimal"
+          }
+        }
+      },
+      "TaxBracketsRate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["brackets", "currencyCode", "mode", "type"],
+        "description": "A rate for each bracket of the base of one unit.",
+        "properties": {
+          "brackets": {
+            "type": "array",
+            "description": "In ascending order. The first starts at zero.",
+            "items": {
+              "$ref": "#/components/schemas/TaxBracket"
+            }
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TaxBracketMode"
+          },
+          "type": {
+            "type": "string",
+            "const": "brackets"
+          }
+        }
+      },
+      "TaxBracketsRateCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["brackets", "currencyCode", "mode", "type"],
+        "description": "A rate for each bracket of the base of one unit.",
+        "properties": {
+          "brackets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "In ascending order. The first starts at zero. At most 50.",
+            "items": {
+              "$ref": "#/components/schemas/TaxBracket"
+            }
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TaxBracketMode"
+          },
+          "type": {
+            "type": "string",
+            "const": "brackets"
+          }
+        }
+      },
+      "TaxRateCreation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxFlatRate"
+          },
+          {
+            "$ref": "#/components/schemas/TaxBracketsRateCreation"
+          }
+        ]
+      },
+      "TaxPercentageFormulaCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rate", "rateIncludesItself", "type"],
+        "description": "The tax is the base multiplied by the rate.",
+        "properties": {
+          "baseMultiplier": {
+            "description": "Multiplies the base. `null` for 1.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deductionAttributeKey": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "The key of a line attribute with an amount to subtract from the base. `null` without one."
+          },
+          "rate": {
+            "$ref": "#/components/schemas/TaxRateCreation"
+          },
+          "rateIncludesItself": {
+            "type": "boolean",
+            "description": "Whether the rate applies to a base that already contains this tax."
+          },
+          "type": {
+            "type": "string",
+            "const": "percentage"
+          }
+        }
+      },
+      "TaxUnitFormulaCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["amount", "currencyCode", "type"],
+        "description": "The tax is the amount multiplied by the units.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/TaxDecimal"
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "type": {
+            "type": "string",
+            "const": "unit"
+          },
+          "unitsAttributeKey": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "The key of a line attribute with the units. `null` for the quantity of the line."
+          }
+        }
+      },
+      "TaxOrderFeeFormula": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["amount", "currencyCode", "type"],
+        "description": "The only formula of a tax with the scope `order`, and of no other tax.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/TaxDecimal"
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "type": {
+            "type": "string",
+            "const": "order-fee"
+          }
+        }
+      },
+      "TaxFormulaCreation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxPercentageFormulaCreation"
+          },
+          {
+            "$ref": "#/components/schemas/TaxUnitFormulaCreation"
+          },
+          {
+            "$ref": "#/components/schemas/TaxOrderFeeFormula"
+          }
+        ]
+      },
+      "TaxedTreatmentCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["formula", "type"],
+        "properties": {
+          "formula": {
+            "$ref": "#/components/schemas/TaxFormulaCreation"
+          },
+          "type": {
+            "type": "string",
+            "const": "taxed"
+          }
+        }
+      },
+      "UntaxedCategory": {
+        "type": "string",
+        "enum": [
+          "zero-rated",
+          "exempt",
+          "reverse-charge",
+          "intra-community",
+          "export",
+          "out-of-scope"
+        ],
+        "description": "Why there is nothing to pay."
+      },
+      "UntaxedTreatmentCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "type"],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/UntaxedCategory"
+          },
+          "reason": {
+            "type": ["string", "null"],
+            "description": "A text for the invoice. `null` without one."
+          },
+          "reasonCode": {
+            "type": ["string", "null"],
+            "description": "A code for the invoice, such as `VATEX-EU-IC`. `null` without one."
+          },
+          "type": {
+            "type": "string",
+            "const": "untaxed"
+          }
+        }
+      },
+      "FollowItemsTreatment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type"],
+        "description": "For shipping charges. Taxes the charge like the items it delivers.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "follow-items"
+          }
+        }
+      },
+      "TaxTreatmentCreation": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxedTreatmentCreation"
+          },
+          {
+            "$ref": "#/components/schemas/UntaxedTreatmentCreation"
+          },
+          {
+            "$ref": "#/components/schemas/FollowItemsTreatment"
+          }
+        ]
+      },
+      "TaxRate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxFlatRate"
+          },
+          {
+            "$ref": "#/components/schemas/TaxBracketsRate"
+          }
+        ]
+      },
+      "TaxPercentageFormula": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "baseMultiplier",
+          "deductionAttributeKey",
+          "rate",
+          "rateIncludesItself",
+          "type"
+        ],
+        "description": "The tax is the base multiplied by the rate.",
+        "properties": {
+          "baseMultiplier": {
+            "description": "Multiplies the base. `null` for 1.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deductionAttributeKey": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "The key of a line attribute with an amount to subtract from the base. `null` without one."
+          },
+          "rate": {
+            "$ref": "#/components/schemas/TaxRate"
+          },
+          "rateIncludesItself": {
+            "type": "boolean",
+            "description": "Whether the rate applies to a base that already contains this tax."
+          },
+          "type": {
+            "type": "string",
+            "const": "percentage"
+          }
+        }
+      },
+      "TaxUnitFormula": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["amount", "currencyCode", "type", "unitsAttributeKey"],
+        "description": "The tax is the amount multiplied by the units.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/TaxDecimal"
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[a-z]{1,32}$",
+            "description": "The code of a currency, such as `eur`."
+          },
+          "type": {
+            "type": "string",
+            "const": "unit"
+          },
+          "unitsAttributeKey": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "The key of a line attribute with the units. `null` for the quantity of the line."
+          }
+        }
+      },
+      "TaxFormula": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxPercentageFormula"
+          },
+          {
+            "$ref": "#/components/schemas/TaxUnitFormula"
+          },
+          {
+            "$ref": "#/components/schemas/TaxOrderFeeFormula"
+          }
+        ]
+      },
+      "TaxedTreatment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["formula", "type"],
+        "properties": {
+          "formula": {
+            "$ref": "#/components/schemas/TaxFormula"
+          },
+          "type": {
+            "type": "string",
+            "const": "taxed"
+          }
+        }
+      },
+      "UntaxedTreatment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "reason", "reasonCode", "type"],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/UntaxedCategory"
+          },
+          "reason": {
+            "type": ["string", "null"],
+            "description": "A text for the invoice. `null` without one."
+          },
+          "reasonCode": {
+            "type": ["string", "null"],
+            "description": "A code for the invoice, such as `VATEX-EU-IC`. `null` without one."
+          },
+          "type": {
+            "type": "string",
+            "const": "untaxed"
+          }
+        }
+      },
+      "TaxTreatment": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TaxedTreatment"
+          },
+          {
+            "$ref": "#/components/schemas/UntaxedTreatment"
+          },
+          {
+            "$ref": "#/components/schemas/FollowItemsTreatment"
+          }
+        ]
+      },
+      "TaxRuleCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "rank", "treatment"],
+        "description": "A tax rule matches every line on every date unless the fields say otherwise.",
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TaxRuleMatchCreation"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "The tax rules of a tax are read from the lowest rank to the highest, and the first one that matches decides. Unique in the tax. Leave gaps, such as 10, 20, and 30, to insert tax rules later."
+          },
+          "treatment": {
+            "$ref": "#/components/schemas/TaxTreatmentCreation"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/TaxRuleValidityCreation"
+          }
+        }
+      },
+      "TaxRuleUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. The match, the treatment, and the validity are each replaced whole.",
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TaxRuleMatchCreation"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "The tax rules of a tax are read from the lowest rank to the highest, and the first one that matches decides. Unique in the tax. Leave gaps, such as 10, 20, and 30, to insert tax rules later."
+          },
+          "treatment": {
+            "$ref": "#/components/schemas/TaxTreatmentCreation"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/TaxRuleValidityCreation"
+          }
+        }
+      },
+      "TaxRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "match",
+          "name",
+          "rank",
+          "storeId",
+          "taxId",
+          "treatment",
+          "validity"
+        ],
+        "description": "How its tax treats the lines it matches.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "match": {
+            "$ref": "#/components/schemas/TaxRuleMatch"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taxId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "treatment": {
+            "$ref": "#/components/schemas/TaxTreatment"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/TaxRuleValidity"
+          }
+        }
+      },
+      "TaxRulePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by rank.",
+            "items": {
+              "$ref": "#/components/schemas/TaxRule"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -2572,6 +4463,18 @@
               "product-tag-value-already-used",
               "product-type-not-found",
               "product-type-value-already-used",
+              "tax-class-not-found",
+              "tax-class-name-already-used",
+              "tax-class-in-use",
+              "tax-zone-not-found",
+              "tax-zone-in-use",
+              "tax-not-found",
+              "tax-in-use",
+              "tax-relation-cycle",
+              "tax-rule-not-found",
+              "tax-rule-rank-already-used",
+              "tax-requirement-not-found",
+              "tax-requirement-in-use",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -2613,6 +4516,10 @@
     {
       "name": "products",
       "description": "The products of a store, their variants with their prices, and the product options, categories, tags, and types of the store, managed by an admin or a manager of the store."
+    },
+    {
+      "name": "taxes",
+      "description": "The tax classes, tax zones, taxes, tax rules, and tax requirements of a store, managed by an admin or a manager of the store."
     }
   ]
 }

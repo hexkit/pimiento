@@ -67,6 +67,7 @@ export class TaxRuleGrpcService {
     await this.#taxRuleManagementInputPort.deleteMany({
       ids: call.request.ids,
       storeId: call.request.storeId,
+      taxId: call.request.taxId,
     });
 
     return {};
@@ -110,6 +111,7 @@ export class TaxRuleGrpcService {
           name: call.request.name,
           rank: call.request.rank,
           storeId: call.request.storeId,
+          taxId: call.request.taxId,
           treatment:
             call.request.treatment === undefined
               ? undefined

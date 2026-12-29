@@ -5,7 +5,9 @@ import { buildFieldClassName } from '../calculations/buildFieldClassName.ts';
 interface TextFieldProps {
   autoComplete: 'current-password' | 'email' | 'new-password' | 'off';
   defaultValue?: string;
+  error?: string;
   hint?: string;
+  inputMode?: 'decimal';
   isRequired?: boolean;
   label: string;
   maxLength?: number;
@@ -13,14 +15,18 @@ interface TextFieldProps {
   min?: number;
   name: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  pattern?: string;
   step?: number | 'any';
-  type: 'email' | 'number' | 'password' | 'search' | 'text' | 'url';
+  title?: string;
+  type: 'date' | 'email' | 'number' | 'password' | 'search' | 'text' | 'url';
 }
 
 export function TextField({
   autoComplete,
   defaultValue,
+  error,
   hint,
+  inputMode,
   isRequired = true,
   label,
   maxLength,
@@ -28,11 +34,18 @@ export function TextField({
   minLength,
   name,
   onChange,
+  pattern,
   step,
+  title,
   type,
 }: TextFieldProps): React.JSX.Element {
   const inputId: string = useId();
+  const errorId: string = `${inputId}-error`;
   const hintId: string = `${inputId}-hint`;
+  const descriptionIds: string[] = [
+    ...(error === undefined ? [] : [errorId]),
+    ...(hint === undefined ? [] : [hintId]),
+  ];
 
   return (
     <div className="space-y-1.5">
@@ -43,20 +56,31 @@ export function TextField({
         {label}
       </label>
       <input
-        aria-describedby={hint === undefined ? undefined : hintId}
+        aria-describedby={
+          descriptionIds.length === 0 ? undefined : descriptionIds.join(' ')
+        }
+        aria-invalid={error === undefined ? undefined : true}
         autoComplete={autoComplete}
         className={buildFieldClassName()}
         defaultValue={defaultValue}
         id={inputId}
+        inputMode={inputMode}
         maxLength={maxLength}
         min={min}
         minLength={minLength}
         name={name}
         onChange={onChange}
+        pattern={pattern}
         required={isRequired}
         step={step}
+        title={title}
         type={type}
       />
+      {error === undefined ? null : (
+        <p className="text-xs font-semibold text-pepper-700" id={errorId}>
+          {error}
+        </p>
+      )}
       {hint === undefined ? null : (
         <p className="text-xs text-stone-500" id={hintId}>
           {hint}

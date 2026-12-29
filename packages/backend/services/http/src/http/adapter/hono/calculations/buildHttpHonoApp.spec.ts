@@ -54,6 +54,8 @@ const PRODUCT_MAX_BODY_BYTES: number = 524_288;
 const PRODUCT_OPTION_MAX_BODY_BYTES: number = 65_536;
 const PRODUCTS_PATH: string = `${STORE_PATH}/products`;
 const PRODUCT_OPTIONS_PATH: string = `${STORE_PATH}/product-options`;
+const TAX_MAX_BODY_BYTES: number = 65_536;
+const TAX_ZONE_MAX_BODY_BYTES: number = 131_072;
 const STACKLESS_FAILURE_MESSAGE: string = 'stackless boom';
 const JSON_BODY: string = JSON.stringify({
   email: 'jsmith@example.com',
@@ -274,6 +276,14 @@ describe(buildHttpHonoApp, () => {
     describe.each<[string, string, number]>([
       ['products', PRODUCTS_PATH, PRODUCT_MAX_BODY_BYTES],
       ['product options', PRODUCT_OPTIONS_PATH, PRODUCT_OPTION_MAX_BODY_BYTES],
+      [
+        'tax requirements',
+        `${STORE_PATH}/tax-requirements`,
+        TAX_MAX_BODY_BYTES,
+      ],
+      ['tax rules', `${STORE_PATH}/taxes/tax-id/tax-rules`, TAX_MAX_BODY_BYTES],
+      ['tax zones', `${STORE_PATH}/tax-zones`, TAX_ZONE_MAX_BODY_BYTES],
+      ['taxes', `${STORE_PATH}/taxes`, TAX_MAX_BODY_BYTES],
     ])(
       'when called, and bodies are sent to the %s path',
       (_: string, pathFixture: string, maxBodyBytes: number) => {

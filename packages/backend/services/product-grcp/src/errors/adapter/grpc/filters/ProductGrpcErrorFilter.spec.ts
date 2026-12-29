@@ -50,6 +50,9 @@ import {
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
+  TaxClassDirectoryUnavailableError,
+  TaxClassEntityRefPersistenceUnavailableError,
+  TaxClassNotFoundError,
 } from '@pimiento/backend-product-application';
 import { ProductErrorReason } from '@pimiento/backend-product-grpc';
 
@@ -141,6 +144,13 @@ describe(ProductGrpcErrorFilter, () => {
         GrpcStatusCode.NOT_FOUND,
         'shipping profile not found',
         ProductErrorReason.SHIPPING_PROFILE_NOT_FOUND,
+      ],
+      [
+        'a TaxClassNotFoundError',
+        new TaxClassNotFoundError(),
+        GrpcStatusCode.NOT_FOUND,
+        'tax class not found',
+        ProductErrorReason.TAX_CLASS_NOT_FOUND,
       ],
       [
         'a CurrencyNotFoundError',
@@ -257,6 +267,13 @@ describe(ProductGrpcErrorFilter, () => {
         ProductErrorReason.SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE,
       ],
       [
+        'a TaxClassDirectoryUnavailableError',
+        new TaxClassDirectoryUnavailableError(new Error('connection refused')),
+        GrpcStatusCode.UNAVAILABLE,
+        'tax class directory unavailable',
+        ProductErrorReason.TAX_CLASS_DIRECTORY_UNAVAILABLE,
+      ],
+      [
         'a PriceServiceUnavailableError',
         new PriceServiceUnavailableError(new Error('connection refused')),
         GrpcStatusCode.UNAVAILABLE,
@@ -318,6 +335,15 @@ describe(ProductGrpcErrorFilter, () => {
       [
         'a ShippingProfileEntityRefPersistenceUnavailableError',
         new ShippingProfileEntityRefPersistenceUnavailableError(
+          new Error('connection refused'),
+        ),
+        GrpcStatusCode.UNAVAILABLE,
+        'product database unavailable',
+        ProductErrorReason.PRODUCT_DATABASE_UNAVAILABLE,
+      ],
+      [
+        'a TaxClassEntityRefPersistenceUnavailableError',
+        new TaxClassEntityRefPersistenceUnavailableError(
           new Error('connection refused'),
         ),
         GrpcStatusCode.UNAVAILABLE,

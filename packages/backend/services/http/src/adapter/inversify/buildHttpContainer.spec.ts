@@ -38,6 +38,13 @@ import {
   StoreManagerServiceClient,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
+import {
+  TaxClassServiceClient,
+  TaxRequirementServiceClient,
+  TaxRuleServiceClient,
+  TaxServiceClient,
+  TaxZoneServiceClient,
+} from '@pimiento/backend-tax-grpc';
 import { type Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentService } from '../../env/application/services/HttpEnvironmentService.js';
@@ -58,6 +65,11 @@ import { ProductTypeHttpController } from '../../products/adapter/http/controlle
 import { ProductVariantHttpController } from '../../products/adapter/http/controllers/ProductVariantHttpController.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../stores/adapter/http/controllers/StoreManagerHttpController.js';
+import { TaxClassHttpController } from '../../taxes/adapter/http/controllers/TaxClassHttpController.js';
+import { TaxHttpController } from '../../taxes/adapter/http/controllers/TaxHttpController.js';
+import { TaxRequirementHttpController } from '../../taxes/adapter/http/controllers/TaxRequirementHttpController.js';
+import { TaxRuleHttpController } from '../../taxes/adapter/http/controllers/TaxRuleHttpController.js';
+import { TaxZoneHttpController } from '../../taxes/adapter/http/controllers/TaxZoneHttpController.js';
 import { AuthenticationHttpController } from '../../users/adapter/http/controllers/AuthenticationHttpController.js';
 import { EmailVerificationHttpController } from '../../users/adapter/http/controllers/EmailVerificationHttpController.js';
 import { EmailVerificationRequestHttpController } from '../../users/adapter/http/controllers/EmailVerificationRequestHttpController.js';
@@ -84,6 +96,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
   PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: '127.0.0.1:50055',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: '127.0.0.1:50054',
+  PIMIENTO_HTTP_TAX_GRPC_ADDRESS: '127.0.0.1:50056',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '1',
 };
 const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
@@ -96,6 +109,7 @@ const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: 'price-grpc.internal:50052',
   PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: 'product-grpc.internal:50055',
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
+  PIMIENTO_HTTP_TAX_GRPC_ADDRESS: 'tax-grpc.internal:50056',
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: '2',
 };
 
@@ -186,6 +200,16 @@ describe(buildHttpContainer, () => {
       ['StoreManagerHttpController', StoreManagerHttpController],
       ['StoreManagerServiceClient', StoreManagerServiceClient],
       ['StoreServiceClient', StoreServiceClient],
+      ['TaxClassHttpController', TaxClassHttpController],
+      ['TaxClassServiceClient', TaxClassServiceClient],
+      ['TaxRequirementHttpController', TaxRequirementHttpController],
+      ['TaxRequirementServiceClient', TaxRequirementServiceClient],
+      ['TaxRuleHttpController', TaxRuleHttpController],
+      ['TaxRuleServiceClient', TaxRuleServiceClient],
+      ['TaxHttpController', TaxHttpController],
+      ['TaxServiceClient', TaxServiceClient],
+      ['TaxZoneHttpController', TaxZoneHttpController],
+      ['TaxZoneServiceClient', TaxZoneServiceClient],
       ['UserHttpController', UserHttpController],
       ['UserSelfServiceClient', UserSelfServiceClient],
     ])(
@@ -209,6 +233,7 @@ describe(buildHttpContainer, () => {
         priceGrpcAddress: '127.0.0.1:50052',
         productGrpcAddress: '127.0.0.1:50055',
         storeGrpcAddress: '127.0.0.1:50054',
+        taxGrpcAddress: '127.0.0.1:50056',
         trustProxyHops: 1,
       });
     });
@@ -246,6 +271,7 @@ describe(buildHttpContainer, () => {
         priceGrpcAddress: 'price-grpc.internal:50052',
         productGrpcAddress: 'product-grpc.internal:50055',
         storeGrpcAddress: 'store-grpc.internal:50054',
+        taxGrpcAddress: 'tax-grpc.internal:50056',
         trustProxyHops: 2,
       });
     });

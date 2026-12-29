@@ -11,7 +11,9 @@ import {
 import { TaxClassFixtures } from '../fixtures/TaxClassFixtures.js';
 import { DeleteManyTaxClassCommand } from '../models/DeleteManyTaxClassCommand.js';
 import { TaxClassFindQuery } from '../models/TaxClassFindQuery.js';
+import { TaxClassInUseError } from '../models/TaxClassInUseError.js';
 import { TaxClassNotFoundError } from '../models/TaxClassNotFoundError.js';
+import { type TaxClassEventOutputPort } from '../ports/TaxClassEventOutputPort.js';
 import { type TaxClassPersistenceOutputPort } from '../ports/TaxClassPersistenceOutputPort.js';
 import { DeleteManyTaxClassCommandHandler } from './DeleteManyTaxClassCommandHandler.js';
 
@@ -23,10 +25,15 @@ function buildCommandFixture(
 }
 
 describe(DeleteManyTaxClassCommandHandler, () => {
+  let taxClassEventOutputPortMock: Mocked<TaxClassEventOutputPort>;
   let taxClassPersistenceOutputPortMock: Mocked<TaxClassPersistenceOutputPort>;
   let deleteManyTaxClassCommandHandler: DeleteManyTaxClassCommandHandler;
 
   beforeAll(() => {
+    taxClassEventOutputPortMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+    };
     taxClassPersistenceOutputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -37,6 +44,7 @@ describe(DeleteManyTaxClassCommandHandler, () => {
 
     deleteManyTaxClassCommandHandler = new DeleteManyTaxClassCommandHandler(
       taxClassPersistenceOutputPortMock,
+      taxClassEventOutputPortMock,
     );
   });
 
@@ -80,6 +88,50 @@ describe(DeleteManyTaxClassCommandHandler, () => {
             taxClassPersistenceOutputPortMock.deleteMany,
           ).toHaveBeenCalledExactlyOnceWith(commandFixture);
         });
+
+        it('should publish each deleted tax class once, after the deletion', () => {
+          expect(
+            taxClassEventOutputPortMock.publishDeleted,
+          ).toHaveBeenCalledExactlyOnceWith([TaxClassFixtures.any.id]);
+          expect(
+            taxClassEventOutputPortMock.publishDeleted,
+          ).toHaveBeenCalledAfter(taxClassPersistenceOutputPortMock.deleteMany);
+        });
+      });
+
+      describe('when called, and taxClassPersistenceOutputPort.deleteMany() rejects', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          taxClassPersistenceOutputPortMock.findMany.mockResolvedValueOnce([
+            TaxClassFixtures.any,
+          ]);
+          taxClassPersistenceOutputPortMock.deleteMany.mockRejectedValueOnce(
+            new TaxClassInUseError(),
+          );
+
+          try {
+            await deleteManyTaxClassCommandHandler.handle(
+              buildCommandFixture([TaxClassFixtures.any.id]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not publish anything', () => {
+          expect(
+            taxClassEventOutputPortMock.publishDeleted,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw the TaxClassInUseError', () => {
+          expect(TaxClassInUseError.is(thrown)).toBe(true);
+        });
       });
     });
 
@@ -94,6 +146,12 @@ describe(DeleteManyTaxClassCommandHandler, () => {
         it('should not call taxClassPersistenceOutputPort.deleteMany()', () => {
           expect(
             taxClassPersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not publish anything', () => {
+          expect(
+            taxClassEventOutputPortMock.publishDeleted,
           ).not.toHaveBeenCalled();
         });
       });
@@ -135,6 +193,12 @@ describe(DeleteManyTaxClassCommandHandler, () => {
         it('should not call taxClassPersistenceOutputPort.deleteMany()', () => {
           expect(
             taxClassPersistenceOutputPortMock.deleteMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not publish anything', () => {
+          expect(
+            taxClassEventOutputPortMock.publishDeleted,
           ).not.toHaveBeenCalled();
         });
 

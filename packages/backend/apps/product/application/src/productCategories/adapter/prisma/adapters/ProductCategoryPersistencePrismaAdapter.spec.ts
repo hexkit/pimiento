@@ -5,6 +5,7 @@ import {
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
 import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
+import { TaxClassNotFoundError } from '../../../../taxClassEntityRefs/application/models/TaxClassNotFoundError.js';
 import { ProductCategoryFixtures } from '../../../application/fixtures/ProductCategoryFixtures.js';
 import { UpdateProductCategoryCommandFixtures } from '../../../application/fixtures/UpdateProductCategoryCommandFixtures.js';
 import { CreateManyProductCategoryCommand } from '../../../application/models/CreateManyProductCategoryCommand.js';
@@ -85,6 +86,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                 parentCategoryId: ProductCategoryFixtures.any.parentCategoryId,
                 rank: ProductCategoryFixtures.any.rank,
                 storeId: ProductCategoryFixtures.any.storeId,
+                taxClassId: ProductCategoryFixtures.any.taxClassId,
               },
             ]),
           );
@@ -118,6 +120,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                     ProductCategoryFixtures.any.parentCategoryId,
                   rank: ProductCategoryFixtures.any.rank,
                   store_id: ProductCategoryFixtures.any.storeId,
+                  tax_class_id: ProductCategoryFixtures.any.taxClassId,
                 },
               ],
             },
@@ -134,6 +137,11 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
           'a missing store',
           buildKnownRequestError('P2003', 'ProductCategory_store_id_fkey'),
           StoreNotFoundError.is,
+        ],
+        [
+          'a missing tax class',
+          buildKnownRequestError('P2003', 'ProductCategory_tax_class_id_fkey'),
+          TaxClassNotFoundError.is,
         ],
         [
           'a missing parent',
@@ -179,6 +187,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                       ProductCategoryFixtures.any.parentCategoryId,
                     rank: ProductCategoryFixtures.any.rank,
                     storeId: ProductCategoryFixtures.any.storeId,
+                    taxClassId: ProductCategoryFixtures.any.taxClassId,
                   },
                 ]),
               );
@@ -220,6 +229,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                     ProductCategoryFixtures.any.parentCategoryId,
                   rank: ProductCategoryFixtures.any.rank,
                   storeId: ProductCategoryFixtures.any.storeId,
+                  taxClassId: ProductCategoryFixtures.any.taxClassId,
                 },
               ]),
             );
@@ -253,6 +263,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
             parent_category_id: ProductCategoryFixtures.any.parentCategoryId,
             rank: ProductCategoryFixtures.any.rank,
             store_id: ProductCategoryFixtures.any.storeId,
+            tax_class_id: ProductCategoryFixtures.any.taxClassId,
             updated_at: ProductCategoryFixtures.any.updatedAt,
           });
 
@@ -270,6 +281,8 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                   ProductCategoryFixtures.withParentCategoryId.parentCategoryId,
                 rank: ProductCategoryFixtures.withParentCategoryId.rank,
                 storeId: ProductCategoryFixtures.withParentCategoryId.storeId,
+                taxClassId:
+                  ProductCategoryFixtures.withParentCategoryId.taxClassId,
               },
             ]),
           );
@@ -311,6 +324,8 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                   rank: ProductCategoryFixtures.withParentCategoryId.rank,
                   store_id:
                     ProductCategoryFixtures.withParentCategoryId.storeId,
+                  tax_class_id:
+                    ProductCategoryFixtures.withParentCategoryId.taxClassId,
                 },
               ],
             },
@@ -355,6 +370,8 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                     rank: ProductCategoryFixtures.withParentCategoryId.rank,
                     storeId:
                       ProductCategoryFixtures.withParentCategoryId.storeId,
+                    taxClassId:
+                      ProductCategoryFixtures.withParentCategoryId.taxClassId,
                   },
                 ]),
               );
@@ -515,6 +532,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               parent_category_id: ProductCategoryFixtures.any.parentCategoryId,
               rank: ProductCategoryFixtures.any.rank,
               store_id: ProductCategoryFixtures.any.storeId,
+              tax_class_id: ProductCategoryFixtures.any.taxClassId,
               updated_at: ProductCategoryFixtures.any.updatedAt,
             },
           ]);
@@ -597,6 +615,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               parent_category_id: ProductCategoryFixtures.any.parentCategoryId,
               rank: ProductCategoryFixtures.any.rank,
               store_id: ProductCategoryFixtures.any.storeId,
+              tax_class_id: ProductCategoryFixtures.any.taxClassId,
               updated_at: ProductCategoryFixtures.any.updatedAt,
             },
           ]);
@@ -658,6 +677,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               isInternal: true,
               name: 'New',
               rank: 3,
+              taxClassId: ProductCategoryFixtures.any.taxClassId,
             }),
           );
         });
@@ -675,6 +695,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               is_internal: true,
               name: 'New',
               rank: 3,
+              tax_class_id: ProductCategoryFixtures.any.taxClassId,
               updated_at: expect.any(Date),
             },
             where: {
@@ -698,6 +719,11 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
           'no category',
           buildKnownRequestError('P2025'),
           ProductCategoryNotFoundError.is,
+        ],
+        [
+          'a missing tax class',
+          buildKnownRequestError('P2003', 'ProductCategory_tax_class_id_fkey'),
+          TaxClassNotFoundError.is,
         ],
         [
           'a used handle',
@@ -739,6 +765,33 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
       );
     });
 
+    describe('having a null tax class', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          await adapter.update(
+            new UpdateProductCategoryCommand({
+              ...UpdateProductCategoryCommandFixtures.withNoChanges,
+              taxClassId: null,
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should clear the tax class', () => {
+          expect(productCategoryUpdateMock).toHaveBeenCalledExactlyOnceWith({
+            data: { tax_class_id: null, updated_at: expect.any(Date) },
+            where: {
+              id: ProductCategoryFixtures.any.id,
+              store_id: ProductCategoryFixtures.any.storeId,
+            },
+          });
+        });
+      });
+    });
+
     describe('having a parent', () => {
       describe('when called', () => {
         beforeAll(async () => {
@@ -755,6 +808,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               parent_category_id: ProductCategoryFixtures.any.parentCategoryId,
               rank: ProductCategoryFixtures.any.rank,
               store_id: ProductCategoryFixtures.any.storeId,
+              tax_class_id: ProductCategoryFixtures.any.taxClassId,
               updated_at: ProductCategoryFixtures.any.updatedAt,
             })
             .mockResolvedValueOnce({
@@ -771,6 +825,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                   ProductCategoryFixtures.any.parentCategoryId,
                 rank: ProductCategoryFixtures.any.rank,
                 store_id: ProductCategoryFixtures.any.storeId,
+                tax_class_id: ProductCategoryFixtures.any.taxClassId,
                 updated_at: ProductCategoryFixtures.any.updatedAt,
               },
               mpath: 'root.parent',
@@ -820,6 +875,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               parent_category_id: ProductCategoryFixtures.any.parentCategoryId,
               rank: ProductCategoryFixtures.any.rank,
               store_id: ProductCategoryFixtures.any.storeId,
+              tax_class_id: ProductCategoryFixtures.any.taxClassId,
               updated_at: ProductCategoryFixtures.any.updatedAt,
             })
             .mockResolvedValueOnce({
@@ -838,6 +894,8 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
                 ProductCategoryFixtures.withParentCategoryId.parentCategoryId,
               rank: ProductCategoryFixtures.withParentCategoryId.rank,
               store_id: ProductCategoryFixtures.withParentCategoryId.storeId,
+              tax_class_id:
+                ProductCategoryFixtures.withParentCategoryId.taxClassId,
               updated_at:
                 ProductCategoryFixtures.withParentCategoryId.updatedAt,
             });
@@ -887,6 +945,8 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
               ProductCategoryFixtures.withParentCategoryId.parentCategoryId,
             rank: ProductCategoryFixtures.withParentCategoryId.rank,
             store_id: ProductCategoryFixtures.withParentCategoryId.storeId,
+            tax_class_id:
+              ProductCategoryFixtures.withParentCategoryId.taxClassId,
             updated_at: ProductCategoryFixtures.withParentCategoryId.updatedAt,
           });
 

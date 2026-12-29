@@ -23,7 +23,8 @@ service TaxZoneService {
   // a condition names one, UNAVAILABLE with TAX_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyTaxZoneRequest) returns (DeleteManyTaxZoneResponse);
   // The tax zones that meet every filter, ordered by name, then by identifier.
-  // INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // INVALID_ARGUMENT with INVALID_TAX_QUERY, also when name_like has a NUL
+  // character or fewer than 3 code points once trimmed, UNAVAILABLE with
   // TAX_DATABASE_UNAVAILABLE.
   rpc FindMany(TaxZoneFindQuery) returns (FindManyTaxZoneResponse);
   // The first match of FindMany for the same query. No match is not a failure:
@@ -62,6 +63,8 @@ message DeleteManyTaxZoneResponse {}
 message TaxZoneFindFilters {
   repeated string ids = 1;
   repeated string store_ids = 2;
+  // Matches names that contain this text, ignoring case.
+  optional string name_like = 3;
 }
 
 message TaxZoneFindQuery {

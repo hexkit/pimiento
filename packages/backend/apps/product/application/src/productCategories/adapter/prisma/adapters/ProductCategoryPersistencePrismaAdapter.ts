@@ -12,6 +12,7 @@ import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPage
 import { getViolatedConstraint } from '../../../../prisma/adapter/calculations/getViolatedConstraint.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
+import { TaxClassNotFoundError } from '../../../../taxClassEntityRefs/application/models/TaxClassNotFoundError.js';
 import { type CreateManyProductCategoryCommand } from '../../../application/models/CreateManyProductCategoryCommand.js';
 import { type CreateProductCategoryCommand } from '../../../application/models/CreateProductCategoryCommand.js';
 import { type DeleteManyProductCategoryCommand } from '../../../application/models/DeleteManyProductCategoryCommand.js';
@@ -31,6 +32,8 @@ import { ProductCategoryWhereInputFromFindFiltersBuilder } from '../builders/Pro
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
 const NOT_FOUND_ERROR_CODE: string = 'P2025';
 const STORE_FOREIGN_KEY_CONSTRAINT: string = 'ProductCategory_store_id_fkey';
+const TAX_CLASS_FOREIGN_KEY_CONSTRAINT: string =
+  'ProductCategory_tax_class_id_fkey';
 const TREE_LOCK_KEY_PREFIX: string = 'product-category-tree:';
 const UNIQUE_ERROR_CODE: string = 'P2002';
 
@@ -158,6 +161,9 @@ export class ProductCategoryPersistencePrismaAdapter implements ProductCategoryP
                 : { is_internal: command.isInternal }),
               ...(command.name === undefined ? {} : { name: command.name }),
               ...(command.rank === undefined ? {} : { rank: command.rank }),
+              ...(command.taxClassId === undefined
+                ? {}
+                : { tax_class_id: command.taxClassId }),
               updated_at: new Date(),
             },
             where: { id: command.id, store_id: command.storeId },
@@ -191,6 +197,7 @@ export class ProductCategoryPersistencePrismaAdapter implements ProductCategoryP
       parent_category_id: productCategory.parentCategoryId,
       rank: productCategory.rank,
       store_id: productCategory.storeId,
+      tax_class_id: productCategory.taxClassId,
     };
   }
 
@@ -263,6 +270,19 @@ export class ProductCategoryPersistencePrismaAdapter implements ProductCategoryP
     await transactionClient.$executeRaw`UPDATE "ProductCategory" SET "mpath" = ${mpath} || substr("mpath", length(${currentMpath}) + 1) WHERE "store_id" = ${command.storeId}::uuid AND starts_with("mpath", ${currentMpath} || '.')`;
   }
 
+  #toMissingReferenceError(
+    error: Prisma.PrismaClientKnownRequestError,
+  ): unknown {
+    switch (getViolatedConstraint(error)) {
+      case STORE_FOREIGN_KEY_CONSTRAINT:
+        return new StoreNotFoundError(error);
+      case TAX_CLASS_FOREIGN_KEY_CONSTRAINT:
+        return new TaxClassNotFoundError(error);
+      default:
+        return new ProductCategoryNotFoundError(error);
+    }
+  }
+
   #toPersistenceError(error: unknown): unknown {
     if (isPrismaUnavailableError(error)) {
       return new ProductCategoryPersistenceUnavailableError(error);
@@ -270,9 +290,7 @@ export class ProductCategoryPersistencePrismaAdapter implements ProductCategoryP
 
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === FOREIGN_KEY_ERROR_CODE) {
-        return getViolatedConstraint(error) === STORE_FOREIGN_KEY_CONSTRAINT
-          ? new StoreNotFoundError(error)
-          : new ProductCategoryNotFoundError(error);
+        return this.#toMissingReferenceError(error);
       }
 
       if (error.code === NOT_FOUND_ERROR_CODE) {
@@ -300,6 +318,7 @@ export class ProductCategoryPersistencePrismaAdapter implements ProductCategoryP
       parentCategoryId: productCategory.parent_category_id,
       rank: productCategory.rank,
       storeId: productCategory.store_id,
+      taxClassId: productCategory.tax_class_id,
       updatedAt: productCategory.updated_at,
     };
   }

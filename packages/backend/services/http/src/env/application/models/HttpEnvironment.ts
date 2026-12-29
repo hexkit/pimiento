@@ -8,5 +8,6 @@ export interface HttpEnvironment {
   priceGrpcAddress: string;
   productGrpcAddress: string;
   storeGrpcAddress: string;
+  taxGrpcAddress: string;
   trustProxyHops: number;
 }

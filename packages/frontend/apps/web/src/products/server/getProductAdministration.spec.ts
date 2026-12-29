@@ -20,6 +20,9 @@ vitest.mock(
 vitest.mock(import('./findProduct.ts'), () => ({
   findProduct: vitest.fn(),
 }));
+vitest.mock(import('./findTaxClassOfProduct.ts'), () => ({
+  findTaxClassOfProduct: vitest.fn(),
+}));
 vitest.mock(import('./listOptionsOfProduct.ts'), () => ({
   listOptionsOfProduct: vitest.fn(),
 }));
@@ -45,6 +48,7 @@ import { ProductAdministrationFixtures } from '../fixtures/ProductAdministration
 import { ProductTermFixtures } from '../fixtures/ProductTermFixtures.ts';
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
 import { findProduct } from './findProduct.ts';
+import { findTaxClassOfProduct } from './findTaxClassOfProduct.ts';
 import { getProductAdministration } from './getProductAdministration.ts';
 import { listOptionsOfProduct } from './listOptionsOfProduct.ts';
 import { listProductCategories } from './listProductCategories.ts';
@@ -112,6 +116,12 @@ function arrangeEveryRead(): void {
   ).mockResolvedValueOnce({
     isSuccess: true,
     value: ADMINISTRATION_FIXTURE.variantPage,
+  });
+  (
+    findTaxClassOfProduct as Mock<typeof findTaxClassOfProduct>
+  ).mockResolvedValueOnce({
+    isSuccess: true,
+    value: ADMINISTRATION_FIXTURE.taxClass,
   });
 }
 
@@ -188,6 +198,13 @@ describe(getProductAdministration, () => {
         ACCESS_TOKEN_FIXTURE,
         ADMINISTRATION_FIXTURE.product.storeId,
         { isExclusive: false, page: 1, pageSize: 50 },
+      );
+    });
+
+    it('should read the tax class of the product', () => {
+      expect(findTaxClassOfProduct).toHaveBeenCalledExactlyOnceWith(
+        ACCESS_TOKEN_FIXTURE,
+        ADMINISTRATION_FIXTURE.product,
       );
     });
 

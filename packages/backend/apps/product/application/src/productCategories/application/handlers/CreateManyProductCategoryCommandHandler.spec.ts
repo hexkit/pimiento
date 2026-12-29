@@ -10,6 +10,7 @@ import {
 
 import { ProductInvalidError } from '../../../products/application/models/ProductInvalidError.js';
 import { type StoreReferenceResolver } from '../../../storeDirectory/application/services/StoreReferenceResolver.js';
+import { type TaxClassReferenceResolver } from '../../../taxClassDirectory/application/services/TaxClassReferenceResolver.js';
 import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.js';
 import { CreateManyProductCategoryCommand } from '../models/CreateManyProductCategoryCommand.js';
 import { type CreateProductCategoryCommand } from '../models/CreateProductCategoryCommand.js';
@@ -28,11 +29,13 @@ const COMMAND_FIXTURE: CreateProductCategoryCommand = {
     ProductCategoryFixtures.withParentCategoryId.parentCategoryId,
   rank: ProductCategoryFixtures.withParentCategoryId.rank,
   storeId: ProductCategoryFixtures.withParentCategoryId.storeId,
+  taxClassId: ProductCategoryFixtures.withParentCategoryId.taxClassId,
 };
 
 describe(CreateManyProductCategoryCommandHandler, () => {
   let productCategoryPersistenceOutputPortMock: Mocked<ProductCategoryPersistenceOutputPort>;
   let resolveMock: ReturnType<typeof vitest.fn>;
+  let resolveTaxClassesMock: ReturnType<typeof vitest.fn>;
   let createManyProductCategoryCommandHandler: CreateManyProductCategoryCommandHandler;
 
   beforeAll(() => {
@@ -44,11 +47,15 @@ describe(CreateManyProductCategoryCommandHandler, () => {
       update: vitest.fn(),
     };
     resolveMock = vitest.fn();
+    resolveTaxClassesMock = vitest.fn();
 
     createManyProductCategoryCommandHandler =
       new CreateManyProductCategoryCommandHandler(
         productCategoryPersistenceOutputPortMock,
         { resolve: resolveMock } as unknown as StoreReferenceResolver,
+        {
+          resolve: resolveTaxClassesMock,
+        } as unknown as TaxClassReferenceResolver,
       );
   });
 
@@ -169,6 +176,10 @@ describe(CreateManyProductCategoryCommandHandler, () => {
           ]);
         });
 
+        it('should not resolve a tax class', () => {
+          expect(resolveTaxClassesMock).not.toHaveBeenCalled();
+        });
+
         it('should call productCategoryPersistenceOutputPort.createMany() with the resolved items', () => {
           expect(
             productCategoryPersistenceOutputPortMock.createMany,
@@ -194,6 +205,78 @@ describe(CreateManyProductCategoryCommandHandler, () => {
           try {
             await createManyProductCategoryCommandHandler.handle(
               new CreateManyProductCategoryCommand([COMMAND_FIXTURE]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the resolver error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+
+        it('should not call productCategoryPersistenceOutputPort.createMany()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.createMany,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    describe('having items of two stores with tax classes', () => {
+      let commandFixture: CreateManyProductCategoryCommand;
+
+      beforeAll(() => {
+        commandFixture = new CreateManyProductCategoryCommand([
+          { ...COMMAND_FIXTURE, storeId: 'store-1', taxClassId: 'tax-class-1' },
+          { ...COMMAND_FIXTURE, storeId: 'store-2', taxClassId: 'tax-class-2' },
+          { ...COMMAND_FIXTURE, storeId: 'store-1', taxClassId: 'tax-class-3' },
+          { ...COMMAND_FIXTURE, storeId: 'store-3', taxClassId: null },
+        ]);
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          resolveMock.mockResolvedValueOnce(commandFixture.productCategories);
+
+          await createManyProductCategoryCommandHandler.handle(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should resolve the tax classes of each store', () => {
+          expect(resolveTaxClassesMock.mock.calls).toStrictEqual([
+            ['store-1', ['tax-class-1', 'tax-class-3']],
+            ['store-2', ['tax-class-2']],
+          ]);
+        });
+
+        it('should call productCategoryPersistenceOutputPort.createMany()', () => {
+          expect(
+            productCategoryPersistenceOutputPortMock.createMany,
+          ).toHaveBeenCalledExactlyOnceWith(commandFixture);
+        });
+      });
+
+      describe('when called, and a tax class is not resolved', () => {
+        let errorFixture: Error;
+
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('resolver rejected');
+          resolveMock.mockResolvedValueOnce(commandFixture.productCategories);
+          resolveTaxClassesMock.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await createManyProductCategoryCommandHandler.handle(
+              commandFixture,
             );
           } catch (error: unknown) {
             thrown = error;

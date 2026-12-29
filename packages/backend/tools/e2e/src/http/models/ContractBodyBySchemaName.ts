@@ -30,6 +30,16 @@ import {
   type Store,
   type StoreManagerList,
   type StorePage,
+  type Tax,
+  type TaxClass,
+  type TaxClassPage,
+  type TaxPage,
+  type TaxRequirement,
+  type TaxRequirementPage,
+  type TaxRule,
+  type TaxRulePage,
+  type TaxZone,
+  type TaxZonePage,
   type User,
   type UserPage,
 } from '@pimiento/backend-http';
@@ -66,6 +76,16 @@ export interface ContractBodyBySchemaName {
   Store: Store;
   StoreManagerList: StoreManagerList;
   StorePage: StorePage;
+  Tax: Tax;
+  TaxClass: TaxClass;
+  TaxClassPage: TaxClassPage;
+  TaxPage: TaxPage;
+  TaxRequirement: TaxRequirement;
+  TaxRequirementPage: TaxRequirementPage;
+  TaxRule: TaxRule;
+  TaxRulePage: TaxRulePage;
+  TaxZone: TaxZone;
+  TaxZonePage: TaxZonePage;
   User: User;
   UserPage: UserPage;
 }

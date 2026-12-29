@@ -364,3 +364,116 @@ export const productTypeUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
     },
     required: true,
   };
+
+export const taxClassCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/TaxClassCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const taxClassUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxClassUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const taxCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxCreation',
+      },
+    },
+  },
+  required: true,
+};
+
+export const taxUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const taxRequirementCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/TaxRequirementCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const taxRequirementUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/TaxRequirementUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const taxRuleCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxRuleCreation',
+      },
+    },
+  },
+  required: true,
+};
+
+export const taxRuleUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxRuleUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const taxZoneCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxZoneCreation',
+      },
+    },
+  },
+  required: true,
+};
+
+export const taxZoneUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/TaxZoneUpdate',
+      },
+    },
+  },
+  required: true,
+};

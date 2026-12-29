@@ -30,17 +30,23 @@ describe(createProductCategories, () => {
           [
             {
               children: [
-                { children: [], handle: 'backpacks', name: 'Backpacks' },
+                {
+                  children: [],
+                  handle: 'backpacks',
+                  name: 'Backpacks',
+                  taxClassName: 'Bags',
+                },
               ],
               handle: 'gear',
               name: 'Gear',
             },
             { children: [], handle: 'power', name: 'Power' },
           ],
+          new Map([['Bags', 'tax-class-id']]),
         );
       });
 
-      it('should create the roots, then the children under their parent', () => {
+      it('should create the roots, then the children under their parent, with their tax class', () => {
         expect(readRequests(createManyMock)).toStrictEqual([
           {
             productCategories: [
@@ -51,6 +57,7 @@ describe(createProductCategories, () => {
                 name: 'Gear',
                 parentCategoryId: undefined,
                 rank: 0,
+                taxClassId: undefined,
               },
               {
                 handle: 'power',
@@ -59,6 +66,7 @@ describe(createProductCategories, () => {
                 name: 'Power',
                 parentCategoryId: undefined,
                 rank: 1,
+                taxClassId: undefined,
               },
             ],
             storeId: 'store-id',
@@ -72,6 +80,7 @@ describe(createProductCategories, () => {
                 name: 'Backpacks',
                 parentCategoryId: 'gear-id',
                 rank: 0,
+                taxClassId: 'tax-class-id',
               },
             ],
             storeId: 'store-id',

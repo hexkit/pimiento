@@ -29,9 +29,11 @@ import {
 } from '@pimiento/backend-metrics';
 import {
   EnvContainerModule,
-  TaxPrismaContainerModule,
   StoreEntityRefContainerModule,
+  TaxClassRemovalContainerModule,
+  TaxPrismaContainerModule,
 } from '@pimiento/backend-tax-application';
+import { taxClassesEventsSerializers } from '@pimiento/backend-tax-events';
 import { Container } from 'inversify';
 
 import { StoreAmqpContainerModule } from '../../stores/adapter/inversify/modules/StoreAmqpContainerModule.js';
@@ -59,6 +61,7 @@ export async function buildTaxAmqpContainer(
     }),
     new EnvContainerModule(),
     new TaxPrismaContainerModule(),
+    new TaxClassRemovalContainerModule(),
     new StoreEntityRefContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
@@ -68,6 +71,7 @@ export async function buildTaxAmqpContainer(
     new AmqpContainerModule(logger, {
       handlerErrorOutcome: 'release',
       listenersEnabled: true,
+      serializers: taxClassesEventsSerializers,
     }),
     new StoreAmqpContainerModule(),
   );

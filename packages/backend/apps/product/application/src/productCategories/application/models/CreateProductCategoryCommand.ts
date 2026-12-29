@@ -8,4 +8,5 @@ export interface CreateProductCategoryCommand {
   parentCategoryId: string | null;
   rank: number;
   storeId: string;
+  taxClassId: string | null;
 }

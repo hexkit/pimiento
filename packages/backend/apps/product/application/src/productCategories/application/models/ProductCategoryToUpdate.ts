@@ -8,4 +8,5 @@ export interface ProductCategoryToUpdate {
   parentCategoryId: string | null | undefined;
   rank: number | undefined;
   storeId: string;
+  taxClassId: string | null | undefined;
 }

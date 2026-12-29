@@ -21,6 +21,17 @@ function listHandles(categories: readonly SeedProductCategory[]): string[] {
   );
 }
 
+function listTaxClassNames(
+  categories: readonly SeedProductCategory[],
+): string[] {
+  return categories.flatMap(
+    ({ children, taxClassName }: SeedProductCategory): string[] => [
+      ...(taxClassName === undefined ? [] : [taxClassName]),
+      ...listTaxClassNames(children),
+    ],
+  );
+}
+
 function listOptionValues(options: readonly SeedProductOption[]): string[] {
   return options.flatMap(({ title, values }: SeedProductOption): string[] =>
     values.map((value: string): string => `${title}: ${value}`),
@@ -97,6 +108,12 @@ describe('the seed stores', () => {
         expect.arrayContaining(
           products.map(({ type }: SeedProduct): string => type),
         ),
+      );
+    });
+
+    it('should tax its categories with its own tax classes', () => {
+      expect(store.taxSetup.classNames).toStrictEqual(
+        expect.arrayContaining(listTaxClassNames(store.catalog.categories)),
       );
     });
 

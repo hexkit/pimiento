@@ -11,6 +11,7 @@ import {
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
 import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
+import { ClassifiedProductFixtures } from '../fixtures/ClassifiedProductFixtures.js';
 import { ProductFixtures } from '../fixtures/ProductFixtures.js';
 import { UpdateProductCommandFixtures } from '../fixtures/UpdateProductCommandFixtures.js';
 import { CreateManyProductCommand } from '../models/CreateManyProductCommand.js';
@@ -52,8 +53,8 @@ describe(ProductManagementInputPort, () => {
             .mockReturnValueOnce('initials')
             .mockReturnValueOnce(ProductFixtures.withRequiredFieldsOnly.id);
           queryBusMock.send.mockResolvedValueOnce([
-            ProductFixtures.withRequiredFieldsOnly,
-            ProductFixtures.any,
+            ClassifiedProductFixtures.withRequiredFieldsOnly,
+            ClassifiedProductFixtures.any,
           ]);
 
           result = await productManagementInputPort.createMany({
@@ -203,8 +204,8 @@ describe(ProductManagementInputPort, () => {
 
         it('should return the products in the order of the request', () => {
           expect(result).toStrictEqual([
-            ProductFixtures.any,
-            ProductFixtures.withRequiredFieldsOnly,
+            ClassifiedProductFixtures.any,
+            ClassifiedProductFixtures.withRequiredFieldsOnly,
           ]);
         });
       });
@@ -343,7 +344,9 @@ describe(ProductManagementInputPort, () => {
         let result: unknown;
 
         beforeAll(async () => {
-          queryBusMock.send.mockResolvedValueOnce([ProductFixtures.any]);
+          queryBusMock.send.mockResolvedValueOnce([
+            ClassifiedProductFixtures.any,
+          ]);
 
           result = await productManagementInputPort.findMany(
             new ProductFindQuery({
@@ -365,7 +368,7 @@ describe(ProductManagementInputPort, () => {
         });
 
         it('should return the products', () => {
-          expect(result).toStrictEqual([ProductFixtures.any]);
+          expect(result).toStrictEqual([ClassifiedProductFixtures.any]);
         });
       });
     });
@@ -378,8 +381,8 @@ describe(ProductManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ProductFixtures.any,
-            ProductFixtures.withRequiredFieldsOnly,
+            ClassifiedProductFixtures.any,
+            ClassifiedProductFixtures.withRequiredFieldsOnly,
           ]);
 
           result = await productManagementInputPort.findOne(
@@ -394,7 +397,7 @@ describe(ProductManagementInputPort, () => {
         });
 
         it('should return the first match', () => {
-          expect(result).toStrictEqual(ProductFixtures.any);
+          expect(result).toStrictEqual(ClassifiedProductFixtures.any);
         });
       });
 
@@ -445,7 +448,9 @@ describe(ProductManagementInputPort, () => {
 
         beforeAll(async () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce('image');
-          queryBusMock.send.mockResolvedValueOnce([ProductFixtures.any]);
+          queryBusMock.send.mockResolvedValueOnce([
+            ClassifiedProductFixtures.any,
+          ]);
 
           result = await productManagementInputPort.update(changesFixture);
         });
@@ -478,7 +483,7 @@ describe(ProductManagementInputPort, () => {
         });
 
         it('should return it', () => {
-          expect(result).toStrictEqual(ProductFixtures.any);
+          expect(result).toStrictEqual(ClassifiedProductFixtures.any);
         });
       });
 

@@ -40,6 +40,7 @@ export { TaxClassNotFoundError } from './taxClasses/application/models/TaxClassN
 export type { TaxClassToCreate } from './taxClasses/application/models/TaxClassToCreate.js';
 export { UpdateTaxClassCommand } from './taxClasses/application/models/UpdateTaxClassCommand.js';
 export { TaxClassManagementInputPort } from './taxClasses/application/ports/TaxClassManagementInputPort.js';
+export { TaxClassRemovalContainerModule } from './taxClasses/adapter/inversify/modules/TaxClassRemovalContainerModule.js';
 export { TaxClassContainerModule } from './taxClasses/adapter/inversify/modules/TaxClassContainerModule.js';
 export type { TaxAddress } from './taxZones/domain/models/TaxAddress.js';
 export { TaxAddressField } from './taxZones/domain/models/TaxAddressField.js';

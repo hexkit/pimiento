@@ -20,6 +20,7 @@ const ANY_PROCESS_ENVIRONMENT: HttpProcessEnvironment = {
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.priceGrpcAddress,
   PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.productGrpcAddress,
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.storeGrpcAddress,
+  PIMIENTO_HTTP_TAX_GRPC_ADDRESS: ANY_HTTP_ENVIRONMENT.taxGrpcAddress,
   PIMIENTO_HTTP_TRUST_PROXY_HOPS:
     ANY_HTTP_ENVIRONMENT.trustProxyHops.toString(),
 };
@@ -59,6 +60,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: '127.0.0.1:50052',
             PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: '127.0.0.1:50055',
             PIMIENTO_HTTP_STORE_GRPC_ADDRESS: 'store-grpc.internal:50054',
+            PIMIENTO_HTTP_TAX_GRPC_ADDRESS: 'tax-grpc.internal:50056',
             PIMIENTO_HTTP_TRUST_PROXY_HOPS: '0',
           });
         });
@@ -74,6 +76,7 @@ describe(HttpEnvironmentFromProcessEnvironmentBuilder, () => {
             priceGrpcAddress: '127.0.0.1:50052',
             productGrpcAddress: '127.0.0.1:50055',
             storeGrpcAddress: 'store-grpc.internal:50054',
+            taxGrpcAddress: 'tax-grpc.internal:50056',
             trustProxyHops: 0,
           };
 

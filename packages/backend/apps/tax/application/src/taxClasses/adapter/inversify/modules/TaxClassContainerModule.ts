@@ -5,8 +5,6 @@ import { DeleteManyTaxClassCommandHandler } from '../../../application/handlers/
 import { TaxClassFindQueryHandler } from '../../../application/handlers/TaxClassFindQueryHandler.js';
 import { UpdateTaxClassCommandHandler } from '../../../application/handlers/UpdateTaxClassCommandHandler.js';
 import { TaxClassManagementInputPort } from '../../../application/ports/TaxClassManagementInputPort.js';
-import { taxClassPersistenceOutputPortIdentifier } from '../../../application/ports/TaxClassPersistenceOutputPort.js';
-import { TaxClassPersistencePrismaAdapter } from '../../prisma/adapters/TaxClassPersistencePrismaAdapter.js';
 
 export class TaxClassContainerModule extends ContainerModule {
   constructor() {
@@ -26,11 +24,6 @@ export class TaxClassContainerModule extends ContainerModule {
       options.bind(UpdateTaxClassCommandHandler).toSelf().inSingletonScope();
 
       options.bind(TaxClassManagementInputPort).toSelf().inSingletonScope();
-
-      options
-        .bind(taxClassPersistenceOutputPortIdentifier)
-        .to(TaxClassPersistencePrismaAdapter)
-        .inSingletonScope();
     });
   }
 }

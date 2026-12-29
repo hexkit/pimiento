@@ -56,6 +56,7 @@ import {
   contentTooLargeResponseObject,
   internalServerErrorResponseObject,
   noBodyBadRequestResponseObject,
+  productCategoryChangeServiceUnavailableResponseObject,
   productCategoryCreationConflictResponseObject,
   productCategoryCreationNotFoundResponseObject,
   productCategoryDeletionConflictResponseObject,
@@ -135,7 +136,7 @@ export class ProductCategoryHttpController {
   )
   @OasResponse(
     HttpStatusCode.SERVICE_UNAVAILABLE,
-    productClassificationServiceUnavailableResponseObject,
+    productCategoryChangeServiceUnavailableResponseObject,
   )
   @Post()
   @UseGuard(StoreManagerOrAdminUserGuard)
@@ -158,6 +159,7 @@ export class ProductCategoryHttpController {
             name: productCategoryCreation.name,
             parentCategoryId: productCategoryCreation.parentCategoryId,
             rank: productCategoryCreation.rank,
+            taxClassId: productCategoryCreation.taxClassId,
           },
         ],
         storeId,
@@ -314,7 +316,7 @@ export class ProductCategoryHttpController {
   )
   @OasResponse(
     HttpStatusCode.SERVICE_UNAVAILABLE,
-    productClassificationServiceUnavailableResponseObject,
+    productCategoryChangeServiceUnavailableResponseObject,
   )
   @Patch('/:productCategoryId')
   @UseGuard(StoreManagerOrAdminUserGuard)
@@ -339,6 +341,7 @@ export class ProductCategoryHttpController {
         ),
         rank: productCategoryUpdate.rank,
         storeId,
+        taxClassId: buildGrpcNullableValue(productCategoryUpdate.taxClassId),
       },
       PRODUCT_GRPC_TIMEOUT_MILLISECONDS,
     );

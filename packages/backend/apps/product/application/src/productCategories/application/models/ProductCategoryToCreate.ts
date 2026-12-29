@@ -7,4 +7,5 @@ export interface ProductCategoryToCreate {
   parentCategoryId: string | undefined;
   rank: number | undefined;
   storeId: string;
+  taxClassId: string | undefined;
 }

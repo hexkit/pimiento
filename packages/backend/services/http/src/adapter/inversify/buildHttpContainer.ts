@@ -20,6 +20,7 @@ import { PriceHttpContainerModule } from '../../prices/adapter/inversify/modules
 import { ProblemHttpContainerModule } from '../../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
 import { ProductHttpContainerModule } from '../../products/adapter/inversify/modules/ProductHttpContainerModule.js';
 import { StoreHttpContainerModule } from '../../stores/adapter/inversify/modules/StoreHttpContainerModule.js';
+import { TaxHttpContainerModule } from '../../taxes/adapter/inversify/modules/TaxHttpContainerModule.js';
 import { AuthGrpcClientContainerModule } from '../../users/adapter/inversify/modules/AuthGrpcClientContainerModule.js';
 import { UserHttpContainerModule } from '../../users/adapter/inversify/modules/UserHttpContainerModule.js';
 
@@ -35,6 +36,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_HTTP_PRICE_GRPC_ADDRESS',
   'PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS',
   'PIMIENTO_HTTP_STORE_GRPC_ADDRESS',
+  'PIMIENTO_HTTP_TAX_GRPC_ADDRESS',
   'PIMIENTO_HTTP_TRUST_PROXY_HOPS',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
@@ -59,6 +61,7 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     new ProblemHttpContainerModule(),
     new ProductHttpContainerModule(),
     new StoreHttpContainerModule(),
+    new TaxHttpContainerModule(),
     new UserHttpContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({

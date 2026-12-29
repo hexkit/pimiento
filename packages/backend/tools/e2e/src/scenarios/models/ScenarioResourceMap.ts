@@ -11,6 +11,9 @@ import { type ScenarioProductOption } from '../../products/models/ScenarioProduc
 import { type ScenarioProductValue } from '../../products/models/ScenarioProductValue.js';
 import { type ScenarioProductVariant } from '../../products/models/ScenarioProductVariant.js';
 import { type ScenarioStore } from '../../stores/models/ScenarioStore.js';
+import { type ScenarioTaxClass } from '../../taxes/models/ScenarioTaxClass.js';
+import { type ScenarioTaxItem } from '../../taxes/models/ScenarioTaxItem.js';
+import { type ScenarioTaxRule } from '../../taxes/models/ScenarioTaxRule.js';
 import { type ScenarioAccountMail } from '../../users/models/ScenarioAccountMail.js';
 import { type ScenarioAuthentication } from '../../users/models/ScenarioAuthentication.js';
 import { type ScenarioShopper } from '../../users/models/ScenarioShopper.js';
@@ -34,4 +37,9 @@ export interface ScenarioResourceMap {
   shippingProfile: ScenarioShippingProfile;
   shopper: ScenarioShopper;
   store: ScenarioStore;
+  tax: ScenarioTaxItem;
+  taxClass: ScenarioTaxClass;
+  taxRequirement: ScenarioTaxItem;
+  taxRule: ScenarioTaxRule;
+  taxZone: ScenarioTaxItem;
 }

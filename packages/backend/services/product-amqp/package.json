@@ -16,6 +16,7 @@
     "@pimiento/backend-metrics": "workspace:*",
     "@pimiento/backend-product-application": "workspace:*",
     "@pimiento/backend-store-store-events": "workspace:*",
+    "@pimiento/backend-tax-events": "workspace:*",
     "inversify": "8.3.1",
     "reflect-metadata": "0.2.2"
   },

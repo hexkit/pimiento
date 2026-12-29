@@ -45,6 +45,7 @@ export class TaxRuleCommandFixtures {
       name: 'Updated',
       rank: 30,
       storeId: TaxRuleFixtures.any.storeId,
+      taxId: undefined,
       treatment: undefined,
       validity: { from: '2027-01-01', to: null },
       ...properties,

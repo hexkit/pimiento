@@ -6,4 +6,5 @@ export const storeSections: readonly StoreSection[] = [
   { label: 'Fulfillment sets', segment: 'fulfillment-sets' },
   { label: 'Shipping profiles', segment: 'shipping-profiles' },
   { label: 'Price regions', segment: 'price-regions' },
+  { label: 'Taxes', segment: 'taxes' },
 ];

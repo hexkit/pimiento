@@ -23,6 +23,7 @@ import { TaxRuleFindQuery } from '../../../application/models/TaxRuleFindQuery.j
 import { TaxRuleNotFoundError } from '../../../application/models/TaxRuleNotFoundError.js';
 import { TaxRuleRankAlreadyUsedError } from '../../../application/models/TaxRuleRankAlreadyUsedError.js';
 import { type TaxRuleToCreate } from '../../../application/models/TaxRuleToCreate.js';
+import { type UpdateTaxRuleCommand } from '../../../application/models/UpdateTaxRuleCommand.js';
 import { TaxTreatmentFixtures } from '../../../domain/fixtures/TaxTreatmentFixtures.js';
 import { type TaxRule } from '../../../domain/models/TaxRule.js';
 import { type TaxRuleMatch } from '../../../domain/models/TaxRuleMatch.js';
@@ -351,28 +352,78 @@ describe(TaxRulePersistencePrismaAdapter, () => {
       });
     });
 
-    describe('having an unknown id', () => {
+    describe('having the tax of the tax rule', () => {
       describe('when called', () => {
-        let thrown: unknown;
+        let result: unknown;
 
         beforeAll(async () => {
-          try {
-            await taxRulePersistencePrismaAdapter.update(
-              TaxRuleCommandFixtures.buildUpdate({
-                id: randomUUID(),
-                storeId: storeIdFixture,
-              }),
-            );
-          } catch (error: unknown) {
-            thrown = error;
-          }
+          const taxId: string = await createTax();
+          const id: string = await createTaxRule({ taxId });
+
+          await taxRulePersistencePrismaAdapter.update(
+            TaxRuleCommandFixtures.buildUpdate({
+              id,
+              storeId: storeIdFixture,
+              taxId,
+            }),
+          );
+
+          result = await findTaxRule(id);
         });
 
-        it('should throw a TaxRuleNotFoundError', () => {
-          expect(TaxRuleNotFoundError.is(thrown)).toBe(true);
+        it('should update the tax rule', () => {
+          expect(result).toMatchObject({
+            name: TaxRuleCommandFixtures.anyUpdate.name,
+          });
         });
       });
     });
+
+    describe.each<[string, () => Promise<Partial<UpdateTaxRuleCommand>>]>([
+      [
+        'an unknown id',
+        async (): Promise<Partial<UpdateTaxRuleCommand>> => ({
+          id: randomUUID(),
+        }),
+      ],
+      [
+        'another tax',
+        async (): Promise<Partial<UpdateTaxRuleCommand>> => ({
+          id: await createTaxRule({ rank: 8 }),
+          taxId: await createTax(),
+        }),
+      ],
+    ])(
+      'having %s',
+      (
+        _: string,
+        buildProperties: () => Promise<Partial<UpdateTaxRuleCommand>>,
+      ) => {
+        describe('when called', () => {
+          let thrown: unknown;
+
+          beforeAll(async () => {
+            const properties: Partial<UpdateTaxRuleCommand> =
+              await buildProperties();
+
+            try {
+              await taxRulePersistencePrismaAdapter.update(
+                TaxRuleCommandFixtures.buildUpdate({
+                  ...properties,
+                  storeId: storeIdFixture,
+                }),
+              );
+            } catch (error: unknown) {
+              thrown = error;
+            }
+          });
+
+          it('should throw a TaxRuleNotFoundError', () => {
+            expect(TaxRuleNotFoundError.is(thrown)).toBe(true);
+          });
+        });
+      },
+    );
   });
 
   describe('.deleteMany', () => {
@@ -390,6 +441,7 @@ describe(TaxRulePersistencePrismaAdapter, () => {
             new DeleteManyTaxRuleCommand({
               ids: [id],
               storeId: storeIdFixture,
+              taxId: undefined,
             }),
           );
 
@@ -398,6 +450,41 @@ describe(TaxRulePersistencePrismaAdapter, () => {
 
         it('should delete it', () => {
           expect(result).toBeNull();
+        });
+      });
+    });
+
+    describe('having a tax rule of the tax and one of another tax', () => {
+      describe('when called', () => {
+        let anotherIdFixture: string;
+        let idFixture: string;
+        let result: unknown;
+
+        beforeAll(async () => {
+          const taxId: string = await createTax();
+
+          idFixture = await createTaxRule({ taxId });
+          anotherIdFixture = await createTaxRule({ rank: 9 });
+
+          await taxRulePersistencePrismaAdapter.deleteMany(
+            new DeleteManyTaxRuleCommand({
+              ids: [idFixture, anotherIdFixture],
+              storeId: storeIdFixture,
+              taxId,
+            }),
+          );
+
+          result = (
+            await taxRulePersistencePrismaAdapter.findMany(
+              new TaxRuleFindQuery({
+                filters: { ids: [idFixture, anotherIdFixture] },
+              }),
+            )
+          ).map((taxRule: TaxRule): string => taxRule.id);
+        });
+
+        it('should delete only the one of the tax', () => {
+          expect(result).toStrictEqual([anotherIdFixture]);
         });
       });
     });

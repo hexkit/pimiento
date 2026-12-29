@@ -11,7 +11,7 @@ import {
 import {
   ProductInvalidError,
   ProductStatus,
-  type Product,
+  type ClassifiedProduct,
   type ProductFindQuery,
   type ProductManagementInputPort,
 } from '@pimiento/backend-product-application';
@@ -23,10 +23,11 @@ import {
 
 import { ProductGrpcService } from './ProductGrpcService.js';
 
-const ENTITY_FIXTURE: Product = {
+const ENTITY_FIXTURE: ClassifiedProduct = {
   categoryIds: ['c'],
   createdAt: new Date('2026-12-20T00:00:00.000Z'),
   description: 'description',
+  effectiveTaxClass: { productCategoryId: 'c', taxClassId: 'taxClassId' },
   handle: 'linen-shirt',
   height: 1,
   hsCode: '620520',
@@ -53,6 +54,7 @@ const MESSAGE_FIXTURE: ProductMessage = {
   categoryIds: ['c'],
   createdAt: new Date('2026-12-20T00:00:00.000Z'),
   description: 'description',
+  effectiveTaxClass: { productCategoryId: 'c', taxClassId: 'taxClassId' },
   handle: 'linen-shirt',
   height: 1,
   hsCode: '620520',

@@ -1,4 +1,5 @@
 import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
+import { Panel } from '../../common/components/Panel.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
 import { ProductAttributesForm } from './ProductAttributesForm.tsx';
@@ -6,7 +7,6 @@ import { ProductDetailsForm } from './ProductDetailsForm.tsx';
 import { ProductImagesForm } from './ProductImagesForm.tsx';
 import { ProductOptionsForm } from './ProductOptionsForm.tsx';
 import { ProductOrganizationForm } from './ProductOrganizationForm.tsx';
-import { ProductPanel } from './ProductPanel.tsx';
 import { ProductVariantCreationPanel } from './ProductVariantCreationPanel.tsx';
 import { ProductVariantList } from './ProductVariantList.tsx';
 
@@ -25,6 +25,7 @@ export function ProductOverview({
     sharedOptions,
     shippingProfiles,
     tags,
+    taxClass,
     types,
     variantPage,
   }: ProductAdministration = administration;
@@ -41,26 +42,27 @@ export function ProductOverview({
         ]}
       />
       <div className="grid gap-6 lg:grid-cols-2">
-        <ProductPanel heading="Details">
+        <Panel heading="Details">
           <ProductDetailsForm product={product} />
-        </ProductPanel>
-        <ProductPanel heading="Organization">
+        </Panel>
+        <Panel heading="Organization">
           <ProductOrganizationForm
             categories={categories}
             product={product}
             shippingProfiles={shippingProfiles}
             tags={tags}
+            taxClass={taxClass}
             types={types}
           />
-        </ProductPanel>
-        <ProductPanel heading="Images">
+        </Panel>
+        <Panel heading="Images">
           <ProductImagesForm product={product} />
-        </ProductPanel>
-        <ProductPanel heading="Attributes">
+        </Panel>
+        <Panel heading="Attributes">
           <ProductAttributesForm product={product} />
-        </ProductPanel>
+        </Panel>
       </div>
-      <ProductPanel
+      <Panel
         description="What a shopper chooses, such as a color or a size. Each variant has one value of each option. An option only for this product is deleted when you remove it."
         heading="Options"
       >
@@ -69,9 +71,9 @@ export function ProductOverview({
           productOptions={productOptions}
           sharedOptions={sharedOptions}
         />
-      </ProductPanel>
+      </Panel>
       <div className="grid gap-6 lg:grid-cols-3">
-        <ProductPanel
+        <Panel
           description="Each variant is something a shopper can buy, sorted by rank and title."
           heading="Variants"
           isWide
@@ -82,15 +84,15 @@ export function ProductOverview({
             productOptions={productOptions}
             variantPage={variantPage}
           />
-        </ProductPanel>
-        <ProductPanel heading="New variant">
+        </Panel>
+        <Panel heading="New variant">
           <ProductVariantCreationPanel
             currencies={currencies}
             product={product}
             productOptions={productOptions}
             variantPage={variantPage}
           />
-        </ProductPanel>
+        </Panel>
       </div>
     </div>
   );

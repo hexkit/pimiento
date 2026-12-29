@@ -24,7 +24,8 @@ service TaxRequirementService {
   // when a tax rule names one, UNAVAILABLE with TAX_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyTaxRequirementRequest) returns (DeleteManyTaxRequirementResponse);
   // The tax requirements that meet every filter, ordered by name, then by
-  // identifier. INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // identifier. INVALID_ARGUMENT with INVALID_TAX_QUERY, also when name_like has
+  // a NUL character or fewer than 3 code points once trimmed, UNAVAILABLE with
   // TAX_DATABASE_UNAVAILABLE.
   rpc FindMany(TaxRequirementFindQuery) returns (FindManyTaxRequirementResponse);
   // The first match of FindMany for the same query. No match is not a failure:
@@ -64,6 +65,8 @@ message DeleteManyTaxRequirementResponse {}
 message TaxRequirementFindFilters {
   repeated string ids = 1;
   repeated string store_ids = 2;
+  // Matches names that contain this text, ignoring case.
+  optional string name_like = 3;
 }
 
 message TaxRequirementFindQuery {

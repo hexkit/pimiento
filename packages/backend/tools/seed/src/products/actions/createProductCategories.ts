@@ -15,6 +15,7 @@ export async function createProductCategories(
   grpcClients: GrpcClients,
   storeId: string,
   categories: readonly SeedProductCategory[],
+  taxClassIdByName: ReadonlyMap<string, string>,
   parentCategoryId?: string,
 ): Promise<Map<string, string>> {
   const { productCategories }: CreateManyProductCategoryResponse =
@@ -23,7 +24,7 @@ export async function createProductCategories(
       {
         productCategories: categories.map(
           (
-            { handle, name }: SeedProductCategory,
+            { handle, name, taxClassName }: SeedProductCategory,
             rank: number,
           ): CreateProductCategory => ({
             handle,
@@ -32,6 +33,10 @@ export async function createProductCategories(
             name,
             parentCategoryId,
             rank,
+            taxClassId:
+              taxClassName === undefined
+                ? undefined
+                : requireReference(taxClassIdByName, taxClassName),
           }),
         ),
         storeId,
@@ -51,6 +56,7 @@ export async function createProductCategories(
           grpcClients,
           storeId,
           children,
+          taxClassIdByName,
           requireReference(categoryIdByHandle, handle),
         );
 

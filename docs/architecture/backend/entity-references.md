@@ -2,7 +2,7 @@
 
 An application often needs to point at an entity another application owns: a store manager is a user, an order belongs to a customer. Applications never share a database and never call each other in process, so the owner's table is out of reach. An entity reference is a local table of the identifiers the owner has announced, so the referencing application can keep foreign keys, cascade deletes, and join on its own data without owning the entity.
 
-The store application's `UserEntityRef` is the first one. The fulfillment, price, and tax applications each keep a `StoreEntityRef`, applied from store's `stores.events` by `@pimiento/backend-fulfillment-amqp`, `@pimiento/backend-price-amqp`, and `@pimiento/backend-tax-amqp`: fulfillment sets and shipping profiles go away with their store, and so do price regions, and tax classes, zones, requirements, taxes, and tax rules. The product application keeps a `StoreEntityRef` and a `ShippingProfileEntityRef`, applied from `stores.events` and fulfillment's `shipping-profiles.events` by `@pimiento/backend-product-amqp`. This document describes the pattern generically. `<Entity>` stands for the referenced entity (`User`), `<entities>` for its plural in lowercase (`users`), `<owner>` for the owning application (`auth`), and `<app>` for the referencing application (`store`).
+The store application's `UserEntityRef` is the first one. The fulfillment, price, and tax applications each keep a `StoreEntityRef`, applied from store's `stores.events` by `@pimiento/backend-fulfillment-amqp`, `@pimiento/backend-price-amqp`, and `@pimiento/backend-tax-amqp`: fulfillment sets and shipping profiles go away with their store, and so do price regions, and tax classes, zones, requirements, taxes, and tax rules. The product application keeps a `StoreEntityRef`, a `ShippingProfileEntityRef`, and a `TaxClassEntityRef`, applied from `stores.events`, fulfillment's `shipping-profiles.events`, and tax's `tax-classes.events` by `@pimiento/backend-product-amqp`. This document describes the pattern generically. `<Entity>` stands for the referenced entity (`User`), `<entities>` for its plural in lowercase (`users`), `<owner>` for the owning application (`auth`), and `<app>` for the referencing application (`store`).
 
 ## When to use it
 
@@ -58,7 +58,7 @@ The owner publishes one event when it stores entities and one when it deletes th
 
 The routing key and the AMQP `subject` property are both the event's CQRS identifier. The routing key lets each consumer bind only the events it handles, so a new kind of event on the exchange never reaches a queue that cannot read it. The `subject` tells events apart once they share a queue. Each `@Event` declares its own address, `/exchanges/<entities>.events/<routing key>`. The addresses, the subjects, and a body parser live in the owner's events contract package, such as `@pimiento/backend-auth-user-events`, the same way a gRPC contract package holds the protobuf contract and its client. The owner and every consumer import that package, and never each other's application.
 
-An event is published only after the change it announces is committed. An entity that goes away with a parent is announced too: fulfillment publishes the deletion of the shipping profiles that go away with their store. The owner publishes at most once: a message the transport gives up on is lost, as [delivery](./cqrs.md#events-across-processes) describes.
+An event is published only after the change it announces is committed. An entity that goes away with a parent is announced too: fulfillment publishes the deletion of the shipping profiles that go away with their store, and tax that of the tax classes. The owner publishes at most once: a message the transport gives up on is lost, as [delivery](./cqrs.md#events-across-processes) describes.
 
 ### The referencing application keeps two tables
 
@@ -151,9 +151,11 @@ A reference holds only the identifier, so it cannot answer whose entity it is. T
 2. `add([id])`. The result lacks the identifier: fail with the missing-entity failure.
 3. Write the product. A foreign key violation on the reference: fail with the missing-entity failure.
 
+The tax class of a product category follows the same steps, with the tax gRPC service as the owner.
+
 ### A dependent row that outlives its reference
 
-`onDelete: Cascade` is for rows that mean nothing without the referenced entity. A product must survive the deletion of its shipping profile, so its foreign key is nullable and declares `onDelete: SetNull`: applying the deleted event leaves the product without a shipping profile. The product's foreign key to its store still cascades.
+`onDelete: Cascade` is for rows that mean nothing without the referenced entity. A product must survive the deletion of its shipping profile, so its foreign key is nullable and declares `onDelete: SetNull`: applying the deleted event leaves the product without a shipping profile. The product's foreign key to its store still cascades. A product category outlives its tax class in the same way.
 
 ## Order does not matter
 

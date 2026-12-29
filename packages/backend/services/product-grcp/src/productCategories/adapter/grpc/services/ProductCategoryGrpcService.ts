@@ -4,7 +4,7 @@ import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import { buildPagination } from '@pimiento/backend-common';
 import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
-  type ProductCategory,
+  type ClassifiedProductCategory,
   type ProductCategoryFindQuery,
   ProductCategoryManagementInputPort,
   type ProductCategoryToCreate,
@@ -45,7 +45,7 @@ export class ProductCategoryGrpcService {
   public async createMany(call: {
     request: CreateManyProductCategoryRequest;
   }): Promise<CreateManyProductCategoryResponse> {
-    const productCategories: ProductCategory[] =
+    const productCategories: ClassifiedProductCategory[] =
       await this.#productCategoryManagementInputPort.createMany(
         call.request.productCategories.map(
           (
@@ -59,13 +59,14 @@ export class ProductCategoryGrpcService {
             parentCategoryId: productCategory.parentCategoryId,
             rank: productCategory.rank,
             storeId: call.request.storeId,
+            taxClassId: productCategory.taxClassId,
           }),
         ),
       );
 
     return {
       productCategories: productCategories.map(
-        (productCategory: ProductCategory): ProductCategoryMessage =>
+        (productCategory: ClassifiedProductCategory): ProductCategoryMessage =>
           this.#toProductCategoryMessage(productCategory),
       ),
     };
@@ -87,14 +88,14 @@ export class ProductCategoryGrpcService {
   public async findMany(call: {
     request: ProductCategoryFindQueryMessage;
   }): Promise<FindManyProductCategoryResponse> {
-    const productCategories: ProductCategory[] =
+    const productCategories: ClassifiedProductCategory[] =
       await this.#productCategoryManagementInputPort.findMany(
         this.#toProductCategoryFindQuery(call.request),
       );
 
     return {
       productCategories: productCategories.map(
-        (productCategory: ProductCategory): ProductCategoryMessage =>
+        (productCategory: ClassifiedProductCategory): ProductCategoryMessage =>
           this.#toProductCategoryMessage(productCategory),
       ),
     };
@@ -104,7 +105,7 @@ export class ProductCategoryGrpcService {
   public async findOne(call: {
     request: ProductCategoryFindQueryMessage;
   }): Promise<FindOneProductCategoryResponse> {
-    const productCategory: ProductCategory | null =
+    const productCategory: ClassifiedProductCategory | null =
       await this.#productCategoryManagementInputPort.findOne(
         this.#toProductCategoryFindQuery(call.request),
       );
@@ -120,7 +121,7 @@ export class ProductCategoryGrpcService {
   public async update(call: {
     request: UpdateProductCategoryRequest;
   }): Promise<UpdateProductCategoryResponse> {
-    const productCategory: ProductCategory =
+    const productCategory: ClassifiedProductCategory =
       await this.#productCategoryManagementInputPort.update({
         description: call.request.description,
         handle: call.request.handle,
@@ -131,6 +132,7 @@ export class ProductCategoryGrpcService {
         parentCategoryId: readNullable(call.request.parentCategoryId),
         rank: call.request.rank,
         storeId: call.request.storeId,
+        taxClassId: readNullable(call.request.taxClassId),
       });
 
     return { productCategory: this.#toProductCategoryMessage(productCategory) };
@@ -153,11 +155,12 @@ export class ProductCategoryGrpcService {
   }
 
   #toProductCategoryMessage(
-    productCategory: ProductCategory,
+    productCategory: ClassifiedProductCategory,
   ): ProductCategoryMessage {
     return {
       createdAt: productCategory.createdAt,
       description: productCategory.description,
+      effectiveTaxClass: productCategory.effectiveTaxClass ?? undefined,
       handle: productCategory.handle,
       id: productCategory.id,
       isActive: productCategory.isActive,
@@ -167,6 +170,7 @@ export class ProductCategoryGrpcService {
       parentCategoryId: productCategory.parentCategoryId ?? undefined,
       rank: productCategory.rank,
       storeId: productCategory.storeId,
+      taxClassId: productCategory.taxClassId ?? undefined,
       updatedAt: productCategory.updatedAt,
     };
   }

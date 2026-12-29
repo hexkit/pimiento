@@ -14,6 +14,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AmqpContainerModule,
+  EnvContainerModule as AmqpEnvContainerModule,
+  amqpTransportProviderIdentifier,
+} from '@pimiento/backend-amqp';
+import {
   commandBusIdentifier,
   eventBusIdentifier,
   queryBusIdentifier,
@@ -28,6 +33,7 @@ import {
   StoreEntityRefContainerModule,
   TaxCalculationContainerModule,
   TaxClassContainerModule,
+  TaxClassRemovalContainerModule,
   TaxContainerModule,
   TaxPrismaContainerModule,
   TaxRequirementContainerModule,
@@ -36,6 +42,7 @@ import {
   TaxZoneContainerModule,
   UuidContainerModule,
 } from '@pimiento/backend-tax-application';
+import { taxClassesEventsSerializers } from '@pimiento/backend-tax-events';
 import { Container } from 'inversify';
 
 import { TaxGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/TaxGrpcEnvContainerModule.js';
@@ -51,6 +58,7 @@ import { TaxZoneGrpcContainerModule } from '../../taxZones/adapter/inversify/mod
 const METRICS_SERVICE_NAME: string = 'tax-grpc';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_AMQP_URL',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
   'PIMIENTO_TAX_DATABASE_URL',
@@ -79,6 +87,7 @@ export async function buildTaxGrpcContainer(
     new StoreEntityRefContainerModule(),
     new TaxCalculationContainerModule(),
     new TaxClassContainerModule(),
+    new TaxClassRemovalContainerModule(),
     new TaxContainerModule(),
     new TaxPrismaContainerModule(),
     new TaxRequirementContainerModule(),
@@ -90,11 +99,18 @@ export async function buildTaxGrpcContainer(
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
     }),
+    new AmqpEnvContainerModule(),
+    new AmqpContainerModule(logger, {
+      serializers: taxClassesEventsSerializers,
+    }),
   );
 
-  const provider: CqrsProvider = new CqrsProvider([], {
-    logger: false,
-  });
+  const provider: CqrsProvider = new CqrsProvider(
+    [container.get(amqpTransportProviderIdentifier)],
+    {
+      logger: false,
+    },
+  );
 
   await provider.provide(container);
 

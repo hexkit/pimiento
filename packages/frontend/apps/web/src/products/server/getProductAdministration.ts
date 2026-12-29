@@ -9,6 +9,7 @@ import {
   type ProductType,
   type ProductVariantPage,
   type ShippingProfile,
+  type TaxClass,
 } from '@pimiento/backend-http';
 
 import { listCurrencies } from '../../currencies/server/currencyHttpApi.ts';
@@ -19,6 +20,7 @@ import { readEveryHttpApiPage } from '../../http/server/readEveryHttpApiPage.ts'
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
 import { PRODUCT_VARIANT_PAGE_SIZE } from '../models/productAdministrationLimits.ts';
 import { findProduct } from './findProduct.ts';
+import { findTaxClassOfProduct } from './findTaxClassOfProduct.ts';
 import { listOptionsOfProduct } from './listOptionsOfProduct.ts';
 import { listProductCategories } from './listProductCategories.ts';
 import { searchProductOptions } from './productOptionHttpApi.ts';
@@ -34,6 +36,7 @@ type ProductAdministrationValues = [
   ProductTag[],
   ProductType[],
   ProductVariantPage,
+  TaxClass | undefined,
 ];
 
 export async function getProductAdministration(
@@ -79,6 +82,7 @@ export async function getProductAdministration(
           page: variantPageNumber,
           pageSize: PRODUCT_VARIANT_PAGE_SIZE,
         }),
+        findTaxClassOfProduct(accessToken, product),
       ]),
     );
 
@@ -95,6 +99,7 @@ export async function getProductAdministration(
     tags,
     types,
     variantPage,
+    taxClass,
   ]: ProductAdministrationValues = result.value;
 
   return {
@@ -107,6 +112,7 @@ export async function getProductAdministration(
       sharedOptions,
       shippingProfiles,
       tags,
+      taxClass,
       types,
       variantPage,
     },

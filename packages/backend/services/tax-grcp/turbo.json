@@ -4,6 +4,7 @@
   "tasks": {
     "start": {
       "env": [
+        "PIMIENTO_AMQP_URL",
         "PIMIENTO_METRICS_HOST",
         "PIMIENTO_METRICS_PORT",
         "PIMIENTO_TAX_DATABASE_URL",
@@ -15,6 +16,7 @@
     "start:dev": {
       "dependsOn": ["$TURBO_EXTENDS$", "@pimiento/backend-docker#start:dev"],
       "env": [
+        "PIMIENTO_AMQP_URL",
         "PIMIENTO_METRICS_HOST",
         "PIMIENTO_METRICS_PORT",
         "PIMIENTO_TAX_DATABASE_URL",

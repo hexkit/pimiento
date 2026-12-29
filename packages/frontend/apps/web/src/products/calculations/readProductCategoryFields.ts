@@ -24,5 +24,6 @@ export function readProductCategoryFields(
     name: readFormText(formData, 'name'),
     parentCategoryId: readNullableFormText(formData, 'parentCategoryId'),
     ...(rank === null ? {} : { rank }),
+    taxClassId: readNullableFormText(formData, 'taxClassId'),
   };
 }

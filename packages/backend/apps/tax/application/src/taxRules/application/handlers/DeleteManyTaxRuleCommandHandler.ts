@@ -44,14 +44,22 @@ export class DeleteManyTaxRuleCommandHandler implements CqrsCommandHandler<Delet
   async #assertTaxRulesOfStore(
     command: DeleteManyTaxRuleCommand,
   ): Promise<void> {
-    if (!isUuid(command.storeId) || !command.ids.every(isUuid)) {
+    if (
+      !isUuid(command.storeId) ||
+      !command.ids.every(isUuid) ||
+      (command.taxId !== undefined && !isUuid(command.taxId))
+    ) {
       throw new TaxRuleNotFoundError();
     }
 
     const taxRules: TaxRule[] =
       await this.#taxRulePersistenceOutputPort.findMany(
         new TaxRuleFindQuery({
-          filters: { ids: command.ids, storeIds: [command.storeId] },
+          filters: {
+            ids: command.ids,
+            storeIds: [command.storeId],
+            taxIds: command.taxId === undefined ? undefined : [command.taxId],
+          },
         }),
       );
 

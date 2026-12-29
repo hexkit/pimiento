@@ -4,11 +4,12 @@ import { type TaxReferences } from '../models/TaxReferences.js';
 import { createTax } from './createTax.js';
 import { createTaxReferences } from './createTaxReferences.js';
 
+/** Answers the identifiers of the tax classes by name. */
 export async function createTaxSetup(
   grpcClients: GrpcClients,
   storeId: string,
   taxSetup: SeedTaxSetup,
-): Promise<void> {
+): Promise<ReadonlyMap<string, string>> {
   const references: TaxReferences = await createTaxReferences(
     grpcClients,
     storeId,
@@ -22,4 +23,6 @@ export async function createTaxSetup(
       await createTax(grpcClients, storeId, tax, references, taxIdByName),
     );
   }
+
+  return references.classIdByName;
 }

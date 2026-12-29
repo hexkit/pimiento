@@ -5,14 +5,14 @@ import {
 } from '@pimiento/backend-http';
 import { SlidersHorizontal } from 'lucide-react';
 
+import { EditDisclosure } from '../../common/components/EditDisclosure.tsx';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
+import { Panel } from '../../common/components/Panel.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { deleteProductOption } from '../actions/deleteProductOption.ts';
 import { ProductBadge } from './ProductBadge.tsx';
 import { ProductDeletionButton } from './ProductDeletionButton.tsx';
-import { ProductEditDisclosure } from './ProductEditDisclosure.tsx';
 import { ProductOptionForm } from './ProductOptionForm.tsx';
-import { ProductPanel } from './ProductPanel.tsx';
 
 interface ProductOptionDirectoryProps {
   productOptionPage: ProductOptionPage;
@@ -27,7 +27,7 @@ export function ProductOptionDirectory({
 }: ProductOptionDirectoryProps): React.JSX.Element {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <ProductPanel
+      <Panel
         description="What shoppers choose, such as a color or a size. The products of this store share them, except the ones made for a single product."
         heading="Options"
         isWide
@@ -86,12 +86,12 @@ export function ProductOptionDirectory({
                       prompt={`Delete “${productOption.title}” with its values?`}
                     />
                   </div>
-                  <ProductEditDisclosure itemName={productOption.title}>
+                  <EditDisclosure itemName={productOption.title}>
                     <ProductOptionForm
                       productOption={productOption}
                       storeId={storeId}
                     />
-                  </ProductEditDisclosure>
+                  </EditDisclosure>
                 </li>
               ),
             )}
@@ -105,10 +105,10 @@ export function ProductOptionDirectory({
           page={productOptionPage.page}
           path={buildStoreSectionHref(storeId, 'products/options')}
         />
-      </ProductPanel>
-      <ProductPanel heading="New option">
+      </Panel>
+      <Panel heading="New option">
         <ProductOptionForm storeId={storeId} />
-      </ProductPanel>
+      </Panel>
     </div>
   );
 }

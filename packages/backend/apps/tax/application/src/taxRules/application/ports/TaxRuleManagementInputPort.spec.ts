@@ -107,6 +107,7 @@ describe(TaxRuleManagementInputPort, () => {
         commandFixture = new DeleteManyTaxRuleCommand({
           ids: [TaxRuleFixtures.any.id],
           storeId: TaxRuleFixtures.any.storeId,
+          taxId: TaxRuleFixtures.any.taxId,
         });
 
         await taxRuleManagementInputPort.deleteMany(commandFixture);

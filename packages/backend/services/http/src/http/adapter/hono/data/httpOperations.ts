@@ -2,6 +2,8 @@ import { type HttpOperation } from '../models/HttpOperation.js';
 
 const PRODUCT_MAX_BODY_BYTES: number = 524_288;
 const PRODUCT_OPTION_MAX_BODY_BYTES: number = 65_536;
+const TAX_MAX_BODY_BYTES: number = 65_536;
+const TAX_ZONE_MAX_BODY_BYTES: number = 131_072;
 
 export const httpOperations: readonly HttpOperation[] = [
   {
@@ -369,6 +371,129 @@ export const httpOperations: readonly HttpOperation[] = [
     body: false,
     method: 'DELETE',
     path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId/shipping-options/:shippingOptionId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/tax-classes',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/tax-classes',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/tax-classes/:taxClassId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/tax-classes/:taxClassId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_MAX_BODY_BYTES,
+    method: 'POST',
+    path: '/v1/stores/:storeId/tax-requirements',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/tax-requirements',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_MAX_BODY_BYTES,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/tax-requirements/:taxRequirementId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/tax-requirements/:taxRequirementId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_ZONE_MAX_BODY_BYTES,
+    method: 'POST',
+    path: '/v1/stores/:storeId/tax-zones',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/tax-zones',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_ZONE_MAX_BODY_BYTES,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/tax-zones/:taxZoneId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/tax-zones/:taxZoneId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_MAX_BODY_BYTES,
+    method: 'POST',
+    path: '/v1/stores/:storeId/taxes',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/taxes',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_MAX_BODY_BYTES,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/taxes/:taxId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/taxes/:taxId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_MAX_BODY_BYTES,
+    method: 'POST',
+    path: '/v1/stores/:storeId/taxes/:taxId/tax-rules',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/taxes/:taxId/tax-rules',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
+    body: true,
+    maxBodyBytes: TAX_MAX_BODY_BYTES,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/taxes/:taxId/tax-rules/:taxRuleId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/taxes/:taxId/tax-rules/:taxRuleId',
     refusesBody: true,
   },
   {

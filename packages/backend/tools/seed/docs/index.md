@@ -65,7 +65,7 @@ The limits of €150 are in euros. An order in another currency that depends on 
 
 It leaves out excise duties, the AIEM of the Canary Islands, the car registration tax, the complementary taxes on tobacco of Ceuta and Melilla, services other than digital ones, digital supplies to the Canary Islands, Ceuta, and Melilla, and the few places of other EU countries outside the EU VAT area. It is development data, not tax advice.
 
-Seeded products have no tax class, because the product service has no place for it yet. A calculation gets the tax class from its caller, and an item without one has the general rate.
+Some seeded categories have a tax class, and their products get it from them: `Clothing` and `Backpacks` of Harbor and Pine, and `Notebooks` of Paper Lantern. Circuit Alley has none, so its products get the general rate. A tax calculation still gets the tax class of each item from its caller.
 
 The rates come from these texts:
 

@@ -11,6 +11,10 @@ import { CreateManyTaxClassCommand } from '../models/CreateManyTaxClassCommand.j
 import { type CreateTaxClassCommand } from '../models/CreateTaxClassCommand.js';
 import { TaxClassInvalidError } from '../models/TaxClassInvalidError.js';
 import {
+  type TaxClassEventOutputPort,
+  taxClassEventOutputPortIdentifier,
+} from '../ports/TaxClassEventOutputPort.js';
+import {
   type TaxClassPersistenceOutputPort,
   taxClassPersistenceOutputPortIdentifier,
 } from '../ports/TaxClassPersistenceOutputPort.js';
@@ -22,6 +26,7 @@ import {
 @injectable()
 export class CreateManyTaxClassCommandHandler implements CqrsCommandHandler<CreateManyTaxClassCommand> {
   readonly #storeReferenceResolver: StoreReferenceResolver;
+  readonly #taxClassEventOutputPort: TaxClassEventOutputPort;
   readonly #taxClassPersistenceOutputPort: TaxClassPersistenceOutputPort;
 
   constructor(
@@ -29,8 +34,11 @@ export class CreateManyTaxClassCommandHandler implements CqrsCommandHandler<Crea
     storeReferenceResolver: StoreReferenceResolver,
     @inject(taxClassPersistenceOutputPortIdentifier)
     taxClassPersistenceOutputPort: TaxClassPersistenceOutputPort,
+    @inject(taxClassEventOutputPortIdentifier)
+    taxClassEventOutputPort: TaxClassEventOutputPort,
   ) {
     this.#storeReferenceResolver = storeReferenceResolver;
+    this.#taxClassEventOutputPort = taxClassEventOutputPort;
     this.#taxClassPersistenceOutputPort = taxClassPersistenceOutputPort;
   }
 
@@ -52,6 +60,12 @@ export class CreateManyTaxClassCommandHandler implements CqrsCommandHandler<Crea
         storeId: await this.#storeReferenceResolver.resolve(command.storeId),
         taxClasses: command.taxClasses,
       }),
+    );
+
+    await this.#taxClassEventOutputPort.publishCreated(
+      command.taxClasses.map(
+        (taxClass: CreateTaxClassCommand): string => taxClass.id,
+      ),
     );
   }
 }

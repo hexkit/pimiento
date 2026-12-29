@@ -4,7 +4,7 @@ import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import { buildPagination } from '@pimiento/backend-common';
 import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
-  type Product,
+  type ClassifiedProduct,
   type ProductFindQuery,
   ProductManagementInputPort,
   type ProductToCreate,
@@ -54,7 +54,7 @@ export class ProductGrpcService {
   public async createMany(call: {
     request: CreateManyProductRequest;
   }): Promise<CreateManyProductResponse> {
-    const products: Product[] =
+    const products: ClassifiedProduct[] =
       await this.#productManagementInputPort.createMany({
         products: call.request.products.map(
           (product: CreateProduct): ProductToCreate =>
@@ -64,7 +64,7 @@ export class ProductGrpcService {
       });
 
     return {
-      products: products.map((product: Product): ProductMessage =>
+      products: products.map((product: ClassifiedProduct): ProductMessage =>
         this.#toProductMessage(product),
       ),
     };
@@ -86,12 +86,13 @@ export class ProductGrpcService {
   public async findMany(call: {
     request: ProductFindQueryMessage;
   }): Promise<FindManyProductResponse> {
-    const products: Product[] = await this.#productManagementInputPort.findMany(
-      this.#toProductFindQuery(call.request),
-    );
+    const products: ClassifiedProduct[] =
+      await this.#productManagementInputPort.findMany(
+        this.#toProductFindQuery(call.request),
+      );
 
     return {
-      products: products.map((product: Product): ProductMessage =>
+      products: products.map((product: ClassifiedProduct): ProductMessage =>
         this.#toProductMessage(product),
       ),
     };
@@ -101,7 +102,7 @@ export class ProductGrpcService {
   public async findOne(call: {
     request: ProductFindQueryMessage;
   }): Promise<FindOneProductResponse> {
-    const product: Product | null =
+    const product: ClassifiedProduct | null =
       await this.#productManagementInputPort.findOne(
         this.#toProductFindQuery(call.request),
       );
@@ -117,29 +118,30 @@ export class ProductGrpcService {
   public async update(call: {
     request: UpdateProductRequest;
   }): Promise<UpdateProductResponse> {
-    const product: Product = await this.#productManagementInputPort.update({
-      ...readProductAttributesChanges(call.request),
-      categoryIds: call.request.categoryIds?.values,
-      description: readNullable(call.request.description),
-      handle: call.request.handle,
-      id: call.request.id,
-      imageUrls: call.request.imageUrls?.values,
-      options:
-        call.request.options === undefined
-          ? undefined
-          : this.#toProductOptionsToSet(call.request.options.values),
-      shippingProfileId: readNullable(call.request.shippingProfileId),
-      status:
-        call.request.status === undefined
-          ? undefined
-          : readProductStatus(call.request.status),
-      storeId: call.request.storeId,
-      subtitle: readNullable(call.request.subtitle),
-      tagIds: call.request.tagIds?.values,
-      thumbnail: readNullable(call.request.thumbnail),
-      title: call.request.title,
-      typeId: readNullable(call.request.typeId),
-    });
+    const product: ClassifiedProduct =
+      await this.#productManagementInputPort.update({
+        ...readProductAttributesChanges(call.request),
+        categoryIds: call.request.categoryIds?.values,
+        description: readNullable(call.request.description),
+        handle: call.request.handle,
+        id: call.request.id,
+        imageUrls: call.request.imageUrls?.values,
+        options:
+          call.request.options === undefined
+            ? undefined
+            : this.#toProductOptionsToSet(call.request.options.values),
+        shippingProfileId: readNullable(call.request.shippingProfileId),
+        status:
+          call.request.status === undefined
+            ? undefined
+            : readProductStatus(call.request.status),
+        storeId: call.request.storeId,
+        subtitle: readNullable(call.request.subtitle),
+        tagIds: call.request.tagIds?.values,
+        thumbnail: readNullable(call.request.thumbnail),
+        title: call.request.title,
+        typeId: readNullable(call.request.typeId),
+      });
 
     return { product: this.#toProductMessage(product) };
   }
@@ -208,12 +210,13 @@ export class ProductGrpcService {
     };
   }
 
-  #toProductMessage(product: Product): ProductMessage {
+  #toProductMessage(product: ClassifiedProduct): ProductMessage {
     return {
       ...buildProductAttributesMessage(product),
       categoryIds: product.categoryIds,
       createdAt: product.createdAt,
       description: product.description ?? undefined,
+      effectiveTaxClass: product.effectiveTaxClass ?? undefined,
       handle: product.handle,
       id: product.id,
       images: product.images,

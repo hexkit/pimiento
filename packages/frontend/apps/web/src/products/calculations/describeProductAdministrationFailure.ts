@@ -32,6 +32,8 @@ const PRODUCT_ADMINISTRATION_MESSAGES: Readonly<
     'Another variant already has that combination of option values. A product without options can have only one variant.',
   'shipping-profile-not-found': 'That shipping profile no longer exists.',
   'store-not-found': 'That store no longer exists.',
+  'tax-class-not-found':
+    'That tax class no longer exists. Choose another tax class.',
 };
 
 export function describeProductAdministrationFailure(

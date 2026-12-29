@@ -37,6 +37,8 @@ import {
   ShippingProfileEntityRefContainerModule,
   StoreDirectoryContainerModule,
   StoreEntityRefContainerModule,
+  TaxClassDirectoryContainerModule,
+  TaxClassEntityRefContainerModule,
   UuidContainerModule,
 } from '@pimiento/backend-product-application';
 import { Container } from 'inversify';
@@ -62,6 +64,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_PRODUCT_GRPC_PORT',
   'PIMIENTO_PRODUCT_PRICE_GRPC_ADDRESS',
   'PIMIENTO_PRODUCT_STORE_GRPC_ADDRESS',
+  'PIMIENTO_PRODUCT_TAX_GRPC_ADDRESS',
 ];
 
 export async function buildProductGrpcContainer(
@@ -87,6 +90,8 @@ export async function buildProductGrpcContainer(
     new StoreEntityRefContainerModule(),
     new ShippingProfileDirectoryContainerModule(),
     new ShippingProfileEntityRefContainerModule(),
+    new TaxClassDirectoryContainerModule(),
+    new TaxClassEntityRefContainerModule(),
     new ProductRemovalContainerModule(),
     new ProductContainerModule(),
     new ProductVariantContainerModule(),

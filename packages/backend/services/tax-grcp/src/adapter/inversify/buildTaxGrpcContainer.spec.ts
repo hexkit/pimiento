@@ -1,17 +1,21 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 
 import {
   type CommandBus,
   type EventBus,
+  type MessageRouteConfig,
   type QueryBus,
+  type TransportProvider,
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
+import { amqpTransportProviderIdentifier } from '@pimiento/backend-amqp';
 import {
   commandBusIdentifier,
   eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
-import { type Container } from 'inversify';
+import { taxClassesEventsSerializers } from '@pimiento/backend-tax-events';
+import { type Container, type ContainerModuleLoadOptions } from 'inversify';
 
 import { TaxGrpcEnvironmentService } from '../../env/application/services/TaxGrpcEnvironmentService.js';
 import { TaxGrpcErrorFilter } from '../../errors/adapter/grpc/filters/TaxGrpcErrorFilter.js';
@@ -24,19 +28,69 @@ import { TaxRuleGrpcService } from '../../taxRules/adapter/grpc/services/TaxRule
 import { TaxZoneGrpcService } from '../../taxZones/adapter/grpc/services/TaxZoneGrpcService.js';
 import { buildTaxGrpcContainer } from './buildTaxGrpcContainer.js';
 
+interface AmqpTransportDeclarationFields {
+  address: string;
+  connectionIdentifier: string | symbol;
+}
+
+const { amqpContainerModuleConstructorMock, transportProviderFake } =
+  vitest.hoisted(() => ({
+    amqpContainerModuleConstructorMock: vitest.fn(),
+    transportProviderFake: {
+      getConfigList: vitest.fn(() => []),
+      getIdentifier: vitest.fn(() =>
+        Symbol.for(
+          '@inversifyjs/framework-cqrs-amqp/v1Dot0/transportIdentifier',
+        ),
+      ),
+      initialize: vitest.fn(async () => undefined),
+      send: vitest.fn(async () => undefined),
+    },
+  }));
+
+vitest.mock(import('@pimiento/backend-amqp'), async (importOriginal) => {
+  const actual: Awaited<ReturnType<typeof importOriginal>> =
+    await importOriginal();
+  const { ContainerModule } = await import('inversify');
+
+  class AmqpContainerModuleFake extends ContainerModule {
+    constructor(logger: Logger, moduleOptions?: unknown) {
+      super((options: ContainerModuleLoadOptions) => {
+        options
+          .bind(actual.amqpTransportProviderIdentifier)
+          .toConstantValue(transportProviderFake as never);
+      });
+
+      amqpContainerModuleConstructorMock(logger, moduleOptions);
+    }
+  }
+
+  return {
+    ...actual,
+    AmqpContainerModule: AmqpContainerModuleFake,
+  };
+});
+
 describe(buildTaxGrpcContainer, () => {
   describe('when called', () => {
     let container: Container;
     let loggerFixture: Logger;
 
     beforeAll(async () => {
+      vitest.stubEnv(
+        'PIMIENTO_AMQP_URL',
+        'amqp://pimiento:pimiento@127.0.0.1:5672/pimiento',
+      );
+
       loggerFixture = Symbol() as unknown as Logger;
 
       container = await buildTaxGrpcContainer(loggerFixture);
     });
 
-    afterAll(() => {
-      container.unbindAll();
+    afterAll(async () => {
+      vitest.unstubAllEnvs();
+
+      await container.unbindAllAsync();
     });
 
     it('should bind TaxGrpcEnvironmentService as a singleton', () => {
@@ -50,6 +104,60 @@ describe(buildTaxGrpcContainer, () => {
 
     it('should bind the logger', () => {
       expect(container.get(loggerServiceIdentifier)).toBe(loggerFixture);
+    });
+
+    it('should build the AMQP container module with the logger and the tax classes events serializers', () => {
+      expect(
+        amqpContainerModuleConstructorMock,
+      ).toHaveBeenCalledExactlyOnceWith(loggerFixture, {
+        serializers: taxClassesEventsSerializers,
+      });
+    });
+
+    it('should bind the AMQP transport provider', () => {
+      expect(
+        container.get<TransportProvider<unknown>>(
+          amqpTransportProviderIdentifier,
+        ),
+      ).toBe(transportProviderFake);
+    });
+
+    it('should initialize the AMQP transport provider with the tax classes events routes', () => {
+      const [, , messageRouteConfigList]: [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ] = transportProviderFake.initialize.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ];
+
+      expect(
+        [...messageRouteConfigList].map(
+          (messageRouteConfig: MessageRouteConfig) => {
+            const declaration: AmqpTransportDeclarationFields =
+              messageRouteConfig.transport as unknown as AmqpTransportDeclarationFields;
+
+            return {
+              address: declaration.address,
+              connectionIdentifier: declaration.connectionIdentifier,
+              messageIdentifier: messageRouteConfig.message.identifier,
+            };
+          },
+        ),
+      ).toStrictEqual([
+        {
+          address: '/exchanges/tax-classes.events/tax.tax-classes.created',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          messageIdentifier: 'tax.tax-classes.created',
+        },
+        {
+          address: '/exchanges/tax-classes.events/tax.tax-classes.deleted',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          messageIdentifier: 'tax.tax-classes.deleted',
+        },
+      ]);
     });
 
     it('should bind TaxGrpcErrorFilter as a singleton', () => {

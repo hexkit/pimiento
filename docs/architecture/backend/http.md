@@ -4,7 +4,7 @@ Pimiento has exactly one HTTP service, `@pimiento/backend-http-service` at `pack
 
 The HTTP service is the public API gateway in front of the gRPC services. Browsers and other untrusted clients call it directly, so it owns every check that the [gRPC trust boundary](./grpc.md#trust-boundary) leaves to the caller. Once those checks pass, it calls the application's gRPC service and turns the answer into the HTTP contract. It does not reimplement use cases, and it does not load the container modules, the databases, or the buses of an application it reaches over gRPC.
 
-Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), stores through the store gRPC service, currencies through the price gRPC service, and products through the product gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
+Users, sign-in, and access tokens go through the auth gRPC service (`AccessTokenService`, `UserSelfService`, and `UserService` in `@pimiento/backend-auth-user-grpc`), stores through the store gRPC service, currencies through the price gRPC service, products through the product gRPC service, and tax classes, zones, taxes, tax rules, and tax requirements through the tax gRPC service. The HTTP service loads no application package, so it has no database, Redis, mail, or bus of its own: the auth service counts attempts, stores tokens, and sends mail. Lint forbids importing any `@pimiento/backend-*-application` package, in production code and specs alike.
 
 The service runs on the Inversify HTTP framework: `@inversifyjs/http-core` controllers served by `@inversifyjs/http-hono`. Controllers live under `src/<feature>/adapter/http/controllers` and inject the gRPC clients they call.
 
@@ -89,6 +89,7 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `product.product.v1` | `PRODUCT_TYPE_NOT_FOUND` | `product-type-not-found` | 404 |
 | `product.product.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
 | `product.product.v1` | `SHIPPING_PROFILE_NOT_FOUND` | `shipping-profile-not-found` | 404 |
+| `product.product.v1` | `TAX_CLASS_NOT_FOUND` | `tax-class-not-found` | 404 |
 | `product.product.v1` | `CURRENCY_NOT_FOUND` | `currency-not-found` | 404 |
 | `product.product.v1` | `PRODUCT_HANDLE_ALREADY_USED` | `product-handle-already-used` | 409 |
 | `product.product.v1` | `PRODUCT_CATEGORY_HANDLE_ALREADY_USED` | `product-category-handle-already-used` | 409 |
@@ -101,7 +102,22 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `product.product.v1` | `INVALID_PRODUCT_CATEGORY_PARENT` | `invalid-product-category-parent` | 409 |
 | `product.product.v1` | `INVALID_PRODUCT_VARIANT_OPTIONS` | `invalid-product-variant-options` | 422 |
 | `product.product.v1` | `INVALID_PRODUCT`, `INVALID_PRODUCT_QUERY`, `INVALID_PRICE` | `invalid-request` | 400 |
-| `product.product.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE`, `PRICE_SERVICE_UNAVAILABLE`, `PRODUCT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `product.product.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `SHIPPING_PROFILE_DIRECTORY_UNAVAILABLE`, `TAX_CLASS_DIRECTORY_UNAVAILABLE`, `PRICE_SERVICE_UNAVAILABLE`, `PRODUCT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `tax.tax.v1` | `TAX_CLASS_NOT_FOUND` | `tax-class-not-found` | 404 |
+| `tax.tax.v1` | `TAX_ZONE_NOT_FOUND` | `tax-zone-not-found` | 404 |
+| `tax.tax.v1` | `TAX_NOT_FOUND` | `tax-not-found` | 404 |
+| `tax.tax.v1` | `TAX_RULE_NOT_FOUND` | `tax-rule-not-found` | 404 |
+| `tax.tax.v1` | `TAX_REQUIREMENT_NOT_FOUND` | `tax-requirement-not-found` | 404 |
+| `tax.tax.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
+| `tax.tax.v1` | `TAX_CLASS_NAME_ALREADY_USED` | `tax-class-name-already-used` | 409 |
+| `tax.tax.v1` | `TAX_RULE_RANK_ALREADY_USED` | `tax-rule-rank-already-used` | 409 |
+| `tax.tax.v1` | `TAX_RELATION_CYCLE` | `tax-relation-cycle` | 409 |
+| `tax.tax.v1` | `TAX_CLASS_IN_USE` | `tax-class-in-use` | 409 |
+| `tax.tax.v1` | `TAX_ZONE_IN_USE` | `tax-zone-in-use` | 409 |
+| `tax.tax.v1` | `TAX_IN_USE` | `tax-in-use` | 409 |
+| `tax.tax.v1` | `TAX_REQUIREMENT_IN_USE` | `tax-requirement-in-use` | 409 |
+| `tax.tax.v1` | `INVALID_TAX`, `INVALID_TAX_CLASS`, `INVALID_TAX_QUERY`, `INVALID_TAX_REQUIREMENT`, `INVALID_TAX_RULE`, `INVALID_TAX_ZONE` | `invalid-request` | 400 |
+| `tax.tax.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `TAX_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -185,8 +201,9 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 | `GET …/shipping-profiles/{shippingProfileId}/shipping-options` | the shipping profile, in the store | `shipping-profile-not-found` |
 | `GET …/service-zones/{serviceZoneId}/geo-zones` | the service zone, in the fulfillment set and the store, then the fulfillment set | `service-zone-not-found` or `fulfillment-set-not-found` |
 | `GET …/products/{productId}/variants` | the product, in the store | `product-not-found` |
+| `GET …/taxes/{taxId}/tax-rules` | the tax, in the store | `tax-not-found` |
 
-`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, and `findProductOrThrow` the one of the variant list. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
+`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, `findProductOrThrow` the one of the variant list, and `findTaxOrThrow` the one of the tax rule list. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
 
 ## Admin operations
 
@@ -270,6 +287,7 @@ An admin or a manager of the store manages its products, their variants, and the
 | `DELETE /v1/stores/{storeId}/products/{productId}` | `ProductService.DeleteMany` with one identifier | 204 |
 | `POST …/products/{productId}/variants` | `ProductVariantService.CreateMany` with one variant | 201 `ProductVariant` |
 | `GET …/products/{productId}/variants` | `ProductVariantService.FindMany`, then `PriceService.FindMany` | 200 `ProductVariantPage` |
+| `GET …/taxes/{taxId}/tax-rules` | the tax, in the store | `tax-not-found` |
 | `PATCH …/variants/{productVariantId}` | `ProductVariantService.Update`, then `PriceService.FindMany` | 200 `ProductVariant` |
 | `DELETE …/variants/{productVariantId}` | `ProductVariantService.DeleteMany` with one identifier | 204 |
 | `POST /v1/stores/{storeId}/product-options` | `ProductOptionService.CreateMany` with one option | 201 `ProductOption` |
@@ -293,13 +311,20 @@ An answer always holds every property, with `null` for the ones that are not set
 
 A resource of another store answers the 404 of its kind, such as `product-not-found` or `product-tag-not-found`, whether the path or the body names it, and a variant of another product answers 404 `product-variant-not-found`. A product has a handle that is unique in the store, built from its title when the body sends none, and a product without a status is a draft. A category has a handle built from its name in the same way. The SKU, barcode, EAN, and UPC of a variant are each unique in the store, and so is the value of a tag or a type. A repeated one answers 409.
 
-A request body has at most 16 KiB, and a larger one answers 413 `payload-too-large`. A product carries a description, images, and options, so creating or updating one takes up to 512 KiB, and a product option with its values up to 64 KiB. `maxBodyBytes` in `httpOperations` sets the limit of an operation.
+A request body has at most 16 KiB, and a larger one answers 413 `payload-too-large`. A product carries a description, images, and options, so creating or updating one takes up to 512 KiB, and a product option with its values up to 64 KiB. A tax, a tax rule, or a tax requirement takes up to 64 KiB, and a tax zone, with up to 500 areas, up to 128 KiB. `maxBodyBytes` in `httpOperations` sets the limit of an operation.
 
 The products of a store share its product options. An item of `options` in a product body is one of two shapes: with an `optionId`, it uses an option of the store and offers the `valueIds` it lists; with a `title` and `values`, it creates an exclusive option, which only that product uses and which is deleted once the product stops using it. `buildGrpcProductOptionSelection` maps them to the `existing` and `exclusive` cases of the gRPC message. An option that a product uses is not deleted, and neither is a value that a product offers or a variant has: both answer 409 `product-option-in-use`.
 
 A variant has exactly one value of every option of its product, among the values the product offers. Any other set of values answers 422 `invalid-product-variant-options`, and the values of another variant of the product 409 `product-variant-options-already-used`. An option added to a product later leaves its variants without a value of it until they are updated. A variant has a price set, like a [shipping option](#fulfillment-operations), but its price set may hold no price. The product service [writes the price set](./entity-references.md#entities-only-you-write) in the price service and answers only its identifier, so a list and an update read the prices with `PriceService.FindMany`, in one call for the whole page, and a creation answers the prices of its request.
 
 A category may have a parent in the same store. Moving it under itself or one of its descendants answers 409 `invalid-product-category-parent`, and deleting one that has children answers 409 `product-category-has-children`. The API leaves out the materialized path (`mpath`) that the gRPC service answers, because a client only needs the parent. Deleting a category, a tag, or a type leaves its products without it. Deleting a product deletes its variants, their price sets, and its exclusive options. Deleting a shipping profile sets the `shippingProfileId` of its products to `null` once the product listener service consumes the event, as [entity references](./entity-references.md) describes.
+
+A category may name one [tax class](#tax-class-operations) of the store in `taxClassId`. A tax class of another store answers 404 `tax-class-not-found`, and `null` clears it. The categories below inherit it, and so do the products in any of them, so a category and a product also answer a read-only `effectiveTaxClass`: the `taxClassId` that applies and the `productCategoryId` it comes from, or `null`. The most specific one wins:
+
+- A category has its own tax class, or that of its closest ancestor with one.
+- A product has the tax class set on the deepest category among its categories and their ancestors. Between categories of the same depth, the first in the order of the category list wins.
+
+The product service computes it on every read, so moving a category or changing its tax class changes its products at once. Deleting a tax class sets the `taxClassId` of its categories to `null` once the product listener service consumes the event, as with a shipping profile.
 
 Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-parameters) list of 1 to 50 identifiers, so a client reads one item through its list, never through a `GET …/{id}` operation. The other filters are basic on purpose, because a search engine will serve the shoppers' product search:
 
@@ -313,11 +338,49 @@ Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-par
 
 A `titleLike`, `nameLike`, or `valueLike` keeps the items that contain the text, ignoring case, and needs at least 3 characters once trimmed. A shorter one answers 400 `invalid-request`.
 
+## Tax class operations
+
+A tax class says what an item is for tax purposes, such as books, and tax rules are written against it. An admin or a manager of the store manages them. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls `TaxClassServiceClient` from `@pimiento/backend-tax-grpc`, bound to `PIMIENTO_HTTP_TAX_GRPC_ADDRESS`:
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `POST /v1/stores/{storeId}/tax-classes` | `CreateMany` with one tax class | 201 `TaxClass` |
+| `GET /v1/stores/{storeId}/tax-classes` | `FindMany` | 200 `TaxClassPage` |
+| `PATCH /v1/stores/{storeId}/tax-classes/{taxClassId}` | `Update` | 200 `TaxClass` |
+| `DELETE /v1/stores/{storeId}/tax-classes/{taxClassId}` | `DeleteMany` with one identifier | 204 |
+
+A tax class has a name of 1 to 128 characters, unique in the store and compared exactly: a used one answers 409 `tax-class-name-already-used`. A tax class that a tax rule names is not deleted, and answers 409 `tax-class-in-use`. A tax class of another store answers 404 `tax-class-not-found`, on an update as on a deletion.
+
+The list is ordered by name, then by identifier, and takes `nameLike`, `ids`, `page`, and `pageSize`. A `nameLike` needs at least 3 characters once trimmed, because a trigram index over the store and the name (`TaxClass_store_id_name_trgm_idx`) serves it.
+
+## Tax operations
+
+The other tax entities of a store have the same guard and the same shape of operations, over the other services of the tax contract:
+
+| Path | Service | Schema |
+| --- | --- | --- |
+| `/v1/stores/{storeId}/tax-zones` | `TaxZoneService` | `TaxZone` |
+| `/v1/stores/{storeId}/taxes` | `TaxService` | `Tax` |
+| `/v1/stores/{storeId}/taxes/{taxId}/tax-rules` | `TaxRuleService` | `TaxRule` |
+| `/v1/stores/{storeId}/tax-requirements` | `TaxRequirementService` | `TaxRequirement` |
+
+`POST` creates one with `CreateMany`, `GET` reads a page with `FindMany`, and `PATCH` and `DELETE` on `/{id}` call `Update` and `DeleteMany`. A creation answers 201 and an update 200, both with the whole entity, where a property that is not set is `null`.
+
+- **Lists** take `ids`, `page`, and `pageSize`. Tax zones, taxes, and tax requirements also take `nameLike`, with at least 3 characters once trimmed, and are ordered by name, then by identifier. Tax rules are ordered by rank, the order they are read in.
+- **An update** changes only the fields it sends, and replaces a list or an object whole: areas, relations, steps, `match`, `treatment`, and `validity`. The `scope` of a tax and of a tax requirement never changes, so an update with one answers 400 `invalid-request`.
+- **A tax rule belongs to the tax of its path.** An update or a deletion sends that tax as `tax_id`, so a tax rule of another tax answers 404 `tax-rule-not-found`. The list of an unknown tax answers 404 `tax-not-found`, as [missing parents](#missing-parents) describes.
+- **What a body names must be of the store.** A tax zone, tax, tax class, or tax requirement of another store answers the same 404 as an unknown one.
+- **Conflicts** answer 409 and change nothing: the deletion of an entity that another one names (`tax-zone-in-use`, `tax-in-use`, `tax-requirement-in-use`), a rank another tax rule of the tax has (`tax-rule-rank-already-used`), and relations that go round in a circle (`tax-relation-cycle`). Deleting a tax deletes its tax rules.
+
+A rate or an amount is a `TaxDecimal`, `{ decimals, value }`, both integers, so no value goes through a binary fraction: 5.2% is the rate 0.052, `{ "decimals": 3, "value": 52 }`. The builders in `taxes/adapter/http/calculations` map the HTTP enums and unions to the protobuf ones.
+
+`TaxCalculationService` has no operation, so the reasons of `tax.tax.v1` that only a calculation causes map to no code.
+
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `FindMany`, `FindOne`, and `DeleteMany`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
-The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS`, and `PIMIENTO_HTTP_STORE_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS`, `PIMIENTO_HTTP_STORE_GRPC_ADDRESS`, and `PIMIENTO_HTTP_TAX_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 

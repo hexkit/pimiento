@@ -14,7 +14,7 @@ vitest.mock(import('../server/saveProductUpdate.ts'), () => ({
 
 import { type ProductUpdate } from '@pimiento/backend-http';
 
-import { initialProductFormState } from '../data/initialProductFormState.ts';
+import { initialItemFormState } from '../../common/data/initialItemFormState.ts';
 import { type ProductFormState } from '../models/ProductFormState.ts';
 import { saveProductUpdate } from '../server/saveProductUpdate.ts';
 import { updateProductOrganization } from './updateProductOrganization.ts';
@@ -66,7 +66,7 @@ describe(updateProductOrganization, () => {
           ).mockResolvedValueOnce(SAVED_STATE_FIXTURE);
 
           result = await updateProductOrganization(
-            initialProductFormState,
+            initialItemFormState,
             formDataFixture,
           );
         });
@@ -77,7 +77,7 @@ describe(updateProductOrganization, () => {
 
         it('should call saveProductUpdate() with the update', () => {
           expect(saveProductUpdate).toHaveBeenCalledExactlyOnceWith(
-            initialProductFormState,
+            initialItemFormState,
             formDataFixture,
             expectedUpdate,
           );

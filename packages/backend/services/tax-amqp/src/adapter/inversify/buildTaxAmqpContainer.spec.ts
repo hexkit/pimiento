@@ -4,6 +4,7 @@ import {
   type CommandBus,
   type EventBus,
   type HandlerConfig,
+  type MessageRouteConfig,
   type QueryBus,
   type TransportProvider,
 } from '@inversifyjs/framework-cqrs';
@@ -15,6 +16,7 @@ import {
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import { StoreEntityRefInputPort } from '@pimiento/backend-tax-application';
+import { taxClassesEventsSerializers } from '@pimiento/backend-tax-events';
 import {
   type Container,
   type ContainerModuleLoadOptions,
@@ -90,12 +92,13 @@ describe(buildTaxAmqpContainer, () => {
       await container.unbindAllAsync();
     });
 
-    it('should build the AMQP container module with listeners enabled and released failures', () => {
+    it('should build the AMQP container module with listeners enabled, released failures and the tax classes events serializers', () => {
       expect(
         amqpContainerModuleConstructorMock,
       ).toHaveBeenCalledExactlyOnceWith(loggerFixture, {
         handlerErrorOutcome: 'release',
         listenersEnabled: true,
+        serializers: taxClassesEventsSerializers,
       });
     });
 
@@ -135,6 +138,46 @@ describe(buildTaxAmqpContainer, () => {
           address: '/queues/tax.stores.events',
           connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
           handler: StoresDeletedAmqpHandler,
+        },
+      ]);
+    });
+
+    it('should initialize the AMQP transport provider with the tax classes events as its only exchange routes', () => {
+      const [, , messageRouteConfigList]: [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ] = transportProviderFake.initialize.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        Iterable<MessageRouteConfig>,
+      ];
+
+      expect(
+        [...messageRouteConfigList]
+          .map((messageRouteConfig: MessageRouteConfig) => {
+            const declaration: AmqpTransportDeclarationFields =
+              messageRouteConfig.transport as unknown as AmqpTransportDeclarationFields;
+
+            return {
+              address: declaration.address,
+              connectionIdentifier: declaration.connectionIdentifier,
+              messageIdentifier: messageRouteConfig.message.identifier,
+            };
+          })
+          .filter(({ address }: { address: string }): boolean =>
+            address.startsWith('/exchanges/'),
+          ),
+      ).toStrictEqual([
+        {
+          address: '/exchanges/tax-classes.events/tax.tax-classes.created',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          messageIdentifier: 'tax.tax-classes.created',
+        },
+        {
+          address: '/exchanges/tax-classes.events/tax.tax-classes.deleted',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          messageIdentifier: 'tax.tax-classes.deleted',
         },
       ]);
     });

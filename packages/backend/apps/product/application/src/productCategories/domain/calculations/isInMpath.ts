@@ -1,5 +1,5 @@
-const MPATH_SEPARATOR: string = '.';
+import { splitMpath } from './splitMpath.js';
 
 export function isInMpath(mpath: string, id: string): boolean {
-  return mpath.split(MPATH_SEPARATOR).includes(id.toLowerCase());
+  return splitMpath(mpath).includes(id.toLowerCase());
 }

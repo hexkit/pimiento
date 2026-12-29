@@ -22,6 +22,7 @@ describe(readProductCategoryFields, () => {
         ['description', 'Warm.'],
         ['parentCategoryId', 'clothing-id'],
         ['rank', '2'],
+        ['taxClassId', 'books-id'],
         ['isActive', 'true'],
         ['isInternal', 'true'],
       ],
@@ -33,6 +34,7 @@ describe(readProductCategoryFields, () => {
         name: 'Sweaters',
         parentCategoryId: 'clothing-id',
         rank: 2,
+        taxClassId: 'books-id',
       },
     ],
     [
@@ -49,6 +51,7 @@ describe(readProductCategoryFields, () => {
         isInternal: false,
         name: 'Sweaters',
         parentCategoryId: null,
+        taxClassId: null,
       },
     ],
     [

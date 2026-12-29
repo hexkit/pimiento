@@ -11,6 +11,7 @@ export class ProductFixtures {
     const fixture: Product = {
       categoryIds: [ProductCategoryFixtures.any.id],
       description: 'Knitted by hand.',
+      effectiveTaxClass: ProductCategoryFixtures.any.effectiveTaxClass,
       handle: 'wool-sweater',
       height: 2,
       hsCode: '611011',
@@ -65,6 +66,7 @@ export class ProductFixtures {
       ...ProductFixtures.any,
       categoryIds: [],
       description: null,
+      effectiveTaxClass: null,
       height: null,
       hsCode: null,
       images: [],

@@ -610,6 +610,52 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('TaxClassPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('TaxClassPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of tax classes',
+        {
+          items: [
+            {
+              id: 'c1000000-0000-4000-8000-000000000001',
+              name: 'Books',
+              storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('ServiceZonePage schema', () => {
     let validate: ValidateFunction;
 
@@ -937,6 +983,18 @@ describe('HTTP OpenAPI document', () => {
       ['product-tag-value-already-used'],
       ['product-type-not-found'],
       ['product-type-value-already-used'],
+      ['tax-class-not-found'],
+      ['tax-class-name-already-used'],
+      ['tax-class-in-use'],
+      ['tax-zone-not-found'],
+      ['tax-zone-in-use'],
+      ['tax-not-found'],
+      ['tax-in-use'],
+      ['tax-relation-cycle'],
+      ['tax-rule-not-found'],
+      ['tax-rule-rank-already-used'],
+      ['tax-requirement-not-found'],
+      ['tax-requirement-in-use'],
     ])('having the code %s', (codeFixture: string) => {
       describe('when validated', () => {
         let result: unknown;
@@ -1130,6 +1188,538 @@ describe('HTTP OpenAPI document', () => {
       'ShippingProfileUpdate',
       'a store id',
       { name: 'Fragile', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    ['TaxClassCreation', 'a name', { name: 'Books' }, true],
+    ['TaxClassCreation', 'an empty name', { name: '' }, false],
+    [
+      'TaxClassCreation',
+      'a name of 129 characters',
+      { name: 'a'.repeat(129) },
+      false,
+    ],
+    [
+      'TaxClassCreation',
+      'a store id',
+      { name: 'Books', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    ['TaxClassUpdate', 'a name', { name: 'Books' }, true],
+    ['TaxClassUpdate', 'an empty name', { name: '' }, false],
+    [
+      'TaxClassUpdate',
+      'a name of 129 characters',
+      { name: 'a'.repeat(129) },
+      false,
+    ],
+    [
+      'TaxClassUpdate',
+      'a store id',
+      { name: 'Books', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    [
+      'TaxZoneCreation',
+      'an area with only a country',
+      { areas: [{ countryCode: 'ES', effect: 'include' }], name: 'Spain' },
+      true,
+    ],
+    [
+      'TaxZoneCreation',
+      'an area with every kind of postal code and null fields',
+      {
+        areas: [
+          {
+            city: null,
+            countryCode: 'ES',
+            effect: 'include',
+            postalCode: null,
+            provinceCode: null,
+          },
+          {
+            city: 'Madrid',
+            countryCode: 'ES',
+            effect: 'exclude',
+            postalCode: { type: 'exact', value: '28001' },
+            provinceCode: 'M',
+          },
+          {
+            countryCode: 'ES',
+            effect: 'exclude',
+            postalCode: { type: 'prefix', value: '35' },
+          },
+          {
+            countryCode: 'ES',
+            effect: 'exclude',
+            postalCode: { from: '38001', to: '38999', type: 'range' },
+          },
+        ],
+        name: 'Spain',
+      },
+      true,
+    ],
+    ['TaxZoneCreation', 'no areas', { areas: [], name: 'Spain' }, false],
+    [
+      'TaxZoneCreation',
+      '500 areas',
+      {
+        areas: Array.from({ length: 500 }, () => ({
+          countryCode: 'ES',
+          effect: 'include',
+        })),
+        name: 'Spain',
+      },
+      true,
+    ],
+    [
+      'TaxZoneCreation',
+      '501 areas',
+      {
+        areas: Array.from({ length: 501 }, () => ({
+          countryCode: 'ES',
+          effect: 'include',
+        })),
+        name: 'Spain',
+      },
+      false,
+    ],
+    [
+      'TaxZoneCreation',
+      'an unknown effect',
+      { areas: [{ countryCode: 'ES', effect: 'both' }], name: 'Spain' },
+      false,
+    ],
+    ['TaxZoneUpdate', 'only a name', { name: 'Spain' }, true],
+    ['TaxZoneUpdate', 'no field', {}, false],
+    [
+      'TaxZonePage',
+      'an area without a city',
+      {
+        items: [
+          {
+            areas: [
+              {
+                countryCode: 'ES',
+                effect: 'include',
+                postalCode: null,
+                provinceCode: null,
+              },
+            ],
+            id: 'c1000000-0000-4000-8000-000000000001',
+            name: 'Spain',
+            storeId: 'c1000000-0000-4000-8000-000000000001',
+          },
+        ],
+        page: 1,
+        pageSize: 10,
+      },
+      false,
+    ],
+    [
+      'TaxZonePage',
+      'an area with every field',
+      {
+        items: [
+          {
+            areas: [
+              {
+                city: null,
+                countryCode: 'ES',
+                effect: 'include',
+                postalCode: null,
+                provinceCode: null,
+              },
+            ],
+            id: 'c1000000-0000-4000-8000-000000000001',
+            name: 'Spain',
+            storeId: 'c1000000-0000-4000-8000-000000000001',
+          },
+        ],
+        page: 1,
+        pageSize: 10,
+      },
+      true,
+    ],
+    [
+      'TaxRequirementCreation',
+      'a step without instructions',
+      {
+        name: 'VAT number',
+        scope: 'order',
+        steps: [{ actor: 'buyer', name: 'Send it' }],
+      },
+      true,
+    ],
+    [
+      'TaxRequirementCreation',
+      'no steps',
+      { name: 'VAT number', scope: 'order' },
+      true,
+    ],
+    ['TaxRequirementCreation', 'no scope', { name: 'VAT number' }, false],
+    [
+      'TaxRequirementCreation',
+      '21 steps',
+      {
+        name: 'VAT number',
+        scope: 'order',
+        steps: Array.from({ length: 21 }, () => ({
+          actor: 'buyer',
+          name: 'Send it',
+        })),
+      },
+      false,
+    ],
+    ['TaxRequirementUpdate', 'no steps', { steps: [] }, true],
+    ['TaxRequirementUpdate', 'a scope', { scope: 'line' }, false],
+    [
+      'TaxCreation',
+      'no relations',
+      {
+        effect: 'charge',
+        name: 'VAT',
+        place: 'destination',
+        rounding: { level: 'line', mode: 'half-up' },
+        scope: 'line',
+        taxZoneId: 'c1000000-0000-4000-8000-000000000001',
+      },
+      true,
+    ],
+    [
+      'TaxCreation',
+      '20 relations',
+      {
+        effect: 'charge',
+        name: 'VAT',
+        place: 'destination',
+        relations: Array.from({ length: 20 }, () => ({
+          conditions: [],
+          kind: 'base-includes',
+          relatedTaxId: 'c1000000-0000-4000-8000-000000000001',
+        })),
+        rounding: { level: 'line', mode: 'half-up' },
+        scope: 'line',
+        taxZoneId: 'c1000000-0000-4000-8000-000000000001',
+      },
+      true,
+    ],
+    [
+      'TaxCreation',
+      '21 relations',
+      {
+        effect: 'charge',
+        name: 'VAT',
+        place: 'destination',
+        relations: Array.from({ length: 21 }, () => ({
+          conditions: [],
+          kind: 'base-includes',
+          relatedTaxId: 'c1000000-0000-4000-8000-000000000001',
+        })),
+        rounding: { level: 'line', mode: 'half-up' },
+        scope: 'line',
+        taxZoneId: 'c1000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    [
+      'TaxCreation',
+      'an unknown rounding mode',
+      {
+        effect: 'charge',
+        name: 'VAT',
+        place: 'destination',
+        rounding: { level: 'line', mode: 'nearest' },
+        scope: 'line',
+        taxZoneId: 'c1000000-0000-4000-8000-000000000001',
+      },
+      false,
+    ],
+    ['TaxUpdate', 'no relations', { relations: [] }, true],
+    ['TaxUpdate', 'a scope', { scope: 'order' }, false],
+    [
+      'TaxRuleCreation',
+      'only a name, a rank and a treatment',
+      {
+        name: 'General',
+        rank: 10,
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 2, value: 4 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      true,
+    ],
+    [
+      'TaxRuleCreation',
+      'every kind of condition',
+      {
+        match: {
+          conditions: [
+            { buyerKind: 'business', type: 'buyer-kind' },
+            {
+              supplyKinds: ['delivery', 'on-site', 'remote'],
+              type: 'supply-kind',
+            },
+            {
+              isNegated: false,
+              place: 'destination',
+              taxZoneIds: ['c1000000-0000-4000-8000-000000000001'],
+              type: 'place',
+            },
+            {
+              firstPlace: 'seller',
+              isNegated: true,
+              level: 'country',
+              secondPlace: 'destination',
+              type: 'same-place',
+            },
+            {
+              currencyCode: 'eur',
+              range: { to: { decimals: 0, value: 150 } },
+              type: 'order-amount',
+            },
+            {
+              key: 'cost',
+              subject: 'line',
+              test: { isPresent: true, type: 'presence' },
+              type: 'attribute',
+            },
+            {
+              key: 'reused',
+              subject: 'line',
+              test: { flag: true, type: 'flag' },
+              type: 'attribute',
+            },
+            {
+              key: 'age',
+              subject: 'buyer',
+              test: {
+                range: { from: { decimals: 0, value: 18 }, to: null },
+                type: 'number',
+              },
+              type: 'attribute',
+            },
+            {
+              key: 'scheme',
+              subject: 'buyer',
+              test: { isNegated: false, type: 'text', values: ['recargo'] },
+              type: 'attribute',
+            },
+          ],
+        },
+        name: 'General',
+        rank: 10,
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 2, value: 4 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+        validity: { from: '2027-01-01', to: null },
+      },
+      true,
+    ],
+    [
+      'TaxRuleCreation',
+      '21 conditions',
+      {
+        match: {
+          conditions: Array.from({ length: 21 }, () => ({
+            buyerKind: 'business',
+            type: 'buyer-kind',
+          })),
+        },
+        name: 'General',
+        rank: 10,
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 2, value: 4 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      false,
+    ],
+    [
+      'TaxRuleCreation',
+      '51 tax classes',
+      {
+        match: {
+          taxClassIds: Array.from(
+            { length: 51 },
+            () => 'c1000000-0000-4000-8000-000000000001',
+          ),
+        },
+        name: 'General',
+        rank: 10,
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 2, value: 4 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      false,
+    ],
+    [
+      'TaxRuleCreation',
+      'a date with a time',
+      {
+        name: 'General',
+        rank: 10,
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 2, value: 4 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+        validity: { from: '2027-01-01T00:00:00Z' },
+      },
+      false,
+    ],
+    [
+      'TaxRuleCreation',
+      'a rank over 32 bits',
+      {
+        name: 'General',
+        rank: 4294967296,
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 2, value: 4 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      false,
+    ],
+    [
+      'TaxRuleUpdate',
+      '50 brackets',
+      {
+        treatment: {
+          formula: {
+            rate: {
+              brackets: Array.from({ length: 50 }, () => ({
+                from: { decimals: 0, value: 0 },
+                rate: { decimals: 2, value: 4 },
+              })),
+              currencyCode: 'eur',
+              mode: 'slice',
+              type: 'brackets',
+            },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      true,
+    ],
+    [
+      'TaxRuleUpdate',
+      '51 brackets',
+      {
+        treatment: {
+          formula: {
+            rate: {
+              brackets: Array.from({ length: 51 }, () => ({
+                from: { decimals: 0, value: 0 },
+                rate: { decimals: 2, value: 4 },
+              })),
+              currencyCode: 'eur',
+              mode: 'slice',
+              type: 'brackets',
+            },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      false,
+    ],
+    [
+      'TaxRuleUpdate',
+      'an amount for each unit',
+      {
+        treatment: {
+          formula: {
+            amount: { decimals: 2, value: 5 },
+            currencyCode: 'eur',
+            type: 'unit',
+          },
+          type: 'taxed',
+        },
+      },
+      true,
+    ],
+    [
+      'TaxRuleUpdate',
+      'an order fee',
+      {
+        treatment: {
+          formula: {
+            amount: { decimals: 2, value: 31 },
+            currencyCode: 'usd',
+            type: 'order-fee',
+          },
+          type: 'taxed',
+        },
+      },
+      true,
+    ],
+    [
+      'TaxRuleUpdate',
+      'an untaxed treatment without a reason',
+      { treatment: { category: 'reverse-charge', type: 'untaxed' } },
+      true,
+    ],
+    [
+      'TaxRuleUpdate',
+      'a treatment that follows the items',
+      { treatment: { type: 'follow-items' } },
+      true,
+    ],
+    [
+      'TaxRuleUpdate',
+      'a rate with 9 decimals',
+      {
+        treatment: {
+          formula: {
+            rate: { rate: { decimals: 9, value: 1 }, type: 'flat' },
+            rateIncludesItself: false,
+            type: 'percentage',
+          },
+          type: 'taxed',
+        },
+      },
+      false,
+    ],
+    [
+      'TaxRuleUpdate',
+      'an unknown treatment',
+      { treatment: { type: 'free' } },
+      false,
+    ],
+    ['TaxRuleUpdate', 'no field', {}, false],
+    [
+      'TaxRuleUpdate',
+      'a tax id',
+      { taxId: 'c1000000-0000-4000-8000-000000000001' },
       false,
     ],
     [

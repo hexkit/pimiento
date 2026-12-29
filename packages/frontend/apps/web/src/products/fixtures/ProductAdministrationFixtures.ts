@@ -1,5 +1,6 @@
 import { CurrencyFixtures } from '../../currencies/fixtures/CurrencyFixtures.ts';
 import { ShippingProfileFixtures } from '../../fulfillment/fixtures/ShippingProfileFixtures.ts';
+import { TaxClassFixtures } from '../../taxes/fixtures/TaxClassFixtures.ts';
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
 import { ProductCategoryFixtures } from './ProductCategoryFixtures.ts';
 import { ProductFixtures } from './ProductFixtures.ts';
@@ -20,6 +21,7 @@ export class ProductAdministrationFixtures {
       ],
       shippingProfiles: [ShippingProfileFixtures.any],
       tags: [ProductTermFixtures.anyTag],
+      taxClass: TaxClassFixtures.any,
       types: [ProductTermFixtures.anyType],
       variantPage: ProductVariantFixtures.anyPage,
     };

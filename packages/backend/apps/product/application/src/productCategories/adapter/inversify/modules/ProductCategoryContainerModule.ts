@@ -6,6 +6,7 @@ import { ProductCategoryFindQueryHandler } from '../../../application/handlers/P
 import { UpdateProductCategoryCommandHandler } from '../../../application/handlers/UpdateProductCategoryCommandHandler.js';
 import { ProductCategoryManagementInputPort } from '../../../application/ports/ProductCategoryManagementInputPort.js';
 import { productCategoryPersistenceOutputPortIdentifier } from '../../../application/ports/ProductCategoryPersistenceOutputPort.js';
+import { EffectiveTaxClassService } from '../../../application/services/EffectiveTaxClassService.js';
 import { ProductCategoryPersistencePrismaAdapter } from '../../prisma/adapters/ProductCategoryPersistencePrismaAdapter.js';
 
 export class ProductCategoryContainerModule extends ContainerModule {
@@ -20,6 +21,8 @@ export class ProductCategoryContainerModule extends ContainerModule {
         .bind(DeleteManyProductCategoryCommandHandler)
         .toSelf()
         .inSingletonScope();
+
+      options.bind(EffectiveTaxClassService).toSelf().inSingletonScope();
 
       options.bind(ProductCategoryFindQueryHandler).toSelf().inSingletonScope();
 

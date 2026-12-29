@@ -9,6 +9,7 @@ import {
   type ProductOptionSelection,
 } from '@pimiento/backend-product-grpc';
 
+import { buildHttpEffectiveTaxClass } from './buildHttpEffectiveTaxClass.js';
 import { buildHttpPhysicalAttributes } from './buildHttpPhysicalAttributes.js';
 import { buildHttpProductStatus } from './buildHttpProductStatus.js';
 
@@ -21,6 +22,7 @@ export function buildHttpProduct(product: Product | undefined): HttpProduct {
     ...buildHttpPhysicalAttributes(product),
     categoryIds: product.categoryIds,
     description: product.description ?? null,
+    effectiveTaxClass: buildHttpEffectiveTaxClass(product.effectiveTaxClass),
     handle: product.handle,
     id: product.id,
     images: product.images.map((image: ProductImage): HttpProductImage => ({

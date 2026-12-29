@@ -73,6 +73,7 @@ const httpProcessEnvironmentVariablesSchema = z.object({
   PIMIENTO_HTTP_PRICE_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_STORE_GRPC_ADDRESS: nonEmptyStringSchema,
+  PIMIENTO_HTTP_TAX_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_TRUST_PROXY_HOPS: z.preprocess(
     blankToUndefined,
     buildIntegerSchema(MIN_TRUST_PROXY_HOPS, MAX_TRUST_PROXY_HOPS).default(
@@ -98,6 +99,7 @@ export const httpProcessEnvironmentSchema: z.ZodType<HttpEnvironment> =
       priceGrpcAddress: processEnvironment.PIMIENTO_HTTP_PRICE_GRPC_ADDRESS,
       productGrpcAddress: processEnvironment.PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS,
       storeGrpcAddress: processEnvironment.PIMIENTO_HTTP_STORE_GRPC_ADDRESS,
+      taxGrpcAddress: processEnvironment.PIMIENTO_HTTP_TAX_GRPC_ADDRESS,
       trustProxyHops: processEnvironment.PIMIENTO_HTTP_TRUST_PROXY_HOPS,
     }),
   );

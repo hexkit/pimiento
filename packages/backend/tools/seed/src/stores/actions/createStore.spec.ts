@@ -47,6 +47,7 @@ describe(createStore, () => {
     let createMock: Mock;
     let grpcClientsFixture: GrpcClients;
     let shippingProfileIdByNameFixture: Map<string, string>;
+    let taxClassIdByNameFixture: Map<string, string>;
 
     beforeAll(async () => {
       addMock = GrpcUnaryMethodFixtures.withResponses({});
@@ -58,10 +59,14 @@ describe(createStore, () => {
         storeManager: { add: addMock },
       } as unknown as GrpcClients;
       shippingProfileIdByNameFixture = new Map([['Parcels', 'profile-id']]);
+      taxClassIdByNameFixture = new Map([['Books', 'tax-class-id']]);
 
       vitest
         .mocked(createShippingProfiles)
         .mockResolvedValueOnce(shippingProfileIdByNameFixture);
+      vitest
+        .mocked(createTaxSetup)
+        .mockResolvedValueOnce(taxClassIdByNameFixture);
 
       await createStore(
         grpcClientsFixture,
@@ -108,12 +113,13 @@ describe(createStore, () => {
       );
     });
 
-    it('should create its catalog', () => {
+    it('should create its catalog with its tax classes', () => {
       expect(createCatalog).toHaveBeenCalledExactlyOnceWith(
         grpcClientsFixture,
         'store-id',
         SEED_STORE_FIXTURE.catalog,
         shippingProfileIdByNameFixture,
+        taxClassIdByNameFixture,
       );
     });
 

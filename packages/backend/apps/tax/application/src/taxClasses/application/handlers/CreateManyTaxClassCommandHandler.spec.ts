@@ -14,7 +14,9 @@ import { TaxClassFixtures } from '../fixtures/TaxClassFixtures.js';
 import { CreateManyTaxClassCommand } from '../models/CreateManyTaxClassCommand.js';
 import { type CreateTaxClassCommand } from '../models/CreateTaxClassCommand.js';
 import { TaxClassInvalidError } from '../models/TaxClassInvalidError.js';
+import { TaxClassNameAlreadyUsedError } from '../models/TaxClassNameAlreadyUsedError.js';
 import { type TaxClassToCreate } from '../models/TaxClassToCreate.js';
+import { type TaxClassEventOutputPort } from '../ports/TaxClassEventOutputPort.js';
 import { type TaxClassPersistenceOutputPort } from '../ports/TaxClassPersistenceOutputPort.js';
 import { CreateManyTaxClassCommandHandler } from './CreateManyTaxClassCommandHandler.js';
 
@@ -34,6 +36,7 @@ function buildCommandFixture(
 
 describe(CreateManyTaxClassCommandHandler, () => {
   let storeReferenceResolverMock: Mocked<StoreReferenceResolver>;
+  let taxClassEventOutputPortMock: Mocked<TaxClassEventOutputPort>;
   let taxClassPersistenceOutputPortMock: Mocked<TaxClassPersistenceOutputPort>;
   let createManyTaxClassCommandHandler: CreateManyTaxClassCommandHandler;
 
@@ -41,6 +44,10 @@ describe(CreateManyTaxClassCommandHandler, () => {
     storeReferenceResolverMock = { resolve: vitest.fn() } as Partial<
       Mocked<StoreReferenceResolver>
     > as Mocked<StoreReferenceResolver>;
+    taxClassEventOutputPortMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+    };
     taxClassPersistenceOutputPortMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -52,6 +59,7 @@ describe(CreateManyTaxClassCommandHandler, () => {
     createManyTaxClassCommandHandler = new CreateManyTaxClassCommandHandler(
       storeReferenceResolverMock,
       taxClassPersistenceOutputPortMock,
+      taxClassEventOutputPortMock,
     );
   });
 
@@ -95,6 +103,50 @@ describe(CreateManyTaxClassCommandHandler, () => {
             }),
           );
         });
+
+        it('should publish the created tax class after it is stored', () => {
+          expect(
+            taxClassEventOutputPortMock.publishCreated,
+          ).toHaveBeenCalledExactlyOnceWith([TaxClassFixtures.any.id]);
+          expect(
+            taxClassEventOutputPortMock.publishCreated,
+          ).toHaveBeenCalledAfter(taxClassPersistenceOutputPortMock.createMany);
+        });
+      });
+
+      describe('when called, and taxClassPersistenceOutputPort.createMany() rejects', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          storeReferenceResolverMock.resolve.mockResolvedValueOnce(
+            TaxClassFixtures.any.storeId,
+          );
+          taxClassPersistenceOutputPortMock.createMany.mockRejectedValueOnce(
+            new TaxClassNameAlreadyUsedError(),
+          );
+
+          try {
+            await createManyTaxClassCommandHandler.handle(
+              buildCommandFixture([TaxClassCommandFixtures.anyToCreate]),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not publish anything', () => {
+          expect(
+            taxClassEventOutputPortMock.publishCreated,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should throw the TaxClassNameAlreadyUsedError', () => {
+          expect(TaxClassNameAlreadyUsedError.is(thrown)).toBe(true);
+        });
       });
     });
 
@@ -109,6 +161,12 @@ describe(CreateManyTaxClassCommandHandler, () => {
         it('should not create anything', () => {
           expect(
             taxClassPersistenceOutputPortMock.createMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not publish anything', () => {
+          expect(
+            taxClassEventOutputPortMock.publishCreated,
           ).not.toHaveBeenCalled();
         });
       });
@@ -134,6 +192,12 @@ describe(CreateManyTaxClassCommandHandler, () => {
         it('should not create anything', () => {
           expect(
             taxClassPersistenceOutputPortMock.createMany,
+          ).not.toHaveBeenCalled();
+        });
+
+        it('should not publish anything', () => {
+          expect(
+            taxClassEventOutputPortMock.publishCreated,
           ).not.toHaveBeenCalled();
         });
 

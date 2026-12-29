@@ -34,7 +34,7 @@ describe(TaxRequirementFindQueryHandler, () => {
   });
 
   describe('.handle', () => {
-    describe('having filters with some malformed identifiers', () => {
+    describe('having filters with some malformed identifiers and a name within white space', () => {
       describe('when called', () => {
         let result: unknown;
 
@@ -47,6 +47,7 @@ describe(TaxRequirementFindQueryHandler, () => {
             new TaxRequirementFindQuery({
               filters: {
                 ids: [TaxRequirementFixtures.any.id, 'not-a-uuid'],
+                nameLike: ' Boo ',
                 storeIds: [TaxRequirementFixtures.any.storeId],
               },
               pagination: { page: 1, pageSize: 10 },
@@ -58,13 +59,14 @@ describe(TaxRequirementFindQueryHandler, () => {
           vitest.clearAllMocks();
         });
 
-        it('should call taxRequirementPersistenceOutputPort.findMany() without them', () => {
+        it('should call taxRequirementPersistenceOutputPort.findMany() without them and with the trimmed name', () => {
           expect(
             taxRequirementPersistenceOutputPortMock.findMany,
           ).toHaveBeenCalledExactlyOnceWith(
             new TaxRequirementFindQuery({
               filters: {
                 ids: [TaxRequirementFixtures.any.id],
+                nameLike: 'Boo',
                 storeIds: [TaxRequirementFixtures.any.storeId],
               },
               pagination: { page: 1, pageSize: 10 },
@@ -99,6 +101,26 @@ describe(TaxRequirementFindQueryHandler, () => {
 
         it('should return an empty array', () => {
           expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe('having a name shorter than 3 characters', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await taxRequirementFindQueryHandler.handle(
+              new TaxRequirementFindQuery({ filters: { nameLike: ' Bo ' } }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        it('should throw a TaxFindQueryInvalidError', () => {
+          expect(TaxFindQueryInvalidError.is(thrown)).toBe(true);
         });
       });
     });

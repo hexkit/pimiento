@@ -7,6 +7,7 @@ vitest.mock(import('../actions/updateProductOrganization.ts'), () => ({
 import { cleanup, render, screen } from '@testing-library/react';
 
 import { ShippingProfileFixtures } from '../../fulfillment/fixtures/ShippingProfileFixtures.ts';
+import { TaxClassFixtures } from '../../taxes/fixtures/TaxClassFixtures.ts';
 import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.ts';
 import { ProductFixtures } from '../fixtures/ProductFixtures.ts';
 import { ProductTermFixtures } from '../fixtures/ProductTermFixtures.ts';
@@ -41,6 +42,7 @@ describe(ProductOrganizationForm, () => {
             product={ProductFixtures.any}
             shippingProfiles={[ShippingProfileFixtures.any]}
             tags={[ProductTermFixtures.anyTag]}
+            taxClass={TaxClassFixtures.any}
             types={[ProductTermFixtures.anyType]}
           />,
         );
@@ -60,6 +62,10 @@ describe(ProductOrganizationForm, () => {
           typeId: [ProductTermFixtures.anyType.id],
         });
       });
+
+      it('should show the tax class of the product', () => {
+        expect(screen.getByText('Books, from Clothing')).toBeDefined();
+      });
     });
   });
 
@@ -72,6 +78,7 @@ describe(ProductOrganizationForm, () => {
             product={ProductFixtures.withNoOptionalFields}
             shippingProfiles={[ShippingProfileFixtures.any]}
             tags={[]}
+            taxClass={undefined}
             types={[ProductTermFixtures.anyType]}
           />,
         );

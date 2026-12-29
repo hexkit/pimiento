@@ -7,6 +7,7 @@ import { ChevronRight, Shirt } from 'lucide-react';
 import Link from 'next/link';
 
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
+import { Panel } from '../../common/components/Panel.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { deleteProduct } from '../actions/deleteProduct.ts';
 import { buildProductHref } from '../calculations/buildProductHref.ts';
@@ -14,7 +15,6 @@ import { describeProductStatus } from '../calculations/describeProductStatus.ts'
 import { ProductBadge } from './ProductBadge.tsx';
 import { ProductCreationForm } from './ProductCreationForm.tsx';
 import { ProductDeletionButton } from './ProductDeletionButton.tsx';
-import { ProductPanel } from './ProductPanel.tsx';
 import { ProductStatusFilter } from './ProductStatusFilter.tsx';
 import { ProductTitleSearch } from './ProductTitleSearch.tsx';
 
@@ -48,7 +48,7 @@ export function ProductDirectory({
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <ProductPanel
+      <Panel
         description="Everything this store sells, sorted by title."
         heading="Products"
         isWide
@@ -110,14 +110,14 @@ export function ProductDirectory({
           path={productsPath}
           {...(status === undefined ? {} : { query: { status } })}
         />
-      </ProductPanel>
+      </Panel>
       <div className="space-y-6 self-start">
-        <ProductPanel heading="Find a product">
+        <Panel heading="Find a product">
           <ProductTitleSearch storeId={storeId} />
-        </ProductPanel>
-        <ProductPanel heading="New product">
+        </Panel>
+        <Panel heading="New product">
           <ProductCreationForm storeId={storeId} />
-        </ProductPanel>
+        </Panel>
       </div>
     </div>
   );

@@ -43,6 +43,7 @@ Features in this package:
 - `products`: the products of a store, their variants, and the options, categories, tags, and types of the store that classify them.
 - `scenarios`: the world, its state stores, scenario isolation, and the Cucumber hooks.
 - `stores`: store creation and store managers.
+- `taxes`: the tax classes of a store, which say what an item is for tax purposes, and its tax zones, taxes, tax rules, and tax requirements. Tax zones, taxes, and tax requirements share their steps through a `TaxItemKind`.
 - `users`: sign-up, email verification, sign-in, sign-out, password reset, user deletion, and the auth gRPC driver that creates admins.
 
 ## The world
@@ -77,7 +78,7 @@ The driver only sets up state. An outcome is always checked through the HTTP API
 
 ## Eventual outcomes
 
-Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds`, `waitForCurrencyDeletion`, and `waitForProductShippingProfileRemoval` do, and fails with the last answer when the deadline passes.
+Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds`, `waitForCurrencyDeletion`, `waitForProductShippingProfileRemoval`, and `waitForProductCategoryTaxClassRemoval` do, and fails with the last answer when the deadline passes.
 
 ## Isolation
 

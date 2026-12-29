@@ -9,6 +9,7 @@ vitest.mock(import('../actions/updateProductCategory.ts'), () => ({
 
 import { cleanup, render, screen } from '@testing-library/react';
 
+import { TaxClassFixtures } from '../../taxes/fixtures/TaxClassFixtures.ts';
 import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.ts';
 import { ProductCategoryForm } from './ProductCategoryForm.tsx';
 
@@ -36,6 +37,7 @@ describe(ProductCategoryForm, () => {
           <ProductCategoryForm
             parentChoices={[]}
             storeId={ProductCategoryFixtures.any.storeId}
+            taxClasses={[TaxClassFixtures.any]}
           />,
         );
       });
@@ -52,6 +54,7 @@ describe(ProductCategoryForm, () => {
           parentCategoryId: [''],
           rank: ['0'],
           storeId: [ProductCategoryFixtures.any.storeId],
+          taxClassId: [''],
         });
       });
     });
@@ -65,8 +68,12 @@ describe(ProductCategoryForm, () => {
             parentChoices={[
               { label: 'Clothing', value: ProductCategoryFixtures.any.id },
             ]}
-            productCategory={ProductCategoryFixtures.withParentCategoryIdAny}
+            productCategory={{
+              ...ProductCategoryFixtures.withParentCategoryIdAny,
+              taxClassId: TaxClassFixtures.any.id,
+            }}
             storeId={ProductCategoryFixtures.withParentCategoryIdAny.storeId}
+            taxClasses={[TaxClassFixtures.any]}
           />,
         );
       });
@@ -87,6 +94,7 @@ describe(ProductCategoryForm, () => {
           ],
           rank: ['0'],
           storeId: [ProductCategoryFixtures.withParentCategoryIdAny.storeId],
+          taxClassId: [TaxClassFixtures.any.id],
         });
       });
     });

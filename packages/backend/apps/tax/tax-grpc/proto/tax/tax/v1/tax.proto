@@ -28,7 +28,8 @@ service TaxService {
   // TAX_DATABASE_UNAVAILABLE.
   rpc DeleteMany(DeleteManyTaxRequest) returns (DeleteManyTaxResponse);
   // The taxes that meet every filter, ordered by name, then by identifier.
-  // INVALID_ARGUMENT with INVALID_TAX_QUERY, UNAVAILABLE with
+  // INVALID_ARGUMENT with INVALID_TAX_QUERY, also when name_like has a NUL
+  // character or fewer than 3 code points once trimmed, UNAVAILABLE with
   // TAX_DATABASE_UNAVAILABLE.
   rpc FindMany(TaxFindQuery) returns (FindManyTaxResponse);
   // The first match of FindMany for the same query. No match is not a failure:
@@ -75,6 +76,8 @@ message TaxFindFilters {
   repeated string ids = 1;
   repeated string store_ids = 2;
   repeated string tax_zone_ids = 3;
+  // Matches names that contain this text, ignoring case.
+  optional string name_like = 4;
 }
 
 message TaxFindQuery {
@@ -237,7 +240,8 @@ enum TaxErrorReason {
   TAX_REQUIREMENT_NOT_FOUND = 16;
   // FAILED_PRECONDITION: a tax rule names the tax requirement.
   TAX_REQUIREMENT_IN_USE = 17;
-  // INVALID_ARGUMENT: a find query has an invalid pagination.
+  // INVALID_ARGUMENT: a find query has an invalid pagination, or a name filter
+  // with a NUL character or fewer than 3 code points once trimmed.
   INVALID_TAX_QUERY = 18;
   // INVALID_ARGUMENT: the order of a calculation is malformed, or its amounts
   // are too large for the answer.

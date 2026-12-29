@@ -1,4 +1,4 @@
-import { type ProductCategory } from '@pimiento/backend-http';
+import { type ProductCategory, type TaxClass } from '@pimiento/backend-http';
 
 import { CheckboxField } from '../../common/components/CheckboxField.tsx';
 import { SelectField } from '../../common/components/SelectField.tsx';
@@ -12,12 +12,14 @@ import {
   MAXIMUM_PRODUCT_CATEGORY_NAME_LENGTH,
   MAXIMUM_PRODUCT_HANDLE_LENGTH,
 } from '../models/productAdministrationLimits.ts';
+import { ProductCategoryTaxClassField } from './ProductCategoryTaxClassField.tsx';
 import { ProductForm } from './ProductForm.tsx';
 
 interface ProductCategoryFormProps {
   parentChoices: readonly SelectChoice[];
   productCategory?: ProductCategory;
   storeId: string;
+  taxClasses: readonly TaxClass[];
 }
 
 const NO_PARENT_CHOICE: SelectChoice = {
@@ -29,6 +31,7 @@ export function ProductCategoryForm({
   parentChoices,
   productCategory,
   storeId,
+  taxClasses,
 }: ProductCategoryFormProps): React.JSX.Element {
   const isCreation: boolean = productCategory === undefined;
 
@@ -81,6 +84,11 @@ export function ProductCategoryForm({
         isRequired={false}
         label="Parent category"
         name="parentCategoryId"
+      />
+      <ProductCategoryTaxClassField
+        productCategory={productCategory}
+        storeId={storeId}
+        taxClasses={taxClasses}
       />
       <TextField
         autoComplete="off"

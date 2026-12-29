@@ -120,6 +120,7 @@ describe(ProductOverview, () => {
           product: ADMINISTRATION_FIXTURE.product,
           shippingProfiles: ADMINISTRATION_FIXTURE.shippingProfiles,
           tags: ADMINISTRATION_FIXTURE.tags,
+          taxClass: ADMINISTRATION_FIXTURE.taxClass,
           types: ADMINISTRATION_FIXTURE.types,
         },
       ],
