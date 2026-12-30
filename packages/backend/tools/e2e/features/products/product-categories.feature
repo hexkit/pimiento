@@ -22,6 +22,7 @@ Feature: Product categories
     And "Ada" created the product category "Shirts" of the store "Corner shop" under "Clothes"
     Then the product category "Shirts" is under "Clothes" for "Ada"
     And the product category "Clothes" is at the top for "Ada"
+    And the product category "Shirts" has the path "Clothes" for "Ada"
 
   Scenario: A product category cannot be under one of another store
     Given "Ada" created the store "Market stall"
@@ -84,6 +85,27 @@ Feature: Product categories
     Then the product category search of "Alice" finds "Clothes" and "Hats", in that order
     When "Alice" searches the product categories of the store "Corner shop" by "LOTH"
     Then the product category search of "Alice" finds only "Clothes"
+
+  Scenario: A store manager lists the product categories under another one
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Ada" created the product category "Clothes" of the store "Corner shop"
+    And "Ada" created the product category "Shirts" of the store "Corner shop" under "Clothes"
+    And "Ada" created the product category "Polo shirts" of the store "Corner shop" under "Shirts"
+    When "Alice" lists the product categories under "Clothes"
+    Then the product category search of "Alice" finds only "Shirts"
+
+  Scenario: Spaces around the name of a product category are dropped
+    Given "Ada" created the product category " TV " of the store "Corner shop"
+    When "Ada" searches the product categories of the store "Corner shop" by the exact name "tv"
+    Then the product category search of "Ada" finds only " TV "
+    And the product category " TV " is named "TV" for "Ada"
+
+  Scenario: A store manager finds a product category by a name of two letters
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Ada" created the product category "TV" of the store "Corner shop"
+    And "Ada" created the product category "TV stands" of the store "Corner shop"
+    When "Alice" searches the product categories of the store "Corner shop" by the exact name "tv"
+    Then the product category search of "Alice" finds only "TV"
 
   Scenario: A product category is not reached through another store
     Given "Ada" created the store "Market stall"

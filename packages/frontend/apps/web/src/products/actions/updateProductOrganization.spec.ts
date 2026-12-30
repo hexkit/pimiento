@@ -32,14 +32,9 @@ describe(updateProductOrganization, () => {
       [
         ['typeId', ''],
         ['shippingProfileId', 'profile-id'],
-        ['categoryIds', 'clothing-id'],
-        ['tagIds', 'winter-id'],
-        ['tagIds', 'wool-id'],
       ],
       {
-        categoryIds: ['clothing-id'],
         shippingProfileId: 'profile-id',
-        tagIds: ['winter-id', 'wool-id'],
         typeId: null,
       },
     ],

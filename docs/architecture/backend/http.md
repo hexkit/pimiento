@@ -317,7 +317,11 @@ The products of a store share its product options. An item of `options` in a pro
 
 A variant has exactly one value of every option of its product, among the values the product offers. Any other set of values answers 422 `invalid-product-variant-options`, and the values of another variant of the product 409 `product-variant-options-already-used`. An option added to a product later leaves its variants without a value of it until they are updated. A variant has a price set, like a [shipping option](#fulfillment-operations), but its price set may hold no price. The product service [writes the price set](./entity-references.md#entities-only-you-write) in the price service and answers only its identifier, so a list and an update read the prices with `PriceService.FindMany`, in one call for the whole page, and a creation answers the prices of its request.
 
-A category may have a parent in the same store. Moving it under itself or one of its descendants answers 409 `invalid-product-category-parent`, and deleting one that has children answers 409 `product-category-has-children`. The API leaves out the materialized path (`mpath`) that the gRPC service answers, because a client only needs the parent. Deleting a category, a tag, or a type leaves its products without it. Deleting a product deletes its variants, their price sets, and its exclusive options. Deleting a shipping profile sets the `shippingProfileId` of its products to `null` once the product listener service consumes the event, as [entity references](./entity-references.md) describes.
+A category may have a parent in the same store. Moving it under itself or one of its descendants answers 409 `invalid-product-category-parent`, and deleting one that has children answers 409 `product-category-has-children`. The API leaves out the materialized path (`mpath`) that the gRPC service answers, because a client only needs the parent and the `ancestors`, the identifiers and names from the root to the parent. Deleting a category, a tag, or a type leaves its products without it. Deleting a product deletes its variants, their price sets, and its exclusive options. Deleting a shipping profile sets the `shippingProfileId` of its products to `null` once the product listener service consumes the event, as [entity references](./entity-references.md) describes.
+
+A product in a category is in every category above it too. Only the categories someone chose are stored and answered in `categoryIds`; the ones above are implied by the tree, so moving a category moves its products without touching them, and `productIds` finds the chosen categories, each with its `ancestors`.
+
+`categoryIds` and `tagIds` of a product update replace every category and tag. To change some and keep the others, a client sends `categoryIdsToAdd`, `categoryIdsToRemove`, `tagIdsToAdd`, or `tagIdsToRemove` instead, so two people who edit the same product do not undo each other. Adding what the product has and removing what it does not have change nothing. A body that both replaces and adds or removes, or that leaves the product with more than 50 categories or tags, answers 400 `invalid-request`. The product service counts them in the transaction that adds them, with the row of the product locked, so the limit holds for requests that reach different instances at once.
 
 A category may name one [tax class](#tax-class-operations) of the store in `taxClassId`. A tax class of another store answers 404 `tax-class-not-found`, and `null` clears it. The categories below inherit it, and so do the products in any of them, so a category and a product also answer a read-only `effectiveTaxClass`: the `taxClassId` that applies and the `productCategoryId` it comes from, or `null`. The most specific one wins:
 
@@ -333,10 +337,11 @@ Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-par
 | Products | `titleLike`, and `statuses`, which is exploded | title, then identifier |
 | Variants | none | rank, then title, then identifier |
 | Options | `titleLike` and `isExclusive`, `true` or `false` | title, then identifier |
-| Categories | `nameLike` | rank, then name, then identifier |
-| Tags and types | `valueLike` | value, then identifier |
+| Categories | `name`, `nameLike`, and `parentCategoryIds` and `productIds`, which are exploded | rank, then name, then identifier |
+| Tags | `value`, `valueLike`, and `productIds`, which is exploded | value, then identifier |
+| Types | `valueLike` | value, then identifier |
 
-A `titleLike`, `nameLike`, or `valueLike` keeps the items that contain the text, ignoring case, and needs at least 3 characters once trimmed. A shorter one answers 400 `invalid-request`.
+A `titleLike`, `nameLike`, or `valueLike` keeps the items that contain the text, ignoring case, and needs at least 3 characters once trimmed. A shorter one answers 400 `invalid-request`. The `name` of a category and the `value` of a tag keep the items with exactly that text, ignoring case, however short it is, so a client finds `TV` with them. The trigram index of the `Like` filter serves both. Spaces around the name of a category or the value of a tag are dropped when it is saved. `parentCategoryIds` keeps the categories directly under one of those, so a client finds what stops the deletion of a category.
 
 ## Published product search
 

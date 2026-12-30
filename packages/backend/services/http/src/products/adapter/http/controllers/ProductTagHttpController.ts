@@ -59,7 +59,7 @@ import {
   productClassificationServiceUnavailableResponseObject,
   productTagConflictResponseObject,
   productTagNotFoundResponseObject,
-  productValueSearchBadRequestResponseObject,
+  productTagSearchBadRequestResponseObject,
   storeManagementForbiddenResponseObject,
   storeResourceCreationNotFoundResponseObject,
   storeResourceSearchNotFoundResponseObject,
@@ -71,7 +71,9 @@ import { PRODUCT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/productGrpcTi
 import {
   productTagIdParameterObject,
   productTagIdsParameterObject,
+  productTagProductIdsParameterObject,
   productTagValueLikeParameterObject,
+  productTagValueParameterObject,
 } from '../../open-api/data/productParameterObjects.js';
 import {
   createdProductTagResponseObject,
@@ -80,7 +82,7 @@ import {
   updatedProductTagResponseObject,
 } from '../../open-api/data/productResponseObjects.js';
 import { buildHttpProductTag } from '../calculations/buildHttpProductTag.js';
-import { type ProductValueSearchParameters } from '../models/ProductValueSearchParameters.js';
+import { type ProductTagSearchParameters } from '../models/ProductTagSearchParameters.js';
 
 const PRODUCTS_TAG: string = 'products';
 const PRODUCT_TAG_ID_PARAMETER: string = 'productTagId';
@@ -190,19 +192,21 @@ export class ProductTagHttpController {
 
   @OasOperationId('searchProductTags')
   @OasSummary(
-    'Search the product tags of a store by value, one page at a time, as an admin or a manager of the store',
+    'Search the product tags of a store by value or product, one page at a time, as an admin or a manager of the store',
   )
   @OasTag(PRODUCTS_TAG)
   @OasSecurity({ bearerAuth: [] })
   @OasParameter(storeIdParameterObject)
+  @OasParameter(productTagValueParameterObject)
   @OasParameter(productTagValueLikeParameterObject)
   @OasParameter(productTagIdsParameterObject)
+  @OasParameter(productTagProductIdsParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, productTagPageResponseObject)
   @OasResponse(
     HttpStatusCode.BAD_REQUEST,
-    productValueSearchBadRequestResponseObject,
+    productTagSearchBadRequestResponseObject,
   )
   @OasResponse(
     HttpStatusCode.UNAUTHORIZED,
@@ -225,7 +229,7 @@ export class ProductTagHttpController {
   @UseGuard(StoreManagerOrAdminUserGuard)
   public async searchProductTags(
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
-    @ValidatedQuery() parameters: ProductValueSearchParameters,
+    @ValidatedQuery() parameters: ProductTagSearchParameters,
   ): Promise<ProductTagPage> {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -237,7 +241,9 @@ export class ProductTagHttpController {
       {
         filters: {
           ids: readOneOrManyQueryValues(parameters.ids),
+          productIds: readOneOrManyQueryValues(parameters.productIds),
           storeIds: [storeId],
+          value: parameters.value,
           valueLike: parameters.valueLike,
         },
         pagination: { page, pageSize },

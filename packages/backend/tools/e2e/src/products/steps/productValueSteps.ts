@@ -8,8 +8,10 @@ import { type E2eWorld } from '../../scenarios/world/E2eWorld.js';
 import { createProductValue } from '../actions/createProductValue.js';
 import { readProductValues } from '../actions/readProductValues.js';
 import { sendProductOperation } from '../actions/sendProductOperation.js';
+import { searchProductTagsOperation } from '../data/productHttpOperations.js';
 import { productValueKindByName } from '../data/productValueKindByName.js';
 import { type ProductValueKind } from '../models/ProductValueKind.js';
+import { type ScenarioProduct } from '../models/ScenarioProduct.js';
 import { type ScenarioProductValue } from '../models/ScenarioProductValue.js';
 
 defineParameterType({
@@ -184,6 +186,21 @@ When(
 );
 
 When(
+  '{string} searches the product tags of the store {string} by the exact value {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+    value: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, searchProductTagsOperation, {
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+      query: { value },
+    });
+  },
+);
+
+When(
   '{string} lists each {productValueKind} of the store {string}',
   async function (
     this: E2eWorld,
@@ -193,6 +210,25 @@ When(
   ): Promise<void> {
     await sendProductOperation(this, name, productValueKind.searchOperation, {
       pathParameters: { storeId: requireStoreId(this, storeAlias) },
+    });
+  },
+);
+
+When(
+  '{string} lists each product tag of the product {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+  ): Promise<void> {
+    const product: ScenarioProduct = this.resources.require(
+      'product',
+      productAlias,
+    );
+
+    await sendProductOperation(this, name, searchProductTagsOperation, {
+      pathParameters: { storeId: product.storeId },
+      query: { productIds: product.id },
     });
   },
 );

@@ -17,8 +17,10 @@ import { UpdateProductCommandFixtures } from '../../../application/fixtures/Upda
 import { CreateManyProductCommand } from '../../../application/models/CreateManyProductCommand.js';
 import { ProductFindQuery } from '../../../application/models/ProductFindQuery.js';
 import { ProductHandleAlreadyUsedError } from '../../../application/models/ProductHandleAlreadyUsedError.js';
+import { ProductInvalidError } from '../../../application/models/ProductInvalidError.js';
 import { ProductNotFoundError } from '../../../application/models/ProductNotFoundError.js';
 import { ProductPersistenceUnavailableError } from '../../../application/models/ProductPersistenceUnavailableError.js';
+import { type UpdateProductCommand } from '../../../application/models/UpdateProductCommand.js';
 import { PrismaProductFixtures } from '../fixtures/PrismaProductFixtures.js';
 import { PRISMA_PRODUCT_INCLUDE } from '../models/PrismaProduct.js';
 import { ProductPersistencePrismaAdapter } from './ProductPersistencePrismaAdapter.js';
@@ -43,6 +45,7 @@ describe(ProductPersistencePrismaAdapter, () => {
   let productUpdateMock: ReturnType<typeof vitest.fn>;
   let productCategoryProductCreateManyMock: ReturnType<typeof vitest.fn>;
   let productCategoryProductDeleteManyMock: ReturnType<typeof vitest.fn>;
+  let productCategoryProductFindManyMock: ReturnType<typeof vitest.fn>;
   let productImageCreateManyMock: ReturnType<typeof vitest.fn>;
   let productImageDeleteManyMock: ReturnType<typeof vitest.fn>;
   let productImageUpsertMock: ReturnType<typeof vitest.fn>;
@@ -57,6 +60,7 @@ describe(ProductPersistencePrismaAdapter, () => {
   let productProductOptionValueDeleteManyMock: ReturnType<typeof vitest.fn>;
   let productTagProductCreateManyMock: ReturnType<typeof vitest.fn>;
   let productTagProductDeleteManyMock: ReturnType<typeof vitest.fn>;
+  let productTagProductFindManyMock: ReturnType<typeof vitest.fn>;
   let adapter: ProductPersistencePrismaAdapter;
 
   beforeAll(() => {
@@ -66,6 +70,7 @@ describe(ProductPersistencePrismaAdapter, () => {
     productUpdateMock = vitest.fn();
     productCategoryProductCreateManyMock = vitest.fn();
     productCategoryProductDeleteManyMock = vitest.fn();
+    productCategoryProductFindManyMock = vitest.fn();
     productImageCreateManyMock = vitest.fn();
     productImageDeleteManyMock = vitest.fn();
     productImageUpsertMock = vitest.fn();
@@ -80,6 +85,7 @@ describe(ProductPersistencePrismaAdapter, () => {
     productProductOptionValueDeleteManyMock = vitest.fn();
     productTagProductCreateManyMock = vitest.fn();
     productTagProductDeleteManyMock = vitest.fn();
+    productTagProductFindManyMock = vitest.fn();
 
     const client: object = {
       product: {
@@ -91,6 +97,7 @@ describe(ProductPersistencePrismaAdapter, () => {
       productCategoryProduct: {
         createMany: productCategoryProductCreateManyMock,
         deleteMany: productCategoryProductDeleteManyMock,
+        findMany: productCategoryProductFindManyMock,
       },
       productImage: {
         createMany: productImageCreateManyMock,
@@ -115,6 +122,7 @@ describe(ProductPersistencePrismaAdapter, () => {
       productTagProduct: {
         createMany: productTagProductCreateManyMock,
         deleteMany: productTagProductDeleteManyMock,
+        findMany: productTagProductFindManyMock,
       },
     };
 
@@ -200,6 +208,7 @@ describe(ProductPersistencePrismaAdapter, () => {
                 product_id: ProductFixtures.any.id,
               },
             ],
+            skipDuplicates: true,
           });
         });
 
@@ -213,6 +222,7 @@ describe(ProductPersistencePrismaAdapter, () => {
                 tag_id: ProductFixtures.any.tagIds[0],
               },
             ],
+            skipDuplicates: true,
           });
         });
 
@@ -676,6 +686,7 @@ describe(ProductPersistencePrismaAdapter, () => {
             data: [
               { category_id: 'category', product_id: ProductFixtures.any.id },
             ],
+            skipDuplicates: true,
           });
         });
 
@@ -689,7 +700,143 @@ describe(ProductPersistencePrismaAdapter, () => {
             productTagProductCreateManyMock,
           ).toHaveBeenCalledExactlyOnceWith({
             data: [{ product_id: ProductFixtures.any.id, tag_id: 'tag' }],
+            skipDuplicates: true,
           });
+        });
+      });
+    });
+
+    describe('having categories and tags to add and to remove', () => {
+      let commandFixture: UpdateProductCommand;
+
+      beforeAll(() => {
+        commandFixture = {
+          ...UpdateProductCommandFixtures.withNoChanges,
+          categoryIdsToAdd: ['added-category'],
+          categoryIdsToRemove: ['removed-category'],
+          tagIdsToAdd: ['added-tag'],
+          tagIdsToRemove: ['removed-tag'],
+        };
+      });
+
+      describe('when called', () => {
+        beforeAll(async () => {
+          productCategoryProductFindManyMock.mockResolvedValueOnce([
+            { category_id: 'added-category' },
+          ]);
+          productTagProductFindManyMock.mockResolvedValueOnce([
+            { tag_id: 'added-tag' },
+          ]);
+
+          await adapter.update(commandFixture);
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should delete only the categories to remove', () => {
+          expect(
+            productCategoryProductDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              category_id: { in: ['removed-category'] },
+              product_id: ProductFixtures.any.id,
+            },
+          });
+        });
+
+        it('should link the categories to add', () => {
+          expect(
+            productCategoryProductCreateManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            data: [
+              {
+                category_id: 'added-category',
+                product_id: ProductFixtures.any.id,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        });
+
+        it('should delete only the tags to remove', () => {
+          expect(
+            productTagProductDeleteManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            where: {
+              product_id: ProductFixtures.any.id,
+              tag_id: { in: ['removed-tag'] },
+            },
+          });
+        });
+
+        it('should link the tags to add', () => {
+          expect(
+            productTagProductCreateManyMock,
+          ).toHaveBeenCalledExactlyOnceWith({
+            data: [{ product_id: ProductFixtures.any.id, tag_id: 'added-tag' }],
+            skipDuplicates: true,
+          });
+        });
+      });
+
+      describe('when called, and the product has more than 50 categories', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          productCategoryProductFindManyMock.mockResolvedValueOnce(
+            Array.from(
+              { length: 51 },
+              (_value: unknown, index: number): { category_id: string } => ({
+                category_id: String(index),
+              }),
+            ),
+          );
+
+          try {
+            await adapter.update(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ProductInvalidError', () => {
+          expect(ProductInvalidError.is(thrown)).toBe(true);
+        });
+      });
+
+      describe('when called, and the product has more than 50 tags', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          productCategoryProductFindManyMock.mockResolvedValueOnce([]);
+          productTagProductFindManyMock.mockResolvedValueOnce(
+            Array.from(
+              { length: 51 },
+              (_value: unknown, index: number): { tag_id: string } => ({
+                tag_id: String(index),
+              }),
+            ),
+          );
+
+          try {
+            await adapter.update(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a ProductInvalidError', () => {
+          expect(ProductInvalidError.is(thrown)).toBe(true);
         });
       });
     });

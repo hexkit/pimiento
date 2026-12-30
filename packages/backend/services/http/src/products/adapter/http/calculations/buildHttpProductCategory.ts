@@ -1,5 +1,11 @@
-import { type ProductCategory as HttpProductCategory } from '@pimiento/backend-http';
-import { type ProductCategory } from '@pimiento/backend-product-grpc';
+import {
+  type ProductCategory as HttpProductCategory,
+  type ProductCategoryAncestor as HttpProductCategoryAncestor,
+} from '@pimiento/backend-http';
+import {
+  type ProductCategory,
+  type ProductCategoryAncestor,
+} from '@pimiento/backend-product-grpc';
 
 import { buildHttpEffectiveTaxClass } from './buildHttpEffectiveTaxClass.js';
 
@@ -13,6 +19,12 @@ export function buildHttpProductCategory(
   }
 
   return {
+    ancestors: productCategory.ancestors.map(
+      ({ id, name }: ProductCategoryAncestor): HttpProductCategoryAncestor => ({
+        id,
+        name,
+      }),
+    ),
     description: productCategory.description,
     effectiveTaxClass: buildHttpEffectiveTaxClass(
       productCategory.effectiveTaxClass,

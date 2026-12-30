@@ -14,6 +14,7 @@ import { UpdateProductCommandFixtures } from '../fixtures/UpdateProductCommandFi
 import { ProductFindQuery } from '../models/ProductFindQuery.js';
 import { ProductInvalidError } from '../models/ProductInvalidError.js';
 import { ProductNotFoundError } from '../models/ProductNotFoundError.js';
+import { type UpdateProductCommand } from '../models/UpdateProductCommand.js';
 import { type ProductEventOutputPort } from '../ports/ProductEventOutputPort.js';
 import { type ProductPersistenceOutputPort } from '../ports/ProductPersistenceOutputPort.js';
 import { type ProductRelationService } from '../services/ProductRelationService.js';
@@ -142,6 +143,84 @@ describe(UpdateProductCommandHandler, () => {
 
         it('should not update the product', () => {
           expect(persistenceMock.update).not.toHaveBeenCalled();
+        });
+      });
+    });
+
+    describe.each<[string, Partial<UpdateProductCommand>]>([
+      [
+        'categories that replace the others and a category to add',
+        { categoryIds: [], categoryIdsToAdd: ['category'] },
+      ],
+      [
+        'tags that replace the others and a tag to add',
+        { tagIds: [], tagIdsToAdd: ['tag'] },
+      ],
+    ])(
+      'having %s',
+      (_: string, changesFixture: Partial<UpdateProductCommand>) => {
+        describe('when called', () => {
+          let thrown: unknown;
+
+          beforeAll(async () => {
+            try {
+              await service.handle({
+                ...UpdateProductCommandFixtures.withNoChanges,
+                ...changesFixture,
+              });
+            } catch (error: unknown) {
+              thrown = error;
+            }
+          });
+
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
+
+          it('should throw a ProductInvalidError', () => {
+            expect(ProductInvalidError.is(thrown)).toBe(true);
+          });
+
+          it('should not update the product', () => {
+            expect(persistenceMock.update).not.toHaveBeenCalled();
+          });
+        });
+      },
+    );
+
+    describe('having a category and a tag to add', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          persistenceMock.findOne.mockResolvedValueOnce(ProductFixtures.any);
+
+          await service.handle({
+            ...UpdateProductCommandFixtures.withNoChanges,
+            categoryIdsToAdd: ['category'],
+            tagIdsToAdd: ['tag'],
+          });
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should assert that the store has them', () => {
+          expect(
+            relationMock.assertRelationsOfStore,
+          ).toHaveBeenCalledExactlyOnceWith({
+            categoryIds: ['category'],
+            options: [],
+            ownedOptionIds: [ProductFixtures.any.options[0]?.optionId],
+            storeId: ProductFixtures.any.storeId,
+            tagIds: ['tag'],
+            typeIds: [],
+          });
+        });
+
+        it('should announce the update', () => {
+          expect(eventMock.publishUpdated).toHaveBeenCalledExactlyOnceWith([
+            ProductFixtures.any.id,
+          ]);
         });
       });
     });

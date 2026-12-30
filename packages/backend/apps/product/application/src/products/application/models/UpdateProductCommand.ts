@@ -11,6 +11,8 @@ import { type SetProductOptionCommand } from './SetProductOptionCommand.js';
 })
 export class UpdateProductCommand {
   public readonly categoryIds: readonly string[] | undefined;
+  public readonly categoryIdsToAdd: readonly string[];
+  public readonly categoryIdsToRemove: readonly string[];
   public readonly description: string | null | undefined;
   public readonly handle: string | undefined;
   public readonly height: number | null | undefined;
@@ -27,6 +29,8 @@ export class UpdateProductCommand {
   public readonly storeId: string;
   public readonly subtitle: string | null | undefined;
   public readonly tagIds: readonly string[] | undefined;
+  public readonly tagIdsToAdd: readonly string[];
+  public readonly tagIdsToRemove: readonly string[];
   public readonly thumbnail: string | null | undefined;
   public readonly title: string | undefined;
   public readonly typeId: string | null | undefined;
@@ -35,6 +39,8 @@ export class UpdateProductCommand {
 
   constructor(properties: UpdateProductCommand) {
     this.categoryIds = properties.categoryIds;
+    this.categoryIdsToAdd = properties.categoryIdsToAdd;
+    this.categoryIdsToRemove = properties.categoryIdsToRemove;
     this.description = properties.description;
     this.handle = properties.handle;
     this.height = properties.height;
@@ -51,6 +57,8 @@ export class UpdateProductCommand {
     this.storeId = properties.storeId;
     this.subtitle = properties.subtitle;
     this.tagIds = properties.tagIds;
+    this.tagIdsToAdd = properties.tagIdsToAdd;
+    this.tagIdsToRemove = properties.tagIdsToRemove;
     this.thumbnail = properties.thumbnail;
     this.title = properties.title;
     this.typeId = properties.typeId;

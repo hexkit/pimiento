@@ -35,6 +35,7 @@ describe(ProductVariantList, () => {
         render(
           <ProductVariantList
             currencies={[]}
+            pageQuery={{ categoryPage: '2' }}
             product={ProductFixtures.any}
             productOptions={[
               ProductOptionFixtures.any,
@@ -66,6 +67,7 @@ describe(ProductVariantList, () => {
         render(
           <ProductVariantList
             currencies={[]}
+            pageQuery={{ categoryPage: '2' }}
             product={ProductFixtures.any}
             productOptions={[
               ProductOptionFixtures.any,
@@ -93,6 +95,7 @@ describe(ProductVariantList, () => {
         render(
           <ProductVariantList
             currencies={[]}
+            pageQuery={{ categoryPage: '2' }}
             product={ProductFixtures.any}
             productOptions={[
               ProductOptionFixtures.any,
@@ -131,6 +134,7 @@ describe(ProductVariantList, () => {
         render(
           <ProductVariantList
             currencies={[]}
+            pageQuery={{ categoryPage: '2' }}
             product={ProductFixtures.any}
             productOptions={[
               ProductOptionFixtures.any,
@@ -197,10 +201,10 @@ describe(ProductVariantList, () => {
 
         expect(
           screen.getByRole('link', { name: 'Previous' }).getAttribute('href'),
-        ).toBe(`${productPath}?page=1`);
+        ).toBe(`${productPath}?categoryPage=2&page=1`);
         expect(
           screen.getByRole('link', { name: 'Next' }).getAttribute('href'),
-        ).toBe(`${productPath}?page=3`);
+        ).toBe(`${productPath}?categoryPage=2&page=3`);
       });
     });
   });

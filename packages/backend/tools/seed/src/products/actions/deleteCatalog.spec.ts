@@ -63,11 +63,20 @@ describe(deleteCatalog, () => {
       expect(readRequests(productMocks.findMany)).toStrictEqual([
         { filters: { ids: [], statuses: [], storeIds: ['store-id'] } },
       ]);
-      expect(readRequests(productCategoryMocks.findMany)).toStrictEqual(
-        expected,
-      );
+      expect(readRequests(productCategoryMocks.findMany)).toStrictEqual([
+        {
+          filters: {
+            ids: [],
+            parentCategoryIds: [],
+            productIds: [],
+            storeIds: ['store-id'],
+          },
+        },
+      ]);
       expect(readRequests(productOptionMocks.findMany)).toStrictEqual(expected);
-      expect(readRequests(productTagMocks.findMany)).toStrictEqual(expected);
+      expect(readRequests(productTagMocks.findMany)).toStrictEqual([
+        { filters: { ids: [], productIds: [], storeIds: ['store-id'] } },
+      ]);
       expect(readRequests(productTypeMocks.findMany)).toStrictEqual(expected);
     });
 

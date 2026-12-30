@@ -92,6 +92,13 @@ Feature: Product tags and product types
       | product tag  |
       | product type |
 
+  Scenario: A store manager finds a product tag by a value of two letters
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Ada" created the product tag "XL" of the store "Corner shop"
+    And "Ada" created the product tag "XL fit" of the store "Corner shop"
+    When "Alice" searches the product tags of the store "Corner shop" by the exact value "xl"
+    Then the product tag search of "Alice" finds only "XL"
+
   Scenario Outline: A <kind> is not reached through another store
     Given "Ada" created the store "Market stall"
     And "Ada" created the <kind> "summer" of the store "Corner shop"

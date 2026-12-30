@@ -126,7 +126,9 @@ export class ProductTagGrpcService {
     return {
       filters: {
         ids: readRepeatedFilter(query.filters?.ids),
+        productIds: readRepeatedFilter(query.filters?.productIds),
         storeIds: readRepeatedFilter(query.filters?.storeIds),
+        value: query.filters?.value,
         valueLike: query.filters?.valueLike,
       },
       pagination:

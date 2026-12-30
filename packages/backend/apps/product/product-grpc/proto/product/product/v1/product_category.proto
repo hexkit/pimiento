@@ -73,6 +73,13 @@ message ProductCategoryFindFilters {
   // Matches names that contain this text, ignoring case.
   optional string name_like = 2;
   repeated string store_ids = 3;
+  // Matches the categories set on any of these products. Their ancestors are not
+  // matched: each category answers its own.
+  repeated string product_ids = 4;
+  // Matches names equal to this text, ignoring case. It has no minimum length.
+  optional string name = 5;
+  // Matches the categories directly under any of these.
+  repeated string parent_category_ids = 6;
 }
 
 message ProductCategoryFindQuery {
@@ -152,4 +159,12 @@ message ProductCategory {
   // The tax class of this category or, without one, of its closest ancestor
   // that has one. Unset when none has.
   EffectiveTaxClass effective_tax_class = 14;
+  // From the root category to the parent. Empty for a root category. A product
+  // in this category is in all of them too.
+  repeated ProductCategoryAncestor ancestors = 15;
+}
+
+message ProductCategoryAncestor {
+  string id = 1;
+  string name = 2;
 }

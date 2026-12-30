@@ -18,6 +18,26 @@ describe(buildProductSearchQuery, () => {
       'ids=a%26b&ids=c&statuses=draft&statuses=rejected&page=1&pageSize=2',
     ],
     [
+      'product ids and a name',
+      { nameLike: 'shirt', page: 1, pageSize: 10, productIds: ['a', 'b'] },
+      'productIds=a&productIds=b&nameLike=shirt&page=1&pageSize=10',
+    ],
+    [
+      'an exact name',
+      { name: 'TV', page: 1, pageSize: 10 },
+      'name=TV&page=1&pageSize=10',
+    ],
+    [
+      'parent category ids',
+      { page: 1, pageSize: 10, parentCategoryIds: ['a', 'b'] },
+      'parentCategoryIds=a&parentCategoryIds=b&page=1&pageSize=10',
+    ],
+    [
+      'an exact value',
+      { page: 1, pageSize: 10, value: 'XL' },
+      'value=XL&page=1&pageSize=10',
+    ],
+    [
       'a title',
       { page: 1, pageSize: 5, titleLike: 'wool' },
       'titleLike=wool&page=1&pageSize=5',

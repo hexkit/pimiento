@@ -5,6 +5,8 @@ export class UpdateProductCommandFixtures {
   public static get withNoChanges(): Readonly<UpdateProductCommand> {
     return {
       categoryIds: undefined,
+      categoryIdsToAdd: [],
+      categoryIdsToRemove: [],
       description: undefined,
       handle: undefined,
       height: undefined,
@@ -21,6 +23,8 @@ export class UpdateProductCommandFixtures {
       storeId: ProductFixtures.any.storeId,
       subtitle: undefined,
       tagIds: undefined,
+      tagIdsToAdd: [],
+      tagIdsToRemove: [],
       thumbnail: undefined,
       title: undefined,
       typeId: undefined,

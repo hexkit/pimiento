@@ -4,6 +4,8 @@ import { type ProductOptionToSet } from './ProductOptionToSet.js';
 
 export interface ProductToUpdate extends ProductAttributesChanges {
   categoryIds: readonly string[] | undefined;
+  categoryIdsToAdd: readonly string[];
+  categoryIdsToRemove: readonly string[];
   description: string | null | undefined;
   handle: string | undefined;
   id: string;
@@ -14,6 +16,8 @@ export interface ProductToUpdate extends ProductAttributesChanges {
   storeId: string;
   subtitle: string | null | undefined;
   tagIds: readonly string[] | undefined;
+  tagIdsToAdd: readonly string[];
+  tagIdsToRemove: readonly string[];
   thumbnail: string | null | undefined;
   title: string | undefined;
   typeId: string | null | undefined;

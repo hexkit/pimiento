@@ -145,4 +145,31 @@ describe(PageNavigation, () => {
       });
     });
   });
+
+  describe('having a page parameter and a query with the pages of two lists', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <PageNavigation
+            hasNextPage
+            label="Tag pages"
+            page={2}
+            pageParameter="tagPage"
+            path={PATH_FIXTURE}
+            query={{ page: '4', tagPage: '2' }}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should change only the page of its list', () => {
+        expect(
+          screen.getByRole('link', { name: 'Next' }).getAttribute('href'),
+        ).toBe('/admin/stores?page=4&tagPage=3');
+      });
+    });
+  });
 });

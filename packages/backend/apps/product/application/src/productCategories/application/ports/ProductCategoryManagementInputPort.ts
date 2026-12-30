@@ -10,7 +10,7 @@ import { inject, injectable } from 'inversify';
 import { buildHandle } from '../../../fields/domain/calculations/buildHandle.js';
 import { UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { sortByIds } from '../../../uuid/domain/calculations/sortByIds.js';
-import { type ClassifiedProductCategory } from '../../domain/models/ClassifiedProductCategory.js';
+import { type ProductCategoryWithAncestors } from '../../domain/models/ProductCategoryWithAncestors.js';
 import { CreateManyProductCategoryCommand } from '../models/CreateManyProductCategoryCommand.js';
 import { type CreateProductCategoryCommand } from '../models/CreateProductCategoryCommand.js';
 import { DeleteManyProductCategoryCommand } from '../models/DeleteManyProductCategoryCommand.js';
@@ -41,7 +41,7 @@ export class ProductCategoryManagementInputPort {
 
   public async createMany(
     productCategories: readonly ProductCategoryToCreate[],
-  ): Promise<ClassifiedProductCategory[]> {
+  ): Promise<ProductCategoryWithAncestors[]> {
     const command: CreateManyProductCategoryCommand =
       new CreateManyProductCategoryCommand(
         productCategories.map(
@@ -53,7 +53,7 @@ export class ProductCategoryManagementInputPort {
             id: this.#uuidV4Generator.generate(),
             isActive: productCategory.isActive,
             isInternal: productCategory.isInternal,
-            name: productCategory.name,
+            name: productCategory.name.trim(),
             parentCategoryId: productCategory.parentCategoryId ?? null,
             rank: productCategory.rank ?? 0,
             storeId: productCategory.storeId,
@@ -85,16 +85,16 @@ export class ProductCategoryManagementInputPort {
 
   public async findMany(
     properties: ProductCategoryFindQuery,
-  ): Promise<ClassifiedProductCategory[]> {
-    return this.#queryBus.send<ClassifiedProductCategory[]>(
+  ): Promise<ProductCategoryWithAncestors[]> {
+    return this.#queryBus.send<ProductCategoryWithAncestors[]>(
       new ProductCategoryFindQuery(properties),
     );
   }
 
   public async findOne(
     properties: ProductCategoryFindQuery,
-  ): Promise<ClassifiedProductCategory | null> {
-    const [productCategory]: ClassifiedProductCategory[] =
+  ): Promise<ProductCategoryWithAncestors | null> {
+    const [productCategory]: ProductCategoryWithAncestors[] =
       await this.findMany(properties);
 
     return productCategory ?? null;
@@ -102,12 +102,15 @@ export class ProductCategoryManagementInputPort {
 
   public async update(
     productCategory: ProductCategoryToUpdate,
-  ): Promise<ClassifiedProductCategory> {
+  ): Promise<ProductCategoryWithAncestors> {
     await this.#commandBus.send(
-      new UpdateProductCategoryCommand(productCategory),
+      new UpdateProductCategoryCommand({
+        ...productCategory,
+        name: productCategory.name?.trim(),
+      }),
     );
 
-    const updatedProductCategory: ClassifiedProductCategory | null =
+    const updatedProductCategory: ProductCategoryWithAncestors | null =
       await this.findOne({
         filters: {
           ids: [productCategory.id],

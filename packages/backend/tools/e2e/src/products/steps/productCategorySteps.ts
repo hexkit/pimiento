@@ -4,6 +4,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import {
   type EffectiveTaxClass,
   type ProductCategory,
+  type ProductCategoryAncestor,
   type ProductCategoryUpdate,
 } from '@pimiento/backend-http';
 
@@ -20,6 +21,7 @@ import {
   searchProductCategoriesOperation,
   updateProductCategoryOperation,
 } from '../data/productHttpOperations.js';
+import { type ScenarioProduct } from '../models/ScenarioProduct.js';
 import { type ScenarioProductCategory } from '../models/ScenarioProductCategory.js';
 
 function requireProductCategory(
@@ -336,6 +338,59 @@ When(
   },
 );
 
+When(
+  '{string} searches the product categories of the store {string} by the exact name {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+    productCategoryName: string,
+  ): Promise<void> {
+    await sendProductOperation(this, name, searchProductCategoriesOperation, {
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+      query: { name: productCategoryName },
+    });
+  },
+);
+
+When(
+  '{string} lists the product categories under {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    parentCategoryAlias: string,
+  ): Promise<void> {
+    const parentCategory: ScenarioProductCategory = requireProductCategory(
+      this,
+      parentCategoryAlias,
+    );
+
+    await sendProductOperation(this, name, searchProductCategoriesOperation, {
+      pathParameters: { storeId: parentCategory.storeId },
+      query: { parentCategoryIds: parentCategory.id },
+    });
+  },
+);
+
+When(
+  '{string} lists the product categories of the product {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+  ): Promise<void> {
+    const product: ScenarioProduct = this.resources.require(
+      'product',
+      productAlias,
+    );
+
+    await sendProductOperation(this, name, searchProductCategoriesOperation, {
+      pathParameters: { storeId: product.storeId },
+      query: { productIds: product.id },
+    });
+  },
+);
+
 Then(
   'the product category search of {string} finds {string} and {string}, in that order',
   function (
@@ -373,6 +428,31 @@ Then(
         (productCategory: ProductCategory): string => productCategory.name,
       ),
       [productCategoryName],
+    );
+  },
+);
+
+Then(
+  'the product category {string} has the path {string} for {string}',
+  async function (
+    this: E2eWorld,
+    productCategoryAlias: string,
+    ancestorAlias: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      (await readProductCategories(this, name, productCategoryAlias)).map(
+        (productCategory: ProductCategory): ProductCategoryAncestor[] =>
+          productCategory.ancestors,
+      ),
+      [
+        [
+          {
+            id: requireProductCategory(this, ancestorAlias).id,
+            name: ancestorAlias,
+          },
+        ],
+      ],
     );
   },
 );

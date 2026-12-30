@@ -20,6 +20,7 @@ import { ProductVariantForm } from './ProductVariantForm.tsx';
 
 interface ProductVariantListProps {
   currencies: readonly Currency[];
+  pageQuery: Readonly<Record<string, string>>;
   product: Product;
   productOptions: readonly ProductOption[];
   variantPage: ProductVariantPage;
@@ -33,6 +34,7 @@ function describeSku(variant: ProductVariant): string {
 
 export function ProductVariantList({
   currencies,
+  pageQuery,
   product,
   productOptions,
   variantPage,
@@ -129,6 +131,7 @@ export function ProductVariantList({
         label="Variant pages"
         page={variantPage.page}
         path={buildProductHref(product.storeId, product.id)}
+        query={pageQuery}
       />
     </>
   );

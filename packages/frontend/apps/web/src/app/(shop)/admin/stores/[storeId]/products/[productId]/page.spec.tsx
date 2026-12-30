@@ -42,7 +42,7 @@ import { runWithSessionToken } from '../../../../../../../sessions/server/runWit
 import AdminProductPage from './page.tsx';
 
 describe(AdminProductPage, () => {
-  describe('having a page of variants', () => {
+  describe('having a page of categories and one of variants', () => {
     describe('when called', () => {
       let result: unknown;
 
@@ -69,7 +69,7 @@ describe(AdminProductPage, () => {
             productId: ProductAdministrationFixtures.any.product.id,
             storeId: ProductAdministrationFixtures.any.product.storeId,
           }),
-          searchParams: Promise.resolve({ page: '2' }),
+          searchParams: Promise.resolve({ categoryPage: '3', page: '2' }),
         });
       });
 
@@ -82,7 +82,7 @@ describe(AdminProductPage, () => {
           SessionFixtures.any.accessToken,
           ProductAdministrationFixtures.any.product.storeId,
           ProductAdministrationFixtures.any.product.id,
-          2,
+          { categoryPage: 3, tagPage: 1, variantPage: 2 },
         );
       });
 

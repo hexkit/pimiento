@@ -47,7 +47,7 @@ export class ProductTagManagementInputPort {
           (productTag: ProductTagToCreate): CreateProductTagCommand => ({
             id: this.#uuidV4Generator.generate(),
             storeId: productTag.storeId,
-            value: productTag.value,
+            value: productTag.value.trim(),
           }),
         ),
       );
@@ -87,7 +87,12 @@ export class ProductTagManagementInputPort {
   }
 
   public async update(productTag: ProductTagToUpdate): Promise<ProductTag> {
-    await this.#commandBus.send(new UpdateProductTagCommand(productTag));
+    await this.#commandBus.send(
+      new UpdateProductTagCommand({
+        ...productTag,
+        value: productTag.value.trim(),
+      }),
+    );
 
     const updatedProductTag: ProductTag | null = await this.findOne({
       filters: {

@@ -5,7 +5,6 @@ import {
   type Product,
   type ProductCategory,
   type ProductOption,
-  type ProductTag,
   type ProductType,
   type ProductVariantPage,
   type ShippingProfile,
@@ -18,32 +17,39 @@ import { combineHttpApiResults } from '../../http/calculations/combineHttpApiRes
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { readEveryHttpApiPage } from '../../http/server/readEveryHttpApiPage.ts';
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
-import { PRODUCT_VARIANT_PAGE_SIZE } from '../models/productAdministrationLimits.ts';
+import {
+  PRODUCT_RELATION_PAGE_SIZE,
+  PRODUCT_VARIANT_PAGE_SIZE,
+} from '../models/productAdministrationLimits.ts';
+import { type ProductPageNumbers } from '../models/ProductPageNumbers.ts';
+import { type ProductRelationPage } from '../models/ProductRelation.ts';
 import { findProduct } from './findProduct.ts';
+import { findTaxClassCategoryOfProduct } from './findTaxClassCategoryOfProduct.ts';
 import { findTaxClassOfProduct } from './findTaxClassOfProduct.ts';
 import { listOptionsOfProduct } from './listOptionsOfProduct.ts';
-import { listProductCategories } from './listProductCategories.ts';
 import { searchProductOptions } from './productOptionHttpApi.ts';
 import { searchProductTerms } from './productTermHttpApi.ts';
 import { searchProductVariants } from './productVariantHttpApi.ts';
+import { searchProductRelations } from './searchProductRelations.ts';
 
 type ProductAdministrationValues = [
-  ProductCategory[],
+  ProductRelationPage,
   CurrencyList,
   ProductOption[],
   ProductOption[],
   ShippingProfile[],
-  ProductTag[],
   ProductType[],
+  ProductRelationPage,
   ProductVariantPage,
   TaxClass | undefined,
+  ProductCategory | undefined,
 ];
 
 export async function getProductAdministration(
   accessToken: string,
   storeId: string,
   productId: string,
-  variantPageNumber: number,
+  pageNumbers: ProductPageNumbers,
 ): Promise<HttpApiResult<ProductAdministration>> {
   const productResult: HttpApiResult<Product> = await findProduct(
     accessToken,
@@ -59,7 +65,11 @@ export async function getProductAdministration(
   const result: HttpApiResult<ProductAdministrationValues> =
     combineHttpApiResults<ProductAdministrationValues>(
       await Promise.all([
-        listProductCategories(accessToken, storeId),
+        searchProductRelations(accessToken, storeId, 'category', {
+          page: pageNumbers.categoryPage,
+          pageSize: PRODUCT_RELATION_PAGE_SIZE,
+          productId,
+        }),
         listCurrencies(accessToken),
         listOptionsOfProduct(accessToken, product),
         readEveryHttpApiPage(async (page: number, pageSize: number) =>
@@ -73,16 +83,19 @@ export async function getProductAdministration(
           searchShippingProfiles(accessToken, storeId, { page, pageSize }),
         ),
         readEveryHttpApiPage(async (page: number, pageSize: number) =>
-          searchProductTerms(accessToken, storeId, 'tag', { page, pageSize }),
-        ),
-        readEveryHttpApiPage(async (page: number, pageSize: number) =>
           searchProductTerms(accessToken, storeId, 'type', { page, pageSize }),
         ),
+        searchProductRelations(accessToken, storeId, 'tag', {
+          page: pageNumbers.tagPage,
+          pageSize: PRODUCT_RELATION_PAGE_SIZE,
+          productId,
+        }),
         searchProductVariants(accessToken, storeId, productId, {
-          page: variantPageNumber,
+          page: pageNumbers.variantPage,
           pageSize: PRODUCT_VARIANT_PAGE_SIZE,
         }),
         findTaxClassOfProduct(accessToken, product),
+        findTaxClassCategoryOfProduct(accessToken, product),
       ]),
     );
 
@@ -91,28 +104,30 @@ export async function getProductAdministration(
   }
 
   const [
-    categories,
+    categoryPage,
     { currencies },
     productOptions,
     sharedOptions,
     shippingProfiles,
-    tags,
     types,
+    tagPage,
     variantPage,
     taxClass,
+    taxClassCategory,
   ]: ProductAdministrationValues = result.value;
 
   return {
     isSuccess: true,
     value: {
-      categories,
+      categoryPage,
       currencies,
       product,
       productOptions,
       sharedOptions,
       shippingProfiles,
-      tags,
+      tagPage,
       taxClass,
+      taxClassCategory,
       types,
       variantPage,
     },

@@ -1,12 +1,15 @@
 import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { Panel } from '../../common/components/Panel.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
+import { buildProductPageQuery } from '../calculations/buildProductPageQuery.ts';
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
 import { ProductAttributesForm } from './ProductAttributesForm.tsx';
 import { ProductDetailsForm } from './ProductDetailsForm.tsx';
 import { ProductImagesForm } from './ProductImagesForm.tsx';
 import { ProductOptionsForm } from './ProductOptionsForm.tsx';
 import { ProductOrganizationForm } from './ProductOrganizationForm.tsx';
+import { ProductRelationList } from './ProductRelationList.tsx';
+import { ProductTaxClass } from './ProductTaxClass.tsx';
 import { ProductVariantCreationPanel } from './ProductVariantCreationPanel.tsx';
 import { ProductVariantList } from './ProductVariantList.tsx';
 
@@ -18,17 +21,23 @@ export function ProductOverview({
   administration,
 }: ProductOverviewProps): React.JSX.Element {
   const {
-    categories,
+    categoryPage,
     currencies,
     product,
     productOptions,
     sharedOptions,
     shippingProfiles,
-    tags,
+    tagPage,
     taxClass,
+    taxClassCategory,
     types,
     variantPage,
   }: ProductAdministration = administration;
+  const pageQuery: Record<string, string> = buildProductPageQuery({
+    categoryPage: categoryPage.page,
+    tagPage: tagPage.page,
+    variantPage: variantPage.page,
+  });
 
   return (
     <div className="space-y-6">
@@ -47,12 +56,29 @@ export function ProductOverview({
         </Panel>
         <Panel heading="Organization">
           <ProductOrganizationForm
-            categories={categories}
             product={product}
             shippingProfiles={shippingProfiles}
-            tags={tags}
-            taxClass={taxClass}
             types={types}
+          />
+        </Panel>
+        <Panel
+          description="The product is also in every category above these."
+          heading="Categories"
+        >
+          <ProductRelationList
+            kind="category"
+            pageQuery={pageQuery}
+            product={product}
+            relationPage={categoryPage}
+          />
+          <ProductTaxClass category={taxClassCategory} taxClass={taxClass} />
+        </Panel>
+        <Panel heading="Tags">
+          <ProductRelationList
+            kind="tag"
+            pageQuery={pageQuery}
+            product={product}
+            relationPage={tagPage}
           />
         </Panel>
         <Panel heading="Images">
@@ -80,6 +106,7 @@ export function ProductOverview({
         >
           <ProductVariantList
             currencies={currencies}
+            pageQuery={pageQuery}
             product={product}
             productOptions={productOptions}
             variantPage={variantPage}

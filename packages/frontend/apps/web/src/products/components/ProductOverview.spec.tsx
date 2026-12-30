@@ -23,6 +23,12 @@ vitest.mock(import('./ProductOptionsForm.tsx'), () => ({
 vitest.mock(import('./ProductOrganizationForm.tsx'), () => ({
   ProductOrganizationForm: vitest.fn((): React.JSX.Element => <div />),
 }));
+vitest.mock(import('./ProductRelationList.tsx'), () => ({
+  ProductRelationList: vitest.fn((): React.JSX.Element => <div />),
+}));
+vitest.mock(import('./ProductTaxClass.tsx'), () => ({
+  ProductTaxClass: vitest.fn((): React.JSX.Element => <div />),
+}));
 vitest.mock(import('./ProductVariantCreationPanel.tsx'), () => ({
   ProductVariantCreationPanel: vitest.fn((): React.JSX.Element => <div />),
 }));
@@ -40,6 +46,8 @@ import { ProductImagesForm } from './ProductImagesForm.tsx';
 import { ProductOptionsForm } from './ProductOptionsForm.tsx';
 import { ProductOrganizationForm } from './ProductOrganizationForm.tsx';
 import { ProductOverview } from './ProductOverview.tsx';
+import { ProductRelationList } from './ProductRelationList.tsx';
+import { ProductTaxClass } from './ProductTaxClass.tsx';
 import { ProductVariantCreationPanel } from './ProductVariantCreationPanel.tsx';
 import { ProductVariantList } from './ProductVariantList.tsx';
 
@@ -79,11 +87,34 @@ describe(ProductOverview, () => {
       ).toStrictEqual([
         'Details',
         'Organization',
+        'Categories',
+        'Tags',
         'Images',
         'Attributes',
         'Options',
         'Variants',
         'New variant',
+      ]);
+    });
+
+    it('should list the categories and the tags of the product', () => {
+      expect(
+        (ProductRelationList as Mock).mock.calls.map(
+          (call: unknown[]): unknown => call[0],
+        ),
+      ).toStrictEqual([
+        {
+          kind: 'category',
+          pageQuery: {},
+          product: ADMINISTRATION_FIXTURE.product,
+          relationPage: ADMINISTRATION_FIXTURE.categoryPage,
+        },
+        {
+          kind: 'tag',
+          pageQuery: {},
+          product: ADMINISTRATION_FIXTURE.product,
+          relationPage: ADMINISTRATION_FIXTURE.tagPage,
+        },
       ]);
     });
 
@@ -116,12 +147,17 @@ describe(ProductOverview, () => {
         'ProductOrganizationForm',
         ProductOrganizationForm,
         {
-          categories: ADMINISTRATION_FIXTURE.categories,
           product: ADMINISTRATION_FIXTURE.product,
           shippingProfiles: ADMINISTRATION_FIXTURE.shippingProfiles,
-          tags: ADMINISTRATION_FIXTURE.tags,
-          taxClass: ADMINISTRATION_FIXTURE.taxClass,
           types: ADMINISTRATION_FIXTURE.types,
+        },
+      ],
+      [
+        'ProductTaxClass',
+        ProductTaxClass,
+        {
+          category: ADMINISTRATION_FIXTURE.taxClassCategory,
+          taxClass: ADMINISTRATION_FIXTURE.taxClass,
         },
       ],
       [
@@ -139,6 +175,7 @@ describe(ProductOverview, () => {
         ProductVariantList,
         {
           currencies: ADMINISTRATION_FIXTURE.currencies,
+          pageQuery: {},
           product: ADMINISTRATION_FIXTURE.product,
           productOptions: ADMINISTRATION_FIXTURE.productOptions,
           variantPage: ADMINISTRATION_FIXTURE.variantPage,

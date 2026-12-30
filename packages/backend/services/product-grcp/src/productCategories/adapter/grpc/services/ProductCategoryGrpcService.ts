@@ -4,7 +4,7 @@ import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
 import { buildPagination } from '@pimiento/backend-common';
 import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
-  type ClassifiedProductCategory,
+  type ProductCategoryWithAncestors,
   type ProductCategoryFindQuery,
   ProductCategoryManagementInputPort,
   type ProductCategoryToCreate,
@@ -45,7 +45,7 @@ export class ProductCategoryGrpcService {
   public async createMany(call: {
     request: CreateManyProductCategoryRequest;
   }): Promise<CreateManyProductCategoryResponse> {
-    const productCategories: ClassifiedProductCategory[] =
+    const productCategories: ProductCategoryWithAncestors[] =
       await this.#productCategoryManagementInputPort.createMany(
         call.request.productCategories.map(
           (
@@ -66,7 +66,9 @@ export class ProductCategoryGrpcService {
 
     return {
       productCategories: productCategories.map(
-        (productCategory: ClassifiedProductCategory): ProductCategoryMessage =>
+        (
+          productCategory: ProductCategoryWithAncestors,
+        ): ProductCategoryMessage =>
           this.#toProductCategoryMessage(productCategory),
       ),
     };
@@ -88,14 +90,16 @@ export class ProductCategoryGrpcService {
   public async findMany(call: {
     request: ProductCategoryFindQueryMessage;
   }): Promise<FindManyProductCategoryResponse> {
-    const productCategories: ClassifiedProductCategory[] =
+    const productCategories: ProductCategoryWithAncestors[] =
       await this.#productCategoryManagementInputPort.findMany(
         this.#toProductCategoryFindQuery(call.request),
       );
 
     return {
       productCategories: productCategories.map(
-        (productCategory: ClassifiedProductCategory): ProductCategoryMessage =>
+        (
+          productCategory: ProductCategoryWithAncestors,
+        ): ProductCategoryMessage =>
           this.#toProductCategoryMessage(productCategory),
       ),
     };
@@ -105,7 +109,7 @@ export class ProductCategoryGrpcService {
   public async findOne(call: {
     request: ProductCategoryFindQueryMessage;
   }): Promise<FindOneProductCategoryResponse> {
-    const productCategory: ClassifiedProductCategory | null =
+    const productCategory: ProductCategoryWithAncestors | null =
       await this.#productCategoryManagementInputPort.findOne(
         this.#toProductCategoryFindQuery(call.request),
       );
@@ -121,7 +125,7 @@ export class ProductCategoryGrpcService {
   public async update(call: {
     request: UpdateProductCategoryRequest;
   }): Promise<UpdateProductCategoryResponse> {
-    const productCategory: ClassifiedProductCategory =
+    const productCategory: ProductCategoryWithAncestors =
       await this.#productCategoryManagementInputPort.update({
         description: call.request.description,
         handle: call.request.handle,
@@ -144,7 +148,10 @@ export class ProductCategoryGrpcService {
     return {
       filters: {
         ids: readRepeatedFilter(query.filters?.ids),
+        name: query.filters?.name,
         nameLike: query.filters?.nameLike,
+        parentCategoryIds: readRepeatedFilter(query.filters?.parentCategoryIds),
+        productIds: readRepeatedFilter(query.filters?.productIds),
         storeIds: readRepeatedFilter(query.filters?.storeIds),
       },
       pagination:
@@ -155,9 +162,10 @@ export class ProductCategoryGrpcService {
   }
 
   #toProductCategoryMessage(
-    productCategory: ClassifiedProductCategory,
+    productCategory: ProductCategoryWithAncestors,
   ): ProductCategoryMessage {
     return {
+      ancestors: productCategory.ancestors,
       createdAt: productCategory.createdAt,
       description: productCategory.description,
       effectiveTaxClass: productCategory.effectiveTaxClass ?? undefined,

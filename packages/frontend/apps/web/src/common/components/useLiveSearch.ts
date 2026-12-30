@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { readLiveSearchText } from '../calculations/readLiveSearchText.ts';
+import { runSearch } from '../calculations/runSearch.ts';
 import { LIVE_SEARCH_DELAY_MILLISECONDS } from '../models/liveSearchLimits.ts';
 import { type LiveSearchOutcome } from '../models/LiveSearchOutcome.ts';
 
@@ -35,7 +36,7 @@ export function useLiveSearch<TItem>(
     setIsSearching(true);
 
     const timeout: ReturnType<typeof setTimeout> = setTimeout(() => {
-      void runSearch(search, text).then(
+      void runSearch(async () => search(text)).then(
         (result: HttpApiResult<readonly TItem[]>): void => {
           if (isLatestSearch) {
             setOutcome({ result, text });
@@ -52,15 +53,4 @@ export function useLiveSearch<TItem>(
   }, [search, value]);
 
   return { isSearching, outcome, setValue };
-}
-
-async function runSearch<TItem>(
-  search: (text: string) => Promise<HttpApiResult<readonly TItem[]>>,
-  text: string,
-): Promise<HttpApiResult<readonly TItem[]>> {
-  try {
-    return await search(text);
-  } catch (_error: unknown) {
-    return { code: 'unreachable', isSuccess: false };
-  }
 }

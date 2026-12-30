@@ -64,7 +64,7 @@ describe(ProductTagManagementInputPort, () => {
           result = await productTagManagementInputPort.createMany([
             {
               storeId: summerFixture.storeId,
-              value: summerFixture.value,
+              value: ` ${summerFixture.value} `,
             },
             {
               storeId: saleFixture.storeId,
@@ -77,7 +77,7 @@ describe(ProductTagManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CreateManyProductTagCommand', () => {
+        it('should send a CreateManyProductTagCommand with trimmed values', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CreateManyProductTagCommand([
               {
@@ -280,7 +280,7 @@ describe(ProductTagManagementInputPort, () => {
         productTagToUpdateFixture = {
           id: ProductTagFixtures.any.id,
           storeId: ProductTagFixtures.any.storeId,
-          value: ProductTagFixtures.any.value,
+          value: ` ${ProductTagFixtures.any.value} `,
         };
       });
 
@@ -299,9 +299,12 @@ describe(ProductTagManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send an UpdateProductTagCommand', () => {
+        it('should send an UpdateProductTagCommand with the trimmed value', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new UpdateProductTagCommand(productTagToUpdateFixture),
+            new UpdateProductTagCommand({
+              ...productTagToUpdateFixture,
+              value: ProductTagFixtures.any.value,
+            }),
           );
         });
 

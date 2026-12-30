@@ -38,6 +38,7 @@ export type {
   Problem,
   Product,
   ProductCategory,
+  ProductCategoryAncestor,
   ProductCategoryCreation,
   ProductCategoryPage,
   ProductCategoryUpdate,

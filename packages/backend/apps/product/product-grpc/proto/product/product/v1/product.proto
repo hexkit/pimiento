@@ -200,6 +200,17 @@ message UpdateProductRequest {
   ProductImageUrls image_urls = 21;
   // Replaces every option when set.
   SetProductOptionSelections options = 22;
+  // Categories of the store to add. One the product already has stays. The
+  // product keeps its other categories, 50 at most in total. Not together with
+  // category_ids.
+  repeated string category_ids_to_add = 23;
+  // Categories to remove. One the product does not have is ignored. Not
+  // together with category_ids.
+  repeated string category_ids_to_remove = 24;
+  // Tags of the store to add, like category_ids_to_add.
+  repeated string tag_ids_to_add = 25;
+  // Tags to remove, like category_ids_to_remove.
+  repeated string tag_ids_to_remove = 26;
 }
 
 message UpdateProductResponse {

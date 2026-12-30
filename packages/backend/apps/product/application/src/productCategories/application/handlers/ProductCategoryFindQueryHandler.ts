@@ -7,7 +7,7 @@ import { inject, injectable } from 'inversify';
 import { isValidFindQuery } from '../../../finds/application/calculations/isValidFindQuery.js';
 import { ProductFindQueryInvalidError } from '../../../finds/application/models/ProductFindQueryInvalidError.js';
 import { filterUuids } from '../../../uuid/domain/calculations/filterUuids.js';
-import { type ClassifiedProductCategory } from '../../domain/models/ClassifiedProductCategory.js';
+import { type ProductCategoryWithAncestors } from '../../domain/models/ProductCategoryWithAncestors.js';
 import { ProductCategoryFindQuery } from '../models/ProductCategoryFindQuery.js';
 import {
   type ProductCategoryPersistenceOutputPort,
@@ -21,7 +21,7 @@ import { EffectiveTaxClassService } from '../services/EffectiveTaxClassService.j
 @injectable()
 export class ProductCategoryFindQueryHandler implements CqrsQueryHandler<
   ProductCategoryFindQuery,
-  ClassifiedProductCategory[]
+  ProductCategoryWithAncestors[]
 > {
   readonly #effectiveTaxClassService: EffectiveTaxClassService;
   readonly #productCategoryPersistenceOutputPort: ProductCategoryPersistenceOutputPort;
@@ -39,15 +39,26 @@ export class ProductCategoryFindQueryHandler implements CqrsQueryHandler<
 
   public async handle(
     query: ProductCategoryFindQuery,
-  ): Promise<ClassifiedProductCategory[]> {
+  ): Promise<ProductCategoryWithAncestors[]> {
     if (!isValidFindQuery(query, query.filters.nameLike)) {
       throw new ProductFindQueryInvalidError();
     }
 
     const ids: string[] | undefined = filterUuids(query.filters.ids);
+    const parentCategoryIds: string[] | undefined = filterUuids(
+      query.filters.parentCategoryIds,
+    );
+    const productIds: string[] | undefined = filterUuids(
+      query.filters.productIds,
+    );
     const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
 
-    if (ids?.length === 0 || storeIds?.length === 0) {
+    if (
+      ids?.length === 0 ||
+      parentCategoryIds?.length === 0 ||
+      productIds?.length === 0 ||
+      storeIds?.length === 0
+    ) {
       return [];
     }
 
@@ -57,7 +68,10 @@ export class ProductCategoryFindQueryHandler implements CqrsQueryHandler<
           filters: {
             ...query.filters,
             ids,
+            name: query.filters.name?.trim(),
             nameLike: query.filters.nameLike?.trim(),
+            parentCategoryIds,
+            productIds,
             storeIds,
           },
           pagination: query.pagination,

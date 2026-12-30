@@ -82,6 +82,42 @@ Feature: Products
     Then the product update of "Alice" succeeds with 200
     And the product "Plain shirt" is under the category "Shirts", the tag "summer" and the type "clothing" for "Alice"
 
+  Scenario: A store manager adds and removes one category of a product
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the product category "Clothes" of the store "Corner shop"
+    And "Alice" created the product category "Outlet" of the store "Corner shop"
+    And "Alice" created the product category "Shirts" of the store "Corner shop" under "Clothes"
+    And "Alice" created the product "Plain shirt" of the store "Corner shop"
+    And "Alice" put the product "Plain shirt" in the categories "Clothes" and "Outlet"
+    When "Alice" adds the product "Plain shirt" to the category "Shirts"
+    Then the product update of "Alice" succeeds with 200
+    When "Alice" removes the product "Plain shirt" from the category "Clothes"
+    Then the product update of "Alice" succeeds with 200
+    When "Alice" lists the product categories of the product "Plain shirt"
+    Then the product category search of "Alice" finds "Outlet" and "Shirts", in that order
+
+  Scenario: A store manager adds and removes one tag of a product
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the product tag "summer" of the store "Corner shop"
+    And "Alice" created the product tag "winter" of the store "Corner shop"
+    And "Alice" created the product "Plain shirt" of the store "Corner shop"
+    When "Alice" tags the product "Plain shirt" as "winter"
+    And "Alice" tags the product "Plain shirt" as "summer"
+    Then the product update of "Alice" succeeds with 200
+    When "Alice" lists each product tag of the product "Plain shirt"
+    Then the product tag search of "Alice" finds "summer" and "winter", in that order
+    When "Alice" removes the tag "winter" of the product "Plain shirt"
+    And "Alice" lists each product tag of the product "Plain shirt"
+    Then the product tag search of "Alice" finds only "summer"
+
+  Scenario: A product cannot be added to a category of another store
+    Given "Ada" created the store "Market stall"
+    And "Ada" created the product category "Shirts" of the store "Market stall"
+    And "Ada" created the product "Plain shirt" of the store "Corner shop"
+    When "Ada" adds the product "Plain shirt" to the category "Shirts"
+    Then the product update of "Ada" is refused with 404 "product-category-not-found"
+    And the product "Plain shirt" has no category, tag or type for "Ada"
+
   Scenario: A product cannot be under a category of another store
     Given "Ada" created the store "Market stall"
     And "Ada" created the product category "Shirts" of the store "Market stall"

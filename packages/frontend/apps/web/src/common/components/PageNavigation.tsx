@@ -7,6 +7,7 @@ interface PageNavigationProps {
   hasNextPage: boolean;
   label: string;
   page: number;
+  pageParameter?: string;
   path: string;
   query?: Readonly<Record<string, string>>;
 }
@@ -16,11 +17,12 @@ const FIRST_PAGE: number = 1;
 function buildPageHref(
   path: string,
   query: Readonly<Record<string, string>>,
+  pageParameter: string,
   page: number,
 ): string {
   const searchParams: URLSearchParams = new URLSearchParams({
     ...query,
-    page: String(page),
+    [pageParameter]: String(page),
   });
 
   return `${path}?${searchParams.toString()}`;
@@ -30,6 +32,7 @@ export function PageNavigation({
   hasNextPage,
   label,
   page,
+  pageParameter = 'page',
   path,
   query = {},
 }: PageNavigationProps): React.JSX.Element | null {
@@ -47,7 +50,7 @@ export function PageNavigation({
       {hasPreviousPage ? (
         <Link
           className={buildButtonClassName('secondary')}
-          href={buildPageHref(path, query, page - 1)}
+          href={buildPageHref(path, query, pageParameter, page - 1)}
         >
           <ChevronLeft aria-hidden className="size-4" />
           Previous
@@ -59,7 +62,7 @@ export function PageNavigation({
       {hasNextPage ? (
         <Link
           className={buildButtonClassName('secondary')}
-          href={buildPageHref(path, query, page + 1)}
+          href={buildPageHref(path, query, pageParameter, page + 1)}
         >
           Next
           <ChevronRight aria-hidden className="size-4" />

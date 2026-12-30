@@ -9,7 +9,7 @@ import {
 } from 'vitest';
 
 import {
-  type ClassifiedProductCategory,
+  type ProductCategoryWithAncestors,
   type ProductCategoryFindQuery,
   type ProductCategoryManagementInputPort,
 } from '@pimiento/backend-product-application';
@@ -20,7 +20,8 @@ import {
 
 import { ProductCategoryGrpcService } from './ProductCategoryGrpcService.js';
 
-const ENTITY_FIXTURE: ClassifiedProductCategory = {
+const ENTITY_FIXTURE: ProductCategoryWithAncestors = {
+  ancestors: [{ id: 'root', name: 'Clothing' }],
   createdAt: new Date('2026-12-20T00:00:00.000Z'),
   description: '',
   effectiveTaxClass: {
@@ -40,6 +41,7 @@ const ENTITY_FIXTURE: ClassifiedProductCategory = {
   updatedAt: new Date('2026-12-21T00:00:00.000Z'),
 };
 const MESSAGE_FIXTURE: ProductCategoryMessage = {
+  ancestors: [{ id: 'root', name: 'Clothing' }],
   createdAt: new Date('2026-12-20T00:00:00.000Z'),
   description: '',
   effectiveTaxClass: {
@@ -260,17 +262,39 @@ describe(ProductCategoryGrpcService, () => {
       ['an empty query', {}, { filters: {}, pagination: undefined }],
       [
         'empty filters and an empty pagination',
-        { filters: { ids: [], storeIds: [] }, pagination: {} },
+        {
+          filters: {
+            ids: [],
+            parentCategoryIds: [],
+            productIds: [],
+            storeIds: [],
+          },
+          pagination: {},
+        },
         { filters: {}, pagination: { page: 1, pageSize: 10 } },
       ],
       [
         'every filter and a pagination',
         {
-          filters: { ids: ['a'], nameLike: 'shi', storeIds: ['a'] },
+          filters: {
+            ids: ['a'],
+            name: 'shi',
+            nameLike: 'shi',
+            parentCategoryIds: ['c'],
+            productIds: ['p'],
+            storeIds: ['a'],
+          },
           pagination: { page: 2, pageSize: 5 },
         },
         {
-          filters: { ids: ['a'], nameLike: 'shi', storeIds: ['a'] },
+          filters: {
+            ids: ['a'],
+            name: 'shi',
+            nameLike: 'shi',
+            parentCategoryIds: ['c'],
+            productIds: ['p'],
+            storeIds: ['a'],
+          },
           pagination: { page: 2, pageSize: 5 },
         },
       ],
@@ -325,7 +349,14 @@ describe(ProductCategoryGrpcService, () => {
           );
 
           result = await productCategoryGrpcService.findOne({
-            request: { filters: { ids: [ENTITY_FIXTURE.id], storeIds: [] } },
+            request: {
+              filters: {
+                ids: [ENTITY_FIXTURE.id],
+                parentCategoryIds: [],
+                productIds: [],
+                storeIds: [],
+              },
+            },
           });
         });
 

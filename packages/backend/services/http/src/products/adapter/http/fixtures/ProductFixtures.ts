@@ -65,6 +65,9 @@ export class ProductFixtures {
 
   public static get anyProductCategory(): ProductCategory {
     const fixture: ProductCategory = {
+      ancestors: [
+        { id: 'a1000000-0000-4000-8000-000000000002', name: 'Clothing' },
+      ],
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       description: 'Everything with sleeves',
       effectiveTaxClass: {
@@ -105,6 +108,9 @@ export class ProductFixtures {
 
   public static get anyHttpProductCategory(): HttpProductCategory {
     const fixture: HttpProductCategory = {
+      ancestors: [
+        { id: 'a1000000-0000-4000-8000-000000000002', name: 'Clothing' },
+      ],
       description: 'Everything with sleeves',
       effectiveTaxClass: {
         productCategoryId: 'a1000000-0000-4000-8000-000000000001',

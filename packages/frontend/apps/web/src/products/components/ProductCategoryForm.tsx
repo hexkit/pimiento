@@ -1,10 +1,8 @@
 import { type ProductCategory, type TaxClass } from '@pimiento/backend-http';
 
 import { CheckboxField } from '../../common/components/CheckboxField.tsx';
-import { SelectField } from '../../common/components/SelectField.tsx';
 import { TextAreaField } from '../../common/components/TextAreaField.tsx';
 import { TextField } from '../../common/components/TextField.tsx';
-import { type SelectChoice } from '../../common/models/SelectChoice.ts';
 import { createProductCategory } from '../actions/createProductCategory.ts';
 import { updateProductCategory } from '../actions/updateProductCategory.ts';
 import {
@@ -12,23 +10,17 @@ import {
   MAXIMUM_PRODUCT_CATEGORY_NAME_LENGTH,
   MAXIMUM_PRODUCT_HANDLE_LENGTH,
 } from '../models/productAdministrationLimits.ts';
+import { ProductCategoryParentField } from './ProductCategoryParentField.tsx';
 import { ProductCategoryTaxClassField } from './ProductCategoryTaxClassField.tsx';
 import { ProductForm } from './ProductForm.tsx';
 
 interface ProductCategoryFormProps {
-  parentChoices: readonly SelectChoice[];
   productCategory?: ProductCategory;
   storeId: string;
   taxClasses: readonly TaxClass[];
 }
 
-const NO_PARENT_CHOICE: SelectChoice = {
-  label: 'None, a top category',
-  value: '',
-};
-
 export function ProductCategoryForm({
-  parentChoices,
   productCategory,
   storeId,
   taxClasses,
@@ -78,12 +70,9 @@ export function ProductCategoryForm({
         maxLength={MAXIMUM_PRODUCT_CATEGORY_DESCRIPTION_LENGTH}
         name="description"
       />
-      <SelectField
-        choices={[NO_PARENT_CHOICE, ...parentChoices]}
-        defaultValue={productCategory?.parentCategoryId ?? ''}
-        isRequired={false}
-        label="Parent category"
-        name="parentCategoryId"
+      <ProductCategoryParentField
+        productCategory={productCategory}
+        storeId={storeId}
       />
       <ProductCategoryTaxClassField
         productCategory={productCategory}

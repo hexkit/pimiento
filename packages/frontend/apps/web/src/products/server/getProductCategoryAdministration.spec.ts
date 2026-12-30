@@ -11,8 +11,8 @@ import {
 vitest.mock(import('../../taxes/server/listTaxClasses.ts'), () => ({
   listTaxClasses: vitest.fn(),
 }));
-vitest.mock(import('./listProductCategories.ts'), () => ({
-  listProductCategories: vitest.fn(),
+vitest.mock(import('./productCategoryHttpApi.ts'), () => ({
+  searchProductCategories: vitest.fn(),
 }));
 
 import { type TaxClass } from '@pimiento/backend-http';
@@ -25,7 +25,7 @@ import { TaxClassFixtures } from '../../taxes/fixtures/TaxClassFixtures.ts';
 import { listTaxClasses } from '../../taxes/server/listTaxClasses.ts';
 import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.ts';
 import { getProductCategoryAdministration } from './getProductCategoryAdministration.ts';
-import { listProductCategories } from './listProductCategories.ts';
+import { searchProductCategories } from './productCategoryHttpApi.ts';
 
 describe(getProductCategoryAdministration, () => {
   describe.each<[string, HttpApiResult<TaxClass[]>, unknown]>([
@@ -35,7 +35,7 @@ describe(getProductCategoryAdministration, () => {
       {
         isSuccess: true,
         value: {
-          categories: [ProductCategoryFixtures.any],
+          categoryPage: ProductCategoryFixtures.anyPage,
           taxClasses: [TaxClassFixtures.any],
         },
       },
@@ -56,10 +56,10 @@ describe(getProductCategoryAdministration, () => {
 
       beforeAll(async () => {
         (
-          listProductCategories as Mock<typeof listProductCategories>
+          searchProductCategories as Mock<typeof searchProductCategories>
         ).mockResolvedValueOnce({
           isSuccess: true,
-          value: [ProductCategoryFixtures.any],
+          value: ProductCategoryFixtures.anyPage,
         });
         (listTaxClasses as Mock<typeof listTaxClasses>).mockResolvedValueOnce(
           taxClassesResultFixture,
@@ -68,6 +68,8 @@ describe(getProductCategoryAdministration, () => {
         result = await getProductCategoryAdministration(
           SessionFixtures.any.accessToken,
           StoreFixtures.any.id,
+          3,
+          { parentCategoryId: 'parent-id', searchText: 'TV' },
         );
       });
 
@@ -75,10 +77,16 @@ describe(getProductCategoryAdministration, () => {
         vitest.clearAllMocks();
       });
 
-      it('should read the categories and the tax classes of the store', () => {
-        expect(listProductCategories).toHaveBeenCalledExactlyOnceWith(
+      it('should read a page of the categories and the tax classes of the store', () => {
+        expect(searchProductCategories).toHaveBeenCalledExactlyOnceWith(
           SessionFixtures.any.accessToken,
           StoreFixtures.any.id,
+          {
+            name: 'TV',
+            page: 3,
+            pageSize: 20,
+            parentCategoryIds: ['parent-id'],
+          },
         );
         expect(listTaxClasses).toHaveBeenCalledExactlyOnceWith(
           SessionFixtures.any.accessToken,
@@ -91,4 +99,40 @@ describe(getProductCategoryAdministration, () => {
       });
     },
   );
+
+  describe('having no filter', () => {
+    describe('when called', () => {
+      beforeAll(async () => {
+        (
+          searchProductCategories as Mock<typeof searchProductCategories>
+        ).mockResolvedValueOnce({
+          isSuccess: true,
+          value: ProductCategoryFixtures.anyPage,
+        });
+        (listTaxClasses as Mock<typeof listTaxClasses>).mockResolvedValueOnce({
+          isSuccess: true,
+          value: [],
+        });
+
+        await getProductCategoryAdministration(
+          SessionFixtures.any.accessToken,
+          StoreFixtures.any.id,
+          1,
+          { parentCategoryId: undefined, searchText: undefined },
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should read a page of every category', () => {
+        expect(searchProductCategories).toHaveBeenCalledExactlyOnceWith(
+          SessionFixtures.any.accessToken,
+          StoreFixtures.any.id,
+          { page: 1, pageSize: 20 },
+        );
+      });
+    });
+  });
 });

@@ -22,11 +22,13 @@ import { type CreateProductCommand } from '../../../application/models/CreatePro
 import { type CreateProductImageCommand } from '../../../application/models/CreateProductImageCommand.js';
 import { type ProductFindQuery } from '../../../application/models/ProductFindQuery.js';
 import { ProductHandleAlreadyUsedError } from '../../../application/models/ProductHandleAlreadyUsedError.js';
+import { ProductInvalidError } from '../../../application/models/ProductInvalidError.js';
 import { ProductNotFoundError } from '../../../application/models/ProductNotFoundError.js';
 import { ProductPersistenceUnavailableError } from '../../../application/models/ProductPersistenceUnavailableError.js';
 import { type SetProductOptionCommand } from '../../../application/models/SetProductOptionCommand.js';
 import { type UpdateProductCommand } from '../../../application/models/UpdateProductCommand.js';
 import { type ProductPersistenceOutputPort } from '../../../application/ports/ProductPersistenceOutputPort.js';
+import { areValidRelatedIds } from '../../../domain/calculations/areValidRelatedIds.js';
 import { type Product } from '../../../domain/models/Product.js';
 import { ProductFromPrismaProductBuilder } from '../builders/ProductFromPrismaProductBuilder.js';
 import { ProductOptionRowsFromSetProductOptionCommandsBuilder } from '../builders/ProductOptionRowsFromSetProductOptionCommandsBuilder.js';
@@ -204,6 +206,9 @@ export class ProductPersistencePrismaAdapter implements ProductPersistenceOutput
             );
           }
 
+          await this.#changeCategories(transactionClient, command);
+          await this.#changeTags(transactionClient, command);
+
           if (command.images !== undefined) {
             await this.#replaceImages(
               transactionClient,
@@ -222,6 +227,79 @@ export class ProductPersistencePrismaAdapter implements ProductPersistenceOutput
         },
       ),
     );
+  }
+
+  #assertValidRelatedIds(ids: readonly string[]): void {
+    if (!areValidRelatedIds(ids)) {
+      throw new ProductInvalidError();
+    }
+  }
+
+  // The product row is already locked by its update, so two requests cannot both add the last category allowed.
+  async #changeCategories(
+    transactionClient: Prisma.TransactionClient,
+    command: UpdateProductCommand,
+  ): Promise<void> {
+    if (command.categoryIdsToRemove.length > 0) {
+      await transactionClient.productCategoryProduct.deleteMany({
+        where: {
+          category_id: { in: [...command.categoryIdsToRemove] },
+          product_id: command.id,
+        },
+      });
+    }
+
+    if (command.categoryIdsToAdd.length > 0) {
+      await this.#createCategories(
+        transactionClient,
+        command.id,
+        command.categoryIdsToAdd,
+      );
+
+      const categories: { category_id: string }[] =
+        await transactionClient.productCategoryProduct.findMany({
+          select: { category_id: true },
+          where: { product_id: command.id },
+        });
+
+      this.#assertValidRelatedIds(
+        categories.map(
+          (category: { category_id: string }): string => category.category_id,
+        ),
+      );
+    }
+  }
+
+  async #changeTags(
+    transactionClient: Prisma.TransactionClient,
+    command: UpdateProductCommand,
+  ): Promise<void> {
+    if (command.tagIdsToRemove.length > 0) {
+      await transactionClient.productTagProduct.deleteMany({
+        where: {
+          product_id: command.id,
+          tag_id: { in: [...command.tagIdsToRemove] },
+        },
+      });
+    }
+
+    if (command.tagIdsToAdd.length > 0) {
+      await this.#createTags(
+        transactionClient,
+        command.id,
+        command.tagIdsToAdd,
+      );
+
+      const tags: { tag_id: string }[] =
+        await transactionClient.productTagProduct.findMany({
+          select: { tag_id: true },
+          where: { product_id: command.id },
+        });
+
+      this.#assertValidRelatedIds(
+        tags.map((tag: { tag_id: string }): string => tag.tag_id),
+      );
+    }
   }
 
   async #create(
@@ -300,6 +378,7 @@ export class ProductPersistencePrismaAdapter implements ProductPersistenceOutput
           product_id: productId,
         }),
       ),
+      skipDuplicates: true,
     });
   }
 
@@ -327,6 +406,7 @@ export class ProductPersistencePrismaAdapter implements ProductPersistenceOutput
           tag_id: tagId,
         }),
       ),
+      skipDuplicates: true,
     });
   }
 

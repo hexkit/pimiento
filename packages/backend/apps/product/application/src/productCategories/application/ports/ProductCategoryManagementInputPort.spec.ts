@@ -11,8 +11,8 @@ import {
 import { type CommandBus, type QueryBus } from '@inversifyjs/framework-cqrs';
 
 import { type UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
-import { ClassifiedProductCategoryFixtures } from '../fixtures/ClassifiedProductCategoryFixtures.js';
 import { ProductCategoryFixtures } from '../fixtures/ProductCategoryFixtures.js';
+import { ProductCategoryWithAncestorsFixtures } from '../fixtures/ProductCategoryWithAncestorsFixtures.js';
 import { UpdateProductCategoryCommandFixtures } from '../fixtures/UpdateProductCategoryCommandFixtures.js';
 import { CreateManyProductCategoryCommand } from '../models/CreateManyProductCategoryCommand.js';
 import { DeleteManyProductCategoryCommand } from '../models/DeleteManyProductCategoryCommand.js';
@@ -52,8 +52,8 @@ describe(ProductCategoryManagementInputPort, () => {
               ProductCategoryFixtures.withParentCategoryId.id,
             );
           queryBusMock.send.mockResolvedValueOnce([
-            ClassifiedProductCategoryFixtures.withInheritedTaxClass,
-            ClassifiedProductCategoryFixtures.any,
+            ProductCategoryWithAncestorsFixtures.withInheritedTaxClass,
+            ProductCategoryWithAncestorsFixtures.any,
           ]);
 
           result = await productCategoryManagementInputPort.createMany([
@@ -62,7 +62,7 @@ describe(ProductCategoryManagementInputPort, () => {
               handle: 'custom',
               isActive: true,
               isInternal: false,
-              name: ProductCategoryFixtures.any.name,
+              name: ` ${ProductCategoryFixtures.any.name} `,
               parentCategoryId: undefined,
               rank: undefined,
               storeId: ProductCategoryFixtures.any.storeId,
@@ -86,7 +86,7 @@ describe(ProductCategoryManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CreateMany command', () => {
+        it('should send a CreateMany command with trimmed names', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new CreateManyProductCategoryCommand([
               {
@@ -135,8 +135,8 @@ describe(ProductCategoryManagementInputPort, () => {
 
         it('should return the product categories in the order of the request', () => {
           expect(result).toStrictEqual([
-            ClassifiedProductCategoryFixtures.any,
-            ClassifiedProductCategoryFixtures.withInheritedTaxClass,
+            ProductCategoryWithAncestorsFixtures.any,
+            ProductCategoryWithAncestorsFixtures.withInheritedTaxClass,
           ]);
         });
       });
@@ -239,7 +239,7 @@ describe(ProductCategoryManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ClassifiedProductCategoryFixtures.any,
+            ProductCategoryWithAncestorsFixtures.any,
           ]);
 
           result = await productCategoryManagementInputPort.findMany(
@@ -262,7 +262,9 @@ describe(ProductCategoryManagementInputPort, () => {
         });
 
         it('should return the product categories', () => {
-          expect(result).toStrictEqual([ClassifiedProductCategoryFixtures.any]);
+          expect(result).toStrictEqual([
+            ProductCategoryWithAncestorsFixtures.any,
+          ]);
         });
       });
     });
@@ -275,8 +277,8 @@ describe(ProductCategoryManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ClassifiedProductCategoryFixtures.any,
-            ClassifiedProductCategoryFixtures.withInheritedTaxClass,
+            ProductCategoryWithAncestorsFixtures.any,
+            ProductCategoryWithAncestorsFixtures.withInheritedTaxClass,
           ]);
 
           result = await productCategoryManagementInputPort.findOne(
@@ -291,7 +293,9 @@ describe(ProductCategoryManagementInputPort, () => {
         });
 
         it('should return the first match', () => {
-          expect(result).toStrictEqual(ClassifiedProductCategoryFixtures.any);
+          expect(result).toStrictEqual(
+            ProductCategoryWithAncestorsFixtures.any,
+          );
         });
       });
 
@@ -326,7 +330,7 @@ describe(ProductCategoryManagementInputPort, () => {
       beforeAll(() => {
         changesFixture = {
           ...UpdateProductCategoryCommandFixtures.withNoChanges,
-          name: 'Clothes',
+          name: ' Clothes ',
         };
       });
 
@@ -335,7 +339,7 @@ describe(ProductCategoryManagementInputPort, () => {
 
         beforeAll(async () => {
           queryBusMock.send.mockResolvedValueOnce([
-            ClassifiedProductCategoryFixtures.any,
+            ProductCategoryWithAncestorsFixtures.any,
           ]);
 
           result =
@@ -346,9 +350,12 @@ describe(ProductCategoryManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send an Update command', () => {
+        it('should send an Update command with the trimmed name', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
-            new UpdateProductCategoryCommand(changesFixture),
+            new UpdateProductCategoryCommand({
+              ...changesFixture,
+              name: 'Clothes',
+            }),
           );
         });
 
@@ -364,7 +371,9 @@ describe(ProductCategoryManagementInputPort, () => {
         });
 
         it('should return it', () => {
-          expect(result).toStrictEqual(ClassifiedProductCategoryFixtures.any);
+          expect(result).toStrictEqual(
+            ProductCategoryWithAncestorsFixtures.any,
+          );
         });
       });
 
