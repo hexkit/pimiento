@@ -14,11 +14,13 @@ import { CreateProductCommandFixtures } from '../fixtures/CreateProductCommandFi
 import { ProductFixtures } from '../fixtures/ProductFixtures.js';
 import { CreateManyProductCommand } from '../models/CreateManyProductCommand.js';
 import { ProductInvalidError } from '../models/ProductInvalidError.js';
+import { type ProductEventOutputPort } from '../ports/ProductEventOutputPort.js';
 import { type ProductPersistenceOutputPort } from '../ports/ProductPersistenceOutputPort.js';
 import { type ProductRelationService } from '../services/ProductRelationService.js';
 import { CreateManyProductCommandHandler } from './CreateManyProductCommandHandler.js';
 
 describe(CreateManyProductCommandHandler, () => {
+  let eventMock: Mocked<ProductEventOutputPort>;
   let persistenceMock: Mocked<ProductPersistenceOutputPort>;
   let relationMock: Mocked<ProductRelationService>;
   let shippingProfileResolverMock: Mocked<ShippingProfileReferenceResolver>;
@@ -26,6 +28,11 @@ describe(CreateManyProductCommandHandler, () => {
   let service: CreateManyProductCommandHandler;
 
   beforeAll(() => {
+    eventMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+      publishUpdated: vitest.fn(),
+    };
     persistenceMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -48,6 +55,7 @@ describe(CreateManyProductCommandHandler, () => {
       relationMock,
       shippingProfileResolverMock,
       storeResolverMock,
+      eventMock,
     );
   });
 
@@ -71,6 +79,10 @@ describe(CreateManyProductCommandHandler, () => {
 
         it('should not create products', () => {
           expect(persistenceMock.createMany).not.toHaveBeenCalled();
+        });
+
+        it('should not announce products', () => {
+          expect(eventMock.publishCreated).not.toHaveBeenCalled();
         });
 
         it('should return undefined', () => {
@@ -167,6 +179,13 @@ describe(CreateManyProductCommandHandler, () => {
               storeId: ProductFixtures.any.storeId,
             }),
           );
+        });
+
+        it('should announce the products', () => {
+          expect(eventMock.publishCreated).toHaveBeenCalledExactlyOnceWith([
+            CreateProductCommandFixtures.any.id,
+            CreateProductCommandFixtures.withRequiredFieldsOnly.id,
+          ]);
         });
 
         it('should return undefined', () => {

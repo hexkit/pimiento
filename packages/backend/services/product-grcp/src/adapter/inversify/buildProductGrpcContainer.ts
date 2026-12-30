@@ -14,6 +14,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { type Logger } from '@inversifyjs/logger';
 import {
+  AmqpContainerModule,
+  EnvContainerModule as AmqpEnvContainerModule,
+  amqpTransportProviderIdentifier,
+} from '@pimiento/backend-amqp';
+import {
   commandBusIdentifier,
   eventBusIdentifier,
   queryBusIdentifier,
@@ -24,6 +29,8 @@ import {
 } from '@pimiento/backend-metrics';
 import {
   EnvContainerModule,
+  IndexedProductContainerModule,
+  IndexedProductPersistenceContainerModule,
   PriceSetContainerModule,
   ProductCategoryContainerModule,
   ProductContainerModule,
@@ -41,10 +48,12 @@ import {
   TaxClassEntityRefContainerModule,
   UuidContainerModule,
 } from '@pimiento/backend-product-application';
+import { productsEventsSerializers } from '@pimiento/backend-product-events';
 import { Container } from 'inversify';
 
 import { ProductGrpcEnvContainerModule } from '../../env/adapter/inversify/modules/ProductGrpcEnvContainerModule.js';
 import { ErrorGrpcContainerModule } from '../../errors/adapter/inversify/modules/ErrorGrpcContainerModule.js';
+import { IndexedProductGrpcContainerModule } from '../../indexedProducts/adapter/inversify/modules/IndexedProductGrpcContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { ProductCategoryGrpcContainerModule } from '../../productCategories/adapter/inversify/modules/ProductCategoryGrpcContainerModule.js';
 import { ProductOptionGrpcContainerModule } from '../../productOptions/adapter/inversify/modules/ProductOptionGrpcContainerModule.js';
@@ -56,9 +65,11 @@ import { ProductVariantGrpcContainerModule } from '../../productVariants/adapter
 const METRICS_SERVICE_NAME: string = 'product-grpc';
 
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
+  'PIMIENTO_AMQP_URL',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
   'PIMIENTO_PRODUCT_DATABASE_URL',
+  'PIMIENTO_PRODUCT_ELASTICSEARCH_URL',
   'PIMIENTO_PRODUCT_FULFILLMENT_GRPC_ADDRESS',
   'PIMIENTO_PRODUCT_GRPC_HOST',
   'PIMIENTO_PRODUCT_GRPC_PORT',
@@ -99,15 +110,24 @@ export async function buildProductGrpcContainer(
     new ProductCategoryContainerModule(),
     new ProductTagContainerModule(),
     new ProductTypeContainerModule(),
+    new IndexedProductContainerModule(),
+    new IndexedProductPersistenceContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
     }),
+    new AmqpEnvContainerModule(),
+    new AmqpContainerModule(logger, {
+      serializers: productsEventsSerializers,
+    }),
   );
 
-  const provider: CqrsProvider = new CqrsProvider([], {
-    logger: false,
-  });
+  const provider: CqrsProvider = new CqrsProvider(
+    [container.get(amqpTransportProviderIdentifier)],
+    {
+      logger: false,
+    },
+  );
 
   await provider.provide(container);
 
@@ -121,6 +141,7 @@ export async function buildProductGrpcContainer(
 
   await container.loadAsync(
     new ErrorGrpcContainerModule(),
+    new IndexedProductGrpcContainerModule(),
     new ProductCategoryGrpcContainerModule(),
     new ProductOptionGrpcContainerModule(),
     new ProductGrpcContainerModule(),

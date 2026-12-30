@@ -15,6 +15,14 @@ describe(FeaturedProducts, () => {
       cleanup();
     });
 
+    it('should render a link to every product', () => {
+      expect(
+        screen
+          .getByRole('link', { name: 'Browse all products' })
+          .getAttribute('href'),
+      ).toBe('/search');
+    });
+
     it('should render a card per featured product', () => {
       expect(screen.getAllByRole('article')).toHaveLength(
         featuredProducts.length,

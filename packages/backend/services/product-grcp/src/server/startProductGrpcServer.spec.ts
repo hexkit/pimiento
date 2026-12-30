@@ -1,13 +1,30 @@
-import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vitest,
+} from 'vitest';
 
 import { type Server } from '@grpc/grpc-js';
 import { type Logger } from '@inversifyjs/logger';
+import {
+  type Environment as AmqpEnvironment,
+  EnvironmentService as AmqpEnvironmentService,
+} from '@pimiento/backend-amqp';
+import { EnvironmentInvalidError } from '@pimiento/backend-env';
 import {
   type Environment as MetricsEnvironment,
   EnvironmentService as MetricsEnvironmentService,
   meterProviderIdentifier,
   PrometheusExporter,
 } from '@pimiento/backend-metrics';
+import {
+  type ProductIndexEnvironment,
+  ProductIndexEnvironmentService,
+} from '@pimiento/backend-product-application';
 import { type Container } from 'inversify';
 
 import { type ProductGrpcEnvironment as Environment } from '../env/application/models/ProductGrpcEnvironment.js';
@@ -28,6 +45,13 @@ interface BindAsyncServer {
     credentials: unknown,
     callback: (error: Error | null, boundPort: number) => void,
   ) => void;
+  tryShutdown: Mock<(callback: (error?: Error) => void) => void>;
+}
+
+interface CreateContainerOptions {
+  readAmqpEnvironment?: () => AmqpEnvironment;
+  readProductIndexEnvironment?: () => ProductIndexEnvironment;
+  unbindAllAsync?: () => Promise<void>;
 }
 
 const {
@@ -99,19 +123,54 @@ const METRICS_ENVIRONMENT: MetricsEnvironment = {
   host: '0.0.0.0',
   port: 9464,
 };
-const LOGGER_FIXTURE: Logger = Symbol() as unknown as Logger;
+const AMQP_ENVIRONMENT: AmqpEnvironment = {
+  url: {
+    host: '127.0.0.1',
+    password: 'pimiento',
+    port: 5672,
+    tls: false,
+    username: 'pimiento',
+    virtualHost: 'pimiento',
+  },
+};
+const INVALID_AMQP_URL_MESSAGE: string =
+  'PIMIENTO_AMQP_URL is invalid: expected an amqp or amqps URL with a user, a password, a host, and a virtual host';
+const INVALID_ELASTICSEARCH_URL_MESSAGE: string =
+  'PIMIENTO_PRODUCT_ELASTICSEARCH_URL is invalid: expected an http or https URL';
+const PRODUCT_INDEX_ENVIRONMENT: ProductIndexEnvironment = {
+  elasticsearchUrl: 'http://127.0.0.1:9200',
+};
 const METER_PROVIDER_FIXTURE: symbol = Symbol();
 const SERVER_CALL_DURATION_INTERCEPTOR_FIXTURE: symbol = Symbol();
 
-function createContainer(environment: Environment): Container {
+function createContainer(
+  environment: Environment,
+  options: CreateContainerOptions = {},
+): Container {
   const servicesByIdentifier: Map<unknown, unknown> = new Map<unknown, unknown>(
     [
+      [
+        AmqpEnvironmentService,
+        {
+          get:
+            options.readAmqpEnvironment ??
+            ((): AmqpEnvironment => AMQP_ENVIRONMENT),
+        },
+      ],
       [EnvironmentService, { get: (): Environment => environment }],
       [
         MetricsEnvironmentService,
         { get: (): MetricsEnvironment => METRICS_ENVIRONMENT },
       ],
       [meterProviderIdentifier, METER_PROVIDER_FIXTURE],
+      [
+        ProductIndexEnvironmentService,
+        {
+          get:
+            options.readProductIndexEnvironment ??
+            ((): ProductIndexEnvironment => PRODUCT_INDEX_ENVIRONMENT),
+        },
+      ],
       [PrometheusExporter, { startServer: startServerMock }],
     ],
   );
@@ -124,6 +183,8 @@ function createContainer(environment: Environment): Container {
 
       return servicesByIdentifier.get(serviceIdentifier);
     },
+    unbindAllAsync:
+      options.unbindAllAsync ?? (async (): Promise<void> => undefined),
   } as unknown as Container;
 }
 
@@ -131,6 +192,7 @@ function createServer(options: {
   boundPort: number;
   captured: CapturedBind;
   error: Error | null;
+  shutdownError?: Error;
 }): BindAsyncServer {
   return {
     bindAsync: (
@@ -142,11 +204,15 @@ function createServer(options: {
       options.captured.credentials = credentials;
       callback(options.error, options.boundPort);
     },
+    tryShutdown: vitest.fn((callback: (error?: Error) => void): void => {
+      callback(options.shutdownError);
+    }),
   };
 }
 
 describe(startProductGrpcServer, () => {
   describe('having port 0', () => {
+    const loggerFixture: Logger = Symbol() as unknown as Logger;
     const credentials: { insecure: true } = {
       insecure: true,
     };
@@ -182,17 +248,11 @@ describe(startProductGrpcServer, () => {
         );
         adapterBuildMock.mockResolvedValue(builtServer);
 
-        result = await startProductGrpcServer(LOGGER_FIXTURE);
+        result = await startProductGrpcServer(loggerFixture);
       });
 
       afterAll(() => {
         vitest.clearAllMocks();
-      });
-
-      it('should build the container with the logger', () => {
-        expect(buildProductGrpcContainerMock).toHaveBeenCalledExactlyOnceWith(
-          LOGGER_FIXTURE,
-        );
       });
 
       it('should bind the environment address', () => {
@@ -211,6 +271,12 @@ describe(startProductGrpcServer, () => {
         expect(result.host).toBe(environment.grpcHost);
       });
 
+      it('should build the container with the logger', () => {
+        expect(buildProductGrpcContainerMock).toHaveBeenCalledExactlyOnceWith(
+          loggerFixture,
+        );
+      });
+
       it('should build the server call duration interceptor with the meter provider', () => {
         expect(
           buildServerCallDurationInterceptorMock,
@@ -221,7 +287,7 @@ describe(startProductGrpcServer, () => {
         expect(adapterConstructorMock).toHaveBeenCalledExactlyOnceWith(
           expect.anything(),
           {
-            logger: LOGGER_FIXTURE,
+            logger: loggerFixture,
             serverOptions: {
               interceptors: [SERVER_CALL_DURATION_INTERCEPTOR_FIXTURE],
             },
@@ -275,7 +341,7 @@ describe(startProductGrpcServer, () => {
         );
 
         try {
-          await startProductGrpcServer(LOGGER_FIXTURE);
+          await startProductGrpcServer(loggerFixture);
         } catch (error: unknown) {
           thrown = error;
         }
@@ -322,7 +388,7 @@ describe(startProductGrpcServer, () => {
         );
 
         try {
-          await startProductGrpcServer(LOGGER_FIXTURE);
+          await startProductGrpcServer(loggerFixture);
         } catch (error: unknown) {
           thrown = error;
         }
@@ -338,6 +404,185 @@ describe(startProductGrpcServer, () => {
 
       it('should reject with the bind error', () => {
         expect(thrown).toBe(bindError);
+      });
+    });
+
+    describe('when called, and the AMQP environment is invalid', () => {
+      let amqpEnvironmentError: EnvironmentInvalidError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        amqpEnvironmentError = new EnvironmentInvalidError(
+          INVALID_AMQP_URL_MESSAGE,
+        );
+
+        buildProductGrpcContainerMock.mockResolvedValue(
+          createContainer(environment, {
+            readAmqpEnvironment: (): AmqpEnvironment => {
+              throw amqpEnvironmentError;
+            },
+          }),
+        );
+
+        try {
+          await startProductGrpcServer(loggerFixture);
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not build the gRPC server', () => {
+        expect(adapterBuildMock).not.toHaveBeenCalled();
+      });
+
+      it('should reject with the AMQP environment error', () => {
+        expect(thrown).toBe(amqpEnvironmentError);
+      });
+    });
+
+    describe('when called, and the product index environment is invalid', () => {
+      let productIndexEnvironmentError: EnvironmentInvalidError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        productIndexEnvironmentError = new EnvironmentInvalidError(
+          INVALID_ELASTICSEARCH_URL_MESSAGE,
+        );
+
+        buildProductGrpcContainerMock.mockResolvedValue(
+          createContainer(environment, {
+            readProductIndexEnvironment: (): ProductIndexEnvironment => {
+              throw productIndexEnvironmentError;
+            },
+          }),
+        );
+
+        try {
+          await startProductGrpcServer(loggerFixture);
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should not build the gRPC server', () => {
+        expect(adapterBuildMock).not.toHaveBeenCalled();
+      });
+
+      it('should reject with the product index environment error', () => {
+        expect(thrown).toBe(productIndexEnvironmentError);
+      });
+    });
+
+    describe('when called, and stop() is called', () => {
+      let server: BindAsyncServer;
+      let unbindAllAsyncMock: Mock<() => Promise<void>>;
+      let result: unknown;
+
+      beforeAll(async () => {
+        server = createServer({
+          boundPort: 0,
+          captured: {
+            address: undefined,
+            credentials: undefined,
+          },
+          error: null,
+        });
+        unbindAllAsyncMock = vitest.fn(async (): Promise<void> => undefined);
+
+        createInsecureMock.mockReturnValue(credentials);
+        startServerMock.mockResolvedValue(undefined);
+        buildProductGrpcContainerMock.mockResolvedValue(
+          createContainer(environment, {
+            unbindAllAsync: unbindAllAsyncMock,
+          }),
+        );
+        adapterBuildMock.mockResolvedValue(server);
+
+        const started: StartedProductGrpcServer =
+          await startProductGrpcServer(loggerFixture);
+
+        result = await started.stop();
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call server.tryShutdown()', () => {
+        expect(server.tryShutdown).toHaveBeenCalledTimes(1);
+      });
+
+      it('should call container.unbindAllAsync(), which drains and closes the AMQP transport', () => {
+        expect(unbindAllAsyncMock).toHaveBeenCalledExactlyOnceWith();
+      });
+
+      it('should shut the server down before unbinding the container', () => {
+        expect(server.tryShutdown.mock.invocationCallOrder[0]).toBeLessThan(
+          unbindAllAsyncMock.mock.invocationCallOrder[0] as number,
+        );
+      });
+
+      it('should return undefined', () => {
+        expect(result).toBeUndefined();
+      });
+    });
+
+    describe('when called, and stop() is called, and server.tryShutdown() fails', () => {
+      let shutdownError: Error;
+      let unbindAllAsyncMock: Mock<() => Promise<void>>;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        shutdownError = new Error('shutdown failed');
+        unbindAllAsyncMock = vitest.fn(async (): Promise<void> => undefined);
+
+        createInsecureMock.mockReturnValue(credentials);
+        startServerMock.mockResolvedValue(undefined);
+        buildProductGrpcContainerMock.mockResolvedValue(
+          createContainer(environment, {
+            unbindAllAsync: unbindAllAsyncMock,
+          }),
+        );
+        adapterBuildMock.mockResolvedValue(
+          createServer({
+            boundPort: 0,
+            captured: {
+              address: undefined,
+              credentials: undefined,
+            },
+            error: null,
+            shutdownError,
+          }),
+        );
+
+        const started: StartedProductGrpcServer =
+          await startProductGrpcServer(loggerFixture);
+
+        try {
+          await started.stop();
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should reject with the shutdown error', () => {
+        expect(thrown).toBe(shutdownError);
+      });
+
+      it('should not call container.unbindAllAsync()', () => {
+        expect(unbindAllAsyncMock).not.toHaveBeenCalled();
       });
     });
   });

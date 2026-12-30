@@ -29,6 +29,9 @@ import {
 } from '@pimiento/backend-metrics';
 import {
   EnvContainerModule,
+  IndexedProductPersistenceContainerModule,
+  IndexedProductSynchronizationContainerModule,
+  PriceDirectoryContainerModule,
   ProductPrismaContainerModule,
   PriceSetContainerModule,
   ProductRemovalContainerModule,
@@ -36,8 +39,10 @@ import {
   StoreEntityRefContainerModule,
   TaxClassEntityRefContainerModule,
 } from '@pimiento/backend-product-application';
+import { productsEventsSerializers } from '@pimiento/backend-product-events';
 import { Container } from 'inversify';
 
+import { ProductAmqpContainerModule } from '../../products/adapter/inversify/modules/ProductAmqpContainerModule.js';
 import { ShippingProfileAmqpContainerModule } from '../../shippingProfiles/adapter/inversify/modules/ShippingProfileAmqpContainerModule.js';
 import { StoreAmqpContainerModule } from '../../stores/adapter/inversify/modules/StoreAmqpContainerModule.js';
 import { TaxClassAmqpContainerModule } from '../../taxClasses/adapter/inversify/modules/TaxClassAmqpContainerModule.js';
@@ -49,6 +54,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
   'PIMIENTO_PRODUCT_DATABASE_URL',
+  'PIMIENTO_PRODUCT_ELASTICSEARCH_URL',
   'PIMIENTO_PRODUCT_PRICE_GRPC_ADDRESS',
 ];
 
@@ -66,11 +72,14 @@ export async function buildProductAmqpContainer(
     }),
     new EnvContainerModule(),
     new ProductPrismaContainerModule(),
+    new PriceDirectoryContainerModule(),
     new PriceSetContainerModule(),
     new ProductRemovalContainerModule(),
     new StoreEntityRefContainerModule(),
     new ShippingProfileEntityRefContainerModule(),
     new TaxClassEntityRefContainerModule(),
+    new IndexedProductPersistenceContainerModule(),
+    new IndexedProductSynchronizationContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
@@ -79,7 +88,9 @@ export async function buildProductAmqpContainer(
     new AmqpContainerModule(logger, {
       handlerErrorOutcome: 'release',
       listenersEnabled: true,
+      serializers: productsEventsSerializers,
     }),
+    new ProductAmqpContainerModule(),
     new ShippingProfileAmqpContainerModule(),
     new StoreAmqpContainerModule(),
     new TaxClassAmqpContainerModule(),

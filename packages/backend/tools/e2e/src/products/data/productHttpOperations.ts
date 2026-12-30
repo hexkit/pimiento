@@ -49,6 +49,16 @@ export const searchProductsOperation: HttpOperation = {
   path: PRODUCTS_PATH,
 };
 
+export const searchPublishedProductsOperation: HttpOperation = {
+  method: 'POST',
+  path: '/v1/stores/products/searches',
+};
+
+export const searchPublishedProductsOfStoreOperation: HttpOperation = {
+  method: 'POST',
+  path: `${PRODUCTS_PATH}/searches`,
+};
+
 export const updateProductOperation: HttpOperation = {
   method: 'PATCH',
   path: PRODUCT_PATH,

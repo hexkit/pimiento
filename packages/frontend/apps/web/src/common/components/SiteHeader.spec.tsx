@@ -8,12 +8,17 @@ import {
   vitest,
 } from 'vitest';
 
+vitest.mock(import('../../productSearch/components/SearchBox.tsx'), () => ({
+  SearchBox: vitest.fn<() => React.JSX.Element>(),
+}));
 vitest.mock(import('../../sessions/server/sessionCookie.ts'), () => ({
   readSessionCookie: vitest.fn(),
 }));
 
 import { cleanup, render, screen } from '@testing-library/react';
 
+import { WebEnvironmentFixtures } from '../../environment/fixtures/WebEnvironmentFixtures.ts';
+import { SearchBox } from '../../productSearch/components/SearchBox.tsx';
 import { SessionFixtures } from '../../sessions/fixtures/SessionFixtures.ts';
 import { readSessionCookie } from '../../sessions/server/sessionCookie.ts';
 import { SiteHeader } from './SiteHeader.tsx';
@@ -25,12 +30,22 @@ describe(SiteHeader, () => {
         readSessionCookie as Mock<typeof readSessionCookie>
       ).mockResolvedValueOnce(undefined);
 
-      render(await SiteHeader());
+      render(
+        await SiteHeader({
+          httpApiUrl: WebEnvironmentFixtures.any.publicHttpApiUrl,
+        }),
+      );
     });
 
     afterAll(() => {
       cleanup();
       vitest.clearAllMocks();
+    });
+
+    it('should render SearchBox with the HTTP API URL', () => {
+      expect((SearchBox as Mock).mock.calls[0]?.[0]).toStrictEqual({
+        httpApiUrl: WebEnvironmentFixtures.any.publicHttpApiUrl,
+      });
     });
 
     it('should render sign in and sign up links', () => {
@@ -51,7 +66,11 @@ describe(SiteHeader, () => {
         readSessionCookie as Mock<typeof readSessionCookie>
       ).mockResolvedValueOnce(SessionFixtures.anySessionId);
 
-      render(await SiteHeader());
+      render(
+        await SiteHeader({
+          httpApiUrl: WebEnvironmentFixtures.any.publicHttpApiUrl,
+        }),
+      );
     });
 
     afterAll(() => {

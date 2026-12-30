@@ -279,6 +279,13 @@ export const productOptionBadRequestResponseObject: OpenApi3Dot1ResponseObject =
       'Code `invalid-request`: the body is not JSON or does not match the schema, a value is repeated, or the URL has a query string.',
   };
 
+export const publishedProductSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: the body is not JSON or does not match the schema, `page` times `pageSize` is above 10000, or the URL has a query string.',
+  };
+
 export const productSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
@@ -472,6 +479,13 @@ export const unprocessableProductVariantResponseObject: OpenApi3Dot1ResponseObje
     content: PROBLEM_CONTENT,
     description:
       'Code `invalid-product-variant-options`: the variant does not have exactly one value of each option of the product, among the values the product offers.',
+  };
+
+export const publishedProductSearchServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the product service, the product search index or the store service is unavailable, or one of them did not answer within 5 seconds. Retry later.',
   };
 
 export const productServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =

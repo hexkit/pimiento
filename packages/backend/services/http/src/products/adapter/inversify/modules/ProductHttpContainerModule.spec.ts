@@ -5,6 +5,7 @@ import 'reflect-metadata';
 import { type credentials as grpcCredentials } from '@grpc/grpc-js';
 import { PriceServiceClient } from '@pimiento/backend-price-currency-grpc';
 import {
+  IndexedProductServiceClient,
   ProductServiceClient,
   ProductCategoryServiceClient,
   ProductOptionServiceClient,
@@ -12,6 +13,7 @@ import {
   ProductTypeServiceClient,
   ProductVariantServiceClient,
 } from '@pimiento/backend-product-grpc';
+import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
 import { Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
@@ -20,6 +22,7 @@ import { HttpEnvironmentService } from '../../../../env/application/services/Htt
 import { ProductCategoryHttpController } from '../../http/controllers/ProductCategoryHttpController.js';
 import { ProductHttpController } from '../../http/controllers/ProductHttpController.js';
 import { ProductOptionHttpController } from '../../http/controllers/ProductOptionHttpController.js';
+import { ProductSearchHttpController } from '../../http/controllers/ProductSearchHttpController.js';
 import { ProductTagHttpController } from '../../http/controllers/ProductTagHttpController.js';
 import { ProductTypeHttpController } from '../../http/controllers/ProductTypeHttpController.js';
 import { ProductVariantHttpController } from '../../http/controllers/ProductVariantHttpController.js';
@@ -27,6 +30,7 @@ import { ProductHttpContainerModule } from './ProductHttpContainerModule.js';
 
 const {
   createInsecureMock,
+  indexedProductServiceClientMock,
   insecureCredentialsFixture,
   productServiceClientMock,
   productCategoryServiceClientMock,
@@ -39,6 +43,9 @@ const {
 
   return {
     createInsecureMock: vitest.fn(() => insecureCredentials),
+    indexedProductServiceClientMock: vitest.fn(
+      function IndexedProductServiceClient(): void {},
+    ),
     insecureCredentialsFixture: insecureCredentials,
     productCategoryServiceClientMock: vitest.fn(
       function ProductCategoryServiceClient(): void {},
@@ -72,6 +79,8 @@ vitest.mock(
   import('@pimiento/backend-product-grpc'),
   async (importOriginal) => ({
     ...(await importOriginal()),
+    IndexedProductServiceClient:
+      indexedProductServiceClientMock as unknown as typeof IndexedProductServiceClient,
     ProductCategoryServiceClient:
       productCategoryServiceClientMock as unknown as typeof ProductCategoryServiceClient,
     ProductOptionServiceClient:
@@ -103,8 +112,14 @@ describe(ProductHttpContainerModule, () => {
           .toConstantValue(
             {} as Partial<PriceServiceClient> as PriceServiceClient,
           );
+        container
+          .bind(StoreServiceClient)
+          .toConstantValue(
+            {} as Partial<StoreServiceClient> as StoreServiceClient,
+          );
         container.load(new ProductHttpContainerModule());
 
+        container.get(IndexedProductServiceClient);
         container.get(ProductServiceClient);
         container.get(ProductCategoryServiceClient);
         container.get(ProductOptionServiceClient);
@@ -116,6 +131,13 @@ describe(ProductHttpContainerModule, () => {
       afterAll(() => {
         container.unbindAll();
         vitest.clearAllMocks();
+      });
+
+      it('should build one indexed product client for the product gRPC address with insecure credentials', () => {
+        expect(indexedProductServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.productGrpcAddress,
+          insecureCredentialsFixture,
+        );
       });
 
       it('should build one product client for the product gRPC address with insecure credentials', () => {
@@ -163,7 +185,9 @@ describe(ProductHttpContainerModule, () => {
       });
 
       it.each<[string, Newable<object>]>([
+        ['IndexedProductServiceClient', IndexedProductServiceClient],
         ['ProductHttpController', ProductHttpController],
+        ['ProductSearchHttpController', ProductSearchHttpController],
         ['ProductServiceClient', ProductServiceClient],
         ['ProductCategoryHttpController', ProductCategoryHttpController],
         ['ProductCategoryServiceClient', ProductCategoryServiceClient],

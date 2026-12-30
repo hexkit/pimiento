@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     await startProductAmqpListener(logger);
 
   logger.info(
-    'AMQP listener is consuming /queues/product.shipping-profiles.events, /queues/product.stores.events and /queues/product.tax-classes.events',
+    'AMQP listener is consuming /queues/product.products.events, /queues/product.shipping-profiles.events, /queues/product.stores.events and /queues/product.tax-classes.events',
   );
   logger.info(
     `Metrics are served on ${started.metricsHost}:${started.metricsPort.toString()}`,

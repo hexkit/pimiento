@@ -234,6 +234,17 @@ export const productCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
   required: true,
 };
 
+export const productSearchRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/ProductSearch',
+      },
+    },
+  },
+  required: true,
+};
+
 export const productUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
   content: {
     'application/json': {

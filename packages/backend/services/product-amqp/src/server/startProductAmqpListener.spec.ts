@@ -10,6 +10,7 @@ import {
 import {
   EnvironmentService,
   PriceSetEnvironmentService,
+  ProductIndexEnvironmentService,
 } from '@pimiento/backend-product-application';
 import { type Container } from 'inversify';
 
@@ -23,6 +24,7 @@ const {
   buildProductAmqpContainerMock,
   environmentGetMock,
   priceSetEnvironmentGetMock,
+  productIndexEnvironmentGetMock,
   startServerMock,
   unbindAllAsyncMock,
 } = vitest.hoisted(() => ({
@@ -30,6 +32,7 @@ const {
   buildProductAmqpContainerMock: vitest.fn(),
   environmentGetMock: vitest.fn(),
   priceSetEnvironmentGetMock: vitest.fn(),
+  productIndexEnvironmentGetMock: vitest.fn(),
   startServerMock: vitest.fn(),
   unbindAllAsyncMock: vitest.fn(),
 }));
@@ -52,6 +55,7 @@ function createContainer(): Container {
       [AmqpEnvironmentService, { get: amqpEnvironmentGetMock }],
       [EnvironmentService, { get: environmentGetMock }],
       [PriceSetEnvironmentService, { get: priceSetEnvironmentGetMock }],
+      [ProductIndexEnvironmentService, { get: productIndexEnvironmentGetMock }],
       [
         MetricsEnvironmentService,
         { get: (): MetricsEnvironment => METRICS_ENVIRONMENT },
@@ -96,9 +100,10 @@ describe(startProductAmqpListener, () => {
       );
     });
 
-    it('should validate the product, price set and AMQP environments', () => {
+    it('should validate the product, price set, product index and AMQP environments', () => {
       expect(environmentGetMock).toHaveBeenCalledExactlyOnceWith();
       expect(priceSetEnvironmentGetMock).toHaveBeenCalledExactlyOnceWith();
+      expect(productIndexEnvironmentGetMock).toHaveBeenCalledExactlyOnceWith();
       expect(amqpEnvironmentGetMock).toHaveBeenCalledExactlyOnceWith();
     });
 

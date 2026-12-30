@@ -2,6 +2,28 @@ export type { Environment } from './env/application/models/Environment.js';
 export { EnvContainerModule } from './env/adapter/inversify/modules/EnvContainerModule.js';
 export { EnvironmentService } from './env/application/services/EnvironmentService.js';
 export { ProductFindQueryInvalidError } from './finds/application/models/ProductFindQueryInvalidError.js';
+export type { IndexedProduct } from './indexedProducts/domain/models/IndexedProduct.js';
+export type { IndexedProductPrice } from './indexedProducts/domain/models/IndexedProductPrice.js';
+export type { PriceAmount } from './indexedProducts/domain/models/PriceAmount.js';
+export type { IndexedProductFindFilters } from './indexedProducts/application/models/IndexedProductFindFilters.js';
+export { IndexedProductFindQuery } from './indexedProducts/application/models/IndexedProductFindQuery.js';
+export { IndexedProductPersistenceUnavailableError } from './indexedProducts/application/models/IndexedProductPersistenceUnavailableError.js';
+export type {
+  IndexedProductSort,
+  LowestPriceSort,
+  RelevanceSort,
+} from './indexedProducts/application/models/IndexedProductSort.js';
+export type { LowestPriceFilter } from './indexedProducts/application/models/LowestPriceFilter.js';
+export { RebuildIndexedProductsCommand } from './indexedProducts/application/models/RebuildIndexedProductsCommand.js';
+export { SynchronizeIndexedProductsCommand } from './indexedProducts/application/models/SynchronizeIndexedProductsCommand.js';
+export { IndexedProductInputPort } from './indexedProducts/application/ports/IndexedProductInputPort.js';
+export { IndexedProductSynchronizationInputPort } from './indexedProducts/application/ports/IndexedProductSynchronizationInputPort.js';
+export type { ProductIndexEnvironment } from './indexedProducts/application/models/ProductIndexEnvironment.js';
+export { ProductIndexEnvironmentService } from './indexedProducts/application/services/ProductIndexEnvironmentService.js';
+export { IndexedProductContainerModule } from './indexedProducts/adapter/inversify/modules/IndexedProductContainerModule.js';
+export { IndexedProductPersistenceContainerModule } from './indexedProducts/adapter/inversify/modules/IndexedProductPersistenceContainerModule.js';
+export { IndexedProductSynchronizationContainerModule } from './indexedProducts/adapter/inversify/modules/IndexedProductSynchronizationContainerModule.js';
+export { PriceDirectoryContainerModule } from './priceDirectory/adapter/inversify/modules/PriceDirectoryContainerModule.js';
 export { CurrencyNotFoundError } from './priceSets/application/models/CurrencyNotFoundError.js';
 export { PriceInvalidError } from './priceSets/application/models/PriceInvalidError.js';
 export { PriceServiceUnavailableError } from './priceSets/application/models/PriceServiceUnavailableError.js';

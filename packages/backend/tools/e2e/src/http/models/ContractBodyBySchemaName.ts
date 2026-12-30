@@ -15,6 +15,7 @@ import {
   type ProductOption,
   type ProductOptionPage,
   type ProductPage,
+  type ProductSearchResultPage,
   type ProductTag,
   type ProductTagPage,
   type ProductType,
@@ -61,6 +62,7 @@ export interface ContractBodyBySchemaName {
   ProductOption: ProductOption;
   ProductOptionPage: ProductOptionPage;
   ProductPage: ProductPage;
+  ProductSearchResultPage: ProductSearchResultPage;
   ProductTag: ProductTag;
   ProductTagPage: ProductTagPage;
   ProductType: ProductType;

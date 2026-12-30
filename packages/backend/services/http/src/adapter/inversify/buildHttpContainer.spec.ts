@@ -27,6 +27,7 @@ import {
   PriceServiceClient,
 } from '@pimiento/backend-price-currency-grpc';
 import {
+  IndexedProductServiceClient,
   ProductServiceClient,
   ProductCategoryServiceClient,
   ProductOptionServiceClient,
@@ -60,6 +61,7 @@ import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/Prob
 import { ProductCategoryHttpController } from '../../products/adapter/http/controllers/ProductCategoryHttpController.js';
 import { ProductHttpController } from '../../products/adapter/http/controllers/ProductHttpController.js';
 import { ProductOptionHttpController } from '../../products/adapter/http/controllers/ProductOptionHttpController.js';
+import { ProductSearchHttpController } from '../../products/adapter/http/controllers/ProductSearchHttpController.js';
 import { ProductTagHttpController } from '../../products/adapter/http/controllers/ProductTagHttpController.js';
 import { ProductTypeHttpController } from '../../products/adapter/http/controllers/ProductTypeHttpController.js';
 import { ProductVariantHttpController } from '../../products/adapter/http/controllers/ProductVariantHttpController.js';
@@ -183,7 +185,9 @@ describe(buildHttpContainer, () => {
       ['ProductCategoryHttpController', ProductCategoryHttpController],
       ['ProductCategoryServiceClient', ProductCategoryServiceClient],
       ['ProductOptionHttpController', ProductOptionHttpController],
+      ['IndexedProductServiceClient', IndexedProductServiceClient],
       ['ProductOptionServiceClient', ProductOptionServiceClient],
+      ['ProductSearchHttpController', ProductSearchHttpController],
       ['ProductTagHttpController', ProductTagHttpController],
       ['ProductTagServiceClient', ProductTagServiceClient],
       ['ProductTypeHttpController', ProductTypeHttpController],

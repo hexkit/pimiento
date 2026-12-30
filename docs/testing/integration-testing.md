@@ -18,7 +18,7 @@ pnpm run test:integration
 
 `pnpm run test` and `pnpm run test:uncommitted` include them too, and so does the pre-commit hook, which runs `test:uncommitted`. `pnpm run test:unit` leaves them out.
 
-The `vitest.config.js` of each application loads the `.env` of its package, which holds the database URL.
+The `vitest.config.js` of each application loads the `.env` of its package, which holds the database URL, and the Elasticsearch URL for the product application.
 
 `pnpm stop:dev` stops the services and keeps their data.
 

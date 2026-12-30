@@ -11,6 +11,7 @@ import {
 import { type PriceSetOutputPort } from '../../../priceSets/application/ports/PriceSetOutputPort.js';
 import { ProductFixtures } from '../../../products/application/fixtures/ProductFixtures.js';
 import { ProductInvalidError } from '../../../products/application/models/ProductInvalidError.js';
+import { type ProductEventOutputPort } from '../../../products/application/ports/ProductEventOutputPort.js';
 import { type ProductVariantOptionValue } from '../../domain/models/ProductVariantOptionValue.js';
 import { PricedProductVariantFixtures } from '../fixtures/PricedProductVariantFixtures.js';
 import { ProductVariantFixtures } from '../fixtures/ProductVariantFixtures.js';
@@ -32,12 +33,18 @@ const CHANGES_FIXTURE: ProductVariantChanges = {
 };
 
 describe(UpdateProductVariantCommandHandler, () => {
+  let eventMock: Mocked<ProductEventOutputPort>;
   let priceSetMock: Mocked<PriceSetOutputPort>;
   let persistenceMock: Mocked<ProductVariantPersistenceOutputPort>;
   let scopeMock: Mocked<ProductVariantScopeService>;
   let service: UpdateProductVariantCommandHandler;
 
   beforeAll(() => {
+    eventMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+      publishUpdated: vitest.fn(),
+    };
     priceSetMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -63,6 +70,7 @@ describe(UpdateProductVariantCommandHandler, () => {
       priceSetMock,
       persistenceMock,
       scopeMock,
+      eventMock,
     );
   });
 
@@ -88,6 +96,10 @@ describe(UpdateProductVariantCommandHandler, () => {
 
         it('should throw a ProductInvalidError', () => {
           expect(ProductInvalidError.is(thrown)).toBe(true);
+        });
+
+        it('should not announce an update', () => {
+          expect(eventMock.publishUpdated).not.toHaveBeenCalled();
         });
 
         it('should not update the variant', () => {
@@ -140,6 +152,12 @@ describe(UpdateProductVariantCommandHandler, () => {
           });
         });
 
+        it('should announce the update of the product', () => {
+          expect(eventMock.publishUpdated).toHaveBeenCalledExactlyOnceWith([
+            ProductVariantFixtures.any.productId,
+          ]);
+        });
+
         it('should return undefined', () => {
           expect(result).toBeUndefined();
         });
@@ -176,6 +194,45 @@ describe(UpdateProductVariantCommandHandler, () => {
           expect(persistenceMock.update).toHaveBeenCalledExactlyOnceWith(
             CHANGES_FIXTURE,
           );
+        });
+      });
+
+      describe('when called, and the variant is not updated', () => {
+        let errorFixture: Error;
+
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new Error('rejected');
+          scopeMock.findProductVariantsOfProduct.mockResolvedValueOnce([
+            ProductVariantFixtures.any,
+          ]);
+          persistenceMock.update.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await service.handle({
+              ...UpdateProductVariantCommandFixtures.withNoChanges,
+              priceSet: {
+                prices: [{ currencyCode: 'usd', decimals: 2, value: 1050n }],
+              },
+            });
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should announce the update of the prices', () => {
+          expect(eventMock.publishUpdated).toHaveBeenCalledExactlyOnceWith([
+            ProductVariantFixtures.any.productId,
+          ]);
+        });
+
+        it('should reject with the error', () => {
+          expect(thrown).toBe(errorFixture);
         });
       });
     });

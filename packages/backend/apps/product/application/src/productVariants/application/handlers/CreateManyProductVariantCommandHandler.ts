@@ -11,6 +11,10 @@ import {
   priceSetOutputPortIdentifier,
 } from '../../../priceSets/application/ports/PriceSetOutputPort.js';
 import { ProductInvalidError } from '../../../products/application/models/ProductInvalidError.js';
+import {
+  type ProductEventOutputPort,
+  productEventOutputPortIdentifier,
+} from '../../../products/application/ports/ProductEventOutputPort.js';
 import { type Product } from '../../../products/domain/models/Product.js';
 import { areValidProductVariantFields } from '../../domain/calculations/areValidProductVariantFields.js';
 import { type ProductVariantOptionValue } from '../../domain/models/ProductVariantOptionValue.js';
@@ -30,6 +34,7 @@ import { ProductVariantScopeService } from '../services/ProductVariantScopeServi
 @injectable()
 export class CreateManyProductVariantCommandHandler implements CqrsCommandHandler<CreateManyProductVariantCommand> {
   readonly #priceSetOutputPort: PriceSetOutputPort;
+  readonly #productEventOutputPort: ProductEventOutputPort;
   readonly #productVariantPersistenceOutputPort: ProductVariantPersistenceOutputPort;
   readonly #productVariantScopeService: ProductVariantScopeService;
 
@@ -40,8 +45,11 @@ export class CreateManyProductVariantCommandHandler implements CqrsCommandHandle
     productVariantPersistenceOutputPort: ProductVariantPersistenceOutputPort,
     @inject(ProductVariantScopeService)
     productVariantScopeService: ProductVariantScopeService,
+    @inject(productEventOutputPortIdentifier)
+    productEventOutputPort: ProductEventOutputPort,
   ) {
     this.#priceSetOutputPort = priceSetOutputPort;
+    this.#productEventOutputPort = productEventOutputPort;
     this.#productVariantPersistenceOutputPort =
       productVariantPersistenceOutputPort;
     this.#productVariantScopeService = productVariantScopeService;
@@ -95,6 +103,8 @@ export class CreateManyProductVariantCommandHandler implements CqrsCommandHandle
 
       throw error;
     }
+
+    await this.#productEventOutputPort.publishUpdated([product.id]);
   }
 
   async #deletePriceSetsIgnoringFailure(

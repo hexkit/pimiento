@@ -15,16 +15,19 @@ import {
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import {
+  IndexedProductSynchronizationInputPort,
   ShippingProfileEntityRefInputPort,
   StoreEntityRefInputPort,
   TaxClassEntityRefInputPort,
 } from '@pimiento/backend-product-application';
+import { productsEventsSerializers } from '@pimiento/backend-product-events';
 import {
   type Container,
   type ContainerModuleLoadOptions,
   type Newable,
 } from 'inversify';
 
+import { ProductsChangedAmqpHandler } from '../../products/adapter/amqp/handlers/ProductsChangedAmqpHandler.js';
 import { ShippingProfilesCreatedAmqpHandler } from '../../shippingProfiles/adapter/amqp/handlers/ShippingProfilesCreatedAmqpHandler.js';
 import { ShippingProfilesDeletedAmqpHandler } from '../../shippingProfiles/adapter/amqp/handlers/ShippingProfilesDeletedAmqpHandler.js';
 import { StoresCreatedAmqpHandler } from '../../stores/adapter/amqp/handlers/StoresCreatedAmqpHandler.js';
@@ -98,12 +101,13 @@ describe(buildProductAmqpContainer, () => {
       await container.unbindAllAsync();
     });
 
-    it('should build the AMQP container module with listeners enabled and released failures', () => {
+    it('should build the AMQP container module with listeners enabled, released failures and the products events serializers', () => {
       expect(
         amqpContainerModuleConstructorMock,
       ).toHaveBeenCalledExactlyOnceWith(loggerFixture, {
         handlerErrorOutcome: 'release',
         listenersEnabled: true,
+        serializers: productsEventsSerializers,
       });
     });
 
@@ -134,6 +138,11 @@ describe(buildProductAmqpContainer, () => {
           };
         }),
       ).toStrictEqual([
+        {
+          address: '/queues/product.products.events',
+          connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
+          handler: ProductsChangedAmqpHandler,
+        },
         {
           address: '/queues/product.shipping-profiles.events',
           connectionIdentifier: Symbol.for('@pimiento/backend-amqp/connection'),
@@ -179,6 +188,11 @@ describe(buildProductAmqpContainer, () => {
     });
 
     it.each<[string, Newable<object>]>([
+      [
+        'IndexedProductSynchronizationInputPort',
+        IndexedProductSynchronizationInputPort,
+      ],
+      ['ProductsChangedAmqpHandler', ProductsChangedAmqpHandler],
       ['ShippingProfileEntityRefInputPort', ShippingProfileEntityRefInputPort],
       [
         'ShippingProfilesCreatedAmqpHandler',

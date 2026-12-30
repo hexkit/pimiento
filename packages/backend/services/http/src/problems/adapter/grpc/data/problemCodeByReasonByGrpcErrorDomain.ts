@@ -124,6 +124,7 @@ const PROBLEM_CODE_BY_PRODUCT_ERROR_REASON: Readonly<
   [ProductErrorReason.PRODUCT_HANDLE_ALREADY_USED]:
     'product-handle-already-used',
   [ProductErrorReason.PRODUCT_IMAGE_NOT_FOUND]: 'product-image-not-found',
+  [ProductErrorReason.PRODUCT_INDEX_UNAVAILABLE]: 'service-unavailable',
   [ProductErrorReason.PRODUCT_NOT_FOUND]: 'product-not-found',
   [ProductErrorReason.PRODUCT_OPTION_IN_USE]: 'product-option-in-use',
   [ProductErrorReason.PRODUCT_OPTION_NOT_FOUND]: 'product-option-not-found',

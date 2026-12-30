@@ -9,6 +9,7 @@ import {
 import { Container, type Newable, type ServiceIdentifier } from 'inversify';
 
 import { priceSetOutputPortIdentifier } from '../../../../priceSets/application/ports/PriceSetOutputPort.js';
+import { productEventOutputPortIdentifier } from '../../../../products/application/ports/ProductEventOutputPort.js';
 import { productPersistenceOutputPortIdentifier } from '../../../../products/application/ports/ProductPersistenceOutputPort.js';
 import { CreateManyProductVariantCommandHandler } from '../../../../productVariants/application/handlers/CreateManyProductVariantCommandHandler.js';
 import { DeleteManyProductVariantCommandHandler } from '../../../../productVariants/application/handlers/DeleteManyProductVariantCommandHandler.js';
@@ -37,6 +38,7 @@ describe(ProductVariantContainerModule, () => {
           commandBusIdentifier,
           queryBusIdentifier,
           PRISMA_CLIENT_IDENTIFIER,
+          productEventOutputPortIdentifier,
           productPersistenceOutputPortIdentifier,
           productVariantPersistenceOutputPortIdentifier,
           priceSetOutputPortIdentifier,

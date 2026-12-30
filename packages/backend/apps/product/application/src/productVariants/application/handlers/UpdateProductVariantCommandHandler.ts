@@ -10,6 +10,10 @@ import {
   priceSetOutputPortIdentifier,
 } from '../../../priceSets/application/ports/PriceSetOutputPort.js';
 import { ProductInvalidError } from '../../../products/application/models/ProductInvalidError.js';
+import {
+  type ProductEventOutputPort,
+  productEventOutputPortIdentifier,
+} from '../../../products/application/ports/ProductEventOutputPort.js';
 import { type Product } from '../../../products/domain/models/Product.js';
 import { areValidProductVariantFields } from '../../domain/calculations/areValidProductVariantFields.js';
 import { type ProductVariant } from '../../domain/models/ProductVariant.js';
@@ -28,6 +32,7 @@ import { ProductVariantScopeService } from '../services/ProductVariantScopeServi
 @injectable()
 export class UpdateProductVariantCommandHandler implements CqrsCommandHandler<UpdateProductVariantCommand> {
   readonly #priceSetOutputPort: PriceSetOutputPort;
+  readonly #productEventOutputPort: ProductEventOutputPort;
   readonly #productVariantPersistenceOutputPort: ProductVariantPersistenceOutputPort;
   readonly #productVariantScopeService: ProductVariantScopeService;
 
@@ -38,8 +43,11 @@ export class UpdateProductVariantCommandHandler implements CqrsCommandHandler<Up
     productVariantPersistenceOutputPort: ProductVariantPersistenceOutputPort,
     @inject(ProductVariantScopeService)
     productVariantScopeService: ProductVariantScopeService,
+    @inject(productEventOutputPortIdentifier)
+    productEventOutputPort: ProductEventOutputPort,
   ) {
     this.#priceSetOutputPort = priceSetOutputPort;
+    this.#productEventOutputPort = productEventOutputPort;
     this.#productVariantPersistenceOutputPort =
       productVariantPersistenceOutputPort;
     this.#productVariantScopeService = productVariantScopeService;
@@ -60,25 +68,12 @@ export class UpdateProductVariantCommandHandler implements CqrsCommandHandler<Up
     const optionValues: ProductVariantOptionValue[] | undefined =
       await this.#resolveOptionValuesAndAssertImages(command);
 
-    if (command.priceSet !== undefined) {
-      for (const productVariant of productVariants) {
-        await this.#priceSetOutputPort.update({
-          id: productVariant.priceSetId,
-          prices: command.priceSet.prices,
-        });
-      }
+    try {
+      await this.#updatePrices(command, productVariants);
+      await this.#updateProductVariant(command, optionValues);
+    } finally {
+      await this.#productEventOutputPort.publishUpdated([command.productId]);
     }
-
-    const {
-      optionValueIds: _optionValueIds,
-      priceSet: _priceSet,
-      ...changes
-    }: UpdateProductVariantCommand = command;
-
-    await this.#productVariantPersistenceOutputPort.update({
-      ...changes,
-      optionValues,
-    });
   }
 
   async #resolveOptionValuesAndAssertImages(
@@ -108,5 +103,37 @@ export class UpdateProductVariantCommandHandler implements CqrsCommandHandler<Up
           product,
           command.optionValueIds,
         );
+  }
+
+  async #updatePrices(
+    command: UpdateProductVariantCommand,
+    productVariants: readonly ProductVariant[],
+  ): Promise<void> {
+    if (command.priceSet === undefined) {
+      return;
+    }
+
+    for (const productVariant of productVariants) {
+      await this.#priceSetOutputPort.update({
+        id: productVariant.priceSetId,
+        prices: command.priceSet.prices,
+      });
+    }
+  }
+
+  async #updateProductVariant(
+    command: UpdateProductVariantCommand,
+    optionValues: ProductVariantOptionValue[] | undefined,
+  ): Promise<void> {
+    const {
+      optionValueIds: _optionValueIds,
+      priceSet: _priceSet,
+      ...changes
+    }: UpdateProductVariantCommand = command;
+
+    await this.#productVariantPersistenceOutputPort.update({
+      ...changes,
+      optionValues,
+    });
   }
 }

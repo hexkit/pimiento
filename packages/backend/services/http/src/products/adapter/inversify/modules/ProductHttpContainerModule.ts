@@ -1,5 +1,6 @@
 import { credentials } from '@grpc/grpc-js';
 import {
+  IndexedProductServiceClient,
   ProductServiceClient,
   ProductCategoryServiceClient,
   ProductOptionServiceClient,
@@ -13,6 +14,7 @@ import { HttpEnvironmentService } from '../../../../env/application/services/Htt
 import { ProductCategoryHttpController } from '../../http/controllers/ProductCategoryHttpController.js';
 import { ProductHttpController } from '../../http/controllers/ProductHttpController.js';
 import { ProductOptionHttpController } from '../../http/controllers/ProductOptionHttpController.js';
+import { ProductSearchHttpController } from '../../http/controllers/ProductSearchHttpController.js';
 import { ProductTagHttpController } from '../../http/controllers/ProductTagHttpController.js';
 import { ProductTypeHttpController } from '../../http/controllers/ProductTypeHttpController.js';
 import { ProductVariantHttpController } from '../../http/controllers/ProductVariantHttpController.js';
@@ -20,6 +22,20 @@ import { ProductVariantHttpController } from '../../http/controllers/ProductVari
 export class ProductHttpContainerModule extends ContainerModule {
   constructor() {
     super((options: ContainerModuleLoadOptions) => {
+      options
+        .bind(IndexedProductServiceClient)
+        .toResolvedValue(
+          (
+            httpEnvironmentService: HttpEnvironmentService,
+          ): IndexedProductServiceClient =>
+            new IndexedProductServiceClient(
+              httpEnvironmentService.get().productGrpcAddress,
+              credentials.createInsecure(),
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
       options
         .bind(ProductServiceClient)
         .toResolvedValue(
@@ -107,6 +123,7 @@ export class ProductHttpContainerModule extends ContainerModule {
       options.bind(ProductHttpController).toSelf().inSingletonScope();
       options.bind(ProductCategoryHttpController).toSelf().inSingletonScope();
       options.bind(ProductOptionHttpController).toSelf().inSingletonScope();
+      options.bind(ProductSearchHttpController).toSelf().inSingletonScope();
       options.bind(ProductTagHttpController).toSelf().inSingletonScope();
       options.bind(ProductTypeHttpController).toSelf().inSingletonScope();
       options.bind(ProductVariantHttpController).toSelf().inSingletonScope();
