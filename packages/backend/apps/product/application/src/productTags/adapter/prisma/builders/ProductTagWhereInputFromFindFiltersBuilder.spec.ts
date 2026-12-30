@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { type Prisma } from '../../../../generated/prisma/client.js';
+import { ProductFixtures } from '../../../../products/application/fixtures/ProductFixtures.js';
 import { ProductTagFixtures } from '../../../application/fixtures/ProductTagFixtures.js';
 import { type ProductTagFindFilters } from '../../../application/models/ProductTagFindFilters.js';
 import { ProductTagWhereInputFromFindFiltersBuilder } from './ProductTagWhereInputFromFindFiltersBuilder.js';
@@ -23,9 +24,23 @@ describe(ProductTagWhereInputFromFindFiltersBuilder, () => {
           { id: { in: [ProductTagFixtures.any.id] } },
         ],
         [
+          'product ids',
+          { productIds: [ProductFixtures.any.id] },
+          {
+            products: {
+              some: { product_id: { in: [ProductFixtures.any.id] } },
+            },
+          },
+        ],
+        [
           'store ids',
           { storeIds: [ProductTagFixtures.any.storeId] },
           { store_id: { in: [ProductTagFixtures.any.storeId] } },
+        ],
+        [
+          'an exact value with LIKE wildcards',
+          { value: '50%_off' },
+          { value: { equals: '50\\%\\_off', mode: 'insensitive' } },
         ],
         [
           'a value with LIKE wildcards',
@@ -36,13 +51,18 @@ describe(ProductTagWhereInputFromFindFiltersBuilder, () => {
           'every filter',
           {
             ids: [ProductTagFixtures.any.id],
+            productIds: [ProductFixtures.any.id],
             storeIds: [ProductTagFixtures.any.storeId],
+            value: 'Summer',
             valueLike: 'Summ',
           },
           {
             id: { in: [ProductTagFixtures.any.id] },
+            products: {
+              some: { product_id: { in: [ProductFixtures.any.id] } },
+            },
             store_id: { in: [ProductTagFixtures.any.storeId] },
-            value: { contains: 'Summ', mode: 'insensitive' },
+            value: { contains: 'Summ', equals: 'Summer', mode: 'insensitive' },
           },
         ],
       ],

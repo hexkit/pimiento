@@ -8,12 +8,22 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 import { processEnvironmentSchema } from '../../../../env/application/schemas/processEnvironmentSchema.js';
 import { PrismaClient } from '../../../../generated/prisma/client.js';
+import { ProductCategoryPersistencePrismaAdapter } from '../../../../productCategories/adapter/prisma/adapters/ProductCategoryPersistencePrismaAdapter.js';
+import { CreateManyProductCategoryCommand } from '../../../../productCategories/application/models/CreateManyProductCategoryCommand.js';
+import { type CreateProductCategoryCommand } from '../../../../productCategories/application/models/CreateProductCategoryCommand.js';
+import { ProductCategoryFindQuery } from '../../../../productCategories/application/models/ProductCategoryFindQuery.js';
+import { type ProductCategory } from '../../../../productCategories/domain/models/ProductCategory.js';
 import { ProductOptionPersistencePrismaAdapter } from '../../../../productOptions/adapter/prisma/adapters/ProductOptionPersistencePrismaAdapter.js';
 import { CreateManyProductOptionCommand } from '../../../../productOptions/application/models/CreateManyProductOptionCommand.js';
 import { DeleteManyProductOptionCommand } from '../../../../productOptions/application/models/DeleteManyProductOptionCommand.js';
 import { ProductOptionFindQuery } from '../../../../productOptions/application/models/ProductOptionFindQuery.js';
 import { ProductOptionInUseError } from '../../../../productOptions/application/models/ProductOptionInUseError.js';
+import { ProductTagPersistencePrismaAdapter } from '../../../../productTags/adapter/prisma/adapters/ProductTagPersistencePrismaAdapter.js';
+import { CreateManyProductTagCommand } from '../../../../productTags/application/models/CreateManyProductTagCommand.js';
+import { type CreateProductTagCommand } from '../../../../productTags/application/models/CreateProductTagCommand.js';
+import { ProductTagFindQuery } from '../../../../productTags/application/models/ProductTagFindQuery.js';
 import { ProductTagNotFoundError } from '../../../../productTags/application/models/ProductTagNotFoundError.js';
+import { type ProductTag } from '../../../../productTags/domain/models/ProductTag.js';
 import { ProductVariantPersistencePrismaAdapter } from '../../../../productVariants/adapter/prisma/adapters/ProductVariantPersistencePrismaAdapter.js';
 import { PricedProductVariantFixtures } from '../../../../productVariants/application/fixtures/PricedProductVariantFixtures.js';
 import { type PricedProductVariant } from '../../../../productVariants/application/models/PricedProductVariant.js';
@@ -28,6 +38,7 @@ import { CreateManyProductCommand } from '../../../application/models/CreateMany
 import { type CreateProductCommand } from '../../../application/models/CreateProductCommand.js';
 import { ProductFindQuery } from '../../../application/models/ProductFindQuery.js';
 import { ProductHandleAlreadyUsedError } from '../../../application/models/ProductHandleAlreadyUsedError.js';
+import { ProductInvalidError } from '../../../application/models/ProductInvalidError.js';
 import { type UpdateProductCommand } from '../../../application/models/UpdateProductCommand.js';
 import { type Product } from '../../../domain/models/Product.js';
 import { ProductPersistencePrismaAdapter } from './ProductPersistencePrismaAdapter.js';
@@ -43,6 +54,7 @@ async function catchError(callback: () => Promise<unknown>): Promise<unknown> {
 }
 
 describe(ProductPersistencePrismaAdapter, () => {
+  let categoryAdapter: ProductCategoryPersistencePrismaAdapter;
   let largeValueId: string;
   let optionAdapter: ProductOptionPersistencePrismaAdapter;
   let optionId: string;
@@ -50,6 +62,7 @@ describe(ProductPersistencePrismaAdapter, () => {
   let productAdapter: ProductPersistencePrismaAdapter;
   let smallValueId: string;
   let storeId: string;
+  let tagAdapter: ProductTagPersistencePrismaAdapter;
   let variantAdapter: ProductVariantPersistencePrismaAdapter;
 
   async function createProduct(
@@ -79,6 +92,49 @@ describe(ProductPersistencePrismaAdapter, () => {
     );
 
     return id;
+  }
+
+  async function createCategories(count: number): Promise<string[]> {
+    const ids: string[] = Array.from({ length: count }, (): string =>
+      randomUUID(),
+    );
+
+    await categoryAdapter.createMany(
+      new CreateManyProductCategoryCommand(
+        ids.map((id: string, rank: number): CreateProductCategoryCommand => ({
+          description: '',
+          handle: id,
+          id,
+          isActive: true,
+          isInternal: false,
+          name: 'Category',
+          parentCategoryId: null,
+          rank,
+          storeId,
+          taxClassId: null,
+        })),
+      ),
+    );
+
+    return ids;
+  }
+
+  async function createTags(count: number): Promise<string[]> {
+    const ids: string[] = Array.from({ length: count }, (): string =>
+      randomUUID(),
+    );
+
+    await tagAdapter.createMany(
+      new CreateManyProductTagCommand(
+        ids.map((id: string, index: number): CreateProductTagCommand => ({
+          id,
+          storeId,
+          value: `${String(index).padStart(2, '0')} ${id}`,
+        })),
+      ),
+    );
+
+    return ids;
   }
 
   async function createVariant(
@@ -136,8 +192,10 @@ describe(ProductPersistencePrismaAdapter, () => {
 
     await prismaClient.storeEntityRef.create({ data: { id: storeId } });
 
+    categoryAdapter = new ProductCategoryPersistencePrismaAdapter(prismaClient);
     optionAdapter = new ProductOptionPersistencePrismaAdapter(prismaClient);
     productAdapter = new ProductPersistencePrismaAdapter(prismaClient);
+    tagAdapter = new ProductTagPersistencePrismaAdapter(prismaClient);
     variantAdapter = new ProductVariantPersistencePrismaAdapter(prismaClient);
     largeValueId = randomUUID();
     optionId = randomUUID();
@@ -463,6 +521,142 @@ describe(ProductPersistencePrismaAdapter, () => {
 
       it('should throw a ProductTagNotFoundError', () => {
         expect(ProductTagNotFoundError.is(thrown)).toBe(true);
+      });
+    });
+  });
+
+  describe('having a product with categories', () => {
+    describe('when a page of its categories is found', () => {
+      let expectedIds: string[];
+      let result: ProductCategory[];
+
+      beforeAll(async () => {
+        const categoryIds: string[] = await createCategories(4);
+        const productId: string = await createProduct({
+          categoryIds: categoryIds.slice(0, 3),
+        });
+
+        expectedIds = categoryIds.slice(2, 3);
+        result = await categoryAdapter.findMany(
+          new ProductCategoryFindQuery({
+            filters: { productIds: [productId], storeIds: [storeId] },
+            pagination: { page: 2, pageSize: 2 },
+          }),
+        );
+      });
+
+      it('should answer only categories of the product, in order', () => {
+        expect(
+          result.map((category: ProductCategory): string => category.id),
+        ).toStrictEqual(expectedIds);
+      });
+    });
+
+    describe('when an update adds two categories, one of them already there, and removes another', () => {
+      let expectedIds: string[];
+      let productId: string;
+
+      beforeAll(async () => {
+        const [keptId, removedId, addedId]: string[] =
+          await createCategories(3);
+
+        productId = await createProduct({
+          categoryIds: [keptId as string, removedId as string],
+        });
+        expectedIds = [keptId as string, addedId as string].sort();
+
+        await updateProduct(productId, {
+          categoryIdsToAdd: expectedIds,
+          categoryIdsToRemove: [removedId as string],
+        });
+      });
+
+      it('should keep the others', async () => {
+        const product: Product | null = await findProduct(productId);
+
+        expect(product?.categoryIds).toStrictEqual(expectedIds);
+      });
+    });
+
+    describe('when two updates at once add more than 50 categories together', () => {
+      let productId: string;
+      let results: unknown[];
+
+      beforeAll(async () => {
+        const categoryIds: string[] = await createCategories(60);
+
+        productId = await createProduct();
+        results = await Promise.all(
+          [categoryIds.slice(0, 30), categoryIds.slice(30)].map(
+            async (categoryIdsToAdd: string[]): Promise<unknown> =>
+              catchError(async () =>
+                updateProduct(productId, { categoryIdsToAdd }),
+              ),
+          ),
+        );
+      });
+
+      it('should refuse one of them with a ProductInvalidError', () => {
+        expect(results.filter(ProductInvalidError.is)).toHaveLength(1);
+      });
+
+      it('should add only the categories of the other', async () => {
+        const product: Product | null = await findProduct(productId);
+
+        expect(product?.categoryIds).toHaveLength(30);
+      });
+    });
+  });
+
+  describe('having a product with tags', () => {
+    describe('when a page of its tags is found', () => {
+      let expectedIds: string[];
+      let result: ProductTag[];
+
+      beforeAll(async () => {
+        const tagIds: string[] = await createTags(4);
+        const productId: string = await createProduct({
+          tagIds: tagIds.slice(0, 3),
+        });
+
+        expectedIds = tagIds.slice(2, 3);
+        result = await tagAdapter.findMany(
+          new ProductTagFindQuery({
+            filters: { productIds: [productId], storeIds: [storeId] },
+            pagination: { page: 2, pageSize: 2 },
+          }),
+        );
+      });
+
+      it('should answer only tags of the product, in order', () => {
+        expect(result.map((tag: ProductTag): string => tag.id)).toStrictEqual(
+          expectedIds,
+        );
+      });
+    });
+
+    describe('when an update adds a tag and removes another', () => {
+      let expectedIds: string[];
+      let productId: string;
+
+      beforeAll(async () => {
+        const [keptId, removedId, addedId]: string[] = await createTags(3);
+
+        productId = await createProduct({
+          tagIds: [keptId as string, removedId as string],
+        });
+        expectedIds = [keptId as string, addedId as string].sort();
+
+        await updateProduct(productId, {
+          tagIdsToAdd: [addedId as string],
+          tagIdsToRemove: [removedId as string],
+        });
+      });
+
+      it('should keep the others', async () => {
+        const product: Product | null = await findProduct(productId);
+
+        expect(product?.tagIds).toStrictEqual(expectedIds);
       });
     });
   });

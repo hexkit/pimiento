@@ -42,6 +42,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
     parentCategoryId: string | null,
     handle: string = randomUUID(),
     taxClassId: string | null = null,
+    name: string = 'Category',
   ): Promise<string> {
     const id: string = randomUUID();
 
@@ -53,7 +54,7 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
           id,
           isActive: true,
           isInternal: false,
-          name: 'Category',
+          name,
           parentCategoryId,
           rank: 0,
           storeId,
@@ -216,6 +217,52 @@ describe(ProductCategoryPersistencePrismaAdapter, () => {
         );
       });
     });
+  });
+
+  describe('having categories with short and wildcard names', () => {
+    const NAMES_FIXTURE: readonly string[] = ['TV', 'TV stands', '%', 'C#'];
+
+    let ids: string[];
+
+    beforeAll(async () => {
+      ids = await Promise.all(
+        NAMES_FIXTURE.map(async (name: string): Promise<string> =>
+          createCategory(null, randomUUID(), null, name),
+        ),
+      );
+    });
+
+    afterAll(async () => {
+      await adapter.deleteMany(
+        new DeleteManyProductCategoryCommand({ ids, storeId }),
+      );
+    });
+
+    describe.each<[string, string, string[]]>([
+      ['a short name in another case', 'tv', ['TV']],
+      ['a wildcard', '%', ['%']],
+      ['a name with a symbol', 'c#', ['C#']],
+      ['a part of a name', 'stands', []],
+    ])(
+      'when searched by the exact name, having %s',
+      (_: string, nameFixture: string, expectedNames: string[]) => {
+        let names: string[];
+
+        beforeAll(async () => {
+          const categories: ProductCategory[] = await adapter.findMany(
+            new ProductCategoryFindQuery({
+              filters: { name: nameFixture, storeIds: [storeId] },
+            }),
+          );
+
+          names = categories.map(({ name }: ProductCategory): string => name);
+        });
+
+        it('should find only the categories with that whole name', () => {
+          expect(names).toStrictEqual(expectedNames);
+        });
+      },
+    );
   });
 
   describe('having a handle another category of the store has', () => {

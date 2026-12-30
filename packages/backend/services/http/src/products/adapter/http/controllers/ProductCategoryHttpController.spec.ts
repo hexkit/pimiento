@@ -36,7 +36,14 @@ const GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 
 interface PaginatedProductCategoryFindQuery {
-  filters: { ids: string[]; nameLike: string | undefined; storeIds: string[] };
+  filters: {
+    ids: string[];
+    name: string | undefined;
+    nameLike: string | undefined;
+    parentCategoryIds: string[];
+    productIds: string[];
+    storeIds: string[];
+  };
   pagination: { page: number; pageSize: number };
 }
 
@@ -305,19 +312,40 @@ describe(ProductCategoryHttpController, () => {
         {
           filters: {
             ids: [],
+            name: undefined,
             nameLike: undefined,
+            parentCategoryIds: [],
+            productIds: [],
             storeIds: [ProductFixtures.anyProduct.storeId],
           },
           pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
-        'two ids',
-        { ids: ['a', 'b'] },
+        'two ids, a parent category id and a product id',
+        { ids: ['a', 'b'], parentCategoryIds: 'c', productIds: 'p' },
         {
           filters: {
             ids: ['a', 'b'],
+            name: undefined,
             nameLike: undefined,
+            parentCategoryIds: ['c'],
+            productIds: ['p'],
+            storeIds: [ProductFixtures.anyProduct.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
+        },
+      ],
+      [
+        'a name',
+        { name: 'tv' },
+        {
+          filters: {
+            ids: [],
+            name: 'tv',
+            nameLike: undefined,
+            parentCategoryIds: [],
+            productIds: [],
             storeIds: [ProductFixtures.anyProduct.storeId],
           },
           pagination: { page: 1, pageSize: 10 },
@@ -329,7 +357,10 @@ describe(ProductCategoryHttpController, () => {
         {
           filters: {
             ids: [],
+            name: undefined,
             nameLike: 'shi',
+            parentCategoryIds: [],
+            productIds: [],
             storeIds: [ProductFixtures.anyProduct.storeId],
           },
           pagination: { page: 3, pageSize: 50 },

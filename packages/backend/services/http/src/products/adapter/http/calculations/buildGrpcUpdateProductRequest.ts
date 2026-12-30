@@ -15,6 +15,8 @@ export function buildGrpcUpdateProductRequest(
   return {
     ...buildGrpcPhysicalAttributesUpdate(productUpdate),
     categoryIds: buildGrpcRepeatedValues(productUpdate.categoryIds),
+    categoryIdsToAdd: productUpdate.categoryIdsToAdd ?? [],
+    categoryIdsToRemove: productUpdate.categoryIdsToRemove ?? [],
     description: buildGrpcNullableValue(productUpdate.description),
     handle: productUpdate.handle,
     id: productId,
@@ -30,6 +32,8 @@ export function buildGrpcUpdateProductRequest(
     storeId,
     subtitle: buildGrpcNullableValue(productUpdate.subtitle),
     tagIds: buildGrpcRepeatedValues(productUpdate.tagIds),
+    tagIdsToAdd: productUpdate.tagIdsToAdd ?? [],
+    tagIdsToRemove: productUpdate.tagIdsToRemove ?? [],
     thumbnail: buildGrpcNullableValue(productUpdate.thumbnail),
     title: productUpdate.title,
     typeId: buildGrpcNullableValue(productUpdate.typeId),

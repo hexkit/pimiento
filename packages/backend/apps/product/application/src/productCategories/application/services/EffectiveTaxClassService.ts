@@ -6,8 +6,9 @@ import { type ClassifiedProduct } from '../../../products/domain/models/Classifi
 import { type Product } from '../../../products/domain/models/Product.js';
 import { findEffectiveTaxClass } from '../../domain/calculations/findEffectiveTaxClass.js';
 import { splitMpath } from '../../domain/calculations/splitMpath.js';
-import { type ClassifiedProductCategory } from '../../domain/models/ClassifiedProductCategory.js';
 import { type ProductCategory } from '../../domain/models/ProductCategory.js';
+import { type ProductCategoryAncestor } from '../../domain/models/ProductCategoryAncestor.js';
+import { type ProductCategoryWithAncestors } from '../../domain/models/ProductCategoryWithAncestors.js';
 import { ProductCategoryFindQuery } from '../models/ProductCategoryFindQuery.js';
 import {
   type ProductCategoryPersistenceOutputPort,
@@ -28,17 +29,30 @@ export class EffectiveTaxClassService {
 
   public async classifyProductCategories(
     productCategories: readonly ProductCategory[],
-  ): Promise<ClassifiedProductCategory[]> {
+  ): Promise<ProductCategoryWithAncestors[]> {
     const listedProductCategoryById: ReadonlyMap<string, ProductCategory> =
       await this.#findWithAncestors(productCategories);
 
     return productCategories.map(
-      (productCategory: ProductCategory): ClassifiedProductCategory => ({
-        ...productCategory,
-        effectiveTaxClass: findEffectiveTaxClass(
-          this.#getWithAncestors(productCategory.id, listedProductCategoryById),
-        ),
-      }),
+      (productCategory: ProductCategory): ProductCategoryWithAncestors => {
+        const productCategoryPath: ProductCategory[] = this.#getWithAncestors(
+          productCategory.id,
+          listedProductCategoryById,
+        );
+
+        return {
+          ...productCategory,
+          ancestors: productCategoryPath
+            .filter(
+              ({ id }: ProductCategory): boolean => id !== productCategory.id,
+            )
+            .map(({ id, name }: ProductCategory): ProductCategoryAncestor => ({
+              id,
+              name,
+            })),
+          effectiveTaxClass: findEffectiveTaxClass(productCategoryPath),
+        };
+      },
     );
   }
 

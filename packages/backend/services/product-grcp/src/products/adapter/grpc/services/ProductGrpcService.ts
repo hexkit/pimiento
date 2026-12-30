@@ -122,6 +122,8 @@ export class ProductGrpcService {
       await this.#productManagementInputPort.update({
         ...readProductAttributesChanges(call.request),
         categoryIds: call.request.categoryIds?.values,
+        categoryIdsToAdd: call.request.categoryIdsToAdd,
+        categoryIdsToRemove: call.request.categoryIdsToRemove,
         description: readNullable(call.request.description),
         handle: call.request.handle,
         id: call.request.id,
@@ -138,6 +140,8 @@ export class ProductGrpcService {
         storeId: call.request.storeId,
         subtitle: readNullable(call.request.subtitle),
         tagIds: call.request.tagIds?.values,
+        tagIdsToAdd: call.request.tagIdsToAdd,
+        tagIdsToRemove: call.request.tagIdsToRemove,
         thumbnail: readNullable(call.request.thumbnail),
         title: call.request.title,
         typeId: readNullable(call.request.typeId),

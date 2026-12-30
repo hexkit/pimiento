@@ -311,7 +311,14 @@ export const productCategorySearchBadRequestResponseObject: OpenApi3Dot1Response
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` has fewer than 3 characters once trimmed, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+      'Code `invalid-request`: a query parameter is unknown or repeated, `nameLike` has fewer than 3 characters once trimmed, `name` is empty, `ids`, `parentCategoryIds`, or `productIds` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const productTagSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `valueLike` has fewer than 3 characters once trimmed, `value` is empty, `ids` or `productIds` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
   };
 
 export const productValueSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =

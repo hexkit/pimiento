@@ -16,21 +16,18 @@ export default async function AdminProductPage({
   params,
   searchParams,
 }: PageProps<'/admin/stores/[storeId]/products/[productId]'>): Promise<React.JSX.Element> {
-  const [{ productId, storeId }, { page: pageParameter }] = await Promise.all([
-    params,
-    searchParams,
-  ]);
+  const [{ productId, storeId }, { categoryPage, page, tagPage }] =
+    await Promise.all([params, searchParams]);
   const result: HttpApiResult<ProductAdministration> =
     await runWithSessionToken(
       async (
         accessToken: string,
       ): Promise<HttpApiResult<ProductAdministration>> =>
-        getProductAdministration(
-          accessToken,
-          storeId,
-          productId,
-          readPageNumber(pageParameter),
-        ),
+        getProductAdministration(accessToken, storeId, productId, {
+          categoryPage: readPageNumber(categoryPage),
+          tagPage: readPageNumber(tagPage),
+          variantPage: readPageNumber(page),
+        }),
     );
 
   return (

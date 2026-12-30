@@ -171,6 +171,53 @@ export const productCategoryIdsParameterObject: OpenApi3Dot1ParameterObject = {
   style: 'form',
 };
 
+export const productCategoryParentCategoryIdsParameterObject: OpenApi3Dot1ParameterObject =
+  {
+    description: `Only product categories directly under one of these, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?parentCategoryIds=a&parentCategoryIds=b\`. An identifier that is not a UUID matches no category.`,
+    explode: true,
+    in: 'query',
+    name: 'parentCategoryIds',
+    required: false,
+    schema: buildOneOrManyQuerySchema(
+      {
+        minLength: 1,
+        type: 'string',
+      },
+      MAXIMUM_IDS,
+    ),
+    style: 'form',
+  };
+
+export const productCategoryProductIdsParameterObject: OpenApi3Dot1ParameterObject =
+  {
+    description: `Only product categories set on one of these products, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?productIds=a&productIds=b\`. An identifier that is not a UUID matches no product.`,
+    explode: true,
+    in: 'query',
+    name: 'productIds',
+    required: false,
+    schema: buildOneOrManyQuerySchema(
+      {
+        minLength: 1,
+        type: 'string',
+      },
+      MAXIMUM_IDS,
+    ),
+    style: 'form',
+  };
+
+export const productCategoryNameParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'Only product categories whose name is this text once trimmed, ignoring case. It may have fewer than 3 characters, unlike `nameLike`.',
+  in: 'query',
+  name: 'name',
+  required: false,
+  schema: {
+    maxLength: MAXIMUM_LIKE_LENGTH,
+    minLength: 1,
+    type: 'string',
+  },
+};
+
 export const productCategoryNameLikeParameterObject: OpenApi3Dot1ParameterObject =
   {
     description:
@@ -210,6 +257,36 @@ export const productTagIdsParameterObject: OpenApi3Dot1ParameterObject = {
     MAXIMUM_IDS,
   ),
   style: 'form',
+};
+
+export const productTagProductIdsParameterObject: OpenApi3Dot1ParameterObject =
+  {
+    description: `Only product tags of one of these products, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?productIds=a&productIds=b\`. An identifier that is not a UUID matches no product.`,
+    explode: true,
+    in: 'query',
+    name: 'productIds',
+    required: false,
+    schema: buildOneOrManyQuerySchema(
+      {
+        minLength: 1,
+        type: 'string',
+      },
+      MAXIMUM_IDS,
+    ),
+    style: 'form',
+  };
+
+export const productTagValueParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'Only product tags whose value is this text once trimmed, ignoring case. It may have fewer than 3 characters, unlike `valueLike`.',
+  in: 'query',
+  name: 'value',
+  required: false,
+  schema: {
+    maxLength: MAXIMUM_LIKE_LENGTH,
+    minLength: 1,
+    type: 'string',
+  },
 };
 
 export const productTagValueLikeParameterObject: OpenApi3Dot1ParameterObject = {

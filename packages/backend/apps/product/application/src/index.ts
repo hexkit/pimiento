@@ -97,7 +97,8 @@ export type { ProductOptionValueToSet } from './productOptions/application/model
 export { UpdateProductOptionCommand } from './productOptions/application/models/UpdateProductOptionCommand.js';
 export { ProductOptionManagementInputPort } from './productOptions/application/ports/ProductOptionManagementInputPort.js';
 export { ProductOptionContainerModule } from './productOptions/adapter/inversify/modules/ProductOptionContainerModule.js';
-export type { ClassifiedProductCategory } from './productCategories/domain/models/ClassifiedProductCategory.js';
+export type { ProductCategoryAncestor } from './productCategories/domain/models/ProductCategoryAncestor.js';
+export type { ProductCategoryWithAncestors } from './productCategories/domain/models/ProductCategoryWithAncestors.js';
 export type { EffectiveTaxClass } from './productCategories/domain/models/EffectiveTaxClass.js';
 export type { ProductCategory } from './productCategories/domain/models/ProductCategory.js';
 export { CreateManyProductCategoryCommand } from './productCategories/application/models/CreateManyProductCategoryCommand.js';

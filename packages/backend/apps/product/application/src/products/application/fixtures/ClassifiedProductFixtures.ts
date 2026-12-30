@@ -1,4 +1,4 @@
-import { ClassifiedProductCategoryFixtures } from '../../../productCategories/application/fixtures/ClassifiedProductCategoryFixtures.js';
+import { ProductCategoryWithAncestorsFixtures } from '../../../productCategories/application/fixtures/ProductCategoryWithAncestorsFixtures.js';
 import { type ClassifiedProduct } from '../../domain/models/ClassifiedProduct.js';
 import { ProductFixtures } from './ProductFixtures.js';
 
@@ -7,7 +7,7 @@ export class ClassifiedProductFixtures {
     return {
       ...ProductFixtures.any,
       effectiveTaxClass:
-        ClassifiedProductCategoryFixtures.any.effectiveTaxClass,
+        ProductCategoryWithAncestorsFixtures.any.effectiveTaxClass,
     };
   }
 

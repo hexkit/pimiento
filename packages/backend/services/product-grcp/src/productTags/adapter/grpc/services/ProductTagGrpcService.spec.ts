@@ -200,17 +200,29 @@ describe(ProductTagGrpcService, () => {
       ['an empty query', {}, { filters: {}, pagination: undefined }],
       [
         'empty filters and an empty pagination',
-        { filters: { ids: [], storeIds: [] }, pagination: {} },
+        { filters: { ids: [], productIds: [], storeIds: [] }, pagination: {} },
         { filters: {}, pagination: { page: 1, pageSize: 10 } },
       ],
       [
         'every filter and a pagination',
         {
-          filters: { ids: ['a'], storeIds: ['a'], valueLike: 'summ' },
+          filters: {
+            ids: ['a'],
+            productIds: ['p'],
+            storeIds: ['a'],
+            value: 'summ',
+            valueLike: 'summ',
+          },
           pagination: { page: 2, pageSize: 5 },
         },
         {
-          filters: { ids: ['a'], storeIds: ['a'], valueLike: 'summ' },
+          filters: {
+            ids: ['a'],
+            productIds: ['p'],
+            storeIds: ['a'],
+            value: 'summ',
+            valueLike: 'summ',
+          },
           pagination: { page: 2, pageSize: 5 },
         },
       ],
@@ -263,7 +275,13 @@ describe(ProductTagGrpcService, () => {
           );
 
           result = await productTagGrpcService.findOne({
-            request: { filters: { ids: [ENTITY_FIXTURE.id], storeIds: [] } },
+            request: {
+              filters: {
+                ids: [ENTITY_FIXTURE.id],
+                productIds: [],
+                storeIds: [],
+              },
+            },
           });
         });
 

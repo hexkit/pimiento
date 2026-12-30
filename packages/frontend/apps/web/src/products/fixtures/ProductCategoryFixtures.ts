@@ -9,6 +9,7 @@ import { TaxClassFixtures } from '../../taxes/fixtures/TaxClassFixtures.ts';
 export class ProductCategoryFixtures {
   public static get any(): ProductCategory {
     const fixture: ProductCategory = {
+      ancestors: [],
       description: 'Everything to wear.',
       effectiveTaxClass: {
         productCategoryId: '3907d8f9-152c-4dae-b859-344556677889',
@@ -41,6 +42,12 @@ export class ProductCategoryFixtures {
   public static get withParentCategoryIdAny(): ProductCategory {
     const fixture: ProductCategory = {
       ...ProductCategoryFixtures.any,
+      ancestors: [
+        {
+          id: ProductCategoryFixtures.any.id,
+          name: ProductCategoryFixtures.any.name,
+        },
+      ],
       handle: 'sweaters',
       id: '4a18e90a-263d-4ebf-896a-45566778899a',
       name: 'Sweaters',
@@ -54,6 +61,13 @@ export class ProductCategoryFixtures {
   public static get withParentCategoryIdSweaters(): ProductCategory {
     const fixture: ProductCategory = {
       ...ProductCategoryFixtures.any,
+      ancestors: [
+        ...ProductCategoryFixtures.withParentCategoryIdAny.ancestors,
+        {
+          id: ProductCategoryFixtures.withParentCategoryIdAny.id,
+          name: ProductCategoryFixtures.withParentCategoryIdAny.name,
+        },
+      ],
       handle: 'wool-sweaters',
       id: '5b29fa1b-374e-4fc0-9a7b-566778899aab',
       name: 'Wool sweaters',

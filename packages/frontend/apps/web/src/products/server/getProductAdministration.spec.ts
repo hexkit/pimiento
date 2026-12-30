@@ -20,14 +20,14 @@ vitest.mock(
 vitest.mock(import('./findProduct.ts'), () => ({
   findProduct: vitest.fn(),
 }));
+vitest.mock(import('./findTaxClassCategoryOfProduct.ts'), () => ({
+  findTaxClassCategoryOfProduct: vitest.fn(),
+}));
 vitest.mock(import('./findTaxClassOfProduct.ts'), () => ({
   findTaxClassOfProduct: vitest.fn(),
 }));
 vitest.mock(import('./listOptionsOfProduct.ts'), () => ({
   listOptionsOfProduct: vitest.fn(),
-}));
-vitest.mock(import('./listProductCategories.ts'), () => ({
-  listProductCategories: vitest.fn(),
 }));
 vitest.mock(import('./productOptionHttpApi.ts'), () => ({
   searchProductOptions: vitest.fn(),
@@ -37,6 +37,9 @@ vitest.mock(import('./productTermHttpApi.ts'), () => ({
 }));
 vitest.mock(import('./productVariantHttpApi.ts'), () => ({
   searchProductVariants: vitest.fn(),
+}));
+vitest.mock(import('./searchProductRelations.ts'), () => ({
+  searchProductRelations: vitest.fn(),
 }));
 
 import { listCurrencies } from '../../currencies/server/currencyHttpApi.ts';
@@ -48,13 +51,14 @@ import { ProductAdministrationFixtures } from '../fixtures/ProductAdministration
 import { ProductTermFixtures } from '../fixtures/ProductTermFixtures.ts';
 import { type ProductAdministration } from '../models/ProductAdministration.ts';
 import { findProduct } from './findProduct.ts';
+import { findTaxClassCategoryOfProduct } from './findTaxClassCategoryOfProduct.ts';
 import { findTaxClassOfProduct } from './findTaxClassOfProduct.ts';
 import { getProductAdministration } from './getProductAdministration.ts';
 import { listOptionsOfProduct } from './listOptionsOfProduct.ts';
-import { listProductCategories } from './listProductCategories.ts';
 import { searchProductOptions } from './productOptionHttpApi.ts';
 import { searchProductTerms } from './productTermHttpApi.ts';
 import { searchProductVariants } from './productVariantHttpApi.ts';
+import { searchProductRelations } from './searchProductRelations.ts';
 
 const ACCESS_TOKEN_FIXTURE: string = SessionFixtures.any.accessToken;
 const ADMINISTRATION_FIXTURE: ProductAdministration =
@@ -66,11 +70,16 @@ function arrangeEveryRead(): void {
     value: ADMINISTRATION_FIXTURE.product,
   });
   (
-    listProductCategories as Mock<typeof listProductCategories>
-  ).mockResolvedValueOnce({
-    isSuccess: true,
-    value: [...ADMINISTRATION_FIXTURE.categories],
-  });
+    searchProductRelations as Mock<typeof searchProductRelations>
+  ).mockImplementation(
+    async (_accessToken: string, _storeId: string, kind) => ({
+      isSuccess: true,
+      value:
+        kind === 'category'
+          ? ADMINISTRATION_FIXTURE.categoryPage
+          : ADMINISTRATION_FIXTURE.tagPage,
+    }),
+  );
   (listCurrencies as Mock<typeof listCurrencies>).mockResolvedValueOnce({
     isSuccess: true,
     value: { currencies: [...ADMINISTRATION_FIXTURE.currencies] },
@@ -97,19 +106,11 @@ function arrangeEveryRead(): void {
     isSuccess: true,
     value: ShippingProfileFixtures.anyPage,
   });
-  (searchProductTerms as Mock<typeof searchProductTerms>).mockImplementation(
-    async (_accessToken: string, _storeId: string, kind) => ({
+  (searchProductTerms as Mock<typeof searchProductTerms>).mockResolvedValueOnce(
+    {
       isSuccess: true,
-      value: {
-        items: [
-          kind === 'tag'
-            ? ProductTermFixtures.anyTag
-            : ProductTermFixtures.anyType,
-        ],
-        page: 1,
-        pageSize: 50,
-      },
-    }),
+      value: { items: [ProductTermFixtures.anyType], page: 1, pageSize: 50 },
+    },
   );
   (
     searchProductVariants as Mock<typeof searchProductVariants>
@@ -123,6 +124,12 @@ function arrangeEveryRead(): void {
     isSuccess: true,
     value: ADMINISTRATION_FIXTURE.taxClass,
   });
+  (
+    findTaxClassCategoryOfProduct as Mock<typeof findTaxClassCategoryOfProduct>
+  ).mockResolvedValueOnce({
+    isSuccess: true,
+    value: ADMINISTRATION_FIXTURE.taxClassCategory,
+  });
 }
 
 async function callGetProductAdministration(): Promise<unknown> {
@@ -130,7 +137,7 @@ async function callGetProductAdministration(): Promise<unknown> {
     ACCESS_TOKEN_FIXTURE,
     ADMINISTRATION_FIXTURE.product.storeId,
     ADMINISTRATION_FIXTURE.product.id,
-    3,
+    { categoryPage: 2, tagPage: 4, variantPage: 3 },
   );
 }
 
@@ -205,6 +212,43 @@ describe(getProductAdministration, () => {
       expect(findTaxClassOfProduct).toHaveBeenCalledExactlyOnceWith(
         ACCESS_TOKEN_FIXTURE,
         ADMINISTRATION_FIXTURE.product,
+      );
+    });
+
+    it('should read only a page of the categories and of the tags of the product', () => {
+      expect(
+        (searchProductRelations as Mock<typeof searchProductRelations>).mock
+          .calls,
+      ).toStrictEqual([
+        [
+          ACCESS_TOKEN_FIXTURE,
+          ADMINISTRATION_FIXTURE.product.storeId,
+          'category',
+          {
+            page: 2,
+            pageSize: 10,
+            productId: ADMINISTRATION_FIXTURE.product.id,
+          },
+        ],
+        [
+          ACCESS_TOKEN_FIXTURE,
+          ADMINISTRATION_FIXTURE.product.storeId,
+          'tag',
+          {
+            page: 4,
+            pageSize: 10,
+            productId: ADMINISTRATION_FIXTURE.product.id,
+          },
+        ],
+      ]);
+    });
+
+    it('should read every type of the store, and no other term', () => {
+      expect(searchProductTerms).toHaveBeenCalledExactlyOnceWith(
+        ACCESS_TOKEN_FIXTURE,
+        ADMINISTRATION_FIXTURE.product.storeId,
+        'type',
+        { page: 1, pageSize: 50 },
       );
     });
 

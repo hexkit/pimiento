@@ -9,6 +9,7 @@ import {
 } from 'vitest';
 
 import { ProductFindQueryInvalidError } from '../../../finds/application/models/ProductFindQueryInvalidError.js';
+import { ProductFixtures } from '../../../products/application/fixtures/ProductFixtures.js';
 import { type ProductTag } from '../../domain/models/ProductTag.js';
 import { ProductTagFixtures } from '../fixtures/ProductTagFixtures.js';
 import { ProductTagFindQuery } from '../models/ProductTagFindQuery.js';
@@ -61,6 +62,15 @@ describe(ProductTagFindQueryHandler, () => {
         }),
       ],
       [
+        'productIds, one of them not a UUID',
+        new ProductTagFindQuery({
+          filters: { productIds: ['not-a-uuid', ProductFixtures.any.id] },
+        }),
+        new ProductTagFindQuery({
+          filters: { productIds: [ProductFixtures.any.id] },
+        }),
+      ],
+      [
         'storeIds, one of them not a UUID',
         new ProductTagFindQuery({
           filters: {
@@ -70,6 +80,11 @@ describe(ProductTagFindQueryHandler, () => {
         new ProductTagFindQuery({
           filters: { storeIds: [ProductTagFixtures.any.storeId] },
         }),
+      ],
+      [
+        'a short exact value surrounded by spaces',
+        new ProductTagFindQuery({ filters: { value: ' TV ' } }),
+        new ProductTagFindQuery({ filters: { value: 'TV' } }),
       ],
       [
         'a value surrounded by spaces',
@@ -119,6 +134,10 @@ describe(ProductTagFindQueryHandler, () => {
       [
         'only ids that are not UUIDs',
         new ProductTagFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only productIds that are not UUIDs',
+        new ProductTagFindQuery({ filters: { productIds: ['not-a-uuid'] } }),
       ],
       [
         'only storeIds that are not UUIDs',

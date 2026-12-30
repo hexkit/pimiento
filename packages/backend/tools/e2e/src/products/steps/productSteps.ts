@@ -241,6 +241,68 @@ Given(
 );
 
 When(
+  '{string} adds the product {string} to the category {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+    productCategoryAlias: string,
+  ): Promise<void> {
+    await updateProduct(this, name, productAlias, {
+      categoryIdsToAdd: [
+        this.resources.require('productCategory', productCategoryAlias).id,
+      ],
+    });
+  },
+);
+
+When(
+  '{string} removes the product {string} from the category {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+    productCategoryAlias: string,
+  ): Promise<void> {
+    await updateProduct(this, name, productAlias, {
+      categoryIdsToRemove: [
+        this.resources.require('productCategory', productCategoryAlias).id,
+      ],
+    });
+  },
+);
+
+When(
+  '{string} tags the product {string} as {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+    productTagAlias: string,
+  ): Promise<void> {
+    await updateProduct(this, name, productAlias, {
+      tagIdsToAdd: [this.resources.require('productTag', productTagAlias).id],
+    });
+  },
+);
+
+When(
+  '{string} removes the tag {string} of the product {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productTagAlias: string,
+    productAlias: string,
+  ): Promise<void> {
+    await updateProduct(this, name, productAlias, {
+      tagIdsToRemove: [
+        this.resources.require('productTag', productTagAlias).id,
+      ],
+    });
+  },
+);
+
+When(
   '{string} creates the product {string} of the store {string}',
   async function (
     this: E2eWorld,

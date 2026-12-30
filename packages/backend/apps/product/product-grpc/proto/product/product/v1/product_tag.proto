@@ -63,6 +63,10 @@ message ProductTagFindFilters {
   repeated string store_ids = 2;
   // Matches values that contain this text, ignoring case.
   optional string value_like = 3;
+  // Matches the tags of any of these products.
+  repeated string product_ids = 4;
+  // Matches values equal to this text, ignoring case. It has no minimum length.
+  optional string value = 5;
 }
 
 message ProductTagFindQuery {

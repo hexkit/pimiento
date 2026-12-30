@@ -1,45 +1,37 @@
-import { type EffectiveTaxClass, type TaxClass } from '@pimiento/backend-http';
+import { type ProductCategory, type TaxClass } from '@pimiento/backend-http';
 
-import { type SelectChoice } from '../../common/models/SelectChoice.ts';
+import { buildProductCategoryPath } from '../calculations/buildProductCategoryPath.ts';
 
 interface ProductTaxClassProps {
-  categoryChoices: readonly SelectChoice[];
-  effectiveTaxClass: EffectiveTaxClass | null;
+  category: ProductCategory | undefined;
   taxClass: TaxClass | undefined;
 }
 
 function describeTaxClass(
   taxClass: TaxClass | undefined,
-  categoryPath: string | undefined,
+  category: ProductCategory | undefined,
 ): string {
   if (taxClass === undefined) {
     return 'None. This product gets the general tax rules.';
   }
 
-  return categoryPath === undefined
+  return category === undefined
     ? taxClass.name
-    : `${taxClass.name}, from ${categoryPath}`;
+    : `${taxClass.name}, from ${buildProductCategoryPath(category)}`;
 }
 
 export function ProductTaxClass({
-  categoryChoices,
-  effectiveTaxClass,
+  category,
   taxClass,
 }: ProductTaxClassProps): React.JSX.Element {
-  const categoryPath: string | undefined = categoryChoices.find(
-    ({ value }: SelectChoice): boolean =>
-      value === effectiveTaxClass?.productCategoryId,
-  )?.label;
-
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-semibold text-stone-800">Tax class</p>
       <p className="text-sm break-words text-stone-700">
-        {describeTaxClass(taxClass, categoryPath)}
+        {describeTaxClass(taxClass, category)}
       </p>
       <p className="text-xs text-stone-500">
-        It comes from the saved categories of the product. The most specific one
-        wins.
+        It comes from the categories of the product. The most specific one wins.
       </p>
     </div>
   );

@@ -109,18 +109,20 @@ describe(EffectiveTaxClassService, () => {
           ).not.toHaveBeenCalled();
         });
 
-        it('should return each category with its own effective tax class, in the same order', () => {
+        it('should return each category with its ancestors and its effective tax class, in the same order', () => {
           expect(result).toStrictEqual([
             {
               ...JACKETS,
+              ancestors: [{ id: 'clothing', name: CLOTHING.name }],
               effectiveTaxClass: {
                 productCategoryId: 'clothing',
                 taxClassId: 'clothing-tax-class',
               },
             },
-            { ...LIGHTING, effectiveTaxClass: null },
+            { ...LIGHTING, ancestors: [], effectiveTaxClass: null },
             {
               ...CLOTHING,
+              ancestors: [],
               effectiveTaxClass: {
                 productCategoryId: 'clothing',
                 taxClassId: 'clothing-tax-class',
@@ -159,10 +161,11 @@ describe(EffectiveTaxClassService, () => {
           );
         });
 
-        it('should return the inherited tax class', () => {
+        it('should return its ancestors and the inherited tax class', () => {
           expect(result).toStrictEqual([
             {
               ...JACKETS,
+              ancestors: [{ id: 'clothing', name: CLOTHING.name }],
               effectiveTaxClass: {
                 productCategoryId: 'clothing',
                 taxClassId: 'clothing-tax-class',
@@ -191,9 +194,9 @@ describe(EffectiveTaxClassService, () => {
           vitest.clearAllMocks();
         });
 
-        it('should return the category without an effective tax class', () => {
+        it('should return the category without ancestors or an effective tax class', () => {
           expect(result).toStrictEqual([
-            { ...JACKETS, effectiveTaxClass: null },
+            { ...JACKETS, ancestors: [], effectiveTaxClass: null },
           ]);
         });
       });

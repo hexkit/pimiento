@@ -54,6 +54,7 @@ export {
   FindManyProductCategoryResponse,
   FindOneProductCategoryResponse,
   ProductCategory,
+  ProductCategoryAncestor,
   ProductCategoryFindFilters,
   ProductCategoryFindQuery,
   ProductCategoryServiceClient,

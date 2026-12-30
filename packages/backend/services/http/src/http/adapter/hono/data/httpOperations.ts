@@ -192,10 +192,10 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
-    explodedQueryParameters: ['ids'],
+    explodedQueryParameters: ['ids', 'parentCategoryIds', 'productIds'],
     method: 'GET',
     path: '/v1/stores/:storeId/product-categories',
-    queryParameters: ['nameLike', 'page', 'pageSize'],
+    queryParameters: ['name', 'nameLike', 'page', 'pageSize'],
   },
   {
     body: true,
@@ -240,10 +240,10 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
-    explodedQueryParameters: ['ids'],
+    explodedQueryParameters: ['ids', 'productIds'],
     method: 'GET',
     path: '/v1/stores/:storeId/product-tags',
-    queryParameters: ['page', 'pageSize', 'valueLike'],
+    queryParameters: ['page', 'pageSize', 'value', 'valueLike'],
   },
   {
     body: true,

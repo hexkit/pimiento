@@ -600,6 +600,8 @@ describe(ProductGrpcService, () => {
           result = await productGrpcService.update({
             request: {
               categoryIds: { values: ['c'] },
+              categoryIdsToAdd: ['added-c'],
+              categoryIdsToRemove: ['removed-c'],
               description: { value: 'description' },
               handle: 'custom',
               height: { value: 1 },
@@ -631,6 +633,8 @@ describe(ProductGrpcService, () => {
               storeId: ENTITY_FIXTURE.storeId,
               subtitle: { value: 'subtitle' },
               tagIds: { values: ['t'] },
+              tagIdsToAdd: ['added-t'],
+              tagIdsToRemove: ['removed-t'],
               thumbnail: { value: 'thumbnail' },
               title: 'New',
               typeId: { value: 'typeId' },
@@ -649,6 +653,8 @@ describe(ProductGrpcService, () => {
             productManagementInputPortMock.update,
           ).toHaveBeenCalledExactlyOnceWith({
             categoryIds: ['c'],
+            categoryIdsToAdd: ['added-c'],
+            categoryIdsToRemove: ['removed-c'],
             description: 'description',
             handle: 'custom',
             height: 1,
@@ -668,6 +674,8 @@ describe(ProductGrpcService, () => {
             storeId: ENTITY_FIXTURE.storeId,
             subtitle: 'subtitle',
             tagIds: ['t'],
+            tagIdsToAdd: ['added-t'],
+            tagIdsToRemove: ['removed-t'],
             thumbnail: 'thumbnail',
             title: 'New',
             typeId: 'typeId',
@@ -696,6 +704,8 @@ describe(ProductGrpcService, () => {
             await productGrpcService.update({
               request: {
                 categoryIds: { values: ['c'] },
+                categoryIdsToAdd: ['added-c'],
+                categoryIdsToRemove: ['removed-c'],
                 description: { value: 'description' },
                 handle: 'custom',
                 height: { value: 1 },
@@ -727,6 +737,8 @@ describe(ProductGrpcService, () => {
                 storeId: ENTITY_FIXTURE.storeId,
                 subtitle: { value: 'subtitle' },
                 tagIds: { values: ['t'] },
+                tagIdsToAdd: ['added-t'],
+                tagIdsToRemove: ['removed-t'],
                 thumbnail: { value: 'thumbnail' },
                 title: 'New',
                 typeId: { value: 'typeId' },
@@ -760,6 +772,8 @@ describe(ProductGrpcService, () => {
 
           result = await productGrpcService.update({
             request: {
+              categoryIdsToAdd: [],
+              categoryIdsToRemove: [],
               description: {},
               height: {},
               hsCode: {},
@@ -771,6 +785,8 @@ describe(ProductGrpcService, () => {
               shippingProfileId: {},
               storeId: ENTITY_FIXTURE.storeId,
               subtitle: {},
+              tagIdsToAdd: [],
+              tagIdsToRemove: [],
               thumbnail: {},
               typeId: {},
               weight: {},
@@ -787,6 +803,8 @@ describe(ProductGrpcService, () => {
           expect(
             productManagementInputPortMock.update,
           ).toHaveBeenCalledExactlyOnceWith({
+            categoryIdsToAdd: [],
+            categoryIdsToRemove: [],
             description: null,
             height: null,
             hsCode: null,
@@ -798,6 +816,8 @@ describe(ProductGrpcService, () => {
             shippingProfileId: null,
             storeId: ENTITY_FIXTURE.storeId,
             subtitle: null,
+            tagIdsToAdd: [],
+            tagIdsToRemove: [],
             thumbnail: null,
             typeId: null,
             weight: null,

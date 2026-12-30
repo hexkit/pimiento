@@ -7,6 +7,7 @@ import { inject, injectable } from 'inversify';
 
 import { ShippingProfileReferenceResolver } from '../../../shippingProfileDirectory/application/services/ShippingProfileReferenceResolver.js';
 import { isUuid } from '../../../uuid/domain/calculations/isUuid.js';
+import { isValidRelatedIdsUpdate } from '../../domain/calculations/isValidRelatedIdsUpdate.js';
 import { type Product } from '../../domain/models/Product.js';
 import { type ProductOptionSelection } from '../../domain/models/ProductOptionSelection.js';
 import { areValidProductFields } from '../calculations/areValidProductFields.js';
@@ -56,20 +57,20 @@ export class UpdateProductCommandHandler implements CqrsCommandHandler<UpdatePro
       throw new ProductNotFoundError();
     }
 
-    if (!areValidProductFields(command)) {
+    if (!areValidProductFields(command) || !this.#areValidRelations(command)) {
       throw new ProductInvalidError();
     }
 
     const product: Product = await this.#findProduct(command);
 
     await this.#productRelationService.assertRelationsOfStore({
-      categoryIds: command.categoryIds ?? [],
+      categoryIds: command.categoryIds ?? command.categoryIdsToAdd,
       options: command.options ?? [],
       ownedOptionIds: product.options.map(
         (option: ProductOptionSelection): string => option.optionId,
       ),
       storeId: command.storeId,
-      tagIds: command.tagIds ?? [],
+      tagIds: command.tagIds ?? command.tagIdsToAdd,
       typeIds: this.#toIds(command.typeId),
     });
 
@@ -81,6 +82,21 @@ export class UpdateProductCommandHandler implements CqrsCommandHandler<UpdatePro
     await this.#productPersistenceOutputPort.update(command);
 
     await this.#productEventOutputPort.publishUpdated([product.id]);
+  }
+
+  #areValidRelations(command: UpdateProductCommand): boolean {
+    return (
+      isValidRelatedIdsUpdate({
+        ids: command.categoryIds,
+        idsToAdd: command.categoryIdsToAdd,
+        idsToRemove: command.categoryIdsToRemove,
+      }) &&
+      isValidRelatedIdsUpdate({
+        ids: command.tagIds,
+        idsToAdd: command.tagIdsToAdd,
+        idsToRemove: command.tagIdsToRemove,
+      })
+    );
   }
 
   async #findProduct(command: UpdateProductCommand): Promise<Product> {

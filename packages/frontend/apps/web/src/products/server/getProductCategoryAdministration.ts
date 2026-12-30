@@ -1,23 +1,38 @@
 import 'server-only';
 
-import { type ProductCategory, type TaxClass } from '@pimiento/backend-http';
+import {
+  type ProductCategoryPage,
+  type TaxClass,
+} from '@pimiento/backend-http';
 
 import { combineHttpApiResults } from '../../http/calculations/combineHttpApiResults.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { listTaxClasses } from '../../taxes/server/listTaxClasses.ts';
+import { buildProductCategoryNameFilter } from '../calculations/buildProductCategoryNameFilter.ts';
+import { PRODUCT_CATEGORY_PAGE_SIZE } from '../models/productAdministrationLimits.ts';
 import { type ProductCategoryAdministration } from '../models/ProductCategoryAdministration.ts';
-import { listProductCategories } from './listProductCategories.ts';
+import { type ProductCategoryListFilter } from '../models/ProductCategoryListFilter.ts';
+import { searchProductCategories } from './productCategoryHttpApi.ts';
 
-type ProductCategoryAdministrationValues = [ProductCategory[], TaxClass[]];
+type ProductCategoryAdministrationValues = [ProductCategoryPage, TaxClass[]];
 
 export async function getProductCategoryAdministration(
   accessToken: string,
   storeId: string,
+  page: number,
+  { parentCategoryId, searchText }: ProductCategoryListFilter,
 ): Promise<HttpApiResult<ProductCategoryAdministration>> {
   const result: HttpApiResult<ProductCategoryAdministrationValues> =
     combineHttpApiResults<ProductCategoryAdministrationValues>(
       await Promise.all([
-        listProductCategories(accessToken, storeId),
+        searchProductCategories(accessToken, storeId, {
+          page,
+          pageSize: PRODUCT_CATEGORY_PAGE_SIZE,
+          ...(parentCategoryId === undefined
+            ? {}
+            : { parentCategoryIds: [parentCategoryId] }),
+          ...buildProductCategoryNameFilter(searchText),
+        }),
         listTaxClasses(accessToken, storeId),
       ]),
     );
@@ -26,8 +41,8 @@ export async function getProductCategoryAdministration(
     return result;
   }
 
-  const [categories, taxClasses]: ProductCategoryAdministrationValues =
+  const [categoryPage, taxClasses]: ProductCategoryAdministrationValues =
     result.value;
 
-  return { isSuccess: true, value: { categories, taxClasses } };
+  return { isSuccess: true, value: { categoryPage, taxClasses } };
 }

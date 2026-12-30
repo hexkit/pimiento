@@ -28,9 +28,13 @@ export const MAXIMUM_URL_LENGTH: number = 2048;
 
 export const MAXIMUM_VALUES_PER_PRODUCT_OPTION: number = 100;
 
+export const PRODUCT_CATEGORY_PAGE_SIZE: number = 20;
+
 export const PRODUCT_OPTION_PAGE_SIZE: number = 20;
 
 export const PRODUCT_PAGE_SIZE: number = 20;
+
+export const PRODUCT_RELATION_PAGE_SIZE: number = 10;
 
 export const PRODUCT_TERM_PAGE_SIZE: number = 20;
 

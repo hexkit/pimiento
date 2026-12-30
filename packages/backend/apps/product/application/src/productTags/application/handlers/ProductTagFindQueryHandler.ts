@@ -37,9 +37,16 @@ export class ProductTagFindQueryHandler implements CqrsQueryHandler<
     }
 
     const ids: string[] | undefined = filterUuids(query.filters.ids);
+    const productIds: string[] | undefined = filterUuids(
+      query.filters.productIds,
+    );
     const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
 
-    if (ids?.length === 0 || storeIds?.length === 0) {
+    if (
+      ids?.length === 0 ||
+      productIds?.length === 0 ||
+      storeIds?.length === 0
+    ) {
       return [];
     }
 
@@ -48,7 +55,9 @@ export class ProductTagFindQueryHandler implements CqrsQueryHandler<
         filters: {
           ...query.filters,
           ids,
+          productIds,
           storeIds,
+          value: query.filters.value?.trim(),
           valueLike: query.filters.valueLike?.trim(),
         },
         pagination: query.pagination,

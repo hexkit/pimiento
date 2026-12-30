@@ -76,6 +76,9 @@ import {
   productCategoryIdParameterObject,
   productCategoryIdsParameterObject,
   productCategoryNameLikeParameterObject,
+  productCategoryNameParameterObject,
+  productCategoryParentCategoryIdsParameterObject,
+  productCategoryProductIdsParameterObject,
 } from '../../open-api/data/productParameterObjects.js';
 import {
   createdProductCategoryResponseObject,
@@ -216,13 +219,16 @@ export class ProductCategoryHttpController {
 
   @OasOperationId('searchProductCategories')
   @OasSummary(
-    'Search the product categories of a store by name, one page at a time, as an admin or a manager of the store',
+    'Search the product categories of a store by name or product, one page at a time, as an admin or a manager of the store',
   )
   @OasTag(PRODUCTS_TAG)
   @OasSecurity({ bearerAuth: [] })
   @OasParameter(storeIdParameterObject)
+  @OasParameter(productCategoryNameParameterObject)
   @OasParameter(productCategoryNameLikeParameterObject)
   @OasParameter(productCategoryIdsParameterObject)
+  @OasParameter(productCategoryParentCategoryIdsParameterObject)
+  @OasParameter(productCategoryProductIdsParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, productCategoryPageResponseObject)
@@ -263,7 +269,12 @@ export class ProductCategoryHttpController {
       {
         filters: {
           ids: readOneOrManyQueryValues(parameters.ids),
+          name: parameters.name,
           nameLike: parameters.nameLike,
+          parentCategoryIds: readOneOrManyQueryValues(
+            parameters.parentCategoryIds,
+          ),
+          productIds: readOneOrManyQueryValues(parameters.productIds),
           storeIds: [storeId],
         },
         pagination: { page, pageSize },

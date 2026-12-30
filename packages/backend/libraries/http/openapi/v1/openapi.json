@@ -765,13 +765,7 @@
       "CurrencyCreation": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "code",
-          "decimalDigits",
-          "name",
-          "nativeSymbol",
-          "symbol"
-        ],
+        "required": ["code", "decimalDigits", "name", "nativeSymbol", "symbol"],
         "properties": {
           "code": {
             "type": "string",
@@ -838,9 +832,7 @@
       "CurrencyList": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "currencies"
-        ],
+        "required": ["currencies"],
         "properties": {
           "currencies": {
             "type": "array",
@@ -854,13 +846,7 @@
       "Currency": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "code",
-          "decimalDigits",
-          "name",
-          "nativeSymbol",
-          "symbol"
-        ],
+        "required": ["code", "decimalDigits", "name", "nativeSymbol", "symbol"],
         "properties": {
           "code": {
             "type": "string"
@@ -882,11 +868,7 @@
       "ShippingOptionPrice": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "currencyCode",
-          "decimals",
-          "value"
-        ],
+        "required": ["currencyCode", "decimals", "value"],
         "description": "The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.",
         "properties": {
           "currencyCode": {
@@ -909,9 +891,7 @@
       "ShippingOptionPriceSetCreation": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "prices"
-        ],
+        "required": ["prices"],
         "properties": {
           "prices": {
             "type": "array",
@@ -927,11 +907,7 @@
       "ShippingOptionCreation": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "name",
-          "priceSet",
-          "serviceZoneId"
-        ],
+        "required": ["name", "priceSet", "serviceZoneId"],
         "properties": {
           "name": {
             "type": "string",
@@ -974,11 +950,7 @@
       "ShippingOptionPage": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "items",
-          "page",
-          "pageSize"
-        ],
+        "required": ["items", "page", "pageSize"],
         "properties": {
           "items": {
             "type": "array",
@@ -1000,10 +972,7 @@
       "ShippingOptionPriceSet": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "prices"
-        ],
+        "required": ["id", "prices"],
         "properties": {
           "id": {
             "type": "string",
@@ -1369,13 +1338,35 @@
         "type": "object",
         "additionalProperties": false,
         "minProperties": 1,
-        "description": "Only the fields sent change, and `null` clears a field. The categories, tags, images, and options each replace every one of the product. An image whose URL remains keeps its identifier.",
+        "description": "Only the fields sent change, and `null` clears a field. The categories, tags, images, and options each replace every one of the product. To change some categories or tags and keep the others, send the ones to add and to remove instead: the product then has at most 50 of each. An image whose URL remains keeps its identifier.",
         "properties": {
           "categoryIds": {
             "type": "array",
             "maxItems": 50,
             "uniqueItems": true,
             "description": "Product categories of the store.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "categoryIdsToAdd": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product categories of the store to add. One the product already has stays. Not together with `categoryIds`.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "categoryIdsToRemove": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product categories to remove. One the product does not have is ignored. Not together with `categoryIds`.",
             "items": {
               "type": "string",
               "format": "uuid"
@@ -1465,6 +1456,28 @@
             "maxItems": 50,
             "uniqueItems": true,
             "description": "Product tags of the store.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "tagIdsToAdd": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product tags of the store to add. One the product already has stays. Not together with `tagIds`.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "tagIdsToRemove": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Product tags to remove. One the product does not have is ignored. Not together with `tagIds`.",
             "items": {
               "type": "string",
               "format": "uuid"
@@ -2525,6 +2538,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "ancestors",
           "description",
           "effectiveTaxClass",
           "handle",
@@ -2538,6 +2552,13 @@
           "taxClassId"
         ],
         "properties": {
+          "ancestors": {
+            "type": "array",
+            "description": "From the root category to the parent. Empty for a root category. A product in this category is in all of them too.",
+            "items": {
+              "$ref": "#/components/schemas/ProductCategoryAncestor"
+            }
+          },
           "description": {
             "type": "string"
           },
@@ -2585,6 +2606,20 @@
             "type": ["string", "null"],
             "format": "uuid",
             "description": "The tax class set on this category. `null` when none is set, or once the tax class is deleted."
+          }
+        }
+      },
+      "ProductCategoryAncestor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

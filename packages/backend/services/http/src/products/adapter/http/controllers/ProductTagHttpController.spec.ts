@@ -29,14 +29,20 @@ import {
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { ProductFixtures } from '../fixtures/ProductFixtures.js';
-import { type ProductValueSearchParameters } from '../models/ProductValueSearchParameters.js';
+import { type ProductTagSearchParameters } from '../models/ProductTagSearchParameters.js';
 import { ProductTagHttpController } from './ProductTagHttpController.js';
 
 const GRPC_TIMEOUT_MILLISECONDS: number = 5000;
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
 
 interface PaginatedProductTagFindQuery {
-  filters: { ids: string[]; storeIds: string[]; valueLike: string | undefined };
+  filters: {
+    ids: string[];
+    productIds: string[];
+    storeIds: string[];
+    value: string | undefined;
+    valueLike: string | undefined;
+  };
   pagination: { page: number; pageSize: number };
 }
 
@@ -222,7 +228,7 @@ describe(ProductTagHttpController, () => {
 
   describe('.searchProductTags', () => {
     describe.each<
-      [string, ProductValueSearchParameters, PaginatedProductTagFindQuery]
+      [string, ProductTagSearchParameters, PaginatedProductTagFindQuery]
     >([
       [
         'no parameters',
@@ -230,19 +236,37 @@ describe(ProductTagHttpController, () => {
         {
           filters: {
             ids: [],
+            productIds: [],
             storeIds: [ProductFixtures.anyProduct.storeId],
+            value: undefined,
             valueLike: undefined,
           },
           pagination: { page: 1, pageSize: 10 },
         },
       ],
       [
-        'two ids',
-        { ids: ['a', 'b'] },
+        'two ids and a product id',
+        { ids: ['a', 'b'], productIds: 'p' },
         {
           filters: {
             ids: ['a', 'b'],
+            productIds: ['p'],
             storeIds: [ProductFixtures.anyProduct.storeId],
+            value: undefined,
+            valueLike: undefined,
+          },
+          pagination: { page: 1, pageSize: 10 },
+        },
+      ],
+      [
+        'a value',
+        { value: 'tv' },
+        {
+          filters: {
+            ids: [],
+            productIds: [],
+            storeIds: [ProductFixtures.anyProduct.storeId],
+            value: 'tv',
             valueLike: undefined,
           },
           pagination: { page: 1, pageSize: 10 },
@@ -254,7 +278,9 @@ describe(ProductTagHttpController, () => {
         {
           filters: {
             ids: [],
+            productIds: [],
             storeIds: [ProductFixtures.anyProduct.storeId],
+            value: undefined,
             valueLike: 'sum',
           },
           pagination: { page: 3, pageSize: 50 },
@@ -264,7 +290,7 @@ describe(ProductTagHttpController, () => {
       'having %s',
       (
         _: string,
-        parametersFixture: ProductValueSearchParameters,
+        parametersFixture: ProductTagSearchParameters,
         expectedRequest: PaginatedProductTagFindQuery,
       ) => {
         describe('when called', () => {

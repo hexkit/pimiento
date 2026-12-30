@@ -46,7 +46,14 @@ export async function deleteCatalog(
   ] = await Promise.all([
     callGrpcUnary(
       productCategoryClient.findMany.bind(productCategoryClient),
-      { filters: { ids: [], storeIds: [storeId] } },
+      {
+        filters: {
+          ids: [],
+          parentCategoryIds: [],
+          productIds: [],
+          storeIds: [storeId],
+        },
+      },
       GRPC_TIMEOUT_MILLISECONDS,
     ),
     callGrpcUnary(
@@ -56,7 +63,7 @@ export async function deleteCatalog(
     ),
     callGrpcUnary(
       productTagClient.findMany.bind(productTagClient),
-      { filters: { ids: [], storeIds: [storeId] } },
+      { filters: { ids: [], productIds: [], storeIds: [storeId] } },
       GRPC_TIMEOUT_MILLISECONDS,
     ),
     callGrpcUnary(

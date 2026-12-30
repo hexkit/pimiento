@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 vitest.mock(import('../actions/createProductCategory.ts'), () => ({
   createProductCategory: vitest.fn(),
 }));
+vitest.mock(import('../actions/searchParentCategoriesByText.ts'), () => ({
+  searchParentCategoriesByText: vitest.fn(),
+}));
 vitest.mock(import('../actions/updateProductCategory.ts'), () => ({
   updateProductCategory: vitest.fn(),
 }));
@@ -35,7 +38,6 @@ describe(ProductCategoryForm, () => {
       beforeAll(() => {
         render(
           <ProductCategoryForm
-            parentChoices={[]}
             storeId={ProductCategoryFixtures.any.storeId}
             taxClasses={[TaxClassFixtures.any]}
           />,
@@ -65,9 +67,6 @@ describe(ProductCategoryForm, () => {
       beforeAll(() => {
         render(
           <ProductCategoryForm
-            parentChoices={[
-              { label: 'Clothing', value: ProductCategoryFixtures.any.id },
-            ]}
             productCategory={{
               ...ProductCategoryFixtures.withParentCategoryIdAny,
               taxClassId: TaxClassFixtures.any.id,
