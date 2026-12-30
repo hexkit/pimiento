@@ -4,12 +4,15 @@ import 'reflect-metadata';
 
 import {
   commandBusIdentifier,
+  eventBusIdentifier,
   queryBusIdentifier,
 } from '@pimiento/backend-common';
 import { Container, type Newable, type ServiceIdentifier } from 'inversify';
 
 import { priceSetOutputPortIdentifier } from '../../../../priceSets/application/ports/PriceSetOutputPort.js';
+import { ProductEventCqrsAdapter } from '../../../../products/adapter/cqrs/adapters/ProductEventCqrsAdapter.js';
 import { ProductPersistencePrismaAdapter } from '../../../../products/adapter/prisma/adapters/ProductPersistencePrismaAdapter.js';
+import { productEventOutputPortIdentifier } from '../../../../products/application/ports/ProductEventOutputPort.js';
 import { productPersistenceOutputPortIdentifier } from '../../../../products/application/ports/ProductPersistenceOutputPort.js';
 import { ProductRemovalService } from '../../../../products/application/services/ProductRemovalService.js';
 import { ProductVariantPersistencePrismaAdapter } from '../../../../productVariants/adapter/prisma/adapters/ProductVariantPersistencePrismaAdapter.js';
@@ -31,6 +34,7 @@ describe(ProductRemovalContainerModule, () => {
 
         for (const serviceIdentifier of [
           commandBusIdentifier,
+          eventBusIdentifier,
           queryBusIdentifier,
           PRISMA_CLIENT_IDENTIFIER,
           priceSetOutputPortIdentifier,
@@ -47,6 +51,11 @@ describe(ProductRemovalContainerModule, () => {
           'ProductVariantRemovalService',
           ProductVariantRemovalService,
           ProductVariantRemovalService,
+        ],
+        [
+          'productEventOutputPortIdentifier',
+          productEventOutputPortIdentifier,
+          ProductEventCqrsAdapter,
         ],
         [
           'productPersistenceOutputPortIdentifier',

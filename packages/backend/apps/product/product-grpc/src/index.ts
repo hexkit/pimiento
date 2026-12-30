@@ -1,5 +1,19 @@
 export { EffectiveTaxClass } from './generated/product/product/v1/effective_tax_class.js';
 export {
+  FindManyIndexedProductResponse,
+  FindOneIndexedProductResponse,
+  IndexedProduct,
+  IndexedProductFindFilters,
+  IndexedProductFindQuery,
+  IndexedProductPrice,
+  IndexedProductServiceClient,
+  type IndexedProductServiceServer,
+  IndexedProductServiceService,
+  LowestPriceFilter,
+  LowestPriceSort,
+  PriceAmount,
+} from './generated/product/product/v1/indexed_product.js';
+export {
   NullableDouble,
   NullableString,
 } from './generated/product/product/v1/nullable.js';

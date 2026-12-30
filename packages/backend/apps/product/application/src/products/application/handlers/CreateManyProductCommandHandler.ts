@@ -13,6 +13,10 @@ import { type CreateProductCommand } from '../models/CreateProductCommand.js';
 import { ProductInvalidError } from '../models/ProductInvalidError.js';
 import { type SetProductOptionCommand } from '../models/SetProductOptionCommand.js';
 import {
+  type ProductEventOutputPort,
+  productEventOutputPortIdentifier,
+} from '../ports/ProductEventOutputPort.js';
+import {
   type ProductPersistenceOutputPort,
   productPersistenceOutputPortIdentifier,
 } from '../ports/ProductPersistenceOutputPort.js';
@@ -24,6 +28,7 @@ import { ProductRelationService } from '../services/ProductRelationService.js';
 })
 @injectable()
 export class CreateManyProductCommandHandler implements CqrsCommandHandler<CreateManyProductCommand> {
+  readonly #productEventOutputPort: ProductEventOutputPort;
   readonly #productPersistenceOutputPort: ProductPersistenceOutputPort;
   readonly #productRelationService: ProductRelationService;
   readonly #shippingProfileReferenceResolver: ShippingProfileReferenceResolver;
@@ -38,7 +43,10 @@ export class CreateManyProductCommandHandler implements CqrsCommandHandler<Creat
     shippingProfileReferenceResolver: ShippingProfileReferenceResolver,
     @inject(StoreReferenceResolver)
     storeReferenceResolver: StoreReferenceResolver,
+    @inject(productEventOutputPortIdentifier)
+    productEventOutputPort: ProductEventOutputPort,
   ) {
+    this.#productEventOutputPort = productEventOutputPort;
     this.#productPersistenceOutputPort = productPersistenceOutputPort;
     this.#productRelationService = productRelationService;
     this.#shippingProfileReferenceResolver = shippingProfileReferenceResolver;
@@ -84,5 +92,11 @@ export class CreateManyProductCommandHandler implements CqrsCommandHandler<Creat
     );
 
     await this.#productPersistenceOutputPort.createMany(command);
+
+    await this.#productEventOutputPort.publishCreated(
+      command.products.map(
+        (product: CreateProductCommand): string => product.id,
+      ),
+    );
   }
 }

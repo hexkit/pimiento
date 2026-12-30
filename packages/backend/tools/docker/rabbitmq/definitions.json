@@ -2,6 +2,38 @@
   "bindings": [
     {
       "arguments": {},
+      "destination": "dev.products.events",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "source": "products.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "product.products.events",
+      "destination_type": "queue",
+      "routing_key": "product.products.created",
+      "source": "products.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "product.products.events",
+      "destination_type": "queue",
+      "routing_key": "product.products.deleted",
+      "source": "products.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "product.products.events",
+      "destination_type": "queue",
+      "routing_key": "product.products.updated",
+      "source": "products.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
       "destination": "dev.shipping-profiles.events",
       "destination_type": "queue",
       "routing_key": "#",
@@ -151,6 +183,15 @@
       "auto_delete": false,
       "durable": true,
       "internal": false,
+      "name": "products.events",
+      "type": "topic",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
       "name": "shipping-profiles.events",
       "type": "topic",
       "vhost": "pimiento"
@@ -206,7 +247,32 @@
       "write": ".*"
     }
   ],
+  "policies": [
+    {
+      "apply-to": "quorum_queues",
+      "definition": {
+        "delayed-retry-max": 5000,
+        "delayed-retry-min": 5000,
+        "delayed-retry-type": "all"
+      },
+      "name": "product-index-delayed-retry",
+      "pattern": "^product\\.products\\.events$",
+      "priority": 0,
+      "vhost": "pimiento"
+    }
+  ],
   "queues": [
+    {
+      "arguments": {
+        "x-max-length": 1000,
+        "x-overflow": "drop-head",
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "dev.products.events",
+      "vhost": "pimiento"
+    },
     {
       "arguments": {
         "x-max-length": 1000,
@@ -289,6 +355,26 @@
       "auto_delete": false,
       "durable": true,
       "name": "price.stores.events.dead",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "product.products.events.dead",
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "product.products.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "product.products.events.dead",
       "vhost": "pimiento"
     },
     {

@@ -11,6 +11,7 @@ import {
 import { type PriceSetOutputPort } from '../../../priceSets/application/ports/PriceSetOutputPort.js';
 import { ProductFixtures } from '../../../products/application/fixtures/ProductFixtures.js';
 import { ProductInvalidError } from '../../../products/application/models/ProductInvalidError.js';
+import { type ProductEventOutputPort } from '../../../products/application/ports/ProductEventOutputPort.js';
 import { type ProductVariantOptionValue } from '../../domain/models/ProductVariantOptionValue.js';
 import { PricedProductVariantFixtures } from '../fixtures/PricedProductVariantFixtures.js';
 import { ProductVariantFixtures } from '../fixtures/ProductVariantFixtures.js';
@@ -43,12 +44,18 @@ const CREATE_FIXTURE: CreateProductVariantCommand = {
 };
 
 describe(CreateManyProductVariantCommandHandler, () => {
+  let eventMock: Mocked<ProductEventOutputPort>;
   let priceSetMock: Mocked<PriceSetOutputPort>;
   let persistenceMock: Mocked<ProductVariantPersistenceOutputPort>;
   let scopeMock: Mocked<ProductVariantScopeService>;
   let service: CreateManyProductVariantCommandHandler;
 
   beforeAll(() => {
+    eventMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+      publishUpdated: vitest.fn(),
+    };
     priceSetMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -74,6 +81,7 @@ describe(CreateManyProductVariantCommandHandler, () => {
       priceSetMock,
       persistenceMock,
       scopeMock,
+      eventMock,
     );
   });
 
@@ -98,6 +106,10 @@ describe(CreateManyProductVariantCommandHandler, () => {
 
         it('should not create price sets', () => {
           expect(priceSetMock.createMany).not.toHaveBeenCalled();
+        });
+
+        it('should not announce an update', () => {
+          expect(eventMock.publishUpdated).not.toHaveBeenCalled();
         });
 
         it('should return undefined', () => {
@@ -188,6 +200,12 @@ describe(CreateManyProductVariantCommandHandler, () => {
           ]);
         });
 
+        it('should announce the update of the product', () => {
+          expect(eventMock.publishUpdated).toHaveBeenCalledExactlyOnceWith([
+            ProductFixtures.any.id,
+          ]);
+        });
+
         it('should return undefined', () => {
           expect(result).toBeUndefined();
         });
@@ -233,6 +251,10 @@ describe(CreateManyProductVariantCommandHandler, () => {
           expect(priceSetMock.deleteMany).toHaveBeenCalledExactlyOnceWith([
             ProductVariantFixtures.any.priceSetId,
           ]);
+        });
+
+        it('should not announce an update', () => {
+          expect(eventMock.publishUpdated).not.toHaveBeenCalled();
         });
 
         it('should reject with the error', () => {

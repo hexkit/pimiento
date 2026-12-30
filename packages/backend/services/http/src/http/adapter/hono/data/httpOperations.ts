@@ -281,6 +281,16 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: true,
+    method: 'POST',
+    path: '/v1/stores/products/searches',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/products/searches',
+  },
+  {
+    body: true,
     maxBodyBytes: PRODUCT_MAX_BODY_BYTES,
     method: 'POST',
     path: '/v1/stores/:storeId/products',

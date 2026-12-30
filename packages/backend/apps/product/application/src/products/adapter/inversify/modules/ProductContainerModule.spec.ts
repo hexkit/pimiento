@@ -15,6 +15,7 @@ import { CreateManyProductCommandHandler } from '../../../../products/applicatio
 import { DeleteManyProductCommandHandler } from '../../../../products/application/handlers/DeleteManyProductCommandHandler.js';
 import { ProductFindQueryHandler } from '../../../../products/application/handlers/ProductFindQueryHandler.js';
 import { UpdateProductCommandHandler } from '../../../../products/application/handlers/UpdateProductCommandHandler.js';
+import { productEventOutputPortIdentifier } from '../../../../products/application/ports/ProductEventOutputPort.js';
 import { ProductManagementInputPort } from '../../../../products/application/ports/ProductManagementInputPort.js';
 import { productPersistenceOutputPortIdentifier } from '../../../../products/application/ports/ProductPersistenceOutputPort.js';
 import { ProductRelationService } from '../../../../products/application/services/ProductRelationService.js';
@@ -47,6 +48,7 @@ describe(ProductContainerModule, () => {
           productOptionPersistenceOutputPortIdentifier,
           productTagPersistenceOutputPortIdentifier,
           productTypePersistenceOutputPortIdentifier,
+          productEventOutputPortIdentifier,
           productPersistenceOutputPortIdentifier,
           ShippingProfileReferenceResolver,
           StoreReferenceResolver,

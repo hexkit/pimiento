@@ -239,6 +239,11 @@ describe(findGrpcProblemCode, () => {
       'service-unavailable',
     ],
     [
+      'the PRODUCT_INDEX_UNAVAILABLE product reason',
+      { domain: 'product.product.v1', reason: 'PRODUCT_INDEX_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
       'the PRODUCT_HANDLE_ALREADY_USED product reason',
       { domain: 'product.product.v1', reason: 'PRODUCT_HANDLE_ALREADY_USED' },
       'product-handle-already-used',

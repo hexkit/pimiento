@@ -14,17 +14,24 @@ import { UpdateProductCommandFixtures } from '../fixtures/UpdateProductCommandFi
 import { ProductFindQuery } from '../models/ProductFindQuery.js';
 import { ProductInvalidError } from '../models/ProductInvalidError.js';
 import { ProductNotFoundError } from '../models/ProductNotFoundError.js';
+import { type ProductEventOutputPort } from '../ports/ProductEventOutputPort.js';
 import { type ProductPersistenceOutputPort } from '../ports/ProductPersistenceOutputPort.js';
 import { type ProductRelationService } from '../services/ProductRelationService.js';
 import { UpdateProductCommandHandler } from './UpdateProductCommandHandler.js';
 
 describe(UpdateProductCommandHandler, () => {
+  let eventMock: Mocked<ProductEventOutputPort>;
   let persistenceMock: Mocked<ProductPersistenceOutputPort>;
   let relationMock: Mocked<ProductRelationService>;
   let shippingProfileResolverMock: Mocked<ShippingProfileReferenceResolver>;
   let service: UpdateProductCommandHandler;
 
   beforeAll(() => {
+    eventMock = {
+      publishCreated: vitest.fn(),
+      publishDeleted: vitest.fn(),
+      publishUpdated: vitest.fn(),
+    };
     persistenceMock = {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
@@ -43,6 +50,7 @@ describe(UpdateProductCommandHandler, () => {
       persistenceMock,
       relationMock,
       shippingProfileResolverMock,
+      eventMock,
     );
   });
 
@@ -68,6 +76,10 @@ describe(UpdateProductCommandHandler, () => {
 
         it('should throw a ProductNotFoundError', () => {
           expect(ProductNotFoundError.is(thrown)).toBe(true);
+        });
+
+        it('should not announce an update', () => {
+          expect(eventMock.publishUpdated).not.toHaveBeenCalled();
         });
 
         it('should not update the product', () => {
@@ -173,6 +185,12 @@ describe(UpdateProductCommandHandler, () => {
             ...UpdateProductCommandFixtures.withNoChanges,
             typeId: null,
           });
+        });
+
+        it('should announce the update', () => {
+          expect(eventMock.publishUpdated).toHaveBeenCalledExactlyOnceWith([
+            ProductFixtures.any.id,
+          ]);
         });
 
         it('should return undefined', () => {

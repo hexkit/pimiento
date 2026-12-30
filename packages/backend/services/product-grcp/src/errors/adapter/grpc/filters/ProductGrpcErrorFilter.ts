@@ -11,6 +11,7 @@ import { type Logger } from '@inversifyjs/logger';
 import { buildGrpcErrorMetadata } from '@pimiento/backend-grpc';
 import {
   CurrencyNotFoundError,
+  IndexedProductPersistenceUnavailableError,
   PriceInvalidError,
   PriceServiceUnavailableError,
   ProductCategoryHandleAlreadyUsedError,
@@ -285,6 +286,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'product database unavailable',
     errorType: StoreEntityRefPersistenceUnavailableError,
     reason: ProductErrorReason.PRODUCT_DATABASE_UNAVAILABLE,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
+    details: 'product index unavailable',
+    errorType: IndexedProductPersistenceUnavailableError,
+    reason: ProductErrorReason.PRODUCT_INDEX_UNAVAILABLE,
   },
 ];
 

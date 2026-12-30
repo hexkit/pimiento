@@ -1385,6 +1385,12 @@ describe(buildHttpHonoApp, () => {
         'PATCH, DELETE',
       ],
       [
+        'a GET to the product search path',
+        '/v1/stores/products/searches',
+        'GET',
+        'POST',
+      ],
+      [
         'a PUT to a variants path',
         `${STORE_PATH}/products/${PRODUCT_ID}/variants`,
         'PUT',

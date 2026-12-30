@@ -5,6 +5,11 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
+import {
+  type ProductEventOutputPort,
+  productEventOutputPortIdentifier,
+} from '../../../products/application/ports/ProductEventOutputPort.js';
+import { type ProductVariant } from '../../domain/models/ProductVariant.js';
 import { DeleteManyProductVariantCommand } from '../models/DeleteManyProductVariantCommand.js';
 import { ProductVariantRemovalService } from '../services/ProductVariantRemovalService.js';
 import { ProductVariantScopeService } from '../services/ProductVariantScopeService.js';
@@ -15,6 +20,7 @@ import { ProductVariantScopeService } from '../services/ProductVariantScopeServi
 })
 @injectable()
 export class DeleteManyProductVariantCommandHandler implements CqrsCommandHandler<DeleteManyProductVariantCommand> {
+  readonly #productEventOutputPort: ProductEventOutputPort;
   readonly #productVariantRemovalService: ProductVariantRemovalService;
   readonly #productVariantScopeService: ProductVariantScopeService;
 
@@ -23,7 +29,10 @@ export class DeleteManyProductVariantCommandHandler implements CqrsCommandHandle
     productVariantRemovalService: ProductVariantRemovalService,
     @inject(ProductVariantScopeService)
     productVariantScopeService: ProductVariantScopeService,
+    @inject(productEventOutputPortIdentifier)
+    productEventOutputPort: ProductEventOutputPort,
   ) {
+    this.#productEventOutputPort = productEventOutputPort;
     this.#productVariantRemovalService = productVariantRemovalService;
     this.#productVariantScopeService = productVariantScopeService;
   }
@@ -33,10 +42,15 @@ export class DeleteManyProductVariantCommandHandler implements CqrsCommandHandle
       return;
     }
 
-    await this.#productVariantRemovalService.remove(
+    const productVariants: ProductVariant[] =
       await this.#productVariantScopeService.findProductVariantsOfProduct(
         command,
-      ),
-    );
+      );
+
+    try {
+      await this.#productVariantRemovalService.remove(productVariants);
+    } finally {
+      await this.#productEventOutputPort.publishUpdated([command.productId]);
+    }
   }
 }

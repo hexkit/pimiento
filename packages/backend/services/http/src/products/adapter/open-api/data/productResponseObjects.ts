@@ -40,6 +40,19 @@ export const productPageResponseObject: OpenApi3Dot1ResponseObject = {
     'One page of the products of the store that match, ordered by title, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
 };
 
+export const productSearchResultPageResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/ProductSearchResultPage',
+        },
+      },
+    },
+    description:
+      'One page of the published products that match, in the order asked for, with the page and the page size it was read with. A page past the last match has no items. A product is found moments after it changes.',
+  };
+
 export const createdProductVariantResponseObject: OpenApi3Dot1ResponseObject = {
   content: {
     'application/json': {

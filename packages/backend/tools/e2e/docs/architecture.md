@@ -78,7 +78,7 @@ The driver only sets up state. An outcome is always checked through the HTTP API
 
 ## Eventual outcomes
 
-Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds`, `waitForCurrencyDeletion`, `waitForProductShippingProfileRemoval`, and `waitForProductCategoryTaxClassRemoval` do, and fails with the last answer when the deadline passes.
+Some outcomes arrive through events, such as a deleted user leaving the managers of every store once the store listener consumes `auth.users.deleted`. A `Then` for one polls the API every 100 ms for up to 5 seconds, as `waitForStoreManagerUserIds`, `waitForCurrencyDeletion`, `waitForProductShippingProfileRemoval`, `waitForProductCategoryTaxClassRemoval`, and `waitForPublishedProducts` do, and fails with the last answer when the deadline passes.
 
 ## Isolation
 

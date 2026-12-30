@@ -326,7 +326,7 @@ A category may name one [tax class](#tax-class-operations) of the store in `taxC
 
 The product service computes it on every read, so moving a category or changing its tax class changes its products at once. Deleting a tax class sets the `taxClassId` of its categories to `null` once the product listener service consumes the event, as with a shipping profile.
 
-Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-parameters) list of 1 to 50 identifiers, so a client reads one item through its list, never through a `GET …/{id}` operation. The other filters are basic on purpose, because a search engine will serve the shoppers' product search:
+Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-parameters) list of 1 to 50 identifiers, so a client reads one item through its list, never through a `GET …/{id}` operation. The other filters are basic on purpose, because shoppers use the [published product search](#published-product-search) instead:
 
 | List | Filters besides `ids` | Order |
 | --- | --- | --- |
@@ -337,6 +337,26 @@ Every list is [paginated](#pagination) and takes `ids`, an [exploded](#query-par
 | Tags and types | `valueLike` | value, then identifier |
 
 A `titleLike`, `nameLike`, or `valueLike` keeps the items that contain the text, ignoring case, and needs at least 3 characters once trimmed. A shorter one answers 400 `invalid-request`.
+
+## Published product search
+
+Anyone searches the published products, with or without an account, so these operations declare no guard. They call `IndexedProductService.FindMany` with `IndexedProductServiceClient`, and [product search](./product-search.md) describes the index behind it:
+
+| Operation | Searches | Answer |
+| --- | --- | --- |
+| `POST /v1/stores/products/searches` | Every store | 200 `ProductSearchResultPage` |
+| `POST /v1/stores/{storeId}/products/searches` | One store, or 404 `store-not-found` | 200 `ProductSearchResultPage` |
+
+A search is a `POST` because its criteria are an object, `ProductSearch`, and it creates nothing, so it answers 200. Every property is optional:
+
+- `text`, of at most 200 characters, tolerates typos. A match in the title counts far more than one in the description.
+- `priceRange` has a `currencyCode` and a `minimum`, a `maximum`, or both, inclusive. Each is a `PriceAmount`, a `value` with its `decimals`, never a floating-point number.
+- `sort` is `{"kind":"relevance"}`, the default, or `{"kind":"price","currencyCode":"eur","direction":"asc"}`.
+- `page` and `pageSize` work as in [pagination](#pagination), and `page` times `pageSize` is at most 10,000.
+
+The answer says whether there is a next page with `hasNextPage`. A client must not count the items instead: the products of a store deleted a moment ago are left out, so a page before the last one may be short.
+
+A result holds what a shopper may see: the title, subtitle, description, handle, and thumbnail of the product, its lowest price in each currency, and the identifier and name of its store, which `StoreService.FindMany` answers for the whole page in one call. It never holds a draft or a stock code.
 
 ## Tax class operations
 

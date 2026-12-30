@@ -123,6 +123,71 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('ProductSearch schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('ProductSearch');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      ['no field', {}, true],
+      [
+        'every field',
+        {
+          page: 1,
+          pageSize: 50,
+          priceRange: {
+            currencyCode: 'eur',
+            maximum: { decimals: 2, value: 2000 },
+            minimum: { decimals: 0, value: 0 },
+          },
+          sort: { currencyCode: 'eur', direction: 'desc', kind: 'price' },
+          text: 'shirt',
+        },
+        true,
+      ],
+      ['a relevance sort', { sort: { kind: 'relevance' } }, true],
+      [
+        'a price sort without a currency',
+        { sort: { direction: 'asc', kind: 'price' } },
+        false,
+      ],
+      [
+        'a price range without a currency',
+        { priceRange: { minimum: { decimals: 0, value: 1 } } },
+        false,
+      ],
+      [
+        'a negative price',
+        {
+          priceRange: {
+            currencyCode: 'eur',
+            minimum: { decimals: 0, value: -1 },
+          },
+        },
+        false,
+      ],
+      ['a text of 201 characters', { text: 'a'.repeat(201) }, false],
+      ['a page size of 51', { pageSize: 51 }, false],
+      ['the last reachable page', { page: 10000, pageSize: 1 }, true],
+      ['a page of 10001', { page: 10001, pageSize: 1 }, false],
+      ['an unknown field', { status: 'draft' }, false],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('IdTokenCredentials schema', () => {
     let validate: ValidateFunction;
 

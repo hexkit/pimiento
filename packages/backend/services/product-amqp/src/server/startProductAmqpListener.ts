@@ -8,6 +8,7 @@ import {
 import {
   EnvironmentService,
   PriceSetEnvironmentService,
+  ProductIndexEnvironmentService,
 } from '@pimiento/backend-product-application';
 import { type Container } from 'inversify';
 
@@ -25,6 +26,7 @@ export async function startProductAmqpListener(
   const container: Container = await buildProductAmqpContainer(logger);
   container.get(EnvironmentService).get();
   container.get(PriceSetEnvironmentService).get();
+  container.get(ProductIndexEnvironmentService).get();
   container.get(AmqpEnvironmentService).get();
   const metricsEnvironment: MetricsEnvironment = container
     .get(MetricsEnvironmentService)

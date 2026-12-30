@@ -98,7 +98,7 @@ Filters over an identifier are lists (`ids`, `storeIds`), so reading one entity 
 
 A port answers one entity. When a read answers something else, that is another entity with its own port, find query, and filters: auth reads a password hash through `PasswordCredentialPersistenceOutputPort`, not through an extra method of `UserPersistenceOutputPort`.
 
-The rule covers every store, not only PostgreSQL: `AccessTokenPersistenceOutputPort`, which Redis implements, has the same two methods. It does not cover ports that are not persistence, such as `StoreDirectoryOutputPort`, which asks another service.
+The rule covers every store, not only PostgreSQL: `AccessTokenPersistenceOutputPort`, which Redis implements, and `IndexedProductPersistenceOutputPort`, which Elasticsearch implements, have the same two methods. It does not cover ports that are not persistence, such as `StoreDirectoryOutputPort`, which asks another service.
 
 ## Adapters
 

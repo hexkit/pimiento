@@ -1,20 +1,30 @@
 import { UserRound } from 'lucide-react';
 import Link from 'next/link';
 
+import { SearchBox } from '../../productSearch/components/SearchBox.tsx';
 import { readSessionCookie } from '../../sessions/server/sessionCookie.ts';
 import { buildButtonClassName } from '../calculations/buildButtonClassName.ts';
 import { Logo } from './Logo.tsx';
 
-export async function SiteHeader(): Promise<React.JSX.Element> {
+interface SiteHeaderProps {
+  httpApiUrl: string;
+}
+
+export async function SiteHeader({
+  httpApiUrl,
+}: SiteHeaderProps): Promise<React.JSX.Element> {
   const hasSession: boolean = (await readSessionCookie()) !== undefined;
 
   return (
     <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-cream/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 md:flex-nowrap md:gap-6">
         <Logo isWordmarkHiddenOnPhones />
+        <div className="order-last w-full md:order-none md:max-w-xl md:flex-1">
+          <SearchBox httpApiUrl={httpApiUrl} />
+        </div>
         <nav
           aria-label="Shop"
-          className="hidden items-center gap-8 text-sm font-medium text-stone-600 md:flex"
+          className="hidden items-center gap-6 text-sm font-medium whitespace-nowrap text-stone-600 lg:flex"
         >
           <Link className="hover:text-pepper-600" href="/#categories">
             Categories

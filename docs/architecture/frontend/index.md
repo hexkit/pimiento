@@ -10,7 +10,7 @@ The storefront owns no business rule. Sign-up, sign-in, email verification and p
 
 The storefront calls the API from two places, and the rule that picks one is:
 
-- **From the browser**, for every operation that needs no session: sign up, verify an email, request a verification mail, request a password reset, reset a password. The HTTP service counts attempts per client address, so the call must come from the shopper's own address. The service allows the storefront origin through `PIMIENTO_HTTP_ALLOWED_ORIGINS`.
+- **From the browser**, for every operation that needs no session: sign up, verify an email, request a verification mail, request a password reset, reset a password, and the suggestions of the product search. The HTTP service counts attempts per client address, so the call must come from the shopper's own address. The service allows the storefront origin through `PIMIENTO_HTTP_ALLOWED_ORIGINS`.
 - **From the storefront server**, for every operation that creates, reads or ends a session: sign in, sign out, and any page that needs the signed-in user. The browser cannot be trusted to say who signed in, so the server calls the API and then stores the session itself.
 
 On sign-in the storefront server names the shopper's address in a [forwarded client address](../backend/http.md#forwarded-client-address), so the HTTP service still counts the attempt under the shopper, as [sessions](./sessions.md#shopper-address) describes.
@@ -44,6 +44,7 @@ The features today are:
 | `http` | `postToHttpApi`, the forwarded client address, and the mapping from a problem `code` to a message. |
 | `priceRegions` | Price region administration under `/admin/stores/[storeId]/price-regions`: list, create, edit and delete the price regions of a store, each with a name, a currency and the countries it covers. |
 | `prices` | What every priced resource shares: the price fields of a form, the list of prices, and the conversion between a typed amount and the `value` and `decimals` of the API. |
+| `productSearch` | The shoppers' product search: the search box of the header and the `/search` page. |
 | `products` | Product administration under `/admin/stores/[storeId]/products`: list, search, filter by status, create and delete the products of a store; on a product's page, edit its details, organization, images, attributes and options, and list, create, edit and delete its variants with their prices. Also the options, categories, tags and types the products of a store share, each on its own page. A category has a tax class, and the page of a product shows the one it gets from its categories. |
 | `redis` | The Redis client and the call timeout. |
 | `sessions` | The session store, the session cookie, the current session, and `runWithSessionToken` for calls made with its token. |
@@ -68,6 +69,23 @@ The backend's ports and container modules are not used here. Next.js has no comp
 - Every form uses `useActionState`. Its action is a Server Action when it touches the session (`signIn`, `signOut`) and a local async function that calls `api/` otherwise. The action returns the next form state, including the field values to keep, because React resets an uncontrolled form after its action. A form with several fields or dropdowns uses `ActionForm` from `common/components` instead: it runs the action in a transition on submit, so the fields keep what was typed after a failure, and a `key` from the state clears them after a success.
 - Form states are interfaces in `users/models` with a `failureCode`. Components turn a code into text with `describeUserFormFailure`. Problem codes come from the contract; `unreachable` and `password-mismatch` are the only codes the storefront adds.
 - Tokens from mail links are checked against the contract pattern before any call. A malformed link shows the form that requests a new one.
+
+## Product search
+
+Every shop page has the search box of `SiteHeader`, and `/search` shows the results. Neither needs a session. The box is `SearchCombobox`, which suggests products while the shopper types, with the same `useLiveSearch` as the [administration](#live-search), and opens `/search` on submit. Its suggestions come from the browser, with the public API URL that the layout passes down.
+
+`/search` is a server component, and its URL holds the whole search, so a shopper can share it, reload it, and go back:
+
+| Parameter | Meaning |
+| --- | --- |
+| `q` | The text |
+| `sort` | `price-asc` or `price-desc`; relevance without it |
+| `currency` | The currency of the sort and the price range; `eur` without it |
+| `min`, `max` | The price range, typed as decimals |
+| `store` | One store; every store without it |
+| `page` | The page |
+
+`readSearchCriteria` reads them and ignores what is not valid, `buildSearchQuery` writes only what differs from the default, and `buildProductSearch` turns them into the body of the API. The API lists the currencies to administrators only, so the currency field offers the ones the products on the page have. The next page link follows `hasNextPage` of the answer, never the number of products.
 
 ## Administration
 

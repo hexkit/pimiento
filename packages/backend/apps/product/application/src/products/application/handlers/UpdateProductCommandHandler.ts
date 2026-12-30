@@ -15,6 +15,10 @@ import { ProductInvalidError } from '../models/ProductInvalidError.js';
 import { ProductNotFoundError } from '../models/ProductNotFoundError.js';
 import { UpdateProductCommand } from '../models/UpdateProductCommand.js';
 import {
+  type ProductEventOutputPort,
+  productEventOutputPortIdentifier,
+} from '../ports/ProductEventOutputPort.js';
+import {
   type ProductPersistenceOutputPort,
   productPersistenceOutputPortIdentifier,
 } from '../ports/ProductPersistenceOutputPort.js';
@@ -26,6 +30,7 @@ import { ProductRelationService } from '../services/ProductRelationService.js';
 })
 @injectable()
 export class UpdateProductCommandHandler implements CqrsCommandHandler<UpdateProductCommand> {
+  readonly #productEventOutputPort: ProductEventOutputPort;
   readonly #productPersistenceOutputPort: ProductPersistenceOutputPort;
   readonly #productRelationService: ProductRelationService;
   readonly #shippingProfileReferenceResolver: ShippingProfileReferenceResolver;
@@ -37,7 +42,10 @@ export class UpdateProductCommandHandler implements CqrsCommandHandler<UpdatePro
     productRelationService: ProductRelationService,
     @inject(ShippingProfileReferenceResolver)
     shippingProfileReferenceResolver: ShippingProfileReferenceResolver,
+    @inject(productEventOutputPortIdentifier)
+    productEventOutputPort: ProductEventOutputPort,
   ) {
+    this.#productEventOutputPort = productEventOutputPort;
     this.#productPersistenceOutputPort = productPersistenceOutputPort;
     this.#productRelationService = productRelationService;
     this.#shippingProfileReferenceResolver = shippingProfileReferenceResolver;
@@ -71,6 +79,8 @@ export class UpdateProductCommandHandler implements CqrsCommandHandler<UpdatePro
     );
 
     await this.#productPersistenceOutputPort.update(command);
+
+    await this.#productEventOutputPort.publishUpdated([product.id]);
   }
 
   async #findProduct(command: UpdateProductCommand): Promise<Product> {

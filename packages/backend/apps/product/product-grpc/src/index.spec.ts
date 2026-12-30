@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  IndexedProductServiceClient,
+  IndexedProductServiceService,
   ProductCategoryServiceClient,
   ProductCategoryServiceService,
   productErrorDomain,
@@ -105,6 +107,35 @@ describe(ProductOptionServiceClient, () => {
       it('should name the product option service', () => {
         expect(ProductOptionServiceClient.serviceName).toBe(
           'product.product.v1.ProductOptionService',
+        );
+      });
+    });
+  });
+});
+
+describe(IndexedProductServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the IndexedProductService definition', () => {
+        expect(IndexedProductServiceClient.service).toBe(
+          IndexedProductServiceService,
+        );
+      });
+
+      it.each<[keyof typeof IndexedProductServiceService, string]>([
+        ['findMany', '/product.product.v1.IndexedProductService/FindMany'],
+        ['findOne', '/product.product.v1.IndexedProductService/FindOne'],
+      ])('should expose %s', (method, path: string) => {
+        expect(IndexedProductServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the product tag service', () => {
+        expect(IndexedProductServiceClient.serviceName).toBe(
+          'product.product.v1.IndexedProductService',
         );
       });
     });

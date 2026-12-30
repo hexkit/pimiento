@@ -2,7 +2,7 @@
 
 `@pimiento/backend-e2e` is the end-to-end suite of the backend. It is a backend tool, like the docker dev dependencies next to it, and it ships no code to any service.
 
-The suite treats the public HTTP API as the whole system. A scenario does what a client of `@pimiento/backend-http-service` can do: it sends HTTP requests and reads the mail the platform sends. It never reads a database or Redis, and never loads an application package. When the HTTP service answers, every service behind it took part: the gRPC services, the event listeners, PostgreSQL, Redis, RabbitMQ, and the mail server.
+The suite treats the public HTTP API as the whole system. A scenario does what a client of `@pimiento/backend-http-service` can do: it sends HTTP requests and reads the mail the platform sends. It never reads a database or Redis, and never loads an application package. When the HTTP service answers, every service behind it took part: the gRPC services, the event listeners, PostgreSQL, Redis, RabbitMQ, Elasticsearch, and the mail server.
 
 The public API never creates an admin, so one step reaches past it: a `Given` that needs an admin creates the user through the internal auth gRPC service, then verifies its email and signs it in through the HTTP API like any shopper. Nothing else calls a gRPC service, and no outcome is ever checked through one.
 
@@ -11,7 +11,7 @@ flowchart LR
   suite[E2E suite]
   http[HTTP service]
   grpc[gRPC services]
-  stores[(PostgreSQL, Redis)]
+  stores[(PostgreSQL, Redis, Elasticsearch)]
   maildev[MailDev]
 
   suite -- HTTP requests --> http
@@ -41,6 +41,7 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Create, rename, delete, and list currencies as an admin; list them as a store manager; refuse the rest to managers, and everything to members and anonymous shoppers | `features/currencies/currencies.feature` |
 | Create, change, delete, and list the price regions of a store, each with a name, a currency and its countries, as an admin or a manager of the store; keep a currency a price region uses; keep a country in one price region per store; delete the price regions with their store; refuse it to managers of another store and anonymous shoppers | `features/priceRegions/price-regions.feature` |
 | Create, change, publish, delete, list, and search the products of a store, each with a unique handle, as an admin or a manager of the store; classify them under the categories, tags, and types of the store; drop a deleted shipping profile from its products; refuse it to managers of another store and anonymous shoppers | `features/products/products.feature` |
+| Search the published products of every store, or of one, without an account: forgive typos, put title matches first, sort and filter by price, and follow every change, publication, and deletion of a product, and the deletion of its store | `features/products/published-product-search.feature` |
 | Create, change, delete, and list the variants of a product, with their prices, as an admin or a manager of the store; need one value of every option of the product, never the same values twice; delete the prices with the variant, its product, or its store; refuse it to managers of another store | `features/products/product-variants.feature` |
 | Create, change, delete, list, and search the product options of a store, shared by its products or exclusive to one, as an admin or a manager of the store; keep an option, or a value, that a product uses; refuse it to managers of another store | `features/products/product-options.feature` |
 | Create, rename, move, delete, list, and search the product categories of a store as an admin or a manager of the store; keep a category that has children; refuse it to managers of another store | `features/products/product-categories.feature` |
