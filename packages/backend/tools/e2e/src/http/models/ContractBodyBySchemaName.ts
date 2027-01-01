@@ -25,6 +25,8 @@ import {
   type ProductTypePage,
   type ProductVariant,
   type ProductVariantPage,
+  type PublishedProductPage,
+  type PublishedProductVariantPage,
   type ServiceZone,
   type ServiceZonePage,
   type ShippingOption,
@@ -34,6 +36,7 @@ import {
   type StockLocation,
   type StockLocationPage,
   type Store,
+  type StoreCountryPage,
   type StoreManagerList,
   type StorePage,
   type Tax,
@@ -77,6 +80,8 @@ export interface ContractBodyBySchemaName {
   ProductTypePage: ProductTypePage;
   ProductVariant: ProductVariant;
   ProductVariantPage: ProductVariantPage;
+  PublishedProductPage: PublishedProductPage;
+  PublishedProductVariantPage: PublishedProductVariantPage;
   ServiceZone: ServiceZone;
   ServiceZonePage: ServiceZonePage;
   ShippingOption: ShippingOption;
@@ -86,6 +91,7 @@ export interface ContractBodyBySchemaName {
   StockLocation: StockLocation;
   StockLocationPage: StockLocationPage;
   Store: Store;
+  StoreCountryPage: StoreCountryPage;
   StoreManagerList: StoreManagerList;
   StorePage: StorePage;
   Tax: Tax;

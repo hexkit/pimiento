@@ -137,3 +137,25 @@ export {
   UpdateProductVariantRequest,
   UpdateProductVariantResponse,
 } from './generated/product/product/v1/product_variant.js';
+export {
+  FindManyPublishedProductResponse,
+  FindOnePublishedProductResponse,
+  PublishedProduct,
+  PublishedProductFindFilters,
+  PublishedProductFindQuery,
+  PublishedProductOption,
+  PublishedProductServiceClient,
+  type PublishedProductServiceServer,
+  PublishedProductServiceService,
+} from './generated/product/product/v1/published_product.js';
+export {
+  FindManyPublishedProductVariantResponse,
+  FindOnePublishedProductVariantResponse,
+  LowestPrice,
+  PublishedProductVariant,
+  PublishedProductVariantFindFilters,
+  PublishedProductVariantFindQuery,
+  PublishedProductVariantServiceClient,
+  type PublishedProductVariantServiceServer,
+  PublishedProductVariantServiceService,
+} from './generated/product/product/v1/published_product_variant.js';

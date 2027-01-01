@@ -17,6 +17,10 @@ import {
   ProductTypeServiceService,
   ProductVariantServiceClient,
   ProductVariantServiceService,
+  PublishedProductServiceClient,
+  PublishedProductServiceService,
+  PublishedProductVariantServiceClient,
+  PublishedProductVariantServiceService,
 } from './index.js';
 
 describe(ProductServiceClient, () => {
@@ -324,6 +328,72 @@ describe('the product error reasons', () => {
       ],
     ])('should name %s by its proto value name', (reason, name: string) => {
       expect(reason).toBe(name);
+    });
+  });
+});
+
+describe(PublishedProductServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the PublishedProductService definition', () => {
+        expect(PublishedProductServiceClient.service).toBe(
+          PublishedProductServiceService,
+        );
+      });
+
+      it.each<[keyof typeof PublishedProductServiceService, string]>([
+        ['findMany', '/product.product.v1.PublishedProductService/FindMany'],
+        ['findOne', '/product.product.v1.PublishedProductService/FindOne'],
+      ])('should expose %s', (method, path: string) => {
+        expect(PublishedProductServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the published product service', () => {
+        expect(PublishedProductServiceClient.serviceName).toBe(
+          'product.product.v1.PublishedProductService',
+        );
+      });
+    });
+  });
+});
+
+describe(PublishedProductVariantServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the PublishedProductVariantService definition', () => {
+        expect(PublishedProductVariantServiceClient.service).toBe(
+          PublishedProductVariantServiceService,
+        );
+      });
+
+      it.each<[keyof typeof PublishedProductVariantServiceService, string]>([
+        [
+          'findMany',
+          '/product.product.v1.PublishedProductVariantService/FindMany',
+        ],
+        [
+          'findOne',
+          '/product.product.v1.PublishedProductVariantService/FindOne',
+        ],
+      ])('should expose %s', (method, path: string) => {
+        expect(PublishedProductVariantServiceClient.service[method].path).toBe(
+          path,
+        );
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the published product variant service', () => {
+        expect(PublishedProductVariantServiceClient.serviceName).toBe(
+          'product.product.v1.PublishedProductVariantService',
+        );
+      });
     });
   });
 });

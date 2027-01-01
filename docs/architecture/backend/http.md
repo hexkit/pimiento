@@ -203,7 +203,7 @@ A query parameter that takes several values always follows the OpenAPI `form` st
 
 ## Pagination
 
-An operation that lists a resource always answers one page. `@pimiento/backend-common` holds the page constants every layer uses: the default page is `DEFAULT_PAGE` (1), the default page size is `DEFAULT_PAGE_SIZE` (10), and the largest page size is `MAX_PAGE_SIZE` (50). `page` and `pageSize` are optional query parameters, and each must be a natural number when sent, with `pageSize` at most 50, or at most 10 in the [list of carts](#cart-operations); anything else answers 400 `invalid-request`. The controller fills in the defaults, sends both to the gRPC service, and answers the page it read with: `{ items, page, pageSize }`. The application validates the same rules again, because a gRPC caller can skip the HTTP service.
+An operation that lists a resource always answers one page. `@pimiento/backend-common` holds the page constants every layer uses: the default page is `DEFAULT_PAGE` (1), the default page size is `DEFAULT_PAGE_SIZE` (10), and the largest page size is `MAX_PAGE_SIZE` (50). `page` and `pageSize` are optional query parameters, and each must be a natural number when sent, with `pageSize` at most 50, at most 10 in the [list of carts](#cart-operations), or at most 5 in the one of [published products](#published-products), where 5 is also the default; anything else answers 400 `invalid-request`. The controller fills in the defaults, sends both to the gRPC service, and answers the page it read with: `{ items, page, pageSize }`. The application validates the same rules again, because a gRPC caller can skip the HTTP service.
 
 `GET /v1/users` is the first such operation. Only an admin calls it (`AdminUserGuard`), and it reaches `UserService.FindMany`. Its `emailLike` parameter matches users whose email contains the text, ignoring case. The auth application refuses a substring of fewer than 3 characters once trimmed (`INVALID_USER_QUERY`), because a `pg_trgm` index (`User_email_trgm_idx`) serves `LIKE '%…%'` only from 3 characters, the length of a trigram. The Prisma adapter escapes `%`, `_`, and `\` before matching, since Prisma's `contains` does not. Its `ids` parameter is an [exploded](#query-parameters) list of 1 to 50 unique user identifiers, `?ids=a&ids=b`, and an identifier that is not a UUID matches no user. The storefront uses it to show the email of each store manager.
 
@@ -222,10 +222,12 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 | `GET …/shipping-profiles/{shippingProfileId}/shipping-options` | the shipping profile, in the store | `shipping-profile-not-found` |
 | `GET …/service-zones/{serviceZoneId}/geo-zones` | the service zone, in the fulfillment set and the store, then the fulfillment set | `service-zone-not-found` or `fulfillment-set-not-found` |
 | `GET …/products/{productId}/variants` | the product, in the store | `product-not-found` |
+| `GET …/published-products/{productId}/variants` | the published product, in the store | `product-not-found` |
+| `GET /v1/stores/{storeId}/countries` | the store | `store-not-found` |
 | `GET …/taxes/{taxId}/tax-rules` | the tax, in the store | `tax-not-found` |
 | `GET /v1/carts/{cartId}/shipping-options` | the cart, of the user | `cart-not-found` |
 
-`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, `findProductOrThrow` the one of the variant list, `findTaxOrThrow` the one of the tax rule list, and `checkCartExists` the one of the shipping options of a cart. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
+`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, `findProductOrThrow` the one of the variant list, `findPublishedProductOrThrow` the one of the published variant list, `findTaxOrThrow` the one of the tax rule list, and `checkCartExists` the one of the shipping options of a cart. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
 
 ## Admin operations
 
@@ -305,6 +307,12 @@ A price region gives a group of countries the currency a store prices them in. A
 A price region has a name of 1 to 128 characters, which two price regions of a store may share, a currency `code`, and 1 to 249 distinct countries, each an assigned ISO 3166-1 alpha-2 code. The OpenAPI document checks only the shape of the codes; the price application checks them with [`@pimiento/backend-iso-3166`](../../../packages/backend/libraries/iso-3166) before any write, and refuses an unknown one with `INVALID_PRICE_REGION`, which maps to 400 `invalid-request`. An update may change the name, the currency, or the countries, and countries sent replace every country of the region. A country is in at most one price region of a store: a creation or an update that names a country of another one answers 409 `price-region-country-already-used` and changes nothing. A unique index over the store and the country (`PriceRegionCountry_store_id_country_code_key`) enforces it, so the rule holds for requests that reach different instances at once. An unknown currency answers 404 `currency-not-found`, and a price region of another store 404 `price-region-not-found`, on an update as on a deletion.
 
 The gRPC service answers price regions without their countries, so a list and an update read them with `PriceRegionCountryService.FindMany`, in one call for the whole page. A creation answers the countries of its request instead, so it cannot fail after the region is stored. The list is ordered by name, then by identifier, and takes `ids`, `page`, and `pageSize`. Deleting a store deletes its price regions once the price listener service consumes `store.stores.deleted`, as [entity references](./entity-references.md) describes.
+
+### Store countries
+
+`GET /v1/stores/{storeId}/countries` tells anyone, with or without an account, where a store sells and in which currency, so it declares no guard. It answers 200 `StoreCountryPage`, where each `StoreCountry` is a `countryCode` and its `Currency`, ordered by code. It never names the price region, which is how the store organizes itself. It takes `countryCodes`, an [exploded](#query-parameters) list of 1 to 50 codes, `page`, and `pageSize`.
+
+The controller reads the page with `PriceRegionCountryService.FindMany`, then the price regions of those countries, then their currencies, each in one call. When a price region is deleted between those calls, its countries are left out, so a page before the last one may be short. The answer says whether there is a next page with `hasNextPage`, and a client must not count the items instead.
 
 ## Product operations
 
@@ -393,6 +401,22 @@ A search is a `POST` because its criteria are an object, `ProductSearch`, and it
 The answer says whether there is a next page with `hasNextPage`. A client must not count the items instead: the products of a store deleted a moment ago are left out, so a page before the last one may be short.
 
 A result holds what a shopper may see: the title, subtitle, description, handle, and thumbnail of the product, its lowest price in each currency, and the identifier and name of its store, which `StoreService.FindMany` answers for the whole page in one call. It never holds a draft or a stock code.
+
+## Published products
+
+Anyone reads a published product and its variants, with or without an account, so these operations declare no guard. They read PostgreSQL through the product gRPC service, not the search index, so a shopper sees what a cart accepts at that moment:
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `GET /v1/stores/{storeId}/published-products` | `StoreService.FindOne`, then `PublishedProductService.FindMany` | 200 `PublishedProductPage`, or 404 `store-not-found` |
+| `GET /v1/stores/{storeId}/published-products/{productId}/variants` | `PublishedProductVariantService.FindMany`, and `PublishedProductService.FindOne` when it answers none | 200 `PublishedProductVariantPage`, or 404 `product-not-found` |
+
+- **What is published** is for the product application to decide. A draft and its variants are never in an answer, as if they did not exist, and neither are a stock code, a customs code, or a shipping profile. `isShippable` says whether the product has a shipping profile, because a cart refuses one that has none.
+- **The store** of a product comes with its name, which a shopper who is not signed in has no other operation to read. The controller asks for the store first.
+- **The options** carry their titles and only the values that the product offers. A variant names its values and its images by identifier.
+- **The prices** of a variant are the lowest one in each currency, by the same rule as [product search](./product-search.md) and the cart.
+- **Both lists** take `ids`, an [exploded](#query-parameters) list of 1 to 50 identifiers, `page`, and `pageSize`. A client reads one product with `?ids=<id>`.
+- **A page has at most 5 products**, because a product at every limit of the product application takes 1.76 MB. Five can still pass the 4 MiB a gRPC client accepts by default, so `ProductHttpContainerModule` builds both clients with a limit of 16 MiB (`publishedProductGrpcClientOptions`).
 
 ## Tax class operations
 

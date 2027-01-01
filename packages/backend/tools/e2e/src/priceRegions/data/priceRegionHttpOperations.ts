@@ -13,6 +13,11 @@ export const deletePriceRegionOperation: HttpOperation = {
   path: PRICE_REGION_PATH,
 };
 
+export const readStoreCountriesOperation: HttpOperation = {
+  method: 'GET',
+  path: '/v1/stores/{storeId}/countries',
+};
+
 export const searchPriceRegionsOperation: HttpOperation = {
   method: 'GET',
   path: PRICE_REGIONS_PATH,

@@ -10,6 +10,7 @@ import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { CurrencyHttpController } from '../../http/controllers/CurrencyHttpController.js';
 import { PriceRegionHttpController } from '../../http/controllers/PriceRegionHttpController.js';
+import { StoreCountryHttpController } from '../../http/controllers/StoreCountryHttpController.js';
 
 export class PriceHttpContainerModule extends ContainerModule {
   constructor() {
@@ -73,6 +74,8 @@ export class PriceHttpContainerModule extends ContainerModule {
       options.bind(CurrencyHttpController).toSelf().inSingletonScope();
 
       options.bind(PriceRegionHttpController).toSelf().inSingletonScope();
+
+      options.bind(StoreCountryHttpController).toSelf().inSingletonScope();
     });
   }
 }

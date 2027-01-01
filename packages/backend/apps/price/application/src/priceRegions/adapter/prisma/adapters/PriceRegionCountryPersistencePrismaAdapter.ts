@@ -7,6 +7,7 @@ import {
   type PriceRegionCountry as PrismaPriceRegionCountry,
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
+import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { type PriceRegionCountryFindQuery } from '../../../application/models/PriceRegionCountryFindQuery.js';
 import { PriceRegionPersistenceUnavailableError } from '../../../application/models/PriceRegionPersistenceUnavailableError.js';
@@ -35,6 +36,7 @@ export class PriceRegionCountryPersistencePrismaAdapter implements PriceRegionCo
     try {
       priceRegionCountries =
         await this.#prismaClient.priceRegionCountry.findMany({
+          ...buildPageArgs(query.pagination),
           orderBy: [{ country_code: 'asc' }, { id: 'asc' }],
           where: this.#priceRegionCountryWhereInputBuilder.build(query.filters),
         });

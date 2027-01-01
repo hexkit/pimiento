@@ -7,10 +7,13 @@ import {
   ProductTagServiceClient,
   ProductTypeServiceClient,
   ProductVariantServiceClient,
+  PublishedProductServiceClient,
+  PublishedProductVariantServiceClient,
 } from '@pimiento/backend-product-grpc';
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
+import { publishedProductGrpcClientOptions } from '../../grpc/data/publishedProductGrpcClientOptions.js';
 import { ProductCategoryHttpController } from '../../http/controllers/ProductCategoryHttpController.js';
 import { ProductHttpController } from '../../http/controllers/ProductHttpController.js';
 import { ProductOptionHttpController } from '../../http/controllers/ProductOptionHttpController.js';
@@ -18,6 +21,8 @@ import { ProductSearchHttpController } from '../../http/controllers/ProductSearc
 import { ProductTagHttpController } from '../../http/controllers/ProductTagHttpController.js';
 import { ProductTypeHttpController } from '../../http/controllers/ProductTypeHttpController.js';
 import { ProductVariantHttpController } from '../../http/controllers/ProductVariantHttpController.js';
+import { PublishedProductHttpController } from '../../http/controllers/PublishedProductHttpController.js';
+import { PublishedProductVariantHttpController } from '../../http/controllers/PublishedProductVariantHttpController.js';
 
 export class ProductHttpContainerModule extends ContainerModule {
   constructor() {
@@ -120,6 +125,36 @@ export class ProductHttpContainerModule extends ContainerModule {
         )
         .inSingletonScope();
 
+      options
+        .bind(PublishedProductServiceClient)
+        .toResolvedValue(
+          (
+            httpEnvironmentService: HttpEnvironmentService,
+          ): PublishedProductServiceClient =>
+            new PublishedProductServiceClient(
+              httpEnvironmentService.get().productGrpcAddress,
+              credentials.createInsecure(),
+              publishedProductGrpcClientOptions,
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
+      options
+        .bind(PublishedProductVariantServiceClient)
+        .toResolvedValue(
+          (
+            httpEnvironmentService: HttpEnvironmentService,
+          ): PublishedProductVariantServiceClient =>
+            new PublishedProductVariantServiceClient(
+              httpEnvironmentService.get().productGrpcAddress,
+              credentials.createInsecure(),
+              publishedProductGrpcClientOptions,
+            ),
+          [HttpEnvironmentService],
+        )
+        .inSingletonScope();
+
       options.bind(ProductHttpController).toSelf().inSingletonScope();
       options.bind(ProductCategoryHttpController).toSelf().inSingletonScope();
       options.bind(ProductOptionHttpController).toSelf().inSingletonScope();
@@ -127,6 +162,11 @@ export class ProductHttpContainerModule extends ContainerModule {
       options.bind(ProductTagHttpController).toSelf().inSingletonScope();
       options.bind(ProductTypeHttpController).toSelf().inSingletonScope();
       options.bind(ProductVariantHttpController).toSelf().inSingletonScope();
+      options.bind(PublishedProductHttpController).toSelf().inSingletonScope();
+      options
+        .bind(PublishedProductVariantHttpController)
+        .toSelf()
+        .inSingletonScope();
     });
   }
 }

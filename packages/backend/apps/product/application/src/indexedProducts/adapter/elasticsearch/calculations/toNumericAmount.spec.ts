@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { type PriceAmount } from '../../../domain/models/PriceAmount.js';
+import { type PriceAmount } from '../../../../prices/domain/models/PriceAmount.js';
 import { toNumericAmount } from './toNumericAmount.js';
 
 describe(toNumericAmount, () => {

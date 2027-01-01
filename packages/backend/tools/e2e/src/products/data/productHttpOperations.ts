@@ -13,6 +13,8 @@ const PRODUCT_TYPES_PATH: string = '/v1/stores/{storeId}/product-types';
 const PRODUCT_TYPE_PATH: string = `${PRODUCT_TYPES_PATH}/{productTypeId}`;
 const PRODUCT_VARIANTS_PATH: string = `${PRODUCT_PATH}/variants`;
 const PRODUCT_VARIANT_PATH: string = `${PRODUCT_VARIANTS_PATH}/{productVariantId}`;
+const PUBLISHED_PRODUCTS_PATH: string =
+  '/v1/stores/{storeId}/published-products';
 
 export const createProductCategoryOperation: HttpOperation = {
   method: 'POST',
@@ -47,6 +49,16 @@ export const deleteProductOperation: HttpOperation = {
 export const searchProductsOperation: HttpOperation = {
   method: 'GET',
   path: PRODUCTS_PATH,
+};
+
+export const readPublishedProductsOperation: HttpOperation = {
+  method: 'GET',
+  path: PUBLISHED_PRODUCTS_PATH,
+};
+
+export const readPublishedProductVariantsOperation: HttpOperation = {
+  method: 'GET',
+  path: `${PUBLISHED_PRODUCTS_PATH}/{productId}/variants`,
 };
 
 export const searchPublishedProductsOperation: HttpOperation = {

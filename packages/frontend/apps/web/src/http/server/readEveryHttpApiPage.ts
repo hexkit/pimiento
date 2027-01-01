@@ -3,6 +3,7 @@ import 'server-only';
 import { type HttpApiResult } from '../models/HttpApiResult.ts';
 
 interface HttpApiPage<TItem> {
+  hasNextPage?: boolean;
   items: TItem[];
 }
 
@@ -17,9 +18,9 @@ export async function readEveryHttpApiPage<TItem>(
 ): Promise<HttpApiResult<TItem[]>> {
   const items: TItem[] = [];
   let page: number = FIRST_PAGE;
-  let isLastPage: boolean = false;
+  let hasNextPage: boolean = true;
 
-  while (!isLastPage) {
+  while (hasNextPage) {
     const result: HttpApiResult<HttpApiPage<TItem>> = await readPage(
       page,
       MAXIMUM_PAGE_SIZE,
@@ -30,7 +31,9 @@ export async function readEveryHttpApiPage<TItem>(
     }
 
     items.push(...result.value.items);
-    isLastPage = result.value.items.length < MAXIMUM_PAGE_SIZE;
+    hasNextPage =
+      result.value.hasNextPage ??
+      result.value.items.length === MAXIMUM_PAGE_SIZE;
     page += 1;
   }
 

@@ -11,6 +11,7 @@ import {
 import {
   type PriceRegionCountry,
   type PriceRegionCountryFindFilters,
+  type PriceRegionCountryFindQuery,
   type PriceRegionCountryManagementInputPort,
 } from '@pimiento/backend-price-application';
 import { type PriceRegionCountryFindQuery as PriceRegionCountryFindQueryMessage } from '@pimiento/backend-price-currency-grpc';
@@ -48,31 +49,41 @@ describe(PriceRegionCountryGrpcService, () => {
 
   describe('.findMany', () => {
     describe.each<
-      [
-        string,
-        PriceRegionCountryFindQueryMessage,
-        PriceRegionCountryFindFilters,
-      ]
+      [string, PriceRegionCountryFindQueryMessage, PriceRegionCountryFindQuery]
     >([
-      ['no filters', {}, NO_FILTERS_FIXTURE],
       [
-        'empty lists',
-        { filters: { countryCodes: [], regionIds: [], storeIds: [] } },
-        NO_FILTERS_FIXTURE,
+        'no filters',
+        {},
+        { filters: NO_FILTERS_FIXTURE, pagination: undefined },
       ],
       [
-        'every filter',
+        'empty lists and an empty pagination',
+        {
+          filters: { countryCodes: [], regionIds: [], storeIds: [] },
+          pagination: {},
+        },
+        {
+          filters: NO_FILTERS_FIXTURE,
+          pagination: { page: 1, pageSize: 10 },
+        },
+      ],
+      [
+        'every filter and a pagination',
         {
           filters: {
             countryCodes: ['ES'],
             regionIds: ['region-id'],
             storeIds: ['store-id'],
           },
+          pagination: { page: 2, pageSize: 5 },
         },
         {
-          countryCodes: ['ES'],
-          regionIds: ['region-id'],
-          storeIds: ['store-id'],
+          filters: {
+            countryCodes: ['ES'],
+            regionIds: ['region-id'],
+            storeIds: ['store-id'],
+          },
+          pagination: { page: 2, pageSize: 5 },
         },
       ],
     ])(
@@ -80,7 +91,7 @@ describe(PriceRegionCountryGrpcService, () => {
       (
         _: string,
         requestFixture: PriceRegionCountryFindQueryMessage,
-        expectedFilters: PriceRegionCountryFindFilters,
+        expectedQuery: PriceRegionCountryFindQuery,
       ) => {
         describe('when called', () => {
           let result: unknown;
@@ -102,9 +113,7 @@ describe(PriceRegionCountryGrpcService, () => {
           it('should call priceRegionCountryManagementInputPort.findMany()', () => {
             expect(
               priceRegionCountryManagementInputPortMock.findMany,
-            ).toHaveBeenCalledExactlyOnceWith({
-              filters: expectedFilters,
-            });
+            ).toHaveBeenCalledExactlyOnceWith(expectedQuery);
           });
 
           it('should return the price region countries', () => {
@@ -149,6 +158,7 @@ describe(PriceRegionCountryGrpcService, () => {
             ...NO_FILTERS_FIXTURE,
             regionIds: [priceRegionCountryFixture.regionId],
           },
+          pagination: undefined,
         });
       });
 

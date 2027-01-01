@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
 import { RPC, Service, UseErrorFilter } from '@inversifyjs/grpc-core';
+import { buildPagination } from '@pimiento/backend-common';
 import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import {
   type PriceRegionCountry,
@@ -74,6 +75,10 @@ export class PriceRegionCountryGrpcService {
         regionIds: readRepeatedFilter(query.filters?.regionIds),
         storeIds: readRepeatedFilter(query.filters?.storeIds),
       },
+      pagination:
+        query.pagination === undefined
+          ? undefined
+          : buildPagination(query.pagination),
     };
   }
 

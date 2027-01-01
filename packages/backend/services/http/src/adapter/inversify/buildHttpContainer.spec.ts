@@ -39,6 +39,8 @@ import {
   ProductTagServiceClient,
   ProductTypeServiceClient,
   ProductVariantServiceClient,
+  PublishedProductServiceClient,
+  PublishedProductVariantServiceClient,
 } from '@pimiento/backend-product-grpc';
 import {
   StoreManagerServiceClient,
@@ -67,6 +69,7 @@ import { StockLocationHttpController } from '../../fulfillment/adapter/http/cont
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { CurrencyHttpController } from '../../prices/adapter/http/controllers/CurrencyHttpController.js';
 import { PriceRegionHttpController } from '../../prices/adapter/http/controllers/PriceRegionHttpController.js';
+import { StoreCountryHttpController } from '../../prices/adapter/http/controllers/StoreCountryHttpController.js';
 import { ProblemHttpErrorFilter } from '../../problems/adapter/http/filters/ProblemHttpErrorFilter.js';
 import { ProductCategoryHttpController } from '../../products/adapter/http/controllers/ProductCategoryHttpController.js';
 import { ProductHttpController } from '../../products/adapter/http/controllers/ProductHttpController.js';
@@ -75,6 +78,8 @@ import { ProductSearchHttpController } from '../../products/adapter/http/control
 import { ProductTagHttpController } from '../../products/adapter/http/controllers/ProductTagHttpController.js';
 import { ProductTypeHttpController } from '../../products/adapter/http/controllers/ProductTypeHttpController.js';
 import { ProductVariantHttpController } from '../../products/adapter/http/controllers/ProductVariantHttpController.js';
+import { PublishedProductHttpController } from '../../products/adapter/http/controllers/PublishedProductHttpController.js';
+import { PublishedProductVariantHttpController } from '../../products/adapter/http/controllers/PublishedProductVariantHttpController.js';
 import { StoreHttpController } from '../../stores/adapter/http/controllers/StoreHttpController.js';
 import { StoreManagerHttpController } from '../../stores/adapter/http/controllers/StoreManagerHttpController.js';
 import { TaxClassHttpController } from '../../taxes/adapter/http/controllers/TaxClassHttpController.js';
@@ -212,6 +217,16 @@ describe(buildHttpContainer, () => {
       ['ProductTypeServiceClient', ProductTypeServiceClient],
       ['ProductVariantHttpController', ProductVariantHttpController],
       ['ProductVariantServiceClient', ProductVariantServiceClient],
+      ['PublishedProductHttpController', PublishedProductHttpController],
+      ['PublishedProductServiceClient', PublishedProductServiceClient],
+      [
+        'PublishedProductVariantHttpController',
+        PublishedProductVariantHttpController,
+      ],
+      [
+        'PublishedProductVariantServiceClient',
+        PublishedProductVariantServiceClient,
+      ],
       ['ServiceZoneHttpController', ServiceZoneHttpController],
       ['ServiceZoneServiceClient', ServiceZoneServiceClient],
       ['ShippingOptionHttpController', ShippingOptionHttpController],
@@ -220,6 +235,7 @@ describe(buildHttpContainer, () => {
       ['ShippingProfileServiceClient', ShippingProfileServiceClient],
       ['StockLocationHttpController', StockLocationHttpController],
       ['StockLocationServiceClient', StockLocationServiceClient],
+      ['StoreCountryHttpController', StoreCountryHttpController],
       ['StoreHttpController', StoreHttpController],
       ['StoreManagerHttpController', StoreManagerHttpController],
       ['StoreManagerServiceClient', StoreManagerServiceClient],

@@ -9,6 +9,7 @@ import {
   PriceRegionServiceClient,
   PriceServiceClient,
 } from '@pimiento/backend-price-currency-grpc';
+import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
 import { Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
@@ -16,6 +17,7 @@ import { type HttpEnvironment } from '../../../../env/application/models/HttpEnv
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
 import { CurrencyHttpController } from '../../http/controllers/CurrencyHttpController.js';
 import { PriceRegionHttpController } from '../../http/controllers/PriceRegionHttpController.js';
+import { StoreCountryHttpController } from '../../http/controllers/StoreCountryHttpController.js';
 import { PriceHttpContainerModule } from './PriceHttpContainerModule.js';
 
 const {
@@ -77,6 +79,11 @@ describe(PriceHttpContainerModule, () => {
         container.bind(HttpEnvironmentService).toConstantValue({
           get: (): HttpEnvironment => HttpEnvironmentFixtures.any,
         } as HttpEnvironmentService);
+        container
+          .bind(StoreServiceClient)
+          .toConstantValue(
+            {} as Partial<StoreServiceClient> as StoreServiceClient,
+          );
         container.load(new PriceHttpContainerModule());
 
         container.get(CurrencyServiceClient);
@@ -127,6 +134,7 @@ describe(PriceHttpContainerModule, () => {
         ['PriceServiceClient', PriceServiceClient],
         ['CurrencyHttpController', CurrencyHttpController],
         ['PriceRegionHttpController', PriceRegionHttpController],
+        ['StoreCountryHttpController', StoreCountryHttpController],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {

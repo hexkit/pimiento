@@ -1,14 +1,9 @@
-import {
-  type ProductSearchResult,
-  type ProductVariantPrice,
-} from '@pimiento/backend-http';
-import {
-  type IndexedProduct,
-  type IndexedProductPrice,
-} from '@pimiento/backend-product-grpc';
+import { type ProductSearchResult } from '@pimiento/backend-http';
+import { type IndexedProduct } from '@pimiento/backend-product-grpc';
 import { type Store } from '@pimiento/backend-store-store-grpc';
 
 import { buildHttpStore } from '../../../../stores/adapter/http/calculations/buildHttpStore.js';
+import { buildHttpLowestPrice } from './buildHttpLowestPrice.js';
 
 export function buildHttpProductSearchResult(
   indexedProduct: IndexedProduct,
@@ -18,25 +13,10 @@ export function buildHttpProductSearchResult(
     description: indexedProduct.description ?? null,
     handle: indexedProduct.handle,
     id: indexedProduct.id,
-    prices: indexedProduct.lowestPrices.map(buildHttpPrice),
+    prices: indexedProduct.lowestPrices.map(buildHttpLowestPrice),
     store: buildHttpStore({ store }),
     subtitle: indexedProduct.subtitle ?? null,
     thumbnail: indexedProduct.thumbnail ?? null,
     title: indexedProduct.title,
-  };
-}
-
-function buildHttpPrice({
-  amount,
-  currencyCode,
-}: IndexedProductPrice): ProductVariantPrice {
-  if (amount === undefined) {
-    throw new Error('The product service answered a price without an amount');
-  }
-
-  return {
-    currencyCode,
-    decimals: amount.decimals,
-    value: Number(amount.value),
   };
 }

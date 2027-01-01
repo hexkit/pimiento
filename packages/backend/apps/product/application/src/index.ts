@@ -4,7 +4,6 @@ export { EnvironmentService } from './env/application/services/EnvironmentServic
 export { ProductFindQueryInvalidError } from './finds/application/models/ProductFindQueryInvalidError.js';
 export type { IndexedProduct } from './indexedProducts/domain/models/IndexedProduct.js';
 export type { IndexedProductPrice } from './indexedProducts/domain/models/IndexedProductPrice.js';
-export type { PriceAmount } from './indexedProducts/domain/models/PriceAmount.js';
 export type { IndexedProductFindFilters } from './indexedProducts/application/models/IndexedProductFindFilters.js';
 export { IndexedProductFindQuery } from './indexedProducts/application/models/IndexedProductFindQuery.js';
 export { IndexedProductPersistenceUnavailableError } from './indexedProducts/application/models/IndexedProductPersistenceUnavailableError.js';
@@ -24,6 +23,8 @@ export { IndexedProductContainerModule } from './indexedProducts/adapter/inversi
 export { IndexedProductPersistenceContainerModule } from './indexedProducts/adapter/inversify/modules/IndexedProductPersistenceContainerModule.js';
 export { IndexedProductSynchronizationContainerModule } from './indexedProducts/adapter/inversify/modules/IndexedProductSynchronizationContainerModule.js';
 export { PriceDirectoryContainerModule } from './priceDirectory/adapter/inversify/modules/PriceDirectoryContainerModule.js';
+export type { LowestPrice } from './prices/domain/models/LowestPrice.js';
+export type { PriceAmount } from './prices/domain/models/PriceAmount.js';
 export { CurrencyNotFoundError } from './priceSets/application/models/CurrencyNotFoundError.js';
 export { PriceInvalidError } from './priceSets/application/models/PriceInvalidError.js';
 export { PriceServiceUnavailableError } from './priceSets/application/models/PriceServiceUnavailableError.js';
@@ -144,6 +145,16 @@ export { ProductTypeValueAlreadyUsedError } from './productTypes/application/mod
 export { UpdateProductTypeCommand } from './productTypes/application/models/UpdateProductTypeCommand.js';
 export { ProductTypeManagementInputPort } from './productTypes/application/ports/ProductTypeManagementInputPort.js';
 export { ProductTypeContainerModule } from './productTypes/adapter/inversify/modules/ProductTypeContainerModule.js';
+export type { PublishedProduct } from './publishedProducts/domain/models/PublishedProduct.js';
+export type { PublishedProductOption } from './publishedProducts/domain/models/PublishedProductOption.js';
+export type { PublishedProductVariant } from './publishedProducts/domain/models/PublishedProductVariant.js';
+export type { PublishedProductFindFilters } from './publishedProducts/application/models/PublishedProductFindFilters.js';
+export { PublishedProductFindQuery } from './publishedProducts/application/models/PublishedProductFindQuery.js';
+export type { PublishedProductVariantFindFilters } from './publishedProducts/application/models/PublishedProductVariantFindFilters.js';
+export { PublishedProductVariantFindQuery } from './publishedProducts/application/models/PublishedProductVariantFindQuery.js';
+export { PublishedProductInputPort } from './publishedProducts/application/ports/PublishedProductInputPort.js';
+export { PublishedProductVariantInputPort } from './publishedProducts/application/ports/PublishedProductVariantInputPort.js';
+export { PublishedProductContainerModule } from './publishedProducts/adapter/inversify/modules/PublishedProductContainerModule.js';
 export { ShippingProfileDirectoryUnavailableError } from './shippingProfileDirectory/application/models/ShippingProfileDirectoryUnavailableError.js';
 export { ShippingProfileDirectoryEnvironmentService } from './shippingProfileDirectory/application/services/ShippingProfileDirectoryEnvironmentService.js';
 export { ShippingProfileDirectoryContainerModule } from './shippingProfileDirectory/adapter/inversify/modules/ShippingProfileDirectoryContainerModule.js';

@@ -15,7 +15,7 @@ import { readEveryHttpApiPage } from './readEveryHttpApiPage.ts';
 type ReadPage = (
   page: number,
   pageSize: number,
-) => Promise<HttpApiResult<{ items: number[] }>>;
+) => Promise<HttpApiResult<{ hasNextPage?: boolean; items: number[] }>>;
 
 const FULL_PAGE_ITEMS_FIXTURE: number[] = Array.from(
   { length: 50 },
@@ -57,6 +57,39 @@ describe(readEveryHttpApiPage, () => {
       expect(result).toStrictEqual({
         isSuccess: true,
         value: [...FULL_PAGE_ITEMS_FIXTURE, 50],
+      });
+    });
+  });
+
+  describe('when called, and readPage() resolves a partial page that has a next page and a full page that has none', () => {
+    let result: unknown;
+
+    beforeAll(async () => {
+      readPageMock
+        .mockResolvedValueOnce({
+          isSuccess: true,
+          value: { hasNextPage: true, items: [50] },
+        })
+        .mockResolvedValueOnce({
+          isSuccess: true,
+          value: { hasNextPage: false, items: FULL_PAGE_ITEMS_FIXTURE },
+        });
+
+      result = await readEveryHttpApiPage(readPageMock);
+    });
+
+    afterAll(() => {
+      vitest.clearAllMocks();
+    });
+
+    it('should call readPage() per page', () => {
+      expect(readPageMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('should return the items of both pages', () => {
+      expect(result).toStrictEqual({
+        isSuccess: true,
+        value: [50, ...FULL_PAGE_ITEMS_FIXTURE],
       });
     });
   });

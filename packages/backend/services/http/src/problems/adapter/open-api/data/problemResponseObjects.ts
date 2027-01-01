@@ -279,6 +279,20 @@ export const priceRegionSearchBadRequestResponseObject: OpenApi3Dot1ResponseObje
       'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
   };
 
+export const storeCountryListBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `countryCodes` has an entry that is not two upper case letters or more than 50 entries, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const storeCountryListServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the price service, the price database, or the store service is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
 export const priceRegionServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
@@ -311,6 +325,34 @@ export const publishedProductSearchBadRequestResponseObject: OpenApi3Dot1Respons
     content: PROBLEM_CONTENT,
     description:
       'Code `invalid-request`: the body is not JSON or does not match the schema, `page` times `pageSize` is above 10000, or the URL has a query string.',
+  };
+
+export const publishedProductListBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has more than 50 identifiers, `page` is not a natural number, or `pageSize` is not a natural number up to 5.',
+  };
+
+export const publishedProductListServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the store service, the product service, or the product database is unavailable, or one of those services did not answer within 5 seconds. Retry later.',
+  };
+
+export const publishedProductNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `product-not-found`: the store has no published product with this identifier, no store has the other one, or an identifier is not a UUID.',
+  };
+
+export const publishedProductVariantListServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the product service, the product database, or the price service is unavailable, or the product service did not answer within 5 seconds. Retry later.',
   };
 
 export const productSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =

@@ -7,6 +7,7 @@ import {
   type PriceDirectoryOutputPort,
   priceDirectoryOutputPortIdentifier,
 } from '../../../priceDirectory/application/ports/PriceDirectoryOutputPort.js';
+import { findLowestPrices } from '../../../prices/domain/calculations/findLowestPrices.js';
 import { ProductFindQuery } from '../../../products/application/models/ProductFindQuery.js';
 import {
   type ProductPersistenceOutputPort,
@@ -20,7 +21,6 @@ import {
   productVariantPersistenceOutputPortIdentifier,
 } from '../../../productVariants/application/ports/ProductVariantPersistenceOutputPort.js';
 import { type ProductVariant } from '../../../productVariants/domain/models/ProductVariant.js';
-import { findLowestPrices } from '../../domain/calculations/findLowestPrices.js';
 import { type IndexedProduct } from '../../domain/models/IndexedProduct.js';
 import {
   type IndexedProductPersistenceOutputPort,

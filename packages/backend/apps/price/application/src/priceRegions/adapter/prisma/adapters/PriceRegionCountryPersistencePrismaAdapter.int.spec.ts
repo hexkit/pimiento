@@ -110,6 +110,25 @@ describe(PriceRegionCountryPersistencePrismaAdapter, () => {
         });
       });
 
+      describe('when called with the store and the second page of 1', () => {
+        let result: PriceRegionCountry[];
+
+        beforeAll(async () => {
+          result = await priceRegionCountryPersistencePrismaAdapter.findMany(
+            new PriceRegionCountryFindQuery({
+              filters: { storeIds: [storeId] },
+              pagination: { page: 2, pageSize: 1 },
+            }),
+          );
+        });
+
+        it('should return only the second country by code', () => {
+          expect(result).toStrictEqual([
+            { countryCode: 'PT', id: expect.any(String), regionId },
+          ]);
+        });
+      });
+
       describe('when called with a country in no price region of the store', () => {
         let result: PriceRegionCountry[];
 

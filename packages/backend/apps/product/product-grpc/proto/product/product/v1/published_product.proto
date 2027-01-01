@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package product.product.v1;
+
+import "product/product/v1/pagination.proto";
+import "product/product/v1/product.proto";
+import "product/product/v1/product_option.proto";
+
+// Reads products as a shopper may see them. A product that is not published is
+// never answered, so anyone may read what this service answers. It reads the
+// database, so a change is found at once, unlike in IndexedProductService.
+//
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain product.product.v1 and one
+// ProductErrorReason name as its reason. A failure without that detail is
+// INTERNAL or comes from the transport.
+service PublishedProductService {
+  // One page of the published products that meet every filter, ordered by title,
+  // then by identifier. A store that does not exist has none. A page can take 9
+  // MB, so a client must raise the 4 MiB that it receives by default.
+  // INVALID_ARGUMENT with INVALID_PRODUCT_QUERY when page or page_size is not a
+  // natural number, page_size is above 5, or there are more than 50 ids.
+  // UNAVAILABLE with PRODUCT_DATABASE_UNAVAILABLE.
+  rpc FindMany(PublishedProductFindQuery) returns (FindManyPublishedProductResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any published product. Fails like FindMany.
+  rpc FindOne(PublishedProductFindQuery) returns (FindOnePublishedProductResponse);
+}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message PublishedProductFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+}
+
+message PublishedProductFindQuery {
+  PublishedProductFindFilters filters = 1;
+  // The first page of 5 when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyPublishedProductResponse {
+  repeated PublishedProduct published_products = 1;
+}
+
+message FindOnePublishedProductResponse {
+  // Unset when no published product matches.
+  PublishedProduct published_product = 1;
+}
+
+message PublishedProduct {
+  string id = 1;
+  string store_id = 2;
+  string title = 3;
+  optional string subtitle = 4;
+  optional string description = 5;
+  string handle = 6;
+  optional string thumbnail = 7;
+  // Ordered by rank.
+  repeated ProductImage images = 8;
+  // In the order of the options.
+  repeated PublishedProductOption options = 9;
+  // Whether the product has a shipping profile. Nothing can send it without
+  // one, so a cart refuses it.
+  bool is_shippable = 10;
+}
+
+message PublishedProductOption {
+  string id = 1;
+  string title = 2;
+  // Only the values that the product offers, ordered by rank.
+  repeated ProductOptionValue values = 3;
+}

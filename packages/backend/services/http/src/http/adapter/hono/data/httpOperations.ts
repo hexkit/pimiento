@@ -143,6 +143,13 @@ export const httpOperations: readonly HttpOperation[] = [
     refusesBody: true,
   },
   {
+    body: false,
+    explodedQueryParameters: ['countryCodes'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/countries',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
     body: true,
     method: 'POST',
     path: '/v1/stores/:storeId/fulfillment-sets',
@@ -392,6 +399,20 @@ export const httpOperations: readonly HttpOperation[] = [
     method: 'DELETE',
     path: '/v1/stores/:storeId/products/:productId/variants/:productVariantId',
     refusesBody: true,
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/published-products',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/published-products/:productId/variants',
+    queryParameters: ['page', 'pageSize'],
   },
   {
     body: true,

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package price.currency.v1;
 
+import "price/currency/v1/pagination.proto";
+
 // Reads the countries of price regions. PriceRegionService writes them, as part
 // of their price region.
 //
@@ -12,8 +14,10 @@ package price.currency.v1;
 service PriceRegionCountryService {
   // The price region countries that meet every filter, ordered by country code,
   // then by identifier. A price region that does not exist has none. A store has
-  // a country in at most one price region.
-  // UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
+  // a country in at most one price region. INVALID_ARGUMENT with
+  // INVALID_PRICE_REGION_QUERY when a set pagination has a page or page_size
+  // that is not a natural number, a page_size above 50, or comes with more than
+  // 50 country_codes. UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
   rpc FindMany(PriceRegionCountryFindQuery) returns (FindManyPriceRegionCountryResponse);
   // The first match of FindMany for the same query. No match is not a failure:
   // the answer is then empty. Set at least one filter: a query without filters
@@ -33,6 +37,8 @@ message PriceRegionCountryFindFilters {
 
 message PriceRegionCountryFindQuery {
   PriceRegionCountryFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
 }
 
 message FindManyPriceRegionCountryResponse {

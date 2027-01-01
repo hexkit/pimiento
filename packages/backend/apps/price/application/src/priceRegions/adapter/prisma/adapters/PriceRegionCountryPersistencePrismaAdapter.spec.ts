@@ -73,6 +73,34 @@ describe(PriceRegionCountryPersistencePrismaAdapter, () => {
       });
     });
 
+    describe('having a query with a pagination', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          findManyMock.mockResolvedValueOnce([]);
+
+          await priceRegionCountryPersistencePrismaAdapter.findMany(
+            new PriceRegionCountryFindQuery({
+              filters: {},
+              pagination: { page: 3, pageSize: 5 },
+            }),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call priceRegionCountry.findMany() with the page', () => {
+          expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            orderBy: [{ country_code: 'asc' }, { id: 'asc' }],
+            skip: 10,
+            take: 5,
+            where: {},
+          });
+        });
+      });
+    });
+
     describe('when called, and priceRegionCountry.findMany() rejects with an unavailable error', () => {
       let thrown: unknown;
 
