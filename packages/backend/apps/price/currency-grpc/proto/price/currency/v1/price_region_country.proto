@@ -11,7 +11,8 @@ package price.currency.v1;
 // INTERNAL or comes from the transport.
 service PriceRegionCountryService {
   // The price region countries that meet every filter, ordered by country code,
-  // then by identifier. A price region that does not exist has none.
+  // then by identifier. A price region that does not exist has none. A store has
+  // a country in at most one price region.
   // UNAVAILABLE with PRICE_DATABASE_UNAVAILABLE.
   rpc FindMany(PriceRegionCountryFindQuery) returns (FindManyPriceRegionCountryResponse);
   // The first match of FindMany for the same query. No match is not a failure:
@@ -21,9 +22,13 @@ service PriceRegionCountryService {
 }
 
 // All the filters that are set must hold. An empty list is not set. Entries
-// that are not UUIDs match nothing.
+// of region_ids and store_ids that are not UUIDs match nothing.
 message PriceRegionCountryFindFilters {
   repeated string region_ids = 1;
+  // ISO 3166-1 alpha-2 codes, such as ES.
+  repeated string country_codes = 2;
+  // The stores of the price regions.
+  repeated string store_ids = 3;
 }
 
 message PriceRegionCountryFindQuery {

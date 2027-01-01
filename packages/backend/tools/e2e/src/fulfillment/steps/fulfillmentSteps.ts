@@ -35,6 +35,7 @@ import {
   searchFulfillmentSetsOperation,
   searchGeoZonesOperation,
   searchServiceZonesOperation,
+  updateFulfillmentSetOperation,
 } from '../data/fulfillmentHttpOperations.js';
 import { type ScenarioFulfillmentSet } from '../models/ScenarioFulfillmentSet.js';
 import { type ScenarioGeoZone } from '../models/ScenarioGeoZone.js';
@@ -42,6 +43,8 @@ import { type ScenarioServiceZone } from '../models/ScenarioServiceZone.js';
 
 const GEO_ZONES_ADDED_STATUS: number = 201;
 const NOT_FOUND_STATUS: number = 404;
+const UNKNOWN_STOCK_LOCATION_ID: string =
+  '00000000-0000-4000-8000-000000000000';
 const PROBE_SERVICE_ZONE_NAME: string = 'Probe';
 const PROBE_SERVICE_ZONE_ADDED_STATUS: number = 201;
 const FULFILLMENT_SET_NOT_FOUND_CODE: string = 'fulfillment-set-not-found';
@@ -67,24 +70,35 @@ function requireGeoZone(
   return world.resources.require('geoZone', geoZoneAlias);
 }
 
+function requireStockLocationId(
+  world: E2eWorld,
+  stockLocationAlias: string,
+): string {
+  return world.resources.require('stockLocation', stockLocationAlias).id;
+}
+
 function requireStoreId(world: E2eWorld, storeAlias: string): string {
   return world.resources.require('store', storeAlias).id;
 }
 
 When(
-  '{string} creates the fulfillment set {string} of the store {string}',
+  '{string} creates the fulfillment set {string} of the store {string} from the stock location {string}',
   async function (
     this: E2eWorld,
     name: string,
     fulfillmentSetAlias: string,
     storeAlias: string,
+    stockLocationAlias: string,
   ): Promise<void> {
     await sendFulfillmentOperation(
       this,
       name,
       createFulfillmentSetOperation,
       { storeId: requireStoreId(this, storeAlias) },
-      { name: fulfillmentSetAlias },
+      {
+        name: fulfillmentSetAlias,
+        stockLocationId: requireStockLocationId(this, stockLocationAlias),
+      },
     );
   },
 );
@@ -97,24 +111,26 @@ When(
       name,
       createFulfillmentSetOperation,
       { storeId: UNKNOWN_STORE_ID },
-      { name: 'Home delivery' },
+      { name: 'Home delivery', stockLocationId: UNKNOWN_STOCK_LOCATION_ID },
     );
   },
 );
 
 Given(
-  '{string} created the fulfillment set {string} of the store {string}',
+  '{string} created the fulfillment set {string} of the store {string} from the stock location {string}',
   async function (
     this: E2eWorld,
     name: string,
     fulfillmentSetAlias: string,
     storeAlias: string,
+    stockLocationAlias: string,
   ): Promise<void> {
     await createFulfillmentSet(
       this,
       name,
       fulfillmentSetAlias,
       requireStoreId(this, storeAlias),
+      requireStockLocationId(this, stockLocationAlias),
     );
   },
 );
@@ -649,6 +665,89 @@ Then(
         requireGeoZone(this, firstGeoZoneAlias).id,
         requireGeoZone(this, secondGeoZoneAlias).id,
       ],
+    );
+  },
+);
+
+When(
+  '{string} moves the fulfillment set {string} to the stock location {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    stockLocationAlias: string,
+  ): Promise<void> {
+    const fulfillmentSet: ScenarioFulfillmentSet = requireFulfillmentSet(
+      this,
+      fulfillmentSetAlias,
+    );
+
+    await sendFulfillmentOperation(
+      this,
+      name,
+      updateFulfillmentSetOperation,
+      { fulfillmentSetId: fulfillmentSet.id, storeId: fulfillmentSet.storeId },
+      { stockLocationId: requireStockLocationId(this, stockLocationAlias) },
+    );
+  },
+);
+
+When(
+  '{string} renames the fulfillment set {string} to {string} through the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    fulfillmentSetAlias: string,
+    newName: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await sendFulfillmentOperation(
+      this,
+      name,
+      updateFulfillmentSetOperation,
+      {
+        fulfillmentSetId: requireFulfillmentSet(this, fulfillmentSetAlias).id,
+        storeId: requireStoreId(this, storeAlias),
+      },
+      { name: newName },
+    );
+  },
+);
+
+When(
+  '{string} lists the fulfillment sets of the store {string} from the stock location {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    storeAlias: string,
+    stockLocationAlias: string,
+  ): Promise<void> {
+    await searchWithQuery(
+      this,
+      name,
+      searchFulfillmentSetsOperation,
+      { storeId: requireStoreId(this, storeAlias) },
+      {
+        stockLocationIds: [
+          requireStockLocationId(this, stockLocationAlias),
+          UNKNOWN_STOCK_LOCATION_ID,
+        ],
+      },
+    );
+  },
+);
+
+Then(
+  'the fulfillment set update of {string} answers the stock location {string}',
+  function (this: E2eWorld, name: string, stockLocationAlias: string): void {
+    const fulfillmentSet: FulfillmentSet = requireContractBody(
+      this.requireResponse(updateFulfillmentSetOperation, name),
+      'FulfillmentSet',
+    );
+
+    assert.equal(
+      fulfillmentSet.stockLocationId,
+      requireStockLocationId(this, stockLocationAlias),
     );
   },
 );

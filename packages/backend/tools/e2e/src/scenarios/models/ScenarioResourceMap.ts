@@ -1,9 +1,11 @@
+import { type ScenarioCart } from '../../carts/models/ScenarioCart.js';
 import { type ScenarioCurrency } from '../../currencies/models/ScenarioCurrency.js';
 import { type ScenarioFulfillmentSet } from '../../fulfillment/models/ScenarioFulfillmentSet.js';
 import { type ScenarioGeoZone } from '../../fulfillment/models/ScenarioGeoZone.js';
 import { type ScenarioServiceZone } from '../../fulfillment/models/ScenarioServiceZone.js';
 import { type ScenarioShippingOption } from '../../fulfillment/models/ScenarioShippingOption.js';
 import { type ScenarioShippingProfile } from '../../fulfillment/models/ScenarioShippingProfile.js';
+import { type ScenarioStockLocation } from '../../fulfillment/models/ScenarioStockLocation.js';
 import { type ScenarioPriceRegion } from '../../priceRegions/models/ScenarioPriceRegion.js';
 import { type ScenarioProduct } from '../../products/models/ScenarioProduct.js';
 import { type ScenarioProductCategory } from '../../products/models/ScenarioProductCategory.js';
@@ -20,6 +22,7 @@ import { type ScenarioShopper } from '../../users/models/ScenarioShopper.js';
 
 export interface ScenarioResourceMap {
   authentication: ScenarioAuthentication;
+  cart: ScenarioCart;
   currency: ScenarioCurrency;
   emailVerificationMail: ScenarioAccountMail;
   fulfillmentSet: ScenarioFulfillmentSet;
@@ -36,6 +39,7 @@ export interface ScenarioResourceMap {
   shippingOption: ScenarioShippingOption;
   shippingProfile: ScenarioShippingProfile;
   shopper: ScenarioShopper;
+  stockLocation: ScenarioStockLocation;
   store: ScenarioStore;
   tax: ScenarioTaxItem;
   taxClass: ScenarioTaxClass;

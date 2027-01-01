@@ -4,6 +4,7 @@ import {
   type ServiceZoneServiceClient,
   type ShippingOptionServiceClient,
   type ShippingProfileServiceClient,
+  type StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   type CurrencyServiceClient,
@@ -42,6 +43,7 @@ export interface GrpcClients {
   serviceZone: ServiceZoneServiceClient;
   shippingOption: ShippingOptionServiceClient;
   shippingProfile: ShippingProfileServiceClient;
+  stockLocation: StockLocationServiceClient;
   store: StoreServiceClient;
   storeManager: StoreManagerServiceClient;
   tax: TaxServiceClient;

@@ -69,7 +69,11 @@ describe(ServiceZoneWhereInputFromFindFiltersBuilder, () => {
             some: {
               OR: [
                 { country_code: 'ES', type: 'country' },
-                { country_code: 'ES', province_code: 'M', type: 'province' },
+                {
+                  country_code: 'ES',
+                  province_code: { in: ['M', 'MD'] },
+                  type: 'province',
+                },
               ],
             },
           },
@@ -90,11 +94,15 @@ describe(ServiceZoneWhereInputFromFindFiltersBuilder, () => {
             some: {
               OR: [
                 { country_code: 'ES', type: 'country' },
-                { country_code: 'ES', province_code: 'M', type: 'province' },
                 {
-                  city: 'Madrid',
                   country_code: 'ES',
-                  province_code: 'M',
+                  province_code: { in: ['M', 'MD'] },
+                  type: 'province',
+                },
+                {
+                  city: { equals: 'Madrid', mode: 'insensitive' },
+                  country_code: 'ES',
+                  province_code: { in: ['M', 'MD'] },
                   type: 'city',
                 },
               ],
@@ -110,7 +118,7 @@ describe(ServiceZoneWhereInputFromFindFiltersBuilder, () => {
             country_code: 'ES',
             province_code: 'M',
             type: GeoZoneType.zip,
-            zip: '28013',
+            zip: 'eh6-5dt ',
           },
         },
         {
@@ -118,19 +126,54 @@ describe(ServiceZoneWhereInputFromFindFiltersBuilder, () => {
             some: {
               OR: [
                 { country_code: 'ES', type: 'country' },
-                { country_code: 'ES', province_code: 'M', type: 'province' },
                 {
-                  city: 'Madrid',
                   country_code: 'ES',
-                  province_code: 'M',
+                  province_code: { in: ['M', 'MD'] },
+                  type: 'province',
+                },
+                {
+                  city: { equals: 'Madrid', mode: 'insensitive' },
+                  country_code: 'ES',
+                  province_code: { in: ['M', 'MD'] },
                   type: 'city',
                 },
                 {
-                  city: 'Madrid',
+                  city: { equals: 'Madrid', mode: 'insensitive' },
                   country_code: 'ES',
-                  province_code: 'M',
+                  normalized_zip: 'EH65DT',
+                  province_code: { in: ['M', 'MD'] },
                   type: 'zip',
-                  zip: '28013',
+                },
+              ],
+            },
+          },
+        },
+      ],
+      [
+        'a city with spaces around it and a LIKE wildcard',
+        {
+          includeGeoZones: {
+            city: ' Madr% ',
+            country_code: 'GI',
+            province_code: 'M',
+            type: GeoZoneType.city,
+          },
+        },
+        {
+          geoZones: {
+            some: {
+              OR: [
+                { country_code: 'GI', type: 'country' },
+                {
+                  country_code: 'GI',
+                  province_code: { in: ['M'] },
+                  type: 'province',
+                },
+                {
+                  city: { equals: 'Madr\\%', mode: 'insensitive' },
+                  country_code: 'GI',
+                  province_code: { in: ['M'] },
+                  type: 'city',
                 },
               ],
             },

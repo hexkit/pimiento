@@ -427,6 +427,7 @@ describe(GeoZoneHttpController, () => {
           {
             filters: {
               ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+              stockLocationIds: [],
               storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
             },
           },
@@ -482,6 +483,7 @@ describe(GeoZoneHttpController, () => {
           {
             filters: {
               ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+              stockLocationIds: [],
               storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
             },
           },

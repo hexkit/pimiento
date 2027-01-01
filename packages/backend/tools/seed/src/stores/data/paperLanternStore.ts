@@ -144,6 +144,7 @@ export const PAPER_LANTERN_STORE: SeedStore = {
           ],
         },
       ],
+      stockLocationName: 'Edinburgh workshop',
     },
   ],
   managerEmails: [
@@ -156,5 +157,18 @@ export const PAPER_LANTERN_STORE: SeedStore = {
     { countryCodes: ['IE'], currencyCode: 'eur', name: 'Ireland' },
   ],
   shippingProfileNames: ['Flat mail', 'Fragile'],
+  stockLocations: [
+    {
+      address: {
+        address1: '1 Leith Walk',
+        city: 'Edinburgh',
+        company: 'Paper Lantern',
+        countryCode: 'GB',
+        postalCode: 'EH6 5DT',
+        provinceCode: 'EDH',
+      },
+      name: 'Edinburgh workshop',
+    },
+  ],
   taxSetup: SPAIN_TAX_SETUP,
 };

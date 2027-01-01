@@ -18,14 +18,19 @@ enum GeoZoneType {
 }
 
 model FulfillmentSet {
-  id           String         @id @default(uuid()) @db.Uuid
-  name         String
-  store_id     String         @db.Uuid
-  store        StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
-  serviceZones ServiceZone[]
-  created_at   DateTime       @default(now())
-  updated_at   DateTime       @updatedAt
+  id                String         @id @default(uuid()) @db.Uuid
+  name              String
+  store_id          String         @db.Uuid
+  store             StoreEntityRef @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  stock_location_id String         @db.Uuid
+  /// NoAction and not Restrict: deleting a store deletes its stock locations and
+  /// its fulfillment sets in one statement, in either order.
+  stockLocation     StockLocation  @relation(fields: [stock_location_id, store_id], references: [id, store_id], onDelete: NoAction)
+  serviceZones      ServiceZone[]
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
 
+  @@index([stock_location_id, store_id])
   @@index([store_id, name, id])
   @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "FulfillmentSet_store_id_name_trgm_idx", type: Gin)
 }
@@ -51,6 +56,8 @@ model GeoZone {
   province_code   String?
   city            String?
   zip             String?
+  /// PostgreSQL generates it from the zip, so nothing writes it.
+  normalized_zip  String?     @default(dbgenerated())
   service_zone_id String      @db.Uuid
   serviceZone     ServiceZone @relation(fields: [service_zone_id], references: [id], onDelete: Cascade)
   created_at      DateTime    @default(now())
@@ -90,12 +97,35 @@ model ShippingOption {
   @@index([store_id])
 }
 
+model StockLocation {
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String
+  store_id        String           @db.Uuid
+  store           StoreEntityRef   @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  company         String?
+  address_1       String
+  address_2       String?
+  postal_code     String?
+  city            String?
+  province_code   String?
+  country_code    String           @db.VarChar(2)
+  phone           String?
+  fulfillmentSets FulfillmentSet[]
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
+
+  @@unique([id, store_id])
+  @@index([store_id, name, id])
+  @@index([store_id(ops: raw("uuid_ops")), name(ops: raw("gin_trgm_ops"))], map: "StockLocation_store_id_name_trgm_idx", type: Gin)
+}
+
 model StoreEntityRef {
   id               String            @id @db.Uuid
   created_at       DateTime          @default(now())
   fulfillmentSets  FulfillmentSet[]
   shippingOptions  ShippingOption[]
   shippingProfiles ShippingProfile[]
+  stockLocations   StockLocation[]
 }
 
 model StoreEntityRefTombstone {

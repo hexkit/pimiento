@@ -13,6 +13,7 @@ import {
 } from '@pimiento/backend-metrics';
 import { Container } from 'inversify';
 
+import { CartHttpContainerModule } from '../../carts/adapter/inversify/modules/CartHttpContainerModule.js';
 import { HttpEnvContainerModule } from '../../env/adapter/inversify/modules/HttpEnvContainerModule.js';
 import { FulfillmentHttpContainerModule } from '../../fulfillment/adapter/inversify/modules/FulfillmentHttpContainerModule.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
@@ -29,6 +30,7 @@ const METRICS_SERVICE_NAME: string = 'http';
 const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_HTTP_ALLOWED_ORIGINS',
   'PIMIENTO_HTTP_AUTH_GRPC_ADDRESS',
+  'PIMIENTO_HTTP_CART_GRPC_ADDRESS',
   'PIMIENTO_HTTP_FORWARDING_SECRETS',
   'PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS',
   'PIMIENTO_HTTP_HOST',
@@ -56,6 +58,7 @@ export async function buildHttpContainer(logger: Logger): Promise<Container> {
     }),
     new HttpEnvContainerModule(),
     new AuthGrpcClientContainerModule(),
+    new CartHttpContainerModule(),
     new FulfillmentHttpContainerModule(),
     new PriceHttpContainerModule(),
     new ProblemHttpContainerModule(),

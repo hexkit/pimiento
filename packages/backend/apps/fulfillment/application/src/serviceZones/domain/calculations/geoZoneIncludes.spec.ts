@@ -4,6 +4,8 @@ import { type CityGeoZone } from '../models/CityGeoZone.js';
 import { type CityGeoZoneInclusionFilter } from '../models/CityGeoZoneInclusionFilter.js';
 import { type CountryGeoZone } from '../models/CountryGeoZone.js';
 import { type CountryGeoZoneInclusionFilter } from '../models/CountryGeoZoneInclusionFilter.js';
+import { type GeoZone } from '../models/GeoZone.js';
+import { type GeoZoneInclusionFilter } from '../models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../models/ProvinceGeoCode.js';
 import { type ProvinceGeoCodeInclusionFilter } from '../models/ProvinceGeoCodeInclusionFilter.js';
@@ -526,6 +528,70 @@ describe(geoZoneIncludes, () => {
         it('should return false', () => {
           expect(result).toBe(false);
         });
+      });
+    });
+  });
+
+  describe.each<[string, () => GeoZone, () => GeoZoneInclusionFilter]>([
+    [
+      'a region and a province inside it',
+      (): GeoZone => ({ ...madridProvince, province_code: 'MD' }),
+      (): GeoZoneInclusionFilter => madridProvinceFilter,
+    ],
+    [
+      'a city in a region and an address in a province inside it',
+      (): GeoZone => ({ ...madrid, province_code: 'MD' }),
+      (): GeoZoneInclusionFilter => madridFilter,
+    ],
+    [
+      'a city and the same one in another case and with spaces',
+      (): GeoZone => madrid,
+      (): GeoZoneInclusionFilter => ({ ...madridFilter, city: ' MADRID ' }),
+    ],
+    [
+      'a zip and the same one with spaces',
+      (): GeoZone => sol,
+      (): GeoZoneInclusionFilter => ({ ...solFilter, zip: '28013 ' }),
+    ],
+    [
+      'a zip with an inner space and the same one without it',
+      (): GeoZone => ({ ...sol, zip: 'EH6 5DT' }),
+      (): GeoZoneInclusionFilter => ({ ...solFilter, zip: 'eh65dt' }),
+    ],
+  ])(
+    'having %s',
+    (
+      _: string,
+      buildGeoZone: () => GeoZone,
+      buildFilter: () => GeoZoneInclusionFilter,
+    ) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = geoZoneIncludes(buildGeoZone(), buildFilter());
+        });
+
+        it('should return true', () => {
+          expect(result).toBe(true);
+        });
+      });
+    },
+  );
+
+  describe('having a province and the region that contains it', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        result = geoZoneIncludes(madridProvince, {
+          ...madridProvinceFilter,
+          province_code: 'MD',
+        });
+      });
+
+      it('should return false', () => {
+        expect(result).toBe(false);
       });
     });
   });

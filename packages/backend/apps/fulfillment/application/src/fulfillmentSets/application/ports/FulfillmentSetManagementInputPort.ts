@@ -13,7 +13,10 @@ import { type CreateFulfillmentSetCommand } from '../models/CreateFulfillmentSet
 import { CreateManyFulfillmentSetCommand } from '../models/CreateManyFulfillmentSetCommand.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetNotFoundError } from '../models/FulfillmentSetNotFoundError.js';
 import { type FulfillmentSetToCreate } from '../models/FulfillmentSetToCreate.js';
+import { type FulfillmentSetToUpdate } from '../models/FulfillmentSetToUpdate.js';
+import { UpdateFulfillmentSetCommand } from '../models/UpdateFulfillmentSetCommand.js';
 
 @injectable()
 export class FulfillmentSetManagementInputPort {
@@ -45,6 +48,7 @@ export class FulfillmentSetManagementInputPort {
           ): CreateFulfillmentSetCommand => ({
             id: this.#uuidV4Generator.generate(),
             name: fulfillmentSet.name,
+            stockLocationId: fulfillmentSet.stockLocationId,
             storeId: fulfillmentSet.storeId,
           }),
         ),
@@ -86,5 +90,27 @@ export class FulfillmentSetManagementInputPort {
     const [fulfillmentSet]: FulfillmentSet[] = await this.findMany(properties);
 
     return fulfillmentSet ?? null;
+  }
+
+  public async update(
+    fulfillmentSet: FulfillmentSetToUpdate,
+  ): Promise<FulfillmentSet> {
+    await this.#commandBus.send(
+      new UpdateFulfillmentSetCommand(fulfillmentSet),
+    );
+
+    const updatedFulfillmentSet: FulfillmentSet | null = await this.findOne({
+      filters: {
+        ids: [fulfillmentSet.id],
+        storeIds: [fulfillmentSet.storeId],
+      },
+      pagination: undefined,
+    });
+
+    if (updatedFulfillmentSet === null) {
+      throw new FulfillmentSetNotFoundError();
+    }
+
+    return updatedFulfillmentSet;
   }
 }

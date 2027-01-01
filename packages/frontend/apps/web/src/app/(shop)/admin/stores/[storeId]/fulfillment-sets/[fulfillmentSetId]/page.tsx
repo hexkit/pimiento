@@ -1,12 +1,14 @@
 import {
   type FulfillmentSet,
   type ServiceZonePage,
+  type StockLocation,
 } from '@pimiento/backend-http';
 import { type Metadata } from 'next';
 
 import { ServiceZoneDirectory } from '../../../../../../../fulfillment/components/ServiceZoneDirectory.tsx';
 import { SERVICE_ZONE_PAGE_SIZE } from '../../../../../../../fulfillment/models/fulfillmentAdministrationLimits.ts';
 import { findFulfillmentSet } from '../../../../../../../fulfillment/server/findFulfillmentSet.ts';
+import { listStockLocations } from '../../../../../../../fulfillment/server/listStockLocations.ts';
 import { readFulfillmentAdministrationResult } from '../../../../../../../fulfillment/server/readFulfillmentAdministrationResult.ts';
 import { searchServiceZones } from '../../../../../../../fulfillment/server/serviceZoneHttpApi.ts';
 import { combineHttpApiResults } from '../../../../../../../http/calculations/combineHttpApiResults.ts';
@@ -18,7 +20,11 @@ export const metadata: Metadata = {
   title: 'Fulfillment set',
 };
 
-type FulfillmentSetPageValues = [FulfillmentSet, ServiceZonePage];
+type FulfillmentSetPageValues = [
+  FulfillmentSet,
+  ServiceZonePage,
+  StockLocation[],
+];
 
 export default async function AdminFulfillmentSetPage({
   params,
@@ -39,16 +45,21 @@ export default async function AdminFulfillmentSetPage({
               page,
               pageSize: SERVICE_ZONE_PAGE_SIZE,
             }),
+            listStockLocations(accessToken, storeId),
           ]),
         ),
     );
-  const [fulfillmentSet, serviceZonePage]: FulfillmentSetPageValues =
-    readFulfillmentAdministrationResult(result);
+  const [
+    fulfillmentSet,
+    serviceZonePage,
+    stockLocations,
+  ]: FulfillmentSetPageValues = readFulfillmentAdministrationResult(result);
 
   return (
     <ServiceZoneDirectory
       fulfillmentSet={fulfillmentSet}
       serviceZonePage={serviceZonePage}
+      stockLocations={stockLocations}
     />
   );
 }

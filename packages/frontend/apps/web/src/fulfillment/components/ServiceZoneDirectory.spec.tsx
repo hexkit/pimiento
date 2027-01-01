@@ -8,6 +8,9 @@ import {
   vitest,
 } from 'vitest';
 
+vitest.mock(import('./FulfillmentSetStockLocationForm.tsx'), () => ({
+  FulfillmentSetStockLocationForm: vitest.fn((): React.JSX.Element => <div />),
+}));
 vitest.mock(import('./ServiceZoneCreationForm.tsx'), () => ({
   ServiceZoneCreationForm: vitest.fn((): React.JSX.Element => <div />),
 }));
@@ -27,7 +30,9 @@ import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { deleteServiceZone } from '../actions/deleteServiceZone.ts';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.ts';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.ts';
+import { StockLocationFixtures } from '../fixtures/StockLocationFixtures.ts';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
+import { FulfillmentSetStockLocationForm } from './FulfillmentSetStockLocationForm.tsx';
 import { ServiceZoneCreationForm } from './ServiceZoneCreationForm.tsx';
 import { ServiceZoneDirectory } from './ServiceZoneDirectory.tsx';
 
@@ -42,6 +47,7 @@ describe(ServiceZoneDirectory, () => {
           <ServiceZoneDirectory
             fulfillmentSet={FulfillmentSetFixtures.any}
             serviceZonePage={{ items: [], page: 1, pageSize: 20 }}
+            stockLocations={[StockLocationFixtures.any]}
           />,
         );
       });
@@ -80,6 +86,15 @@ describe(ServiceZoneDirectory, () => {
         expect(screen.queryByRole('navigation')).toBeNull();
       });
 
+      it('should pass the fulfillment set and the stock locations to the stock location form', () => {
+        expect(
+          (FulfillmentSetStockLocationForm as Mock).mock.calls[0]?.[0],
+        ).toStrictEqual({
+          fulfillmentSet: FulfillmentSetFixtures.any,
+          stockLocations: [StockLocationFixtures.any],
+        });
+      });
+
       it('should pass the store id and the fulfillment set id to the creation form', () => {
         expect(
           (ServiceZoneCreationForm as Mock).mock.calls[0]?.[0],
@@ -102,6 +117,7 @@ describe(ServiceZoneDirectory, () => {
               page: 2,
               pageSize: 1,
             }}
+            stockLocations={[StockLocationFixtures.any]}
           />,
         );
       });
@@ -156,6 +172,7 @@ describe(ServiceZoneDirectory, () => {
           <ServiceZoneDirectory
             fulfillmentSet={FulfillmentSetFixtures.any}
             serviceZonePage={{ items: [], page: 3, pageSize: 20 }}
+            stockLocations={[StockLocationFixtures.any]}
           />,
         );
       });

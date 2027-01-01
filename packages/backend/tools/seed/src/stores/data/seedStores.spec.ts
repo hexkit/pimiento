@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type SeedFulfillmentSet } from '../../fulfillment/models/SeedFulfillmentSet.js';
 import { type SeedServiceZone } from '../../fulfillment/models/SeedServiceZone.js';
 import { type SeedShippingOption } from '../../fulfillment/models/SeedShippingOption.js';
+import { type SeedStockLocation } from '../../fulfillment/models/SeedStockLocation.js';
 import { type SeedProduct } from '../../products/models/SeedProduct.js';
 import { type SeedProductCategory } from '../../products/models/SeedProductCategory.js';
 import { type SeedProductOption } from '../../products/models/SeedProductOption.js';
@@ -83,6 +84,19 @@ describe('the seed stores', () => {
               shippingProfileName,
           ),
         ]),
+      );
+    });
+
+    it('should send its fulfillment sets from its own stock locations', () => {
+      expect(
+        store.stockLocations.map(({ name }: SeedStockLocation): string => name),
+      ).toStrictEqual(
+        expect.arrayContaining(
+          store.fulfillmentSets.map(
+            ({ stockLocationName }: SeedFulfillmentSet): string =>
+              stockLocationName,
+          ),
+        ),
       );
     });
 

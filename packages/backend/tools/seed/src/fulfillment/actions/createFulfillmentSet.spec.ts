@@ -43,14 +43,24 @@ describe(createFulfillmentSet, () => {
               ],
             },
           ],
+          stockLocationName: 'Bilbao warehouse',
         },
         new Map([['Parcels', 'profile-id']]),
+        new Map([['Bilbao warehouse', 'stock-location-id']]),
       );
     });
 
-    it('should create the fulfillment set', () => {
+    it('should create the fulfillment set with its stock location', () => {
       expect(readRequests(createManyFulfillmentSetMock)).toStrictEqual([
-        { fulfillmentSets: [{ name: 'Warehouse', storeId: 'store-id' }] },
+        {
+          fulfillmentSets: [
+            {
+              name: 'Warehouse',
+              stockLocationId: 'stock-location-id',
+              storeId: 'store-id',
+            },
+          ],
+        },
       ]);
     });
 

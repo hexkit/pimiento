@@ -346,7 +346,13 @@ describe(PriceRegionHttpController, () => {
             expect(
               priceRegionCountryServiceClientMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith(
-              { filters: { regionIds: [PriceFixtures.anyPriceRegion.id] } },
+              {
+                filters: {
+                  countryCodes: [],
+                  regionIds: [PriceFixtures.anyPriceRegion.id],
+                  storeIds: [],
+                },
+              },
               new Metadata(),
               { deadline: NOW_MILLISECONDS + GRPC_TIMEOUT_MILLISECONDS },
               expect.any(Function),
@@ -477,7 +483,13 @@ describe(PriceRegionHttpController, () => {
         expect(
           priceRegionCountryServiceClientMock.findMany,
         ).toHaveBeenCalledExactlyOnceWith(
-          { filters: { regionIds: [PriceFixtures.anyPriceRegion.id] } },
+          {
+            filters: {
+              countryCodes: [],
+              regionIds: [PriceFixtures.anyPriceRegion.id],
+              storeIds: [],
+            },
+          },
           new Metadata(),
           { deadline: NOW_MILLISECONDS + GRPC_TIMEOUT_MILLISECONDS },
           expect.any(Function),

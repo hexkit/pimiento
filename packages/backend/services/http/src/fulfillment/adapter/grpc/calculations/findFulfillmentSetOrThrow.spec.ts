@@ -77,6 +77,7 @@ describe(findFulfillmentSetOrThrow, () => {
         {
           filters: {
             ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+            stockLocationIds: [],
             storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
           },
         },

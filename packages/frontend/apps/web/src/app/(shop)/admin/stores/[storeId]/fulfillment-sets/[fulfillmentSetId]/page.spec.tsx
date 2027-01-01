@@ -21,6 +21,12 @@ vitest.mock(
   }),
 );
 vitest.mock(
+  import('../../../../../../../fulfillment/server/listStockLocations.ts'),
+  () => ({
+    listStockLocations: vitest.fn(),
+  }),
+);
+vitest.mock(
   import('../../../../../../../fulfillment/server/serviceZoneHttpApi.ts'),
   () => ({
     searchServiceZones: vitest.fn(),
@@ -42,7 +48,9 @@ vitest.mock(
 import { ServiceZoneDirectory } from '../../../../../../../fulfillment/components/ServiceZoneDirectory.tsx';
 import { FulfillmentSetFixtures } from '../../../../../../../fulfillment/fixtures/FulfillmentSetFixtures.ts';
 import { ServiceZoneFixtures } from '../../../../../../../fulfillment/fixtures/ServiceZoneFixtures.ts';
+import { StockLocationFixtures } from '../../../../../../../fulfillment/fixtures/StockLocationFixtures.ts';
 import { findFulfillmentSet } from '../../../../../../../fulfillment/server/findFulfillmentSet.ts';
+import { listStockLocations } from '../../../../../../../fulfillment/server/listStockLocations.ts';
 import { readFulfillmentAdministrationResult } from '../../../../../../../fulfillment/server/readFulfillmentAdministrationResult.ts';
 import { searchServiceZones } from '../../../../../../../fulfillment/server/serviceZoneHttpApi.ts';
 import { SessionFixtures } from '../../../../../../../sessions/fixtures/SessionFixtures.ts';
@@ -76,6 +84,12 @@ describe(AdminFulfillmentSetPage, () => {
           ).mockResolvedValueOnce({
             isSuccess: true,
             value: ServiceZoneFixtures.anyPage,
+          });
+          (
+            listStockLocations as Mock<typeof listStockLocations>
+          ).mockResolvedValueOnce({
+            isSuccess: true,
+            value: [StockLocationFixtures.any],
           });
           (
             readFulfillmentAdministrationResult as Mock<
@@ -117,12 +131,23 @@ describe(AdminFulfillmentSetPage, () => {
           );
         });
 
-        it('should call readFulfillmentAdministrationResult() with both values', () => {
+        it('should call listStockLocations() with the store id', () => {
+          expect(listStockLocations).toHaveBeenCalledExactlyOnceWith(
+            SessionFixtures.any.accessToken,
+            FulfillmentSetFixtures.any.storeId,
+          );
+        });
+
+        it('should call readFulfillmentAdministrationResult() with the values', () => {
           expect(
             readFulfillmentAdministrationResult,
           ).toHaveBeenCalledExactlyOnceWith({
             isSuccess: true,
-            value: [FulfillmentSetFixtures.any, ServiceZoneFixtures.anyPage],
+            value: [
+              FulfillmentSetFixtures.any,
+              ServiceZoneFixtures.anyPage,
+              [StockLocationFixtures.any],
+            ],
           });
         });
 
@@ -131,6 +156,7 @@ describe(AdminFulfillmentSetPage, () => {
             <ServiceZoneDirectory
               fulfillmentSet={FulfillmentSetFixtures.any}
               serviceZonePage={ServiceZoneFixtures.anyPage}
+              stockLocations={[StockLocationFixtures.any]}
             />,
           );
         });

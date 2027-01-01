@@ -2,7 +2,7 @@
 
 An application often needs to point at an entity another application owns: a store manager is a user, an order belongs to a customer. Applications never share a database and never call each other in process, so the owner's table is out of reach. An entity reference is a local table of the identifiers the owner has announced, so the referencing application can keep foreign keys, cascade deletes, and join on its own data without owning the entity.
 
-The store application's `UserEntityRef` is the first one. The fulfillment, price, and tax applications each keep a `StoreEntityRef`, applied from store's `stores.events` by `@pimiento/backend-fulfillment-amqp`, `@pimiento/backend-price-amqp`, and `@pimiento/backend-tax-amqp`: fulfillment sets and shipping profiles go away with their store, and so do price regions, and tax classes, zones, requirements, taxes, and tax rules. The product application keeps a `StoreEntityRef`, a `ShippingProfileEntityRef`, and a `TaxClassEntityRef`, applied from `stores.events`, fulfillment's `shipping-profiles.events`, and tax's `tax-classes.events` by `@pimiento/backend-product-amqp`. This document describes the pattern generically. `<Entity>` stands for the referenced entity (`User`), `<entities>` for its plural in lowercase (`users`), `<owner>` for the owning application (`auth`), and `<app>` for the referencing application (`store`).
+The store application's `UserEntityRef` is the first one. The fulfillment, price, and tax applications each keep a `StoreEntityRef`, applied from store's `stores.events` by `@pimiento/backend-fulfillment-amqp`, `@pimiento/backend-price-amqp`, and `@pimiento/backend-tax-amqp`: stock locations, fulfillment sets, and shipping profiles go away with their store, and so do price regions, and tax classes, zones, requirements, taxes, and tax rules. The product application keeps a `StoreEntityRef`, a `ShippingProfileEntityRef`, and a `TaxClassEntityRef`, applied from `stores.events`, fulfillment's `shipping-profiles.events`, and tax's `tax-classes.events` by `@pimiento/backend-product-amqp`. The cart application keeps a `StoreEntityRef` and a `UserEntityRef`, applied from `stores.events` and `users.events` by `@pimiento/backend-cart-amqp`: a cart goes away with its store and with its user. This document describes the pattern generically. `<Entity>` stands for the referenced entity (`User`), `<entities>` for its plural in lowercase (`users`), `<owner>` for the owning application (`auth`), and `<app>` for the referencing application (`store`).
 
 ## When to use it
 
@@ -23,6 +23,18 @@ The price set of a shipping option is the example. The price application stores 
 The price set of a product variant is the second example. The product application creates, updates, and deletes it with its variant in the same way. A variant also goes away with its product or its store, so the product listener service, which handles deleted stores, needs the address of the price gRPC service too.
 
 Two processes share no transaction. A price set can be left without a shipping option or a variant when a creation times out after the price service stored it, or when the compensating deletion fails. Such a price set is unreachable, but it keeps its currencies [in use](./http.md#currency-operations).
+
+### Rows that must notice a deletion
+
+A reference deletes the rows that point at it, or clears their pointer. Some rows must do neither: they have to stay, and say that what they point at is gone. Keep the identifier in a plain column, with no reference and no foreign key, and ask the owner's gRPC service whenever the answer matters.
+
+The item of a cart is the example. It points at a product variant, and a cart cannot be completed while one of its product variants does not exist:
+
+- With a cascade, the item would leave the cart without a word, and the user would pay for less than they chose.
+- With a cleared pointer, nobody could tell which product variant it was.
+- A reference can be stale, as [guarantees and limits](#guarantees-and-limits) says, so a lost event would let the cart be completed.
+
+So `CartItem.product_variant_id` is a plain column. Every read of an open cart asks the product service for the variants, and an item whose variant is not in the answer has the issue `PRODUCT_VARIANT_NOT_FOUND`. The item keeps the title it was added with, to say what is gone. The shipping option of a shipping method works the same way. The price is one more read for each cart, and a cart that cannot be read while the product service is down.
 
 ## The pieces
 

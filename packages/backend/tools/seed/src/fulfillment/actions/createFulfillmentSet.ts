@@ -26,11 +26,23 @@ export async function createFulfillmentSet(
   storeId: string,
   seedFulfillmentSet: SeedFulfillmentSet,
   shippingProfileIdByName: ReadonlyMap<string, string>,
+  stockLocationIdByName: ReadonlyMap<string, string>,
 ): Promise<void> {
   const { fulfillmentSets }: CreateManyFulfillmentSetResponse =
     await callGrpcUnary(
       fulfillmentSetClient.createMany.bind(fulfillmentSetClient),
-      { fulfillmentSets: [{ name: seedFulfillmentSet.name, storeId }] },
+      {
+        fulfillmentSets: [
+          {
+            name: seedFulfillmentSet.name,
+            stockLocationId: requireReference(
+              stockLocationIdByName,
+              seedFulfillmentSet.stockLocationName,
+            ),
+            storeId,
+          },
+        ],
+      },
       GRPC_TIMEOUT_MILLISECONDS,
     );
   const fulfillmentSetId: string = requireReference(

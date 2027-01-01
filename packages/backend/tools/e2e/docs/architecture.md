@@ -36,7 +36,7 @@ Features in this package:
 
 - `currencies`: the currencies that prices and price regions use, each with a random code per scenario.
 - `env`: the validated environment.
-- `fulfillment`: fulfillment sets, their service zones, and their geo zones, and shipping profiles with their shipping options.
+- `fulfillment`: stock locations, fulfillment sets, their service zones, and their geo zones, and shipping profiles with their shipping options.
 - `http`: the HTTP API driver, its models, contract validation, and generic HTTP assertions.
 - `mail`: the MailDev driver and link token extraction.
 - `priceRegions`: the price regions of a store, which give a group of countries its currency.

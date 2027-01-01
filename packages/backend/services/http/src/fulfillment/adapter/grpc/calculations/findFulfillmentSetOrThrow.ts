@@ -15,7 +15,13 @@ export async function findFulfillmentSetOrThrow(
 ): Promise<FulfillmentSet> {
   const response: FindOneFulfillmentSetResponse = await callGrpcUnary(
     fulfillmentSetServiceClient.findOne.bind(fulfillmentSetServiceClient),
-    { filters: { ids: [fulfillmentSetId], storeIds: [storeId] } },
+    {
+      filters: {
+        ids: [fulfillmentSetId],
+        stockLocationIds: [],
+        storeIds: [storeId],
+      },
+    },
     FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
   );
 

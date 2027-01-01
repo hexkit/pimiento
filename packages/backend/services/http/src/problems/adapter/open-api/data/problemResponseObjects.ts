@@ -138,6 +138,33 @@ export const shippingProfileNotFoundResponseObject: OpenApi3Dot1ResponseObject =
       'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `shipping-profile-not-found`: the store has no shipping profile with this identifier, or an identifier is not a UUID.',
   };
 
+export const stockLocationNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `stock-location-not-found`: the store has no stock location with this identifier, or an identifier is not a UUID.',
+};
+
+export const stockLocationInUseConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `stock-location-in-use`: a fulfillment set names the stock location. Nothing is deleted. List the fulfillment sets with `stockLocationIds` to find them.',
+  };
+
+export const fulfillmentSetCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, the identifier is not a UUID, or the store was deleted. Code `stock-location-not-found`: the store has no stock location with the identifier in the body.',
+  };
+
+export const fulfillmentSetUpdateNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `store-not-found`: no store has this identifier, or the identifier is not a UUID; only a manager of the store gets it, because an admin is not checked against the store. Code `fulfillment-set-not-found`: the store has no fulfillment set with this identifier, or an identifier is not a UUID. Code `stock-location-not-found`: the store has no stock location with the identifier in the body.',
+  };
+
 export const shippingOptionCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
   {
     content: PROBLEM_CONTENT,
@@ -802,3 +829,94 @@ export const unsupportedMediaTypeResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'Code `unsupported-media-type`: the body is not `application/json`.',
 };
+
+export const cartCreationConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `cart-already-open`: the user has an open cart in the store. Read it with `GET /v1/carts?storeIds=<id>&isCompleted=false`. Code `country-not-served`: no price region of the store has the country.',
+};
+
+export const cartCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `store-not-found`: no store has the identifier in the body, or the identifier is not a UUID.',
+};
+
+export const cartUpdateConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `cart-already-completed`: the cart is completed, and a completed cart never changes. Code `cart-changed`: the cart changed while the request was handled. Read it again, and then retry. Code `cart-country-mismatch`: the shipping address is not in the country of the cart. Code `country-not-served`: no price region of the store has the country.',
+};
+
+export const cartNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `cart-not-found`: the user has no cart with this identifier, or the identifier is not a UUID. A cart of another user answers the same.',
+};
+
+export const cartCompletedConflictResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `cart-already-completed`: the cart is completed, and a completed cart never changes.',
+};
+
+export const cartItemCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `cart-not-found`: the user has no cart with this identifier, or the identifier is not a UUID. A cart of another user answers the same. Code `product-variant-not-found`: the store has no product variant with the identifier in the body, or does not publish its product.',
+  };
+
+export const cartItemCreationConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `cart-already-completed`: the cart is completed, and a completed cart never changes. Code `cart-limit-reached`: the cart would have more than 100 items, or more than 999 units of one. Code `country-not-served`: no price region of the store has the country of the cart, so the cart has no currency. Code `product-variant-not-priced`: the product variant has no price in the currency of the cart. Code `product-variant-not-shippable`: the product has no shipping profile, so nothing can send it.',
+  };
+
+export const cartItemNotFoundResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `cart-not-found`: the user has no cart with this identifier, or the identifier is not a UUID. A cart of another user answers the same. Code `cart-item-not-found`: the cart has no item with this identifier, or the identifier is not a UUID.',
+};
+
+export const cartShippingMethodCreationNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `cart-not-found`: the user has no cart with this identifier, or the identifier is not a UUID. A cart of another user answers the same. Code `shipping-option-not-found`: the store has no shipping option with the identifier in the body.',
+  };
+
+export const cartShippingMethodCreationConflictResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `cart-already-completed`: the cart is completed, and a completed cart never changes. Code `country-not-served`: no price region of the store has the country of the cart, so the cart has no currency. Code `shipping-option-not-available`: the shipping option sends no item of the cart, does not reach its shipping address, or has no price in its currency.',
+  };
+
+export const cartShippingMethodNotFoundResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `cart-not-found`: the user has no cart with this identifier, or the identifier is not a UUID. A cart of another user answers the same. Code `cart-shipping-method-not-found`: the cart has no shipping method with this identifier, or the identifier is not a UUID.',
+  };
+
+export const cartSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject = {
+  content: PROBLEM_CONTENT,
+  description:
+    'Code `invalid-request`: a query parameter is unknown or repeated, `ids` or `storeIds` has an empty entry or more than 50 entries, `isCompleted` is not `true` or `false`, `page` is not a natural number, or `pageSize` is not a natural number up to 10.',
+};
+
+export const cartShippingOptionSearchBadRequestResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `invalid-request`: a query parameter is unknown or repeated, `ids` has an empty entry or more than 50 entries, `page` is not a natural number, or `pageSize` is not a natural number up to 50.',
+  };
+
+export const cartServiceUnavailableResponseObject: OpenApi3Dot1ResponseObject =
+  {
+    content: PROBLEM_CONTENT,
+    description:
+      'Code `service-unavailable`: the auth service, its shared record of access tokens, the cart service, the cart database, or a service the cart service asks, which are the store, product, price, and fulfillment services, is unavailable, or did not answer in time. Retry later.',
+  };

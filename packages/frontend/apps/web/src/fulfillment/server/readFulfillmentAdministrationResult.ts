@@ -12,7 +12,8 @@ export function readFulfillmentAdministrationResult<TValue>(
     !result.isSuccess &&
     (result.code === 'fulfillment-set-not-found' ||
       result.code === 'service-zone-not-found' ||
-      result.code === 'shipping-profile-not-found')
+      result.code === 'shipping-profile-not-found' ||
+      result.code === 'stock-location-not-found')
   ) {
     notFound();
   }

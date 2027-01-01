@@ -33,6 +33,7 @@ import {
   ShippingOptionRemovalContainerModule,
   ShippingProfileContainerModule,
   ShippingProfileRemovalContainerModule,
+  StockLocationContainerModule,
   StoreDirectoryContainerModule,
   StoreEntityRefContainerModule,
   UuidContainerModule,
@@ -50,6 +51,7 @@ import { loggerServiceIdentifier } from '../../logger/application/ports/loggerSe
 import { ServiceZoneGrpcContainerModule } from '../../serviceZones/adapter/inversify/modules/ServiceZoneGrpcContainerModule.js';
 import { ShippingOptionGrpcContainerModule } from '../../shippingOptions/adapter/inversify/modules/ShippingOptionGrpcContainerModule.js';
 import { ShippingProfileGrpcContainerModule } from '../../shippingProfiles/adapter/inversify/modules/ShippingProfileGrpcContainerModule.js';
+import { StockLocationGrpcContainerModule } from '../../stockLocations/adapter/inversify/modules/StockLocationGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'fulfillment-grpc';
 
@@ -84,6 +86,7 @@ export async function buildFulfillmentGrpcContainer(
     new UuidContainerModule(),
     new StoreDirectoryContainerModule(),
     new StoreEntityRefContainerModule(),
+    new StockLocationContainerModule(),
     new FulfillmentSetContainerModule(),
     new ServiceZoneContainerModule(),
     new ShippingProfileRemovalContainerModule(),
@@ -123,6 +126,7 @@ export async function buildFulfillmentGrpcContainer(
     new ServiceZoneGrpcContainerModule(),
     new ShippingOptionGrpcContainerModule(),
     new ShippingProfileGrpcContainerModule(),
+    new StockLocationGrpcContainerModule(),
   );
 
   return container;

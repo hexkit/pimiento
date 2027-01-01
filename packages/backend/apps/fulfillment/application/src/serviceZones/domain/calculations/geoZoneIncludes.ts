@@ -1,6 +1,10 @@
+import { listIso3166SubdivisionLineage } from '@pimiento/backend-iso-3166';
+
+import { type CountryGeoZoneInclusionFilter } from '../models/CountryGeoZoneInclusionFilter.js';
 import { type GeoZone } from '../models/GeoZone.js';
 import { type GeoZoneInclusionFilter } from '../models/GeoZoneInclusionFilter.js';
 import { GeoZoneType } from '../models/GeoZoneType.js';
+import { normalizePostalCode } from './normalizePostalCode.js';
 
 export function geoZoneIncludes(
   geoZone: GeoZone,
@@ -37,7 +41,7 @@ function provinceGeoZoneIncludes(
     case GeoZoneType.province:
     case GeoZoneType.city:
     case GeoZoneType.zip:
-      return provinceCode === filter.province_code;
+      return isProvinceIncluded(provinceCode, filter);
   }
 }
 
@@ -52,7 +56,10 @@ function cityGeoZoneIncludes(
       return false;
     case GeoZoneType.city:
     case GeoZoneType.zip:
-      return provinceCode === filter.province_code && city === filter.city;
+      return (
+        isProvinceIncluded(provinceCode, filter) &&
+        isSameText(city, filter.city)
+      );
   }
 }
 
@@ -69,9 +76,24 @@ function zipGeoZoneIncludes(
       return false;
     case GeoZoneType.zip:
       return (
-        provinceCode === filter.province_code &&
-        city === filter.city &&
-        zip === filter.zip
+        isProvinceIncluded(provinceCode, filter) &&
+        isSameText(city, filter.city) &&
+        normalizePostalCode(zip) === normalizePostalCode(filter.zip)
       );
   }
+}
+
+/** A region includes its provinces. */
+function isProvinceIncluded(
+  provinceCode: string,
+  filter: Exclude<GeoZoneInclusionFilter, CountryGeoZoneInclusionFilter>,
+): boolean {
+  return listIso3166SubdivisionLineage(
+    filter.country_code,
+    filter.province_code,
+  ).includes(provinceCode);
+}
+
+function isSameText(text: string, anotherText: string): boolean {
+  return text.trim().toLowerCase() === anotherText.trim().toLowerCase();
 }

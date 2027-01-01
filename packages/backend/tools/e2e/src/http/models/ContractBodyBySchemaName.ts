@@ -1,5 +1,8 @@
 import {
   type Authentication,
+  type Cart,
+  type CartPage,
+  type CartShippingOptionPage,
   type Currency,
   type CurrencyList,
   type FulfillmentSet,
@@ -28,6 +31,8 @@ import {
   type ShippingOptionPage,
   type ShippingProfile,
   type ShippingProfilePage,
+  type StockLocation,
+  type StockLocationPage,
   type Store,
   type StoreManagerList,
   type StorePage,
@@ -47,6 +52,9 @@ import {
 
 export interface ContractBodyBySchemaName {
   Authentication: Authentication;
+  Cart: Cart;
+  CartPage: CartPage;
+  CartShippingOptionPage: CartShippingOptionPage;
   Currency: Currency;
   CurrencyList: CurrencyList;
   FulfillmentSet: FulfillmentSet;
@@ -75,6 +83,8 @@ export interface ContractBodyBySchemaName {
   ShippingOptionPage: ShippingOptionPage;
   ShippingProfile: ShippingProfile;
   ShippingProfilePage: ShippingProfilePage;
+  StockLocation: StockLocation;
+  StockLocationPage: StockLocationPage;
   Store: Store;
   StoreManagerList: StoreManagerList;
   StorePage: StorePage;

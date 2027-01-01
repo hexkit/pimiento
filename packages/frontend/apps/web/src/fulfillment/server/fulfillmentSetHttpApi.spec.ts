@@ -17,6 +17,9 @@ vitest.mock(import('../../http/api/deleteFromHttpApi.ts'), () => ({
 vitest.mock(import('../../http/api/getFromHttpApi.ts'), () => ({
   getFromHttpApi: vitest.fn(),
 }));
+vitest.mock(import('../../http/api/patchToHttpApi.ts'), () => ({
+  patchToHttpApi: vitest.fn(),
+}));
 vitest.mock(import('../../http/api/postToHttpApi.ts'), () => ({
   postToHttpApi: vitest.fn(),
 }));
@@ -25,16 +28,19 @@ import { WebEnvironmentFixtures } from '../../environment/fixtures/WebEnvironmen
 import { readWebEnvironment } from '../../environment/server/readWebEnvironment.ts';
 import { deleteFromHttpApi } from '../../http/api/deleteFromHttpApi.ts';
 import { getFromHttpApi } from '../../http/api/getFromHttpApi.ts';
+import { patchToHttpApi } from '../../http/api/patchToHttpApi.ts';
 import { postToHttpApi } from '../../http/api/postToHttpApi.ts';
 import { HttpApiResultFixtures } from '../../http/fixtures/HttpApiResultFixtures.ts';
 import { SessionFixtures } from '../../sessions/fixtures/SessionFixtures.ts';
 import { StoreFixtures } from '../../stores/fixtures/StoreFixtures.ts';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.ts';
+import { StockLocationFixtures } from '../fixtures/StockLocationFixtures.ts';
 import { type FulfillmentSetSearchCriteria } from '../models/FulfillmentSetSearchCriteria.ts';
 import {
   createFulfillmentSet,
   deleteFulfillmentSet,
   searchFulfillmentSets,
+  updateFulfillmentSet,
 } from './fulfillmentSetHttpApi.ts';
 
 const ACCESS_TOKEN_FIXTURE: string = SessionFixtures.any.accessToken;
@@ -63,7 +69,10 @@ describe(createFulfillmentSet, () => {
       result = await createFulfillmentSet(
         ACCESS_TOKEN_FIXTURE,
         STORE_ID_FIXTURE,
-        { name: FulfillmentSetFixtures.any.name },
+        {
+          name: FulfillmentSetFixtures.any.name,
+          stockLocationId: StockLocationFixtures.any.id,
+        },
       );
     });
 
@@ -75,7 +84,10 @@ describe(createFulfillmentSet, () => {
       expect(postToHttpApi).toHaveBeenCalledExactlyOnceWith(
         WebEnvironmentFixtures.any.httpApiUrl,
         `/v1/stores/${STORE_ID_FIXTURE}/fulfillment-sets`,
-        { name: FulfillmentSetFixtures.any.name },
+        {
+          name: FulfillmentSetFixtures.any.name,
+          stockLocationId: StockLocationFixtures.any.id,
+        },
         BEARER_HEADERS_FIXTURE,
       );
     });
@@ -210,6 +222,69 @@ describe(searchFulfillmentSets, () => {
           expect(result).toStrictEqual({
             isSuccess: true,
             value: FulfillmentSetFixtures.anyPage,
+          });
+        });
+      });
+    },
+  );
+});
+
+describe(updateFulfillmentSet, () => {
+  describe.each<[string, string, string, string]>([
+    [
+      'plain identifiers',
+      STORE_ID_FIXTURE,
+      FulfillmentSetFixtures.any.id,
+      `/v1/stores/${STORE_ID_FIXTURE}/fulfillment-sets/${FulfillmentSetFixtures.any.id}`,
+    ],
+    [
+      'identifiers with reserved characters',
+      '../users',
+      'a/b',
+      '/v1/stores/..%2Fusers/fulfillment-sets/a%2Fb',
+    ],
+  ])(
+    'having %s',
+    (
+      _: string,
+      storeIdFixture: string,
+      fulfillmentSetIdFixture: string,
+      expectedPath: string,
+    ) => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          arrangeWebEnvironment();
+          (patchToHttpApi as Mock<typeof patchToHttpApi>).mockResolvedValueOnce(
+            { isSuccess: true, value: FulfillmentSetFixtures.any },
+          );
+
+          result = await updateFulfillmentSet(
+            ACCESS_TOKEN_FIXTURE,
+            storeIdFixture,
+            fulfillmentSetIdFixture,
+            { stockLocationId: StockLocationFixtures.any.id },
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call patchToHttpApi() with the fulfillment set path, the update and the bearer token', () => {
+          expect(patchToHttpApi).toHaveBeenCalledExactlyOnceWith(
+            WebEnvironmentFixtures.any.httpApiUrl,
+            expectedPath,
+            { stockLocationId: StockLocationFixtures.any.id },
+            BEARER_HEADERS_FIXTURE,
+          );
+        });
+
+        it('should return the HttpApiResult', () => {
+          expect(result).toStrictEqual({
+            isSuccess: true,
+            value: FulfillmentSetFixtures.any,
           });
         });
       });

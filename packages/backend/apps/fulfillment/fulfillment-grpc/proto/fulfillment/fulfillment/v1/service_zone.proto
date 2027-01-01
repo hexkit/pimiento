@@ -107,7 +107,10 @@ message ZipGeoZone {
 message ServiceZoneFindFilters {
   repeated string fulfillment_set_ids = 1;
   repeated string ids = 2;
-  // Matches service zones with a geo zone that covers this location.
+  // Matches service zones with a geo zone that covers this location. Cities
+  // match ignoring case and the spaces around them, zips ignoring case, spaces,
+  // and hyphens, and a province geo zone covers the subdivisions that ISO 3166-2
+  // places inside it.
   GeoZoneInclusionFilter include_geo_zones = 3;
   // Matches names that contain this text, ignoring case.
   optional string name_like = 4;

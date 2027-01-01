@@ -19,7 +19,7 @@ export async function findManyPriceRegionCountries(
     priceRegionCountryServiceClient.findMany.bind(
       priceRegionCountryServiceClient,
     ),
-    { filters: { regionIds } },
+    { filters: { countryCodes: [], regionIds, storeIds: [] } },
     PRICE_GRPC_TIMEOUT_MILLISECONDS,
   );
 

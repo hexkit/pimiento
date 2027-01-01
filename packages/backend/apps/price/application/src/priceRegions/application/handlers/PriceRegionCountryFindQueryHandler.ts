@@ -37,12 +37,20 @@ export class PriceRegionCountryFindQueryHandler implements CqrsQueryHandler<
       query.filters.regionIds,
     );
 
-    if (regionIds?.length === 0) {
+    const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
+
+    if (regionIds?.length === 0 || storeIds?.length === 0) {
       return [];
     }
 
     return this.#priceRegionCountryPersistenceOutputPort.findMany(
-      new PriceRegionCountryFindQuery({ filters: { regionIds } }),
+      new PriceRegionCountryFindQuery({
+        filters: {
+          countryCodes: query.filters.countryCodes,
+          regionIds,
+          storeIds,
+        },
+      }),
     );
   }
 }

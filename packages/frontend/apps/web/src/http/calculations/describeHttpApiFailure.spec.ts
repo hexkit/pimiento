@@ -52,6 +52,36 @@ describe(describeHttpApiFailure, () => {
       'price-region-country-already-used',
       'Another price region already has one of those countries.',
     ],
+    ['cart-already-completed', 'That cart is already completed.'],
+    ['cart-already-open', 'You already have an open cart in that store.'],
+    [
+      'cart-changed',
+      'Your cart changed in the meantime. Please check it and try again.',
+    ],
+    [
+      'cart-country-mismatch',
+      'The shipping address must be in the country of the cart.',
+    ],
+    ['cart-item-not-found', 'We could not find that item in your cart.'],
+    [
+      'cart-limit-reached',
+      'A cart holds at most 100 products, and 999 units of each.',
+    ],
+    ['cart-not-found', 'We could not find that cart.'],
+    [
+      'cart-shipping-method-not-found',
+      'We could not find that shipping method in your cart.',
+    ],
+    ['country-not-served', 'The store does not sell in that country.'],
+    [
+      'product-variant-not-priced',
+      'That product has no price in the currency of your cart.',
+    ],
+    ['product-variant-not-shippable', 'That product cannot be shipped yet.'],
+    [
+      'shipping-option-not-available',
+      'That shipping option is not available for your cart.',
+    ],
     ['price-region-not-found', 'We could not find that price region.'],
     ['currency-code-already-used', 'A currency with that code already exists.'],
     [

@@ -24,6 +24,7 @@ import { GeoZoneGrpcService } from '../../serviceZones/adapter/grpc/services/Geo
 import { ServiceZoneGrpcService } from '../../serviceZones/adapter/grpc/services/ServiceZoneGrpcService.js';
 import { ShippingOptionGrpcService } from '../../shippingOptions/adapter/grpc/services/ShippingOptionGrpcService.js';
 import { ShippingProfileGrpcService } from '../../shippingProfiles/adapter/grpc/services/ShippingProfileGrpcService.js';
+import { StockLocationGrpcService } from '../../stockLocations/adapter/grpc/services/StockLocationGrpcService.js';
 import { buildFulfillmentGrpcContainer } from './buildFulfillmentGrpcContainer.js';
 
 interface AmqpTransportDeclarationFields {
@@ -207,6 +208,15 @@ describe(buildFulfillmentGrpcContainer, () => {
 
       expect(firstBinding).toBeInstanceOf(ShippingProfileGrpcService);
       expect(container.get(ShippingProfileGrpcService)).toBe(firstBinding);
+    });
+
+    it('should bind StockLocationGrpcService as a singleton', () => {
+      const firstBinding: StockLocationGrpcService = container.get(
+        StockLocationGrpcService,
+      );
+
+      expect(firstBinding).toBeInstanceOf(StockLocationGrpcService);
+      expect(container.get(StockLocationGrpcService)).toBe(firstBinding);
     });
 
     it('should bind the process command bus as a singleton', () => {

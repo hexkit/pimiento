@@ -48,6 +48,7 @@ describe(HttpEnvironmentService, () => {
         processEnvironmentFixture = {
           PIMIENTO_HTTP_ALLOWED_ORIGINS: '',
           PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: '127.0.0.1:50053',
+          PIMIENTO_HTTP_CART_GRPC_ADDRESS: '127.0.0.1:50057',
           PIMIENTO_HTTP_FORWARDING_SECRETS: '',
           PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
           PIMIENTO_HTTP_HOST: '127.0.0.1',

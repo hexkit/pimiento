@@ -17,6 +17,8 @@ import {
   type FulfillmentSetServiceClient,
   type FindManyFulfillmentSetResponse,
   type FulfillmentSetFindQuery,
+  type UpdateFulfillmentSetRequest,
+  type UpdateFulfillmentSetResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import { type FulfillmentSetPage } from '@pimiento/backend-http';
@@ -27,7 +29,7 @@ import {
 } from '../../../../grpc/adapter/grpc/fixtures/grpcUnaryMethodMocks.js';
 import { GrpcServiceErrorFixtures } from '../../../../problems/adapter/grpc/fixtures/GrpcServiceErrorFixtures.js';
 import { FulfillmentFixtures } from '../fixtures/FulfillmentFixtures.js';
-import { type FulfillmentNameSearchParameters } from '../models/FulfillmentNameSearchParameters.js';
+import { type FulfillmentSetSearchParameters } from '../models/FulfillmentSetSearchParameters.js';
 import { FulfillmentSetHttpController } from './FulfillmentSetHttpController.js';
 
 const NOW_MILLISECONDS: number = 1_765_000_000_000;
@@ -37,6 +39,7 @@ interface PaginatedFulfillmentSetFindQuery {
   filters: {
     ids: string[];
     nameLike: string | undefined;
+    stockLocationIds: string[];
     storeIds: string[];
   };
   pagination: {
@@ -61,6 +64,9 @@ interface FulfillmentSetServiceClientMock {
   findMany: Mock<
     GrpcUnaryMethod<FulfillmentSetFindQuery, FindManyFulfillmentSetResponse>
   >;
+  update: Mock<
+    GrpcUnaryMethod<UpdateFulfillmentSetRequest, UpdateFulfillmentSetResponse>
+  >;
 }
 
 describe(FulfillmentSetHttpController, () => {
@@ -74,6 +80,7 @@ describe(FulfillmentSetHttpController, () => {
       createMany: vitest.fn(),
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
+      update: vitest.fn(),
     };
 
     fulfillmentSetHttpController = new FulfillmentSetHttpController(
@@ -98,7 +105,11 @@ describe(FulfillmentSetHttpController, () => {
 
         result = await fulfillmentSetHttpController.createFulfillmentSet(
           FulfillmentFixtures.anyFulfillmentSet.storeId,
-          { name: FulfillmentFixtures.anyFulfillmentSet.name },
+          {
+            name: FulfillmentFixtures.anyFulfillmentSet.name,
+            stockLocationId:
+              FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
+          },
         );
       });
 
@@ -114,6 +125,8 @@ describe(FulfillmentSetHttpController, () => {
             fulfillmentSets: [
               {
                 name: FulfillmentFixtures.anyFulfillmentSet.name,
+                stockLocationId:
+                  FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
                 storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
               },
             ],
@@ -130,6 +143,8 @@ describe(FulfillmentSetHttpController, () => {
         expect(result).toStrictEqual({
           id: FulfillmentFixtures.anyFulfillmentSet.id,
           name: FulfillmentFixtures.anyFulfillmentSet.name,
+          stockLocationId:
+            FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
           storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
         });
       });
@@ -149,7 +164,11 @@ describe(FulfillmentSetHttpController, () => {
         try {
           await fulfillmentSetHttpController.createFulfillmentSet(
             FulfillmentFixtures.anyFulfillmentSet.storeId,
-            { name: FulfillmentFixtures.anyFulfillmentSet.name },
+            {
+              name: FulfillmentFixtures.anyFulfillmentSet.name,
+              stockLocationId:
+                FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
+            },
           );
         } catch (error: unknown) {
           thrown = error;
@@ -239,11 +258,7 @@ describe(FulfillmentSetHttpController, () => {
 
   describe('.searchFulfillmentSets', () => {
     describe.each<
-      [
-        string,
-        FulfillmentNameSearchParameters,
-        PaginatedFulfillmentSetFindQuery,
-      ]
+      [string, FulfillmentSetSearchParameters, PaginatedFulfillmentSetFindQuery]
     >([
       [
         'no nameLike',
@@ -252,6 +267,7 @@ describe(FulfillmentSetHttpController, () => {
           filters: {
             ids: [],
             nameLike: undefined,
+            stockLocationIds: [],
             storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
           },
           pagination: { page: 1, pageSize: 10 },
@@ -264,6 +280,20 @@ describe(FulfillmentSetHttpController, () => {
           filters: {
             ids: ['a', 'b'],
             nameLike: undefined,
+            stockLocationIds: [],
+            storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
+          },
+          pagination: { page: 1, pageSize: 10 },
+        },
+      ],
+      [
+        'two stock location ids',
+        { stockLocationIds: ['a', 'b'] },
+        {
+          filters: {
+            ids: [],
+            nameLike: undefined,
+            stockLocationIds: ['a', 'b'],
             storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
           },
           pagination: { page: 1, pageSize: 10 },
@@ -276,6 +306,7 @@ describe(FulfillmentSetHttpController, () => {
           filters: {
             ids: [],
             nameLike: 'Ship',
+            stockLocationIds: [],
             storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
           },
           pagination: { page: 1, pageSize: 10 },
@@ -288,6 +319,7 @@ describe(FulfillmentSetHttpController, () => {
           filters: {
             ids: [],
             nameLike: 'Ship',
+            stockLocationIds: [],
             storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
           },
           pagination: { page: 3, pageSize: 50 },
@@ -297,7 +329,7 @@ describe(FulfillmentSetHttpController, () => {
       'having %s',
       (
         _: string,
-        parametersFixture: FulfillmentNameSearchParameters,
+        parametersFixture: FulfillmentSetSearchParameters,
         expectedRequest: PaginatedFulfillmentSetFindQuery,
       ) => {
         describe('when called', () => {
@@ -340,6 +372,8 @@ describe(FulfillmentSetHttpController, () => {
                 {
                   id: FulfillmentFixtures.anyFulfillmentSet.id,
                   name: FulfillmentFixtures.anyFulfillmentSet.name,
+                  stockLocationId:
+                    FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
                   storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
                 },
               ],
@@ -368,6 +402,98 @@ describe(FulfillmentSetHttpController, () => {
           await fulfillmentSetHttpController.searchFulfillmentSets(
             FulfillmentFixtures.anyFulfillmentSet.storeId,
             { nameLike: '   ' },
+          );
+        } catch (error: unknown) {
+          thrown = error;
+        }
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should propagate the gRPC failure', () => {
+        expect(thrown).toBe(errorFixture);
+      });
+    });
+  });
+
+  describe('.updateFulfillmentSet', () => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(async () => {
+        fulfillmentSetServiceClientMock.update.mockImplementationOnce(
+          answerGrpcUnaryWith({
+            fulfillmentSet: FulfillmentFixtures.anyFulfillmentSet,
+          }),
+        );
+
+        result = await fulfillmentSetHttpController.updateFulfillmentSet(
+          FulfillmentFixtures.anyFulfillmentSet.storeId,
+          FulfillmentFixtures.anyFulfillmentSet.id,
+          {
+            name: FulfillmentFixtures.anyFulfillmentSet.name,
+            stockLocationId:
+              FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
+          },
+        );
+      });
+
+      afterAll(() => {
+        vitest.clearAllMocks();
+      });
+
+      it('should call fulfillmentSetServiceClient.update() with the deadline', () => {
+        expect(
+          fulfillmentSetServiceClientMock.update,
+        ).toHaveBeenCalledExactlyOnceWith(
+          {
+            id: FulfillmentFixtures.anyFulfillmentSet.id,
+            name: FulfillmentFixtures.anyFulfillmentSet.name,
+            stockLocationId:
+              FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
+            storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+          },
+          new Metadata(),
+          {
+            deadline: NOW_MILLISECONDS + FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+          },
+          expect.any(Function),
+        );
+      });
+
+      it('should return the updated fulfillment set', () => {
+        expect(result).toStrictEqual({
+          id: FulfillmentFixtures.anyFulfillmentSet.id,
+          name: FulfillmentFixtures.anyFulfillmentSet.name,
+          stockLocationId:
+            FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
+          storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
+        });
+      });
+    });
+
+    describe('when called, and fulfillmentSetServiceClient.update() fails', () => {
+      let errorFixture: ServiceError;
+      let thrown: unknown;
+
+      beforeAll(async () => {
+        errorFixture = GrpcServiceErrorFixtures.withFulfillmentSetNotFound;
+
+        fulfillmentSetServiceClientMock.update.mockImplementationOnce(
+          failGrpcUnaryWith(errorFixture),
+        );
+
+        try {
+          await fulfillmentSetHttpController.updateFulfillmentSet(
+            FulfillmentFixtures.anyFulfillmentSet.storeId,
+            'not-a-uuid',
+            {
+              name: FulfillmentFixtures.anyFulfillmentSet.name,
+              stockLocationId:
+                FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
+            },
           );
         } catch (error: unknown) {
           thrown = error;

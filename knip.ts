@@ -34,6 +34,12 @@ export default {
         "ts-proto",
       ],
     },
+    "packages/backend/apps/cart/cart-grpc": {
+      ignoreDependencies: [
+        // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.
+        "ts-proto",
+      ],
+    },
     "packages/backend/apps/fulfillment/fulfillment-grpc": {
       ignoreDependencies: [
         // protoc plugin for generate:proto. Its binary is protoc-gen-ts_proto.

@@ -5,6 +5,7 @@ import {
   ServiceZoneServiceClient,
   ShippingOptionServiceClient,
   ShippingProfileServiceClient,
+  StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   CurrencyServiceClient,
@@ -68,6 +69,10 @@ export function buildGrpcClients({
       insecure,
     ),
     shippingProfile: new ShippingProfileServiceClient(
+      fulfillmentGrpcAddress,
+      insecure,
+    ),
+    stockLocation: new StockLocationServiceClient(
       fulfillmentGrpcAddress,
       insecure,
     ),

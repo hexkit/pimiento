@@ -15,6 +15,7 @@ import { GeoZoneType } from '../../domain/models/GeoZoneType.js';
 import { type ProvinceGeoCode } from '../../domain/models/ProvinceGeoCode.js';
 import { type ServiceZone } from '../../domain/models/ServiceZone.js';
 import { type ZipGeoZone } from '../../domain/models/ZipGeoZone.js';
+import { trimGeoZoneText } from '../calculations/trimGeoZoneText.js';
 import { type AddGeoZoneCommand } from '../models/AddGeoZoneCommand.js';
 import { AddGeoZonesCommand } from '../models/AddGeoZonesCommand.js';
 import { type CityGeoZoneToCreate } from '../models/CityGeoZoneToCreate.js';
@@ -57,7 +58,7 @@ export class ServiceZoneManagementInputPort {
       fulfillmentSetId: geoZones.fulfillmentSetId,
       geoZones: geoZones.geoZones.map(
         (geoZone: GeoZoneToCreate): AddGeoZoneCommand => ({
-          ...geoZone,
+          ...trimGeoZoneText(geoZone),
           id: this.#uuidV4Generator.generate(),
         }),
       ),
@@ -222,7 +223,10 @@ export class ServiceZoneManagementInputPort {
       fulfillmentSetId: serviceZoneModel.fulfillmentSetId,
       geoZones: serviceZone.geoZones.map(
         (geoZone: GeoZoneToCreate): CreateGeoZoneCommand =>
-          this.#toCreateGeoZoneCommand(serviceZoneModel, geoZone),
+          this.#toCreateGeoZoneCommand(
+            serviceZoneModel,
+            trimGeoZoneText(geoZone),
+          ),
       ),
       id: serviceZoneModel.id,
       name: serviceZoneModel.name,

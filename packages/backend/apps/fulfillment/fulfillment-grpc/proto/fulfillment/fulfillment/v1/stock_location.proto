@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package fulfillment.fulfillment.v1;
+
+import "fulfillment/fulfillment/v1/pagination.proto";
+import "google/protobuf/timestamp.proto";
+
+// A failed call carries a google.rpc.Status in the grpc-status-details-bin
+// trailer. Its google.rpc.ErrorInfo has the domain fulfillment.fulfillment.v1
+// and one FulfillmentErrorReason name as its reason. A failure without that
+// detail is INTERNAL or comes from the transport. Every write that names a
+// stock location checks it against the store, so a caller allowed on a store
+// changes only that store's stock locations. A find is scoped by its filters:
+// such a caller sets store_ids.
+service StockLocationService {
+  // Creates every stock location or none. INVALID_ARGUMENT with
+  // INVALID_STOCK_LOCATION, NOT_FOUND with STORE_NOT_FOUND, UNAVAILABLE with
+  // STORE_DIRECTORY_UNAVAILABLE or FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc CreateMany(CreateManyStockLocationRequest) returns (CreateManyStockLocationResponse);
+  // Deletes every stock location of the store, or none. NOT_FOUND with
+  // STOCK_LOCATION_NOT_FOUND when an identifier names no stock location of the
+  // store, FAILED_PRECONDITION with STOCK_LOCATION_IN_USE when a fulfillment set
+  // uses one of them, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc DeleteMany(DeleteManyStockLocationRequest) returns (DeleteManyStockLocationResponse);
+  // The stock locations that meet every filter, ordered by name, then by
+  // identifier. A store that does not exist has none.
+  // INVALID_ARGUMENT with INVALID_FULFILLMENT_QUERY when name_like has fewer than
+  // 3 code points once trimmed, or a set pagination has a page or page_size that
+  // is not a natural number, a page_size above 50, or comes with more than 50
+  // ids. UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc FindMany(StockLocationFindQuery) returns (FindManyStockLocationResponse);
+  // The first match of FindMany for the same query. No match is not a failure:
+  // the answer is then empty. Set at least one filter: a query without filters
+  // answers any stock location. Fails like FindMany.
+  rpc FindOne(StockLocationFindQuery) returns (FindOneStockLocationResponse);
+  // Changes the fields that are set. An address replaces the whole address.
+  // INVALID_ARGUMENT with INVALID_STOCK_LOCATION, NOT_FOUND with
+  // STOCK_LOCATION_NOT_FOUND when the store has no stock location with the
+  // identifier, UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateStockLocationRequest) returns (UpdateStockLocationResponse);
+}
+
+message CreateManyStockLocationRequest {
+  repeated CreateStockLocation stock_locations = 1;
+}
+
+message CreateManyStockLocationResponse {
+  repeated StockLocation stock_locations = 1;
+}
+
+message DeleteManyStockLocationRequest {
+  repeated string ids = 1;
+  string store_id = 2;
+}
+
+message DeleteManyStockLocationResponse {}
+
+// All the filters that are set must hold. An empty list is not set. Entries
+// that are not UUIDs match nothing.
+message StockLocationFindFilters {
+  repeated string ids = 1;
+  // Matches names that contain this text, ignoring case.
+  optional string name_like = 2;
+  repeated string store_ids = 3;
+}
+
+message StockLocationFindQuery {
+  StockLocationFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyStockLocationResponse {
+  repeated StockLocation stock_locations = 1;
+}
+
+message FindOneStockLocationResponse {
+  // Unset when no stock location matches.
+  StockLocation stock_location = 1;
+}
+
+message UpdateStockLocationRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+  // The address is unchanged when unset.
+  StockLocationAddress address = 4;
+}
+
+message UpdateStockLocationResponse {
+  StockLocation stock_location = 1;
+}
+
+message CreateStockLocation {
+  string name = 1;
+  string store_id = 2;
+  StockLocationAddress address = 3;
+}
+
+// Every field that is set has a value that is not blank.
+message StockLocationAddress {
+  // At most 255 characters.
+  string address_1 = 1;
+  // At most 255 characters.
+  optional string address_2 = 2;
+  // At most 128 characters.
+  optional string city = 3;
+  // At most 128 characters.
+  optional string company = 4;
+  // ISO 3166-1 alpha-2, in uppercase.
+  string country_code = 5;
+  // At most 32 characters.
+  optional string phone = 6;
+  // At most 16 characters.
+  optional string postal_code = 7;
+  // ISO 3166-2 subdivision without the country, such as M for ES-M. Required
+  // when the country has subdivisions.
+  optional string province_code = 8;
+}
+
+message StockLocation {
+  string id = 1;
+  string name = 2;
+  string store_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  StockLocationAddress address = 6;
+}

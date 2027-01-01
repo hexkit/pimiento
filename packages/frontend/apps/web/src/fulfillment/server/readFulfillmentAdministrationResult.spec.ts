@@ -45,6 +45,10 @@ describe(readFulfillmentAdministrationResult, () => {
       'a "shipping-profile-not-found" failure',
       { code: 'shipping-profile-not-found', isSuccess: false },
     ],
+    [
+      'a "stock-location-not-found" failure',
+      { code: 'stock-location-not-found', isSuccess: false },
+    ],
   ])('having %s', (_: string, failureFixture: HttpApiFailure) => {
     describe('when called', () => {
       let result: unknown;

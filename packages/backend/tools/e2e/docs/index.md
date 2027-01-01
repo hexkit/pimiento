@@ -36,6 +36,7 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Add, list, and remove store managers as an admin, drop a deleted user from the managers; refuse it to members and anonymous shoppers | `features/stores/store-managers.feature` |
 | List stores as an admin, or only the managed ones as a store manager; refuse it to members who manage no store and anonymous shoppers | `features/stores/list-stores.feature` |
 | Create and delete fulfillment sets, service zones, and geo zones as an admin or a manager of the store, at most 50 geo zones at a time, with ISO 3166 country and subdivision codes; search fulfillment sets and service zones by at least 3 characters of the name; refuse it to members and to managers of another store | `features/fulfillment/fulfillment-sets.feature` |
+| Create, change, delete, list, and search stock locations as an admin or a manager of the store, with ISO 3166 country and subdivision codes; keep one that a fulfillment set uses, and give a fulfillment set another one; refuse it to members and to managers of another store | `features/fulfillment/stock-locations.feature` |
 | Create, rename, delete, list, and search shipping profiles as an admin or a manager of the store; refuse it, reads included, to members and to managers of another store | `features/fulfillment/shipping-profiles.feature` |
 | Create, change, delete, and list the shipping options of a shipping profile, with their prices, as an admin or a manager of the store; delete the prices with the option or its profile; refuse it to managers of another store | `features/fulfillment/shipping-options.feature` |
 | Create, rename, delete, and list currencies as an admin; list them as a store manager; refuse the rest to managers, and everything to members and anonymous shoppers | `features/currencies/currencies.feature` |
@@ -51,6 +52,9 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Create, change, delete, list, and search the taxes of a store and their relations; refuse cycles and the deletion of a tax another one depends on | `features/taxes/taxes.feature` |
 | Create, change, delete, and list the tax rules of a tax by rank, each rank once per tax | `features/taxes/tax-rules.feature` |
 | Create, change, delete, list, and search the tax requirements of a store and their steps; refuse the deletion of one in use | `features/taxes/tax-requirements.feature` |
+| Create a cart in a store for a country it serves, one open cart per store and user, list and move it, and lose it with its store; never read, change, or complete the cart of another user | `features/carts/carts.feature` |
+| Add product variants to a cart, change and remove them, follow their price, and see the issue of one that was deleted or is no longer published; refuse what the store does not sell, price, or ship | `features/carts/cart-items.feature` |
+| Give a cart a shipping address in its country, list and choose the shipping options that reach it, and see the issue of one that no longer fits | `features/carts/cart-shipping.feature` |
 | Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 
 ## Running the suite

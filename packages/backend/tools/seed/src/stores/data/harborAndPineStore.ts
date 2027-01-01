@@ -163,6 +163,7 @@ export const HARBOR_AND_PINE_STORE: SeedStore = {
           ],
         },
       ],
+      stockLocationName: 'Bilbao warehouse',
     },
     {
       name: 'Madrid store pickup',
@@ -179,6 +180,7 @@ export const HARBOR_AND_PINE_STORE: SeedStore = {
           ],
         },
       ],
+      stockLocationName: 'Madrid store',
     },
   ],
   managerEmails: [
@@ -195,5 +197,29 @@ export const HARBOR_AND_PINE_STORE: SeedStore = {
     { countryCodes: ['GB'], currencyCode: 'gbp', name: 'United Kingdom' },
   ],
   shippingProfileNames: ['Bulky goods', 'Standard parcels'],
+  stockLocations: [
+    {
+      address: {
+        address1: 'Muelle de Uribitarte 1',
+        city: 'Bilbao',
+        company: 'Harbor and Pine',
+        countryCode: 'ES',
+        postalCode: '48001',
+        provinceCode: 'BI',
+      },
+      name: 'Bilbao warehouse',
+    },
+    {
+      address: {
+        address1: 'Calle de Fuencarral 1',
+        city: 'Madrid',
+        company: 'Harbor and Pine',
+        countryCode: 'ES',
+        postalCode: '28004',
+        provinceCode: 'M',
+      },
+      name: 'Madrid store',
+    },
+  ],
   taxSetup: SPAIN_TAX_SETUP,
 };

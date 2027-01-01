@@ -2,6 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import {
   type ProductSearch,
   type ProductSearchPriceSort,
+  type ProductCreation,
 } from '@pimiento/backend-http';
 
 import { buildCentsPriceSet } from '../../fulfillment/calculations/buildCentsPriceSet.js';
@@ -41,6 +42,42 @@ function buildPriceSearch(
   };
 }
 
+async function sellProduct(
+  world: E2eWorld,
+  name: string,
+  storeAlias: string,
+  currencyAlias: string,
+  cents: number,
+  productCreation: ProductCreation,
+): Promise<void> {
+  const productAlias: string = productCreation.title;
+
+  await createProduct(
+    world,
+    name,
+    productAlias,
+    requireStoreId(world, storeAlias),
+    productCreation,
+  );
+  await createProductVariant(
+    world,
+    name,
+    productAlias,
+    world.resources.require('product', productAlias),
+    {
+      priceSet: buildCentsPriceSet(
+        requireCurrencyCode(world, currencyAlias),
+        cents,
+      ),
+      title: productAlias,
+    },
+  );
+  assertStatus(
+    await updateProduct(world, name, productAlias, { status: 'published' }),
+    PRODUCT_UPDATED_STATUS,
+  );
+}
+
 Given(
   '{string} sells the product {string} of the store {string} for {int} cents of {string}',
   async function (
@@ -51,30 +88,30 @@ Given(
     cents: number,
     currencyAlias: string,
   ): Promise<void> {
-    await createProduct(
-      this,
-      name,
-      productAlias,
-      requireStoreId(this, storeAlias),
-      { title: productAlias },
-    );
-    await createProductVariant(
-      this,
-      name,
-      productAlias,
-      this.resources.require('product', productAlias),
-      {
-        priceSet: buildCentsPriceSet(
-          requireCurrencyCode(this, currencyAlias),
-          cents,
-        ),
-        title: productAlias,
-      },
-    );
-    assertStatus(
-      await updateProduct(this, name, productAlias, { status: 'published' }),
-      PRODUCT_UPDATED_STATUS,
-    );
+    await sellProduct(this, name, storeAlias, currencyAlias, cents, {
+      title: productAlias,
+    });
+  },
+);
+
+Given(
+  '{string} sells the product {string} of the store {string} with the shipping profile {string} for {int} cents of {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+    storeAlias: string,
+    shippingProfileAlias: string,
+    cents: number,
+    currencyAlias: string,
+  ): Promise<void> {
+    await sellProduct(this, name, storeAlias, currencyAlias, cents, {
+      shippingProfileId: this.resources.require(
+        'shippingProfile',
+        shippingProfileAlias,
+      ).id,
+      title: productAlias,
+    });
   },
 );
 

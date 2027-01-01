@@ -36,6 +36,18 @@ export const fulfillmentSetCreationRequestBodyObject: OpenApi3Dot1RequestBodyObj
     required: true,
   };
 
+export const fulfillmentSetUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/FulfillmentSetUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
 export const geoZoneAdditionRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
   content: {
     'application/json': {
@@ -146,6 +158,30 @@ export const shippingProfileUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObje
       'application/json': {
         schema: {
           $ref: '#/components/schemas/ShippingProfileUpdate',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const stockLocationCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/StockLocationCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const stockLocationUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/StockLocationUpdate',
         },
       },
     },
@@ -483,6 +519,63 @@ export const taxZoneUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
     'application/json': {
       schema: {
         $ref: '#/components/schemas/TaxZoneUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const cartCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/CartCreation',
+      },
+    },
+  },
+  required: true,
+};
+
+export const cartItemCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/CartItemCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const cartItemUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/CartItemUpdate',
+      },
+    },
+  },
+  required: true,
+};
+
+export const cartShippingMethodCreationRequestBodyObject: OpenApi3Dot1RequestBodyObject =
+  {
+    content: {
+      'application/json': {
+        schema: {
+          $ref: '#/components/schemas/CartShippingMethodCreation',
+        },
+      },
+    },
+    required: true,
+  };
+
+export const cartUpdateRequestBodyObject: OpenApi3Dot1RequestBodyObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/CartUpdate',
       },
     },
   },

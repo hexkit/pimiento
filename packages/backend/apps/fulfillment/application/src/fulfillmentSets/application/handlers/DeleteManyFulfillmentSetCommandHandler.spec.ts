@@ -34,6 +34,7 @@ describe(DeleteManyFulfillmentSetCommandHandler, () => {
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
       findOne: vitest.fn(),
+      update: vitest.fn(),
     };
 
     shippingOptionRemovalServiceMock = {

@@ -32,6 +32,30 @@ describe(findGrpcProblemCode, () => {
       'shipping-profile-not-found',
     ],
     [
+      'the STOCK_LOCATION_NOT_FOUND fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'STOCK_LOCATION_NOT_FOUND',
+      },
+      'stock-location-not-found',
+    ],
+    [
+      'the STOCK_LOCATION_IN_USE fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'STOCK_LOCATION_IN_USE',
+      },
+      'stock-location-in-use',
+    ],
+    [
+      'the INVALID_STOCK_LOCATION fulfillment reason',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'INVALID_STOCK_LOCATION',
+      },
+      'invalid-request',
+    ],
+    [
       'the STORE_DIRECTORY_UNAVAILABLE fulfillment reason',
       {
         domain: 'fulfillment.fulfillment.v1',
@@ -613,6 +637,136 @@ describe(findGrpcProblemCode, () => {
       'the TAX_ZONE_NOT_FOUND tax reason',
       { domain: 'tax.tax.v1', reason: 'TAX_ZONE_NOT_FOUND' },
       'tax-zone-not-found',
+    ],
+    [
+      'the CART_ALREADY_COMPLETED cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_ALREADY_COMPLETED' },
+      'cart-already-completed',
+    ],
+    [
+      'the CART_ALREADY_OPEN cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_ALREADY_OPEN' },
+      'cart-already-open',
+    ],
+    [
+      'the CART_AMOUNT_CHANGED cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_AMOUNT_CHANGED' },
+      undefined,
+    ],
+    [
+      'the CART_CHANGED cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_CHANGED' },
+      'cart-changed',
+    ],
+    [
+      'the CART_COUNTRY_MISMATCH cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_COUNTRY_MISMATCH' },
+      'cart-country-mismatch',
+    ],
+    [
+      'the CART_DATABASE_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_DATABASE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the CART_ITEM_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_ITEM_NOT_FOUND' },
+      'cart-item-not-found',
+    ],
+    [
+      'the CART_LIMIT_REACHED cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_LIMIT_REACHED' },
+      'cart-limit-reached',
+    ],
+    [
+      'the CART_NOT_COMPLETABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_NOT_COMPLETABLE' },
+      undefined,
+    ],
+    [
+      'the CART_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_NOT_FOUND' },
+      'cart-not-found',
+    ],
+    [
+      'the CART_SHIPPING_METHOD_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_SHIPPING_METHOD_NOT_FOUND' },
+      'cart-shipping-method-not-found',
+    ],
+    [
+      'the COUNTRY_NOT_SERVED cart reason',
+      { domain: 'cart.cart.v1', reason: 'COUNTRY_NOT_SERVED' },
+      'country-not-served',
+    ],
+    [
+      'the FULFILLMENT_SERVICE_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'FULFILLMENT_SERVICE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the INVALID_CART cart reason',
+      { domain: 'cart.cart.v1', reason: 'INVALID_CART' },
+      'invalid-request',
+    ],
+    [
+      'the INVALID_CART_QUERY cart reason',
+      { domain: 'cart.cart.v1', reason: 'INVALID_CART_QUERY' },
+      'invalid-request',
+    ],
+    [
+      'the PRICE_SERVICE_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'PRICE_SERVICE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the PRODUCT_SERVICE_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'PRODUCT_SERVICE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the PRODUCT_VARIANT_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'PRODUCT_VARIANT_NOT_FOUND' },
+      'product-variant-not-found',
+    ],
+    [
+      'the PRODUCT_VARIANT_NOT_PRICED cart reason',
+      { domain: 'cart.cart.v1', reason: 'PRODUCT_VARIANT_NOT_PRICED' },
+      'product-variant-not-priced',
+    ],
+    [
+      'the PRODUCT_VARIANT_NOT_SHIPPABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'PRODUCT_VARIANT_NOT_SHIPPABLE' },
+      'product-variant-not-shippable',
+    ],
+    [
+      'the SHIPPING_OPTION_NOT_AVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'SHIPPING_OPTION_NOT_AVAILABLE' },
+      'shipping-option-not-available',
+    ],
+    [
+      'the SHIPPING_OPTION_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'SHIPPING_OPTION_NOT_FOUND' },
+      'shipping-option-not-found',
+    ],
+    [
+      'the STORE_DIRECTORY_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'STORE_DIRECTORY_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the STORE_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'STORE_NOT_FOUND' },
+      'store-not-found',
+    ],
+    [
+      'the USER_DIRECTORY_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'USER_DIRECTORY_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
+      'the USER_NOT_FOUND cart reason',
+      { domain: 'cart.cart.v1', reason: 'USER_NOT_FOUND' },
+      'authentication-required',
     ],
     [
       'an unknown domain',

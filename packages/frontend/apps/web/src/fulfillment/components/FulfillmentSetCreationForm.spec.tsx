@@ -17,14 +17,31 @@ import { userEvent } from '@testing-library/user-event';
 
 import { StoreFixtures } from '../../stores/fixtures/StoreFixtures.ts';
 import { createFulfillmentSet } from '../actions/createFulfillmentSet.ts';
+import { StockLocationFixtures } from '../fixtures/StockLocationFixtures.ts';
 import { FulfillmentSetCreationForm } from './FulfillmentSetCreationForm.tsx';
 
 const NAME_LABEL: string = 'Fulfillment set name';
+const STOCK_LOCATION_LABEL: string = 'Stock location';
 
-async function submitName(name: string): Promise<void> {
-  render(<FulfillmentSetCreationForm storeId={StoreFixtures.any.id} />);
+function readSubmittedFields(
+  actionMock: Mock<(previousState: never, formData: FormData) => unknown>,
+): [string, FormDataEntryValue][] {
+  return [...(actionMock.mock.calls[0]?.[1] ?? [])];
+}
 
-  await userEvent.type(screen.getByLabelText(NAME_LABEL), name);
+async function submitForm(): Promise<void> {
+  render(
+    <FulfillmentSetCreationForm
+      stockLocations={[StockLocationFixtures.any, StockLocationFixtures.other]}
+      storeId={StoreFixtures.any.id}
+    />,
+  );
+
+  await userEvent.type(screen.getByLabelText(NAME_LABEL), 'Home delivery');
+  await userEvent.selectOptions(
+    screen.getByLabelText(STOCK_LOCATION_LABEL),
+    StockLocationFixtures.other.id,
+  );
   await userEvent.click(
     screen.getByRole('button', { name: 'Create fulfillment set' }),
   );
@@ -36,12 +53,12 @@ describe(FulfillmentSetCreationForm, () => {
       (
         createFulfillmentSet as Mock<typeof createFulfillmentSet>
       ).mockResolvedValueOnce({
-        createdName: undefined,
-        failureCode: 'invalid-request',
-        name: 'Home delivery',
+        failureCode: 'stock-location-not-found',
+        savedCount: 0,
+        savedName: undefined,
       });
 
-      await submitName('Home delivery');
+      await submitForm();
       await screen.findByRole('alert');
     });
 
@@ -50,22 +67,28 @@ describe(FulfillmentSetCreationForm, () => {
       vitest.clearAllMocks();
     });
 
-    it('should call createFulfillmentSet() with the store id and the name', () => {
-      const formData: FormData | undefined = (
-        createFulfillmentSet as Mock<typeof createFulfillmentSet>
-      ).mock.calls[0]?.[1];
-
-      expect(formData?.get('storeId')).toBe(StoreFixtures.any.id);
-      expect(formData?.get('name')).toBe('Home delivery');
+    it('should call createFulfillmentSet() with the store id, the name and the stock location id', () => {
+      expect(
+        readSubmittedFields(
+          createFulfillmentSet as Mock<typeof createFulfillmentSet>,
+        ),
+      ).toStrictEqual([
+        ['storeId', StoreFixtures.any.id],
+        ['name', 'Home delivery'],
+        ['stockLocationId', StockLocationFixtures.other.id],
+      ]);
     });
 
-    it('should render the failure and keep the name', () => {
+    it('should render the failure and keep the fields', () => {
       expect(screen.getByRole('alert').textContent).toBe(
-        'Use a name of 1 to 128 characters.',
+        'That stock location no longer exists.',
       );
       expect(screen.getByLabelText<HTMLInputElement>(NAME_LABEL).value).toBe(
         'Home delivery',
       );
+      expect(
+        screen.getByLabelText<HTMLSelectElement>(STOCK_LOCATION_LABEL).value,
+      ).toBe(StockLocationFixtures.other.id);
     });
   });
 
@@ -74,12 +97,12 @@ describe(FulfillmentSetCreationForm, () => {
       (
         createFulfillmentSet as Mock<typeof createFulfillmentSet>
       ).mockResolvedValueOnce({
-        createdName: 'Home delivery',
         failureCode: undefined,
-        name: '',
+        savedCount: 1,
+        savedName: 'Home delivery',
       });
 
-      await submitName('Home delivery');
+      await submitForm();
       await screen.findByRole('status');
     });
 

@@ -7,6 +7,19 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'authentication-failed': 'That email and password do not match.',
   'authentication-required': 'Your session has ended. Please sign in again.',
   'cannot-delete-current-user': GENERIC_FAILURE_MESSAGE,
+  'cart-already-completed': 'That cart is already completed.',
+  'cart-already-open': 'You already have an open cart in that store.',
+  'cart-changed':
+    'Your cart changed in the meantime. Please check it and try again.',
+  'cart-country-mismatch':
+    'The shipping address must be in the country of the cart.',
+  'cart-item-not-found': 'We could not find that item in your cart.',
+  'cart-limit-reached':
+    'A cart holds at most 100 products, and 999 units of each.',
+  'cart-not-found': 'We could not find that cart.',
+  'cart-shipping-method-not-found':
+    'We could not find that shipping method in your cart.',
+  'country-not-served': 'The store does not sell in that country.',
   'currency-code-already-used': 'A currency with that code already exists.',
   'currency-in-use':
     'Some prices or price regions use that currency, so it cannot be deleted.',
@@ -59,13 +72,20 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'product-variant-code-already-used':
     'Another variant already has that SKU, barcode, EAN or UPC.',
   'product-variant-not-found': 'We could not find that variant.',
+  'product-variant-not-priced':
+    'That product has no price in the currency of your cart.',
+  'product-variant-not-shippable': 'That product cannot be shipped yet.',
   'product-variant-options-already-used':
     'Another variant already has that combination of option values.',
   'service-unavailable':
     'We are having trouble right now. Please try again in a few minutes.',
   'service-zone-not-found': 'We could not find that service zone.',
+  'shipping-option-not-available':
+    'That shipping option is not available for your cart.',
   'shipping-option-not-found': 'We could not find that shipping option.',
   'shipping-profile-not-found': 'We could not find that shipping profile.',
+  'stock-location-in-use': 'Fulfillment sets still use that stock location.',
+  'stock-location-not-found': 'We could not find that stock location.',
   'store-name-already-used': 'A store with that name already exists.',
   'store-not-found': 'We could not find that store.',
   'tax-class-in-use':

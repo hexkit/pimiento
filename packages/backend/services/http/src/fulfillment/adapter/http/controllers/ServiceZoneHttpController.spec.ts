@@ -422,6 +422,7 @@ describe(ServiceZoneHttpController, () => {
           {
             filters: {
               ids: [FulfillmentFixtures.anyFulfillmentSet.id],
+              stockLocationIds: [],
               storeIds: [FulfillmentFixtures.anyFulfillmentSet.storeId],
             },
           },

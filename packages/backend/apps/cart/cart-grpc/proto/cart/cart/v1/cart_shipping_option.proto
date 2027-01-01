@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package cart.cart.v1;
+
+import "cart/cart/v1/cart.proto";
+import "cart/cart/v1/pagination.proto";
+
+// The shipping options an open cart can use: those that send one of its items
+// to its shipping address and have a price in its currency.
+//
+// Internal: the caller authenticates the user. A failure carries a
+// google.rpc.ErrorInfo with a CartErrorReason and the domain "cart.cart.v1".
+service CartShippingOptionService {
+  // Finds the shipping options of a cart, ordered by name and then by
+  // identifier. A completed cart, one without a shipping address, and one of
+  // another user have none.
+  rpc FindMany(CartShippingOptionFindQuery) returns (FindManyCartShippingOptionResponse);
+  // Finds the first shipping option that FindMany answers for the same query.
+  rpc FindOne(CartShippingOptionFindQuery) returns (FindOneCartShippingOptionResponse);
+}
+
+message CartShippingOption {
+  // The shipping option in the fulfillment service.
+  string id = 1;
+  string name = 2;
+  string shipping_profile_id = 3;
+  CartMoney amount = 4;
+}
+
+// A shipping option can fit one cart and not another, so a query names exactly
+// one cart and its user. INVALID_CART_QUERY when one of them is empty.
+message CartShippingOptionFindFilters {
+  // Required.
+  string cart_id = 1;
+  // Required. The user of the cart.
+  string user_id = 2;
+  // Shipping options. An empty list is not set.
+  repeated string ids = 3;
+}
+
+message CartShippingOptionFindQuery {
+  CartShippingOptionFindFilters filters = 1;
+  // Every match when unset.
+  Pagination pagination = 2;
+}
+
+message FindManyCartShippingOptionResponse {
+  repeated CartShippingOption cart_shipping_options = 1;
+}
+
+message FindOneCartShippingOptionResponse {
+  // Unset when no shipping option matches.
+  CartShippingOption cart_shipping_option = 1;
+}

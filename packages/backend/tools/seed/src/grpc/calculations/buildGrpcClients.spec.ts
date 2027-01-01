@@ -37,6 +37,7 @@ describe(buildGrpcClients, () => {
         ['serviceZone', '127.0.0.1:50051'],
         ['shippingOption', '127.0.0.1:50051'],
         ['shippingProfile', '127.0.0.1:50051'],
+        ['stockLocation', '127.0.0.1:50051'],
         ['store', '127.0.0.1:50054'],
         ['storeManager', '127.0.0.1:50054'],
         ['tax', '127.0.0.1:50056'],

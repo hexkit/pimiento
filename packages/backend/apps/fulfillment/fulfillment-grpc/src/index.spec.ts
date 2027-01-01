@@ -13,6 +13,8 @@ import {
   ShippingOptionServiceService,
   ShippingProfileServiceClient,
   ShippingProfileServiceService,
+  StockLocationServiceClient,
+  StockLocationServiceService,
 } from './index.js';
 
 describe(FulfillmentSetServiceClient, () => {
@@ -41,6 +43,7 @@ describe(FulfillmentSetServiceClient, () => {
           'findOne',
           '/fulfillment.fulfillment.v1.FulfillmentSetService/FindOne',
         ],
+        ['update', '/fulfillment.fulfillment.v1.FulfillmentSetService/Update'],
       ])('should expose %s', (method: string, path: string) => {
         expect(
           FulfillmentSetServiceClient.service[
@@ -226,6 +229,47 @@ describe(ShippingProfileServiceClient, () => {
   });
 });
 
+describe(StockLocationServiceClient, () => {
+  describe('.service', () => {
+    describe('when read', () => {
+      it('should be the StockLocationService definition', () => {
+        expect(StockLocationServiceClient.service).toBe(
+          StockLocationServiceService,
+        );
+      });
+
+      it.each<[keyof typeof StockLocationServiceService, string]>([
+        [
+          'createMany',
+          '/fulfillment.fulfillment.v1.StockLocationService/CreateMany',
+        ],
+        [
+          'deleteMany',
+          '/fulfillment.fulfillment.v1.StockLocationService/DeleteMany',
+        ],
+        [
+          'findMany',
+          '/fulfillment.fulfillment.v1.StockLocationService/FindMany',
+        ],
+        ['findOne', '/fulfillment.fulfillment.v1.StockLocationService/FindOne'],
+        ['update', '/fulfillment.fulfillment.v1.StockLocationService/Update'],
+      ])('should expose %s', (method, path: string) => {
+        expect(StockLocationServiceClient.service[method].path).toBe(path);
+      });
+    });
+  });
+
+  describe('.serviceName', () => {
+    describe('when read', () => {
+      it('should name the stock location service', () => {
+        expect(StockLocationServiceClient.serviceName).toBe(
+          'fulfillment.fulfillment.v1.StockLocationService',
+        );
+      });
+    });
+  });
+});
+
 describe('the fulfillment error domain', () => {
   describe('when read', () => {
     it('should be the fulfillment protobuf package', () => {
@@ -253,6 +297,7 @@ describe('the fulfillment error reasons', () => {
       [FulfillmentErrorReason.INVALID_GEO_ZONE_CODE, 'INVALID_GEO_ZONE_CODE'],
       [FulfillmentErrorReason.CURRENCY_NOT_FOUND, 'CURRENCY_NOT_FOUND'],
       [FulfillmentErrorReason.INVALID_PRICE, 'INVALID_PRICE'],
+      [FulfillmentErrorReason.INVALID_STOCK_LOCATION, 'INVALID_STOCK_LOCATION'],
       [
         FulfillmentErrorReason.PRICE_SERVICE_UNAVAILABLE,
         'PRICE_SERVICE_UNAVAILABLE',
@@ -265,6 +310,11 @@ describe('the fulfillment error reasons', () => {
       [
         FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE,
         'STORE_DIRECTORY_UNAVAILABLE',
+      ],
+      [FulfillmentErrorReason.STOCK_LOCATION_IN_USE, 'STOCK_LOCATION_IN_USE'],
+      [
+        FulfillmentErrorReason.STOCK_LOCATION_NOT_FOUND,
+        'STOCK_LOCATION_NOT_FOUND',
       ],
       [FulfillmentErrorReason.STORE_NOT_FOUND, 'STORE_NOT_FOUND'],
       [FulfillmentErrorReason.TOO_MANY_GEO_ZONES, 'TOO_MANY_GEO_ZONES'],

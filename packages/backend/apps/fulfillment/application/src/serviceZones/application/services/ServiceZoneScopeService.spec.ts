@@ -29,6 +29,7 @@ describe(ServiceZoneScopeService, () => {
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
       findOne: vitest.fn(),
+      update: vitest.fn(),
     };
     serviceZonePersistenceOutputPortMock = {
       createMany: vitest.fn(),

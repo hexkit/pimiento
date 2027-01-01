@@ -21,6 +21,12 @@ vitest.mock(
   }),
 );
 vitest.mock(
+  import('../../../../../../fulfillment/server/listStockLocations.ts'),
+  () => ({
+    listStockLocations: vitest.fn(),
+  }),
+);
+vitest.mock(
   import('../../../../../../stores/server/readStoreAdministrationResult.ts'),
   () => ({
     readStoreAdministrationResult: vitest.fn(),
@@ -35,7 +41,9 @@ vitest.mock(
 
 import { FulfillmentSetDirectory } from '../../../../../../fulfillment/components/FulfillmentSetDirectory.tsx';
 import { FulfillmentSetFixtures } from '../../../../../../fulfillment/fixtures/FulfillmentSetFixtures.ts';
+import { StockLocationFixtures } from '../../../../../../fulfillment/fixtures/StockLocationFixtures.ts';
 import { searchFulfillmentSets } from '../../../../../../fulfillment/server/fulfillmentSetHttpApi.ts';
+import { listStockLocations } from '../../../../../../fulfillment/server/listStockLocations.ts';
 import { SessionFixtures } from '../../../../../../sessions/fixtures/SessionFixtures.ts';
 import { runWithSessionToken } from '../../../../../../sessions/server/runWithSessionToken.ts';
 import { StoreFixtures } from '../../../../../../stores/fixtures/StoreFixtures.ts';
@@ -66,10 +74,18 @@ describe(AdminStoreFulfillmentSetsPage, () => {
             value: FulfillmentSetFixtures.anyPage,
           });
           (
+            listStockLocations as Mock<typeof listStockLocations>
+          ).mockResolvedValueOnce({
+            isSuccess: true,
+            value: [StockLocationFixtures.any],
+          });
+          (
             readStoreAdministrationResult as Mock<
               typeof readStoreAdministrationResult
             >
-          ).mockReturnValueOnce(FulfillmentSetFixtures.anyPage);
+          ).mockImplementationOnce((pageResult) =>
+            pageResult.isSuccess ? pageResult.value : undefined,
+          );
 
           result = await AdminStoreFulfillmentSetsPage({
             params: Promise.resolve({ storeId: StoreFixtures.any.id }),
@@ -91,10 +107,18 @@ describe(AdminStoreFulfillmentSetsPage, () => {
           );
         });
 
-        it('should render FulfillmentSetDirectory with the page and the store id', () => {
+        it('should call listStockLocations() with the store id', () => {
+          expect(listStockLocations).toHaveBeenCalledExactlyOnceWith(
+            SessionFixtures.any.accessToken,
+            StoreFixtures.any.id,
+          );
+        });
+
+        it('should render FulfillmentSetDirectory with the page, the stock locations and the store id', () => {
           expect(result).toStrictEqual(
             <FulfillmentSetDirectory
               fulfillmentSetPage={FulfillmentSetFixtures.anyPage}
+              stockLocations={[StockLocationFixtures.any]}
               storeId={StoreFixtures.any.id}
             />,
           );

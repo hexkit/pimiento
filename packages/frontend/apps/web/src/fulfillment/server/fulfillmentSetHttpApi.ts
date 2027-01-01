@@ -4,12 +4,14 @@ import {
   type FulfillmentSet,
   type FulfillmentSetCreation,
   type FulfillmentSetPage,
+  type FulfillmentSetUpdate,
 } from '@pimiento/backend-http';
 
 import { type WebEnvironment } from '../../environment/models/WebEnvironment.ts';
 import { readWebEnvironment } from '../../environment/server/readWebEnvironment.ts';
 import { deleteFromHttpApi } from '../../http/api/deleteFromHttpApi.ts';
 import { getFromHttpApi } from '../../http/api/getFromHttpApi.ts';
+import { patchToHttpApi } from '../../http/api/patchToHttpApi.ts';
 import { postToHttpApi } from '../../http/api/postToHttpApi.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { buildHttpApiBearerHeaders } from '../../http/server/buildHttpApiBearerHeaders.ts';
@@ -56,6 +58,22 @@ export async function searchFulfillmentSets(
   return getFromHttpApi<FulfillmentSetPage>(
     httpApiUrl,
     `${buildFulfillmentSetsApiPath(storeId)}?${buildFulfillmentSearchQuery(criteria)}`,
+    buildHttpApiBearerHeaders(accessToken),
+  );
+}
+
+export async function updateFulfillmentSet(
+  accessToken: string,
+  storeId: string,
+  fulfillmentSetId: string,
+  fulfillmentSetUpdate: FulfillmentSetUpdate,
+): Promise<HttpApiResult<FulfillmentSet>> {
+  const { httpApiUrl }: WebEnvironment = await readWebEnvironment();
+
+  return patchToHttpApi<FulfillmentSet>(
+    httpApiUrl,
+    `${buildFulfillmentSetsApiPath(storeId)}/${encodeURIComponent(fulfillmentSetId)}`,
+    fulfillmentSetUpdate,
     buildHttpApiBearerHeaders(accessToken),
   );
 }

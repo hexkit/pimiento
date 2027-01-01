@@ -1,6 +1,6 @@
 # Seeder
 
-`@pimiento/backend-seed` fills a running system with development data: admins, store managers, shoppers, and stores with their price regions, shipping profiles, fulfillment sets, shipping options, catalogs, and the taxes of Spain. It is a backend tool, like the end-to-end suite next to it, and it ships no code to any service.
+`@pimiento/backend-seed` fills a running system with development data: admins, store managers, shoppers, and stores with their price regions, shipping profiles, stock locations, fulfillment sets, shipping options, catalogs, and the taxes of Spain. It is a backend tool, like the end-to-end suite next to it, and it ships no code to any service.
 
 It writes only through the gRPC services, with the clients of their contract packages. It never reads a database and never loads an application package.
 
@@ -30,7 +30,7 @@ A run first removes what earlier runs seeded, then seeds again. It recognizes se
 
 Everything else it seeds belongs to a seeded store, so it is found through the store. The marks, not the current seed data, define the scope: a store that was dropped from the seed data is still removed by the next run. Anything you add to a seeded store, and any user or store you create with a mark, is removed too.
 
-A store goes last, after its products, options, categories, tags, types, fulfillment sets, shipping profiles, price regions, taxes, tax classes, tax requirements, and tax zones. The seeder deletes those itself instead of leaving them to the listener services, so their price sets are gone when the run ends. It also means that a run that stops halfway leaves the store behind, and the next run finds what remains through it.
+A store goes last, after its products, options, categories, tags, types, fulfillment sets, shipping profiles, stock locations, price regions, taxes, tax classes, tax requirements, and tax zones. The seeder deletes those itself instead of leaving them to the listener services, so their price sets are gone when the run ends. It also means that a run that stops halfway leaves the store behind, and the next run finds what remains through it.
 
 Before it removes anything, the seeder checks that every gRPC service and MailDev answer.
 

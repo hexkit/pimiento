@@ -58,6 +58,22 @@
     },
     {
       "arguments": {},
+      "destination": "cart.stores.events",
+      "destination_type": "queue",
+      "routing_key": "store.stores.created",
+      "source": "stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "cart.stores.events",
+      "destination_type": "queue",
+      "routing_key": "store.stores.deleted",
+      "source": "stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
       "destination": "dev.stores.events",
       "destination_type": "queue",
       "routing_key": "#",
@@ -150,6 +166,22 @@
       "destination_type": "queue",
       "routing_key": "tax.tax-classes.deleted",
       "source": "tax-classes.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "cart.users.events",
+      "destination_type": "queue",
+      "routing_key": "auth.users.created",
+      "source": "users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {},
+      "destination": "cart.users.events",
+      "destination_type": "queue",
+      "routing_key": "auth.users.deleted",
+      "source": "users.events",
       "vhost": "pimiento"
     },
     {
@@ -262,6 +294,46 @@
     }
   ],
   "queues": [
+    {
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "cart.stores.events.dead",
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "cart.stores.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "cart.stores.events.dead",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "cart.users.events.dead",
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "cart.users.events",
+      "vhost": "pimiento"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "quorum"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "name": "cart.users.events.dead",
+      "vhost": "pimiento"
+    },
     {
       "arguments": {
         "x-max-length": 1000,

@@ -3,7 +3,7 @@
   "info": {
     "title": "Pimiento API",
     "version": "1.0.0",
-    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates and deletes the store's fulfillment sets, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price or a price region uses is not deleted. Price regions: an admin or a manager of a store creates, updates, and deletes the store's price regions, each with a name, one currency, and at least one country, and a country is in at most one price region of a store. A price region that does not belong to the store in the path answers 404 as if it did not exist. Taxes: an admin or a manager of a store creates, changes, and deletes the store's tax classes, tax zones, taxes, tax rules, and tax requirements. The names of tax classes are unique in the store and compared exactly. A tax applies in a tax zone, and its tax rules, read by rank, say how it treats each line. A tax class, tax zone, tax, or tax requirement that another item names is not deleted, and deleting a tax deletes its tax rules. An identifier that does not belong to the store, or to the tax, in the path answers 404 as if it did not exist. A product category names at most one tax class, which its subcategories and products inherit unless a more specific category names another, and deleting the tax class clears it."
+    "description": "The public Pimiento API, the one HTTP API of the platform. Authentication: sign-up and sign-in for anonymous callers. A sign-in returns an opaque access token that expires 7 days later; send it as `authorization: Bearer <token>` to operations that require authentication. Sign-out revokes the token, and a password change ends every token of the user. A request without a live token answers 401 `authentication-required`, and a signed-in user without the role an operation needs answers 403 `forbidden`. Every user this API creates is a member. The API never creates an admin, never accepts a role, and offers no operation that changes roles: admins are created only through the internal auth gRPC service. An admin deletes any user but themselves. ID token operations require the nonce the client sent to the provider, and each nonce is accepted once. A password sign-up sends a verification mail, and password sign-in is refused until the email is verified. Stores: any signed-in user reads a store by its identifier, and only an admin creates or renames one, or lists, adds, or removes its managers. An admin or a manager of a store deletes it, and deleting a store deletes its managers. A store name is 1 to 128 Unicode code points, has no control characters, and neither starts nor ends with white space; names are compared exactly, so `Acme` and `acme` are different stores. An admin lists stores one page at a time, ordered by name, optionally only those whose name contains a text of at least 3 characters, ignoring case. Fulfillment: an admin or a manager of a store creates, updates, and deletes the store's stock locations, the places its goods leave from, and its fulfillment sets, each with one stock location of the store, adds and deletes service zones in them, and adds geo zones to a service zone, at most 50 per request, or deletes them. A stock location that a fulfillment set names is not deleted. Deleting a fulfillment set deletes its service zones, and deleting a service zone deletes its geo zones and its shipping options. A shipping option belongs to a shipping profile, delivers to a service zone of the same store, and has its own price set, with prices in the currencies of the system. Deleting a shipping profile deletes its shipping options, and deleting a shipping option deletes its price set. An identifier that does not belong to the store, fulfillment set, service zone, or shipping profile in the path answers 404 as if it did not exist. Currencies: only an admin creates, updates, or deletes a currency, and an admin or a manager of any store lists them. Its code identifies it and never changes, and a currency that a price or a price region uses is not deleted. Price regions: an admin or a manager of a store creates, updates, and deletes the store's price regions, each with a name, one currency, and at least one country, and a country is in at most one price region of a store. A price region that does not belong to the store in the path answers 404 as if it did not exist. Taxes: an admin or a manager of a store creates, changes, and deletes the store's tax classes, tax zones, taxes, tax rules, and tax requirements. The names of tax classes are unique in the store and compared exactly. A tax applies in a tax zone, and its tax rules, read by rank, say how it treats each line. A tax class, tax zone, tax, or tax requirement that another item names is not deleted, and deleting a tax deletes its tax rules. An identifier that does not belong to the store, or to the tax, in the path answers 404 as if it did not exist. A product category names at most one tax class, which its subcategories and products inherit unless a more specific category names another, and deleting the tax class clears it. Carts: any signed-in user creates carts and reads and changes only their own, and has at most one open cart in each store. A price region of the store must have the country of a cart, and gives it its currency. An open cart answers the current prices and what keeps it from being completed, no operation completes one, and a cart of another user answers 404 as if it did not exist."
   },
   "paths": {},
   "components": {
@@ -267,13 +267,37 @@
       "FulfillmentSetCreation": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name"],
+        "required": ["name", "stockLocationId"],
         "properties": {
           "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 128,
             "description": "1 to 128 characters."
+          },
+          "stockLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A stock location of the store, where its goods leave from."
+          }
+        }
+      },
+      "FulfillmentSetUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. The service zones and their shipping options stay.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "stockLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A stock location of the store, where its goods leave from."
           }
         }
       },
@@ -302,7 +326,7 @@
       "FulfillmentSet": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "storeId"],
+        "required": ["id", "name", "stockLocationId", "storeId"],
         "properties": {
           "id": {
             "type": "string",
@@ -310,6 +334,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "stockLocationId": {
+            "type": "string",
+            "format": "uuid"
           },
           "storeId": {
             "type": "string",
@@ -749,6 +777,178 @@
         "additionalProperties": false,
         "required": ["id", "name", "storeId"],
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "StockLocationAddressCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address1", "countryCode"],
+        "description": "Where the goods leave from. Taxes may need the city and the postal code too.",
+        "properties": {
+          "address1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "address2": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "city": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "company": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "phone": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "1 to 32 characters."
+          },
+          "postalCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "1 to 16 characters."
+          },
+          "provinceCode": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`. Required when ISO 3166-2 divides the country."
+          }
+        }
+      },
+      "StockLocationCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address", "name"],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/StockLocationAddressCreation"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "StockLocationUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only the fields sent change. An address replaces the whole address.",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/StockLocationAddressCreation"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          }
+        }
+      },
+      "StockLocationPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/StockLocation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "StockLocationAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address1",
+          "address2",
+          "city",
+          "company",
+          "countryCode",
+          "phone",
+          "postalCode",
+          "provinceCode"
+        ],
+        "properties": {
+          "address1": {
+            "type": "string"
+          },
+          "address2": {
+            "type": ["string", "null"]
+          },
+          "city": {
+            "type": ["string", "null"]
+          },
+          "company": {
+            "type": ["string", "null"]
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code, such as `ES`."
+          },
+          "phone": {
+            "type": ["string", "null"]
+          },
+          "postalCode": {
+            "type": ["string", "null"]
+          },
+          "provinceCode": {
+            "type": ["string", "null"],
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, such as `M` for `ES-M`."
+          }
+        }
+      },
+      "StockLocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["address", "id", "name", "storeId"],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/StockLocationAddress"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -4612,6 +4812,611 @@
           }
         }
       },
+      "CartAddressCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address1",
+          "city",
+          "countryCode",
+          "firstName",
+          "lastName"
+        ],
+        "properties": {
+          "address1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "address2": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "1 to 255 characters."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "company": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`."
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "1 to 128 characters."
+          },
+          "phone": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "1 to 32 characters."
+          },
+          "postalCode": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "1 to 16 characters."
+          },
+          "provinceCode": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z0-9]{1,3}$",
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, in upper case, such as `M` for `ES-M`. Required when ISO 3166-2 divides the country."
+          }
+        }
+      },
+      "CartCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["countryCode", "storeId"],
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Assigned ISO 3166-1 alpha-2 country code, in upper case, such as `ES`. A price region of the store must have it, and gives the cart its currency."
+          },
+          "storeId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The store the cart belongs to. It never changes."
+          }
+        }
+      },
+      "CartUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Only the fields sent change.",
+        "minProperties": 1,
+        "properties": {
+          "billingAddress": {
+            "description": "Replaces the whole address. `null` bills the cart to its shipping address. It may be in any country.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartAddressCreation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Changes the currency of the cart to the one of the country. A shipping address in another country must change or be cleared in the same request."
+          },
+          "shippingAddress": {
+            "description": "Replaces the whole address. `null` clears it. Its country must be the one of the cart.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartAddressCreation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CartItemCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["productVariantId", "quantity"],
+        "properties": {
+          "productVariantId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A product variant of a published product of the store. When the cart already has it, the quantity is added to its item."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          }
+        }
+      },
+      "CartItemUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["quantity"],
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "Replaces the quantity of the item."
+          }
+        }
+      },
+      "CartShippingMethodCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["shippingOptionId"],
+        "properties": {
+          "shippingOptionId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A shipping option the cart can use, as `GET /v1/carts/{cartId}/shipping-options` lists them. It replaces the shipping method of the same shipping profile."
+          }
+        }
+      },
+      "CartAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address1",
+          "address2",
+          "city",
+          "company",
+          "countryCode",
+          "firstName",
+          "lastName",
+          "phone",
+          "postalCode",
+          "provinceCode"
+        ],
+        "properties": {
+          "address1": {
+            "type": "string"
+          },
+          "address2": {
+            "type": ["string", "null"]
+          },
+          "city": {
+            "type": "string"
+          },
+          "company": {
+            "type": ["string", "null"]
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code, such as `ES`."
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": ["string", "null"]
+          },
+          "postalCode": {
+            "type": ["string", "null"]
+          },
+          "provinceCode": {
+            "type": ["string", "null"],
+            "description": "ISO 3166-2 code of a subdivision of the country, without the country prefix, such as `M` for `ES-M`."
+          }
+        }
+      },
+      "CartCurrency": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "decimalDigits"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "decimalDigits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The decimals subtotals are rounded to."
+          }
+        }
+      },
+      "CartMoney": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currencyCode", "decimals", "value"],
+        "description": "The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.",
+        "properties": {
+          "currencyCode": {
+            "type": "string",
+            "description": "The code of a currency, such as `usd`."
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "CartIssue": {
+        "type": "string",
+        "enum": [
+          "amount-too-large",
+          "country-not-served",
+          "no-items",
+          "shipping-address-missing"
+        ],
+        "description": "Why the cart cannot be completed. `amount-too-large`: a subtotal or the total is above 9007199254740991. `country-not-served`: the store no longer serves the country, so the cart has no currency. `no-items`: the cart is empty. `shipping-address-missing`: the cart has items and no shipping address."
+      },
+      "CartItemIssue": {
+        "type": "string",
+        "enum": [
+          "price-not-found",
+          "product-not-published",
+          "product-variant-not-found",
+          "shipping-method-missing",
+          "shipping-profile-not-found"
+        ],
+        "description": "Why the item keeps the cart from being completed. `price-not-found`: the product variant has no price in the currency of the cart. `product-not-published`: the store does not sell the product now. `product-variant-not-found`: the product variant was deleted. `shipping-method-missing`: the cart has no shipping method for the shipping profile of the item. `shipping-profile-not-found`: nothing can send the product."
+      },
+      "CartShippingMethodIssue": {
+        "type": "string",
+        "enum": [
+          "price-not-found",
+          "shipping-address-not-covered",
+          "shipping-option-not-found",
+          "shipping-profile-not-used"
+        ],
+        "description": "Why the shipping method keeps the cart from being completed. `price-not-found`: the shipping option has no price in the currency of the cart. `shipping-address-not-covered`: the shipping option does not reach the shipping address, or there is none. `shipping-option-not-found`: the shipping option was deleted. `shipping-profile-not-used`: no item of the cart needs it."
+      },
+      "CartItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "issues",
+          "productId",
+          "productTitle",
+          "productVariantId",
+          "quantity",
+          "shippingProfileId",
+          "subtotal",
+          "thumbnail",
+          "unitPrice",
+          "variantTitle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issues": {
+            "type": "array",
+            "description": "Empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/CartItemIssue"
+            }
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productTitle": {
+            "type": "string"
+          },
+          "productVariantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "shippingProfileId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The shipping profile whose shipping method sends the item. `null` when nothing can send it."
+          },
+          "subtotal": {
+            "description": "The unit price times the quantity, rounded to the currency. `null` while the unit price is unknown.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumbnail": {
+            "type": ["string", "null"],
+            "description": "The address of an image."
+          },
+          "unitPrice": {
+            "description": "The current price, or the one paid in a completed cart. `null` while it is unknown. It may have more decimals than the currency.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "variantTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "CartShippingMethod": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount",
+          "id",
+          "issues",
+          "name",
+          "shippingOptionId",
+          "shippingProfileId"
+        ],
+        "properties": {
+          "amount": {
+            "description": "`null` while it is unknown.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issues": {
+            "type": "array",
+            "description": "Empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/CartShippingMethodIssue"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "shippingOptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shippingProfileId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Cart": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "billingAddress",
+          "completedAt",
+          "countryCode",
+          "createdAt",
+          "currency",
+          "id",
+          "issues",
+          "items",
+          "itemsSubtotal",
+          "shippingAddress",
+          "shippingMethods",
+          "shippingSubtotal",
+          "storeId",
+          "total"
+        ],
+        "description": "A cart that is not completed has the current prices, titles, and issues, and a completed one those it was completed with.",
+        "properties": {
+          "billingAddress": {
+            "description": "`null` when the cart is billed to its shipping address.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "`null` while the cart is open. A completed cart never changes."
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code, such as `ES`."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "description": "`null` when the store no longer serves the country.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartCurrency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issues": {
+            "type": "array",
+            "description": "Empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/CartIssue"
+            }
+          },
+          "items": {
+            "type": "array",
+            "description": "In the order they were added.",
+            "items": {
+              "$ref": "#/components/schemas/CartItem"
+            }
+          },
+          "itemsSubtotal": {
+            "description": "`null` while an amount in it is unknown.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shippingAddress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shippingMethods": {
+            "type": "array",
+            "description": "At most one for each shipping profile.",
+            "items": {
+              "$ref": "#/components/schemas/CartShippingMethod"
+            }
+          },
+          "shippingSubtotal": {
+            "description": "`null` while an amount in it is unknown.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total": {
+            "description": "The sum of both subtotals, without taxes. `null` while one of them is.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CartPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Newest first, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/Cart"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "CartShippingOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["amount", "id", "name", "shippingProfileId"],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/CartMoney"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shippingProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The shipping profile of the items it sends."
+          }
+        }
+      },
+      "CartShippingOptionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by name, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/CartShippingOption"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,
@@ -4654,6 +5459,8 @@
               "geo-zone-not-found",
               "shipping-profile-not-found",
               "shipping-option-not-found",
+              "stock-location-not-found",
+              "stock-location-in-use",
               "currency-not-found",
               "currency-code-already-used",
               "currency-symbol-already-used",
@@ -4689,6 +5496,18 @@
               "tax-rule-rank-already-used",
               "tax-requirement-not-found",
               "tax-requirement-in-use",
+              "cart-not-found",
+              "cart-item-not-found",
+              "cart-shipping-method-not-found",
+              "cart-already-open",
+              "cart-already-completed",
+              "cart-changed",
+              "cart-country-mismatch",
+              "cart-limit-reached",
+              "country-not-served",
+              "product-variant-not-priced",
+              "product-variant-not-shippable",
+              "shipping-option-not-available",
               "cannot-delete-current-user",
               "too-many-attempts",
               "internal-error",
@@ -4734,6 +5553,10 @@
     {
       "name": "taxes",
       "description": "The tax classes, tax zones, taxes, tax rules, and tax requirements of a store, managed by an admin or a manager of the store."
+    },
+    {
+      "name": "carts",
+      "description": "The carts of the signed-in user, their items, the shipping options they can use, and their shipping methods. A user has at most one open cart in each store."
     }
   ]
 }

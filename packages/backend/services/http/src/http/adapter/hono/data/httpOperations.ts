@@ -24,6 +24,57 @@ export const httpOperations: readonly HttpOperation[] = [
   {
     body: true,
     method: 'POST',
+    path: '/v1/carts',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids', 'storeIds'],
+    method: 'GET',
+    path: '/v1/carts',
+    queryParameters: ['isCompleted', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/carts/:cartId',
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/carts/:cartId/items',
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/carts/:cartId/items/:cartItemId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/carts/:cartId/items/:cartItemId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/carts/:cartId/shipping-methods',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/carts/:cartId/shipping-methods/:cartShippingMethodId',
+    refusesBody: true,
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/carts/:cartId/shipping-options',
+    queryParameters: ['page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'POST',
     path: '/v1/currencies',
   },
   {
@@ -98,10 +149,15 @@ export const httpOperations: readonly HttpOperation[] = [
   },
   {
     body: false,
-    explodedQueryParameters: ['ids'],
+    explodedQueryParameters: ['ids', 'stockLocationIds'],
     method: 'GET',
     path: '/v1/stores/:storeId/fulfillment-sets',
     queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/fulfillment-sets/:fulfillmentSetId',
   },
   {
     body: false,
@@ -381,6 +437,29 @@ export const httpOperations: readonly HttpOperation[] = [
     body: false,
     method: 'DELETE',
     path: '/v1/stores/:storeId/shipping-profiles/:shippingProfileId/shipping-options/:shippingOptionId',
+    refusesBody: true,
+  },
+  {
+    body: true,
+    method: 'POST',
+    path: '/v1/stores/:storeId/stock-locations',
+  },
+  {
+    body: false,
+    explodedQueryParameters: ['ids'],
+    method: 'GET',
+    path: '/v1/stores/:storeId/stock-locations',
+    queryParameters: ['nameLike', 'page', 'pageSize'],
+  },
+  {
+    body: true,
+    method: 'PATCH',
+    path: '/v1/stores/:storeId/stock-locations/:stockLocationId',
+  },
+  {
+    body: false,
+    method: 'DELETE',
+    path: '/v1/stores/:storeId/stock-locations/:stockLocationId',
     refusesBody: true,
   },
   {

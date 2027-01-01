@@ -12,10 +12,12 @@ describe(buildHttpFulfillmentSet, () => {
         result = buildHttpFulfillmentSet(FulfillmentFixtures.anyFulfillmentSet);
       });
 
-      it('should return the id, the name and the store id', () => {
+      it('should return the id, the name, the stock location id and the store id', () => {
         expect(result).toStrictEqual({
           id: FulfillmentFixtures.anyFulfillmentSet.id,
           name: FulfillmentFixtures.anyFulfillmentSet.name,
+          stockLocationId:
+            FulfillmentFixtures.anyFulfillmentSet.stockLocationId,
           storeId: FulfillmentFixtures.anyFulfillmentSet.storeId,
         });
       });

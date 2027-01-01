@@ -14,6 +14,8 @@ export {
   FulfillmentSetServiceClient,
   type FulfillmentSetServiceServer,
   FulfillmentSetServiceService,
+  UpdateFulfillmentSetRequest,
+  UpdateFulfillmentSetResponse,
 } from './generated/fulfillment/fulfillment/v1/fulfillment_set.js';
 export {
   FindManyGeoZoneResponse,
@@ -91,3 +93,21 @@ export {
   UpdateShippingProfileRequest,
   UpdateShippingProfileResponse,
 } from './generated/fulfillment/fulfillment/v1/shipping_profile.js';
+export {
+  CreateManyStockLocationRequest,
+  CreateManyStockLocationResponse,
+  CreateStockLocation,
+  DeleteManyStockLocationRequest,
+  DeleteManyStockLocationResponse,
+  FindManyStockLocationResponse,
+  FindOneStockLocationResponse,
+  StockLocation,
+  StockLocationAddress,
+  StockLocationFindFilters,
+  StockLocationFindQuery,
+  StockLocationServiceClient,
+  type StockLocationServiceServer,
+  StockLocationServiceService,
+  UpdateStockLocationRequest,
+  UpdateStockLocationResponse,
+} from './generated/fulfillment/fulfillment/v1/stock_location.js';

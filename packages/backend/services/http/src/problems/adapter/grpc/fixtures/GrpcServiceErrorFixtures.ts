@@ -186,6 +186,24 @@ export class GrpcServiceErrorFixtures {
     });
   }
 
+  public static get withStockLocationNotFound(): ServiceError {
+    return buildServiceError(status.NOT_FOUND, 'stock location not found', {
+      domain: 'fulfillment.fulfillment.v1',
+      reason: 'STOCK_LOCATION_NOT_FOUND',
+    });
+  }
+
+  public static get withStockLocationInUse(): ServiceError {
+    return buildServiceError(
+      status.FAILED_PRECONDITION,
+      'stock location in use',
+      {
+        domain: 'fulfillment.fulfillment.v1',
+        reason: 'STOCK_LOCATION_IN_USE',
+      },
+    );
+  }
+
   public static get withShippingOptionNotFound(): ServiceError {
     return buildServiceError(status.NOT_FOUND, 'shipping option not found', {
       domain: 'fulfillment.fulfillment.v1',

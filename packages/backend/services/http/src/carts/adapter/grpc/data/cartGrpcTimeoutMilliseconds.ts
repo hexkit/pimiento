@@ -1,0 +1,1 @@
+export const CART_GRPC_TIMEOUT_MILLISECONDS: number = 5000;

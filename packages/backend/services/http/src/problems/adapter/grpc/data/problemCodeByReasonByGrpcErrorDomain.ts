@@ -2,6 +2,7 @@ import {
   userErrorDomain,
   UserErrorReason,
 } from '@pimiento/backend-auth-user-grpc';
+import { cartErrorDomain, CartErrorReason } from '@pimiento/backend-cart-grpc';
 import {
   fulfillmentErrorDomain,
   FulfillmentErrorReason,
@@ -20,6 +21,11 @@ import {
   StoreErrorReason,
 } from '@pimiento/backend-store-store-grpc';
 import { taxErrorDomain, TaxErrorReason } from '@pimiento/backend-tax-grpc';
+
+type CartFailureReason = Exclude<
+  CartErrorReason,
+  CartErrorReason.CART_ERROR_REASON_UNSPECIFIED | CartErrorReason.UNRECOGNIZED
+>;
 
 type FulfillmentFailureReason = Exclude<
   FulfillmentErrorReason,
@@ -59,6 +65,40 @@ type ProblemCodeByReason = Readonly<Record<string, ProblemCode | undefined>>;
 
 const NO_HTTP_OPERATION_CAUSES_IT: undefined = undefined;
 
+const PROBLEM_CODE_BY_CART_ERROR_REASON: Readonly<
+  Record<CartFailureReason, ProblemCode | undefined>
+> = {
+  [CartErrorReason.CART_ALREADY_COMPLETED]: 'cart-already-completed',
+  [CartErrorReason.CART_ALREADY_OPEN]: 'cart-already-open',
+  [CartErrorReason.CART_AMOUNT_CHANGED]: NO_HTTP_OPERATION_CAUSES_IT,
+  [CartErrorReason.CART_CHANGED]: 'cart-changed',
+  [CartErrorReason.CART_COUNTRY_MISMATCH]: 'cart-country-mismatch',
+  [CartErrorReason.CART_DATABASE_UNAVAILABLE]: 'service-unavailable',
+  [CartErrorReason.CART_ITEM_NOT_FOUND]: 'cart-item-not-found',
+  [CartErrorReason.CART_LIMIT_REACHED]: 'cart-limit-reached',
+  [CartErrorReason.CART_NOT_COMPLETABLE]: NO_HTTP_OPERATION_CAUSES_IT,
+  [CartErrorReason.CART_NOT_FOUND]: 'cart-not-found',
+  [CartErrorReason.CART_SHIPPING_METHOD_NOT_FOUND]:
+    'cart-shipping-method-not-found',
+  [CartErrorReason.COUNTRY_NOT_SERVED]: 'country-not-served',
+  [CartErrorReason.FULFILLMENT_SERVICE_UNAVAILABLE]: 'service-unavailable',
+  [CartErrorReason.INVALID_CART]: 'invalid-request',
+  [CartErrorReason.INVALID_CART_QUERY]: 'invalid-request',
+  [CartErrorReason.PRICE_SERVICE_UNAVAILABLE]: 'service-unavailable',
+  [CartErrorReason.PRODUCT_SERVICE_UNAVAILABLE]: 'service-unavailable',
+  [CartErrorReason.PRODUCT_VARIANT_NOT_FOUND]: 'product-variant-not-found',
+  [CartErrorReason.PRODUCT_VARIANT_NOT_PRICED]: 'product-variant-not-priced',
+  [CartErrorReason.PRODUCT_VARIANT_NOT_SHIPPABLE]:
+    'product-variant-not-shippable',
+  [CartErrorReason.SHIPPING_OPTION_NOT_AVAILABLE]:
+    'shipping-option-not-available',
+  [CartErrorReason.SHIPPING_OPTION_NOT_FOUND]: 'shipping-option-not-found',
+  [CartErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [CartErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+  [CartErrorReason.USER_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
+  [CartErrorReason.USER_NOT_FOUND]: 'authentication-required',
+};
+
 const PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON: Readonly<
   Record<FulfillmentFailureReason, ProblemCode>
 > = {
@@ -71,12 +111,15 @@ const PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON: Readonly<
   [FulfillmentErrorReason.INVALID_FULFILLMENT_QUERY]: 'invalid-request',
   [FulfillmentErrorReason.INVALID_GEO_ZONE_CODE]: 'invalid-request',
   [FulfillmentErrorReason.INVALID_PRICE]: 'invalid-request',
+  [FulfillmentErrorReason.INVALID_STOCK_LOCATION]: 'invalid-request',
   [FulfillmentErrorReason.PRICE_SERVICE_UNAVAILABLE]: 'service-unavailable',
   [FulfillmentErrorReason.SERVICE_ZONE_NOT_FOUND]: 'service-zone-not-found',
   [FulfillmentErrorReason.SHIPPING_OPTION_NOT_FOUND]:
     'shipping-option-not-found',
   [FulfillmentErrorReason.SHIPPING_PROFILE_NOT_FOUND]:
     'shipping-profile-not-found',
+  [FulfillmentErrorReason.STOCK_LOCATION_IN_USE]: 'stock-location-in-use',
+  [FulfillmentErrorReason.STOCK_LOCATION_NOT_FOUND]: 'stock-location-not-found',
   [FulfillmentErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [FulfillmentErrorReason.STORE_NOT_FOUND]: 'store-not-found',
   [FulfillmentErrorReason.TOO_MANY_GEO_ZONES]: 'invalid-request',
@@ -220,6 +263,7 @@ export const problemCodeByReasonByGrpcErrorDomain: ReadonlyMap<
   string,
   ProblemCodeByReason
 > = new Map<string, ProblemCodeByReason>([
+  [cartErrorDomain, PROBLEM_CODE_BY_CART_ERROR_REASON],
   [fulfillmentErrorDomain, PROBLEM_CODE_BY_FULFILLMENT_ERROR_REASON],
   [priceErrorDomain, PROBLEM_CODE_BY_PRICE_ERROR_REASON],
   [productErrorDomain, PROBLEM_CODE_BY_PRODUCT_ERROR_REASON],

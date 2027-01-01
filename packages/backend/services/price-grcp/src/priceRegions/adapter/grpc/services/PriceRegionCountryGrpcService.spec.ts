@@ -10,11 +10,18 @@ import {
 
 import {
   type PriceRegionCountry,
+  type PriceRegionCountryFindFilters,
   type PriceRegionCountryManagementInputPort,
 } from '@pimiento/backend-price-application';
 import { type PriceRegionCountryFindQuery as PriceRegionCountryFindQueryMessage } from '@pimiento/backend-price-currency-grpc';
 
 import { PriceRegionCountryGrpcService } from './PriceRegionCountryGrpcService.js';
+
+const NO_FILTERS_FIXTURE: PriceRegionCountryFindFilters = {
+  countryCodes: undefined,
+  regionIds: undefined,
+  storeIds: undefined,
+};
 
 describe(PriceRegionCountryGrpcService, () => {
   let priceRegionCountryFixture: PriceRegionCountry;
@@ -44,18 +51,36 @@ describe(PriceRegionCountryGrpcService, () => {
       [
         string,
         PriceRegionCountryFindQueryMessage,
-        readonly string[] | undefined,
+        PriceRegionCountryFindFilters,
       ]
     >([
-      ['no filters', {}, undefined],
-      ['no region ids', { filters: { regionIds: [] } }, undefined],
-      ['region ids', { filters: { regionIds: ['id'] } }, ['id']],
+      ['no filters', {}, NO_FILTERS_FIXTURE],
+      [
+        'empty lists',
+        { filters: { countryCodes: [], regionIds: [], storeIds: [] } },
+        NO_FILTERS_FIXTURE,
+      ],
+      [
+        'every filter',
+        {
+          filters: {
+            countryCodes: ['ES'],
+            regionIds: ['region-id'],
+            storeIds: ['store-id'],
+          },
+        },
+        {
+          countryCodes: ['ES'],
+          regionIds: ['region-id'],
+          storeIds: ['store-id'],
+        },
+      ],
     ])(
       'having %s',
       (
         _: string,
         requestFixture: PriceRegionCountryFindQueryMessage,
-        expectedRegionIds: readonly string[] | undefined,
+        expectedFilters: PriceRegionCountryFindFilters,
       ) => {
         describe('when called', () => {
           let result: unknown;
@@ -78,7 +103,7 @@ describe(PriceRegionCountryGrpcService, () => {
             expect(
               priceRegionCountryManagementInputPortMock.findMany,
             ).toHaveBeenCalledExactlyOnceWith({
-              filters: { regionIds: expectedRegionIds },
+              filters: expectedFilters,
             });
           });
 
@@ -103,7 +128,11 @@ describe(PriceRegionCountryGrpcService, () => {
 
         result = await priceRegionCountryGrpcService.findOne({
           request: {
-            filters: { regionIds: [priceRegionCountryFixture.regionId] },
+            filters: {
+              countryCodes: [],
+              regionIds: [priceRegionCountryFixture.regionId],
+              storeIds: [],
+            },
           },
         });
       });
@@ -116,7 +145,10 @@ describe(PriceRegionCountryGrpcService, () => {
         expect(
           priceRegionCountryManagementInputPortMock.findOne,
         ).toHaveBeenCalledExactlyOnceWith({
-          filters: { regionIds: [priceRegionCountryFixture.regionId] },
+          filters: {
+            ...NO_FILTERS_FIXTURE,
+            regionIds: [priceRegionCountryFixture.regionId],
+          },
         });
       });
 
@@ -137,7 +169,11 @@ describe(PriceRegionCountryGrpcService, () => {
 
         result = await priceRegionCountryGrpcService.findOne({
           request: {
-            filters: { regionIds: [priceRegionCountryFixture.regionId] },
+            filters: {
+              countryCodes: [],
+              regionIds: [priceRegionCountryFixture.regionId],
+              storeIds: [],
+            },
           },
         });
       });

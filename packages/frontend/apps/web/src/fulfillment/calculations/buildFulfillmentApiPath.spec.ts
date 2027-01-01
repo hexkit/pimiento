@@ -6,6 +6,7 @@ import {
   buildServiceZonesApiPath,
   buildShippingOptionsApiPath,
   buildShippingProfilesApiPath,
+  buildStockLocationsApiPath,
 } from './buildFulfillmentApiPath.ts';
 
 describe(buildFulfillmentSetsApiPath, () => {
@@ -184,4 +185,31 @@ describe(buildShippingOptionsApiPath, () => {
       });
     },
   );
+});
+
+describe(buildStockLocationsApiPath, () => {
+  describe.each<[string, string, string]>([
+    [
+      'a plain store id',
+      '0b7d6c1e-8f2a-4e3b-9c5d-1a2b3c4d5e6f',
+      '/v1/stores/0b7d6c1e-8f2a-4e3b-9c5d-1a2b3c4d5e6f/stock-locations',
+    ],
+    [
+      'a store id with reserved characters',
+      '../users',
+      '/v1/stores/..%2Fusers/stock-locations',
+    ],
+  ])('having %s', (_: string, storeIdFixture: string, expected: string) => {
+    describe('when called', () => {
+      let result: unknown;
+
+      beforeAll(() => {
+        result = buildStockLocationsApiPath(storeIdFixture);
+      });
+
+      it('should return the stock locations API path', () => {
+        expect(result).toBe(expected);
+      });
+    });
+  });
 });

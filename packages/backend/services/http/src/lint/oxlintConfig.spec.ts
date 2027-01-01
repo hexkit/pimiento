@@ -27,20 +27,20 @@ interface OxlintReport {
   diagnostics: OxlintDiagnostic[];
 }
 
-function buildUserServiceClientCall(method: string): string {
-  return `declare const userServiceClient: Record<string, () => void>;
+function buildServiceClientCall(method: string): string {
+  return `declare const serviceClient: Record<string, () => void>;
 
-userServiceClient.${method}();
+serviceClient.${method}();
 `;
 }
 
-async function lintUserServiceClientCall(
+async function lintServiceClientCall(
   directory: string,
   method: string,
 ): Promise<string[]> {
   const filePath: string = path.join(directory, `${method}.ts`);
 
-  await writeFile(filePath, buildUserServiceClientCall(method));
+  await writeFile(filePath, buildServiceClientCall(method));
 
   const result: SpawnSyncReturns<string> = spawnSync(
     OXLINT_PATH,
@@ -66,14 +66,15 @@ describe('oxlint config', () => {
   });
 
   describe.each<[string]>([
+    ['complete'],
     ['createWithOAuthIdentity'],
     ['createWithPassword'],
-  ])('having a call to UserServiceClient.%s', (method: string) => {
+  ])('having a call to %s() of a service client', (method: string) => {
     describe('when linted', () => {
       let result: string[];
 
       beforeAll(async () => {
-        result = await lintUserServiceClientCall(directory, method);
+        result = await lintServiceClientCall(directory, method);
       });
 
       it('should report no-restricted-properties', () => {
@@ -83,13 +84,13 @@ describe('oxlint config', () => {
   });
 
   describe.each<[string]>([['deleteMany'], ['search']])(
-    'having a call to UserServiceClient.%s',
+    'having a call to %s() of a service client',
     (method: string) => {
       describe('when linted', () => {
         let result: string[];
 
         beforeAll(async () => {
-          result = await lintUserServiceClientCall(directory, method);
+          result = await lintServiceClientCall(directory, method);
         });
 
         it('should report nothing', () => {
