@@ -63,7 +63,7 @@ Three public operations, without a guard:
 - A variant carries `prices`, in the same shape as a search result. The client shows the one in the currency of its country.
 - A `StoreCountry` is a `countryCode` and its `Currency`. It does not name the price region, because that is how the store organizes itself.
 
-The countries are ordered by code. `PriceRegionCountryFindQuery` gains a pagination. A country is in at most one price region of a store, so a page never repeats one.
+The countries are ordered by code. `PriceRegionCountryFindQuery` gains a pagination. A country is in at most one price region of a store, so a page never repeats one. A price region deleted while the page is read takes its countries out of it, so a page before the last one may be short. `StoreCountryPage` therefore has `hasNextPage`, as the page of a product search does, from the countries that were read and not from the ones that are left.
 
 ### The country of the shopper
 
@@ -87,7 +87,9 @@ When the cookie names a country that the store does not serve, the page says so 
 - The price is the one of the chosen variant in the currency of the country. Before a choice, it is `From` the lowest. A variant without one says that it is not sold in that country.
 - Choosing a variant shows its own images first.
 
-Every variant is read with `readEveryHttpApiPage`. An unpublished or unknown product answers the 404 page.
+The client component keeps only the identifier of the chosen variant and finds it among the current ones, so its price follows when the server renders the page again.
+
+Every variant is read with `readEveryHttpApiPage`, and so is every country, which follows `hasNextPage` when a page has one. An unpublished or unknown product answers the 404 page.
 
 ## Risks / Trade-offs
 
