@@ -271,7 +271,7 @@ A zip geo zone SHALL cover a zip location only when the country code, city, and 
 - **THEN** the result does not contain that service zone
 
 ### Requirement: Location text
-The system SHALL compare country codes and province codes as exact strings. It SHALL compare cities ignoring case and the spaces around them, and zips ignoring case, spaces, and hyphens. It SHALL store the cities and zips of a geo zone without the spaces around them.
+The system SHALL compare country codes and province codes as exact strings. It SHALL compare cities ignoring case and the spaces around them, and zips ignoring case, spaces, and hyphens. It SHALL store the city and the zip of a new geo zone without the spaces around them. A zip that was stored before MAY keep unusual ones, such as a no-break space, which change no comparison.
 
 #### Scenario: Country code differs by case
 - **WHEN** a service zone has a country geo zone for ES
@@ -286,6 +286,11 @@ The system SHALL compare country codes and province codes as exact strings. It S
 #### Scenario: Zip differs by case and inner spaces
 - **WHEN** a service zone has a zip geo zone for `EH6 5DT` in Edinburgh, province EDH, country GB
 - **AND** a caller finds service zones for zip `eh65dt` in Edinburgh, province EDH, country GB
+- **THEN** the result contains that service zone
+
+#### Scenario: Zip stored before with a no-break space
+- **WHEN** a zip geo zone from before has a no-break space after its zip 28013
+- **AND** a caller finds service zones for zip 28013 in the same city and province
 - **THEN** the result contains that service zone
 
 #### Scenario: City with a wildcard

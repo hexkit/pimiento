@@ -15,14 +15,14 @@ Each new module has a colocated `*.spec.ts` or `*.spec.tsx` that covers its inpu
 
 ## 3. HTTP
 
-- [ ] 3.1 Add the schemas and the three operations to `@pimiento/backend-http`. Verify with `pnpm --filter @pimiento/backend-http run build` and `exec vitest run`.
-- [ ] 3.2 Add their controllers, the entries of `httpOperations`, and a receive limit of 16 MiB for the new clients. Verify with `pnpm --filter @pimiento/backend-http-service exec vitest run`, covering that no guard runs, that a `pageSize` of 11 products is refused, that an answer above 4 MiB is read, and that only an empty page of variants asks for the product. Document them in `http.md` and `product-search.md`.
-- [ ] 3.3 Add a feature to the end-to-end suite: a published product, a draft, its variants and prices, the countries of a store, and an unknown store, all without signing in. Verify with `pnpm test:e2e` against `pnpm start:dev`.
+- [ ] 3.1 Add the schemas and the three operations to `@pimiento/backend-http`, with the `store` of a `PublishedProduct`. Verify with `pnpm --filter @pimiento/backend-http run build` and `exec vitest run`.
+- [ ] 3.2 Add their controllers, the entries of `httpOperations`, and a receive limit of 16 MiB for the new clients. Verify with `pnpm --filter @pimiento/backend-http-service exec vitest run`, covering that no guard runs, the name of the store, an unknown store, that a `pageSize` of 6 products is refused and that the default is 5, and that an empty page of variants asks for the product, on the first page and on a later one, with a published product and without one. Verify the limit with a real client that reads 5 products at every limit of the product application, in characters of 4 bytes. Document them in `http.md` and `product-search.md`.
+- [ ] 3.3 Add a feature to the end-to-end suite: a published product with the name of its store, a draft, its variants and prices, a page past the last variant, the countries of a store, and an unknown store, all without signing in. Verify with `pnpm test:e2e` against `pnpm start:dev`.
 
 ## 4. Storefront
 
 - [ ] 4.1 Add the `countries` feature: the cookie, the Server Action that sets it, and the choice of a country among those of a store. Verify with `pnpm --filter @pimiento/frontend-web exec vitest run src/countries`, covering a cookie with text that is not a country code.
-- [ ] 4.2 Add the product page with its option groups, images, and price, and link the search results to it. Verify with `exec vitest run src/productDetails src/productSearch`, then in a browser: search, open a product, choose a variant, reload, and change the country.
+- [ ] 4.2 Add the product page with its option groups, images, price, and the name of its store, and link the search results to it. Verify with `exec vitest run src/productDetails src/productSearch`, then in a browser: search, open a product, choose a variant, reload, and change the country.
 - [ ] 4.3 Document the page and the cookie in `docs/architecture/frontend/index.md`. Verify by reading the diff against the code.
 
 ## 5. Checks

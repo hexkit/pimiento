@@ -9,6 +9,7 @@ See [proposal.md](proposal.md) for the motivation.
 - A product names its options and values by identifier only. The titles are in `ProductOptionService`.
 - A price set can have several prices in one currency. Search and the cart both use the lowest. `findLowestPrices` in the product application is that rule.
 - A cart is made for a country, and its price region gives the currency. Only a manager can read price regions.
+- Only a signed-in user can read a store. Product search answers the name of the store of each result, which the HTTP service asks the store service for.
 
 ## Goals / Non-Goals
 
@@ -51,13 +52,14 @@ Three public operations, without a guard:
 
 | Operation | RPC | Answer |
 | --- | --- | --- |
-| `GET /v1/stores/{storeId}/published-products` | `PublishedProductService.FindMany` | 200 `PublishedProductPage` |
+| `GET /v1/stores/{storeId}/published-products` | `StoreService.FindOne`, then `PublishedProductService.FindMany` | 200 `PublishedProductPage` |
 | `GET /v1/stores/{storeId}/published-products/{productId}/variants` | `PublishedProductVariantService.FindMany`, and `PublishedProductService.FindOne` when it answers none | 200 `PublishedProductVariantPage`, or 404 |
 | `GET /v1/stores/{storeId}/countries` | `PriceRegionCountryService.FindMany`, then `PriceRegionService.FindMany` and `CurrencyService.FindMany` | 200 `StoreCountryPage` |
 
 - Each takes `page` and `pageSize`. The first two take `ids`, and the last one `countryCodes`, both [exploded](../../../docs/architecture/backend/http.md#query-parameters). A client reads one product with `?ids=`.
-- An unknown store is 404 `store-not-found`. An empty first page of variants asks for the product, as [missing parents](../../../docs/architecture/backend/http.md#missing-parents) describes, and answers 404 `product-not-found` when it is not published.
-- A product can take 460 KB, so the page size of published products is at most 10, and the clients of the product read services receive up to 16 MiB, like the clients of the cart.
+- A published product answers its `store`, with the identifier and the name, in the same shape as a search result. A shopper who is not signed in has no other way to learn the name. The HTTP service asks for the store first, as the search in one store does, so an unknown one is 404 `store-not-found`. The product application answers only the identifier.
+- Every empty page of variants asks for the product, as [missing parents](../../../docs/architecture/backend/http.md#missing-parents) describes, and not only the first one. A product that is missing or not published is 404 `product-not-found` on any page, and a page past the last variant of a published one is 200 and empty. An empty page of countries asks for the store in the same way.
+- The titles of the offered values make a published product large: 25 options with 100 values each, of 128 characters that take up to 4 bytes, are 1.4 MB. With 50 images and the description, a product at every limit takes 1.76 MB. So a page has at most 5, which is also the default, and 8.8 MB, and the clients of the product read services receive up to 16 MiB, like the clients of the cart. Ten would be 17.6 MB, which a client with that limit refuses. Nothing needs a larger page: the product page reads one product.
 - A variant carries `prices`, in the same shape as a search result. The client shows the one in the currency of its country.
 - A `StoreCountry` is a `countryCode` and its `Currency`. It does not name the price region, because that is how the store organizes itself.
 

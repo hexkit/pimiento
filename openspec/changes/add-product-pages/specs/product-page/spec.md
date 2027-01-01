@@ -7,11 +7,15 @@ Lets a shopper look at a product in the storefront, choose one of its variants, 
 ## ADDED Requirements
 
 ### Requirement: Product page
-The storefront SHALL have a page for each published product of a store, for anyone, with its title, images, description, store, and options. Each search result SHALL link to it.
+The storefront SHALL have a page for each published product of a store, for anyone, with its title, images, description, the name of its store, and options. Each search result SHALL link to it.
 
 #### Scenario: From a search
 - **WHEN** a shopper opens a search result
 - **THEN** the page of that product appears
+
+#### Scenario: Name of the store
+- **WHEN** a shopper who is not signed in opens the page of a product
+- **THEN** the page has the name of its store
 
 #### Scenario: Not published
 - **WHEN** a shopper opens the page of a product that is a draft or does not exist

@@ -40,6 +40,17 @@ The company and the city SHALL have at most 128 characters, each address line 25
 - **THEN** the caller receives an invalid-stock-location failure
 - **AND** the stored stock locations do not change
 
+### Requirement: Stock locations with an unknown address
+A store that had fulfillment sets before stock locations existed SHALL have one stock location named `Unknown location`, with the country code `ZZ`, which ISO 3166-1 never assigns, until a manager replaces its address. The system SHALL NOT accept that code from a caller.
+
+#### Scenario: Location from before
+- **WHEN** a manager replaces the address of a stock location that has the country code `ZZ` with one in Spain
+- **THEN** the stock location has the new address
+
+#### Scenario: Unknown country sent
+- **WHEN** a caller creates a stock location, or sends an address, with the country code `ZZ`
+- **THEN** the caller receives an invalid-stock-location failure
+
 ### Requirement: Province of a stock location
 A stock location SHALL have a province code when ISO 3166-2 divides its country, and the code SHALL be one of the subdivisions of that country, without the country prefix.
 
