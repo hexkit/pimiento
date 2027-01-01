@@ -58,6 +58,7 @@ const forwardingSecretSchema: z.ZodType<string, string> = z
 const httpProcessEnvironmentVariablesSchema = z.object({
   PIMIENTO_HTTP_ALLOWED_ORIGINS: buildListSchema(allowedOriginSchema),
   PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: nonEmptyStringSchema,
+  PIMIENTO_HTTP_CART_GRPC_ADDRESS: nonEmptyStringSchema,
   PIMIENTO_HTTP_FORWARDING_SECRETS: buildListSchema(
     forwardingSecretSchema,
   ).refine(
@@ -91,6 +92,7 @@ export const httpProcessEnvironmentSchema: z.ZodType<HttpEnvironment> =
     ): HttpEnvironment => ({
       allowedOrigins: processEnvironment.PIMIENTO_HTTP_ALLOWED_ORIGINS,
       authGrpcAddress: processEnvironment.PIMIENTO_HTTP_AUTH_GRPC_ADDRESS,
+      cartGrpcAddress: processEnvironment.PIMIENTO_HTTP_CART_GRPC_ADDRESS,
       forwardingSecrets: processEnvironment.PIMIENTO_HTTP_FORWARDING_SECRETS,
       fulfillmentGrpcAddress:
         processEnvironment.PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS,

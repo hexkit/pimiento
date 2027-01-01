@@ -4,12 +4,15 @@ import {
   type ServiceZone,
   type ShippingOption,
   type ShippingProfile,
+  type StockLocation,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   type GeoZone as HttpGeoZone,
   type GeoZoneCreation,
   type ShippingOption as HttpShippingOption,
   type ShippingOptionCreation,
+  type StockLocation as HttpStockLocation,
+  type StockLocationCreation,
 } from '@pimiento/backend-http';
 
 import { PriceFixtures } from '../../../../prices/adapter/http/fixtures/PriceFixtures.js';
@@ -21,8 +24,69 @@ export class FulfillmentFixtures {
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       id: '3a7c1e5f-0d2b-4c6e-8f1a-9b3d5e7f1a2c',
       name: 'Home delivery',
+      stockLocationId: FulfillmentFixtures.anyStockLocation.id,
       storeId: StoreFixtures.any.id,
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+
+    return fixture;
+  }
+
+  public static get anyStockLocation(): StockLocation {
+    const fixture: StockLocation = {
+      address: {
+        address1: 'Calle de Alcalá 1',
+        address2: 'Nave 2',
+        city: 'Madrid',
+        company: 'Pimiento',
+        countryCode: 'ES',
+        phone: '+34910000000',
+        postalCode: '28014',
+        provinceCode: 'M',
+      },
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      id: '1c5e9f3b-8a0d-4e4a-8b9c-7d1f3a5b9c0e',
+      name: 'Madrid warehouse',
+      storeId: StoreFixtures.any.id,
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+
+    return fixture;
+  }
+
+  public static get anyStockLocationCreation(): StockLocationCreation {
+    const fixture: StockLocationCreation = {
+      address: {
+        address1: 'Calle de Alcalá 1',
+        address2: 'Nave 2',
+        city: 'Madrid',
+        company: 'Pimiento',
+        countryCode: 'ES',
+        phone: '+34910000000',
+        postalCode: '28014',
+        provinceCode: 'M',
+      },
+      name: FulfillmentFixtures.anyStockLocation.name,
+    };
+
+    return fixture;
+  }
+
+  public static get anyHttpStockLocation(): HttpStockLocation {
+    const fixture: HttpStockLocation = {
+      address: {
+        address1: 'Calle de Alcalá 1',
+        address2: 'Nave 2',
+        city: 'Madrid',
+        company: 'Pimiento',
+        countryCode: 'ES',
+        phone: '+34910000000',
+        postalCode: '28014',
+        provinceCode: 'M',
+      },
+      id: FulfillmentFixtures.anyStockLocation.id,
+      name: FulfillmentFixtures.anyStockLocation.name,
+      storeId: FulfillmentFixtures.anyStockLocation.storeId,
     };
 
     return fixture;

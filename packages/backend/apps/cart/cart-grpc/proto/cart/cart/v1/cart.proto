@@ -1,0 +1,332 @@
+syntax = "proto3";
+
+package cart.cart.v1;
+
+import "cart/cart/v1/pagination.proto";
+import "google/protobuf/timestamp.proto";
+
+// The carts of users. A user has at most one cart that is not completed in each
+// store.
+//
+// Internal: the caller authenticates the user. Every change names the cart and
+// its user, and a cart of another user is CART_NOT_FOUND. A failure carries a
+// google.rpc.ErrorInfo with a CartErrorReason and the domain "cart.cart.v1".
+//
+// An open cart is resolved on every read: its prices, titles, and issues are the
+// current ones. A completed cart answers what it had when it was completed.
+//
+// An answer can take up to 9 MB, so a client needs a
+// grpc.max_receive_message_length of 16 MiB.
+service CartService {
+  // Adds product variants to a cart, or to the quantity of the items that
+  // already have them. All of them are added, or none is.
+  rpc AddItems(AddCartItemsRequest) returns (AddCartItemsResponse);
+  // Adds a shipping method, which replaces the one of the same shipping profile.
+  rpc AddShippingMethod(AddCartShippingMethodRequest) returns (AddCartShippingMethodResponse);
+  // Completes a cart without issues at the amount the user agreed to. Internal:
+  // the caller has that agreement, and no HTTP operation calls this.
+  // CART_NOT_COMPLETABLE, CART_AMOUNT_CHANGED, or CART_CHANGED leave it open.
+  rpc Complete(CompleteCartRequest) returns (CompleteCartResponse);
+  // Creates a cart without items.
+  rpc Create(CreateCartRequest) returns (CreateCartResponse);
+  rpc DeleteItem(DeleteCartItemRequest) returns (DeleteCartItemResponse);
+  rpc DeleteShippingMethod(DeleteCartShippingMethodRequest) returns (DeleteCartShippingMethodResponse);
+  // Finds the carts that meet every filter, newest first and then by identifier.
+  rpc FindMany(CartFindQuery) returns (FindManyCartResponse);
+  // Finds the first cart that FindMany answers for the same query.
+  rpc FindOne(CartFindQuery) returns (FindOneCartResponse);
+  // Changes the country and the addresses that are set.
+  rpc Update(UpdateCartRequest) returns (UpdateCartResponse);
+  // Replaces the quantity of an item.
+  rpc UpdateItem(UpdateCartItemRequest) returns (UpdateCartItemResponse);
+}
+
+message Cart {
+  string id = 1;
+  string store_id = 2;
+  string user_id = 3;
+  // An assigned ISO 3166-1 alpha-2 code in upper case, such as ES.
+  string country_code = 4;
+  // Unset when the store no longer serves the country.
+  CartCurrency currency = 5;
+  CartAddress shipping_address = 6;
+  // Unset when the cart is billed to its shipping address.
+  CartAddress billing_address = 7;
+  repeated CartItem items = 8;
+  repeated CartShippingMethod shipping_methods = 9;
+  // Unset while an amount in it is unknown.
+  CartMoney items_subtotal = 10;
+  // Unset while an amount in it is unknown.
+  CartMoney shipping_subtotal = 11;
+  // The sum of both subtotals, without taxes. Unset while one of them is.
+  CartMoney total = 12;
+  repeated CartIssue issues = 13;
+  // Unset while the cart is open.
+  google.protobuf.Timestamp completed_at = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+message CartCurrency {
+  string code = 1;
+  // The decimals that subtotals are rounded to.
+  int32 decimal_digits = 2;
+}
+
+message CartAddress {
+  string first_name = 1;
+  string last_name = 2;
+  optional string company = 3;
+  string address_1 = 4;
+  optional string address_2 = 5;
+  optional string postal_code = 6;
+  string city = 7;
+  // The ISO 3166-2 subdivision without the country prefix, such as M. Required
+  // when the country has subdivisions.
+  optional string province_code = 8;
+  string country_code = 9;
+  optional string phone = 10;
+}
+
+message CartItem {
+  string id = 1;
+  string product_id = 2;
+  string product_variant_id = 3;
+  uint32 quantity = 4;
+  string product_title = 5;
+  string variant_title = 6;
+  optional string thumbnail = 7;
+  // Set only in a completed cart, when the product variant had one.
+  optional string sku = 8;
+  // Unset when nothing can send the item.
+  optional string shipping_profile_id = 9;
+  // As the store wrote it. It may have more decimals than the currency.
+  CartMoney unit_price = 10;
+  // The unit price times the quantity, rounded to the currency.
+  CartMoney subtotal = 11;
+  repeated CartItemIssue issues = 12;
+}
+
+message CartShippingMethod {
+  string id = 1;
+  string shipping_option_id = 2;
+  string shipping_profile_id = 3;
+  string name = 4;
+  CartMoney amount = 5;
+  repeated CartShippingMethodIssue issues = 6;
+}
+
+// The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.
+message CartMoney {
+  string currency_code = 1;
+  int64 value = 2;
+  int32 decimals = 3;
+}
+
+message AddCartItemsRequest {
+  string cart_id = 1;
+  string user_id = 2;
+  // 1 to 100. Those with the same product variant are added up.
+  repeated AddCartItem items = 3;
+}
+
+message AddCartItem {
+  string product_variant_id = 1;
+  // 1 to 999.
+  uint32 quantity = 2;
+}
+
+message AddCartItemsResponse {}
+
+message AddCartShippingMethodRequest {
+  string cart_id = 1;
+  string user_id = 2;
+  // One that CartShippingOptionService.FindMany answers for the cart.
+  string shipping_option_id = 3;
+}
+
+message AddCartShippingMethodResponse {}
+
+message CompleteCartRequest {
+  string id = 1;
+  string user_id = 2;
+  // The sum of the cart the user agreed to.
+  CartMoney expected_amount = 3;
+}
+
+message CompleteCartResponse {}
+
+message CreateCartRequest {
+  string store_id = 1;
+  string user_id = 2;
+  string country_code = 3;
+}
+
+message CreateCartResponse {
+  Cart cart = 1;
+}
+
+message DeleteCartItemRequest {
+  string id = 1;
+  string cart_id = 2;
+  string user_id = 3;
+}
+
+message DeleteCartItemResponse {}
+
+message DeleteCartShippingMethodRequest {
+  string id = 1;
+  string cart_id = 2;
+  string user_id = 3;
+}
+
+message DeleteCartShippingMethodResponse {}
+
+message CartFindFilters {
+  repeated string ids = 1;
+  repeated string store_ids = 2;
+  repeated string user_ids = 3;
+  optional bool is_completed = 4;
+}
+
+message CartFindQuery {
+  CartFindFilters filters = 1;
+  // The first page of 10 when unset. A page has at most 10 carts.
+  Pagination pagination = 2;
+}
+
+message FindManyCartResponse {
+  repeated Cart carts = 1;
+}
+
+message FindOneCartResponse {
+  // Unset when no cart matches.
+  Cart cart = 1;
+}
+
+message UpdateCartRequest {
+  string id = 1;
+  string user_id = 2;
+  // Unchanged when unset.
+  optional string country_code = 3;
+  // Unchanged when unset. Its country must be the one of the cart.
+  NullableCartAddress shipping_address = 4;
+  // Unchanged when unset. It may be in any country.
+  NullableCartAddress billing_address = 5;
+}
+
+message NullableCartAddress {
+  // Clears the address when unset.
+  CartAddress value = 1;
+}
+
+message UpdateCartResponse {}
+
+message UpdateCartItemRequest {
+  string id = 1;
+  string cart_id = 2;
+  string user_id = 3;
+  // 1 to 999.
+  uint32 quantity = 4;
+}
+
+message UpdateCartItemResponse {}
+
+enum CartIssue {
+  CART_ISSUE_UNSPECIFIED = 0;
+  // The cart has no items.
+  CART_ISSUE_NO_ITEMS = 1;
+  // The cart has items and no shipping address.
+  CART_ISSUE_SHIPPING_ADDRESS_MISSING = 2;
+  // The store no longer serves the country, so the cart has no currency.
+  CART_ISSUE_COUNTRY_NOT_SERVED = 3;
+  // A subtotal or the sum is above 9007199254740991, and is not set.
+  CART_ISSUE_AMOUNT_TOO_LARGE = 4;
+}
+
+enum CartItemIssue {
+  CART_ITEM_ISSUE_UNSPECIFIED = 0;
+  // The store has no such product variant any more.
+  CART_ITEM_ISSUE_PRODUCT_VARIANT_NOT_FOUND = 1;
+  // The product is not published.
+  CART_ITEM_ISSUE_PRODUCT_NOT_PUBLISHED = 2;
+  // The product variant has no price in the currency of the cart.
+  CART_ITEM_ISSUE_PRICE_NOT_FOUND = 3;
+  // The product has no shipping profile, so nothing can send it.
+  CART_ITEM_ISSUE_SHIPPING_PROFILE_NOT_FOUND = 4;
+  // The cart has no shipping method for the shipping profile of the product.
+  CART_ITEM_ISSUE_SHIPPING_METHOD_MISSING = 5;
+}
+
+enum CartShippingMethodIssue {
+  CART_SHIPPING_METHOD_ISSUE_UNSPECIFIED = 0;
+  // The store has no such shipping option any more.
+  CART_SHIPPING_METHOD_ISSUE_SHIPPING_OPTION_NOT_FOUND = 1;
+  // The shipping option does not reach the shipping address, or there is none.
+  CART_SHIPPING_METHOD_ISSUE_SHIPPING_ADDRESS_NOT_COVERED = 2;
+  // No item of the cart has the shipping profile.
+  CART_SHIPPING_METHOD_ISSUE_SHIPPING_PROFILE_NOT_USED = 3;
+  // The shipping option has no price in the currency of the cart.
+  CART_SHIPPING_METHOD_ISSUE_PRICE_NOT_FOUND = 4;
+}
+
+enum CartErrorReason {
+  CART_ERROR_REASON_UNSPECIFIED = 0;
+  // INVALID_ARGUMENT: a cart, an address, an item, or an amount is malformed.
+  INVALID_CART = 1;
+  // INVALID_ARGUMENT: a find query has an invalid pagination, or leaves out the
+  // cart or the user of a shipping option.
+  INVALID_CART_QUERY = 2;
+  // NOT_FOUND: the user has no cart with the identifier.
+  CART_NOT_FOUND = 3;
+  // NOT_FOUND: the cart has no item with the identifier.
+  CART_ITEM_NOT_FOUND = 4;
+  // NOT_FOUND: the cart has no shipping method with the identifier.
+  CART_SHIPPING_METHOD_NOT_FOUND = 5;
+  // NOT_FOUND: no store has the identifier.
+  STORE_NOT_FOUND = 6;
+  // NOT_FOUND: no user has the identifier.
+  USER_NOT_FOUND = 7;
+  // NOT_FOUND: the store has no such product variant, or its product is not
+  // published.
+  PRODUCT_VARIANT_NOT_FOUND = 8;
+  // NOT_FOUND: the store has no such shipping option.
+  SHIPPING_OPTION_NOT_FOUND = 9;
+  // ALREADY_EXISTS: the user has an open cart in the store.
+  CART_ALREADY_OPEN = 10;
+  // FAILED_PRECONDITION: a completed cart never changes.
+  CART_ALREADY_COMPLETED = 11;
+  // ABORTED: the cart changed after it was read. Read it again.
+  CART_CHANGED = 12;
+  // FAILED_PRECONDITION: the shipping address is not in the country of the cart.
+  CART_COUNTRY_MISMATCH = 13;
+  // FAILED_PRECONDITION: a cart has at most 100 items, and each at most 999
+  // units.
+  CART_LIMIT_REACHED = 14;
+  // FAILED_PRECONDITION: no price region of the store has the country.
+  COUNTRY_NOT_SERVED = 15;
+  // FAILED_PRECONDITION: the product variant has no price in the currency of the
+  // cart.
+  PRODUCT_VARIANT_NOT_PRICED = 16;
+  // FAILED_PRECONDITION: the product of the variant has no shipping profile.
+  PRODUCT_VARIANT_NOT_SHIPPABLE = 17;
+  // FAILED_PRECONDITION: the cart cannot use the shipping option.
+  SHIPPING_OPTION_NOT_AVAILABLE = 18;
+  // FAILED_PRECONDITION: the cart has an issue. Read it to know which.
+  CART_NOT_COMPLETABLE = 19;
+  // FAILED_PRECONDITION: the sum of the cart is not the expected one. Show it to
+  // the user again.
+  CART_AMOUNT_CHANGED = 20;
+  // UNAVAILABLE: the store service cannot be reached. Retry later.
+  STORE_DIRECTORY_UNAVAILABLE = 21;
+  // UNAVAILABLE: the auth service cannot be reached. Retry later.
+  USER_DIRECTORY_UNAVAILABLE = 22;
+  // UNAVAILABLE: the product service cannot be reached. Retry later.
+  PRODUCT_SERVICE_UNAVAILABLE = 23;
+  // UNAVAILABLE: the price service cannot be reached. Retry later.
+  PRICE_SERVICE_UNAVAILABLE = 24;
+  // UNAVAILABLE: the fulfillment service cannot be reached. Retry later.
+  FULFILLMENT_SERVICE_UNAVAILABLE = 25;
+  // UNAVAILABLE: the cart database cannot be reached. Retry later.
+  CART_DATABASE_UNAVAILABLE = 26;
+}

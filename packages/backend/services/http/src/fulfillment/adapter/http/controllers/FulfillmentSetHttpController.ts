@@ -6,6 +6,7 @@ import {
   Get,
   HttpStatusCode,
   Params,
+  Patch,
   Post,
   StatusCode,
   UseGuard,
@@ -29,12 +30,14 @@ import {
   type FulfillmentSet as FulfillmentSetMessage,
   FulfillmentSetServiceClient,
   type FindManyFulfillmentSetResponse,
+  type UpdateFulfillmentSetResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 import {
   type FulfillmentSet,
   type FulfillmentSetCreation,
   type FulfillmentSetPage,
+  type FulfillmentSetUpdate,
 } from '@pimiento/backend-http';
 import { inject } from 'inversify';
 
@@ -43,14 +46,18 @@ import {
   pageParameterObject,
   pageSizeParameterObject,
 } from '../../../../http/adapter/open-api/data/paginationParameterObjects.js';
-import { fulfillmentSetCreationRequestBodyObject } from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
+import {
+  fulfillmentSetCreationRequestBodyObject,
+  fulfillmentSetUpdateRequestBodyObject,
+} from '../../../../http/adapter/open-api/data/requestBodyObjects.js';
 import {
   authenticationRequiredResponseObject,
   badRequestResponseObject,
   contentTooLargeResponseObject,
   fulfillmentSearchBadRequestResponseObject,
   fulfillmentServiceUnavailableResponseObject,
-  storeResourceCreationNotFoundResponseObject,
+  fulfillmentSetCreationNotFoundResponseObject,
+  fulfillmentSetUpdateNotFoundResponseObject,
   fulfillmentSetNotFoundResponseObject,
   storeResourceSearchNotFoundResponseObject,
   internalServerErrorResponseObject,
@@ -65,14 +72,16 @@ import {
   fulfillmentSetIdParameterObject,
   fulfillmentSetIdsParameterObject,
   fulfillmentSetNameLikeParameterObject,
+  fulfillmentSetStockLocationIdsParameterObject,
 } from '../../open-api/data/fulfillmentParameterObjects.js';
 import {
   createdFulfillmentSetResponseObject,
   deletedFulfillmentSetResponseObject,
   fulfillmentSetPageResponseObject,
+  updatedFulfillmentSetResponseObject,
 } from '../../open-api/data/fulfillmentResponseObjects.js';
 import { buildHttpFulfillmentSet } from '../calculations/buildHttpFulfillmentSet.js';
-import { type FulfillmentNameSearchParameters } from '../models/FulfillmentNameSearchParameters.js';
+import { type FulfillmentSetSearchParameters } from '../models/FulfillmentSetSearchParameters.js';
 
 const FULFILLMENT_SET_ID_PARAMETER: string = 'fulfillmentSetId';
 const FULFILLMENT_TAG: string = 'fulfillment';
@@ -108,7 +117,7 @@ export class FulfillmentSetHttpController {
   @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
   @OasResponse(
     HttpStatusCode.NOT_FOUND,
-    storeResourceCreationNotFoundResponseObject,
+    fulfillmentSetCreationNotFoundResponseObject,
   )
   @OasResponse(HttpStatusCode.PAYLOAD_TOO_LARGE, contentTooLargeResponseObject)
   @OasResponse(
@@ -135,7 +144,13 @@ export class FulfillmentSetHttpController {
         this.#fulfillmentSetServiceClient,
       ),
       {
-        fulfillmentSets: [{ name: fulfillmentSetCreation.name, storeId }],
+        fulfillmentSets: [
+          {
+            name: fulfillmentSetCreation.name,
+            stockLocationId: fulfillmentSetCreation.stockLocationId,
+            storeId,
+          },
+        ],
       },
       FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
     );
@@ -196,6 +211,7 @@ export class FulfillmentSetHttpController {
   @OasParameter(storeIdParameterObject)
   @OasParameter(fulfillmentSetNameLikeParameterObject)
   @OasParameter(fulfillmentSetIdsParameterObject)
+  @OasParameter(fulfillmentSetStockLocationIdsParameterObject)
   @OasParameter(pageParameterObject)
   @OasParameter(pageSizeParameterObject)
   @OasResponse(HttpStatusCode.OK, fulfillmentSetPageResponseObject)
@@ -224,7 +240,7 @@ export class FulfillmentSetHttpController {
   @UseGuard(StoreManagerOrAdminUserGuard)
   public async searchFulfillmentSets(
     @Params({ name: STORE_ID_PARAMETER }) storeId: string,
-    @ValidatedQuery() parameters: FulfillmentNameSearchParameters,
+    @ValidatedQuery() parameters: FulfillmentSetSearchParameters,
   ): Promise<FulfillmentSetPage> {
     const page: number = parameters.page ?? DEFAULT_PAGE;
     const pageSize: number = parameters.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -237,6 +253,9 @@ export class FulfillmentSetHttpController {
         filters: {
           ids: readOneOrManyQueryValues(parameters.ids),
           nameLike: parameters.nameLike,
+          stockLocationIds: readOneOrManyQueryValues(
+            parameters.stockLocationIds,
+          ),
           storeIds: [storeId],
         },
         pagination: { page, pageSize },
@@ -252,5 +271,63 @@ export class FulfillmentSetHttpController {
       page,
       pageSize,
     };
+  }
+
+  @OasOperationId('updateFulfillmentSet')
+  @OasSummary(
+    'Update a fulfillment set of a store, as an admin or a manager of the store',
+  )
+  @OasTag(FULFILLMENT_TAG)
+  @OasSecurity({
+    bearerAuth: [],
+  })
+  @OasParameter(storeIdParameterObject)
+  @OasParameter(fulfillmentSetIdParameterObject)
+  @OasRequestBody(fulfillmentSetUpdateRequestBodyObject)
+  @OasResponse(HttpStatusCode.OK, updatedFulfillmentSetResponseObject)
+  @OasResponse(HttpStatusCode.BAD_REQUEST, badRequestResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNAUTHORIZED,
+    authenticationRequiredResponseObject,
+  )
+  @OasResponse(HttpStatusCode.FORBIDDEN, storeManagementForbiddenResponseObject)
+  @OasResponse(
+    HttpStatusCode.NOT_FOUND,
+    fulfillmentSetUpdateNotFoundResponseObject,
+  )
+  @OasResponse(HttpStatusCode.PAYLOAD_TOO_LARGE, contentTooLargeResponseObject)
+  @OasResponse(
+    HttpStatusCode.UNSUPPORTED_MEDIA_TYPE,
+    unsupportedMediaTypeResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.INTERNAL_SERVER_ERROR,
+    internalServerErrorResponseObject,
+  )
+  @OasResponse(
+    HttpStatusCode.SERVICE_UNAVAILABLE,
+    fulfillmentServiceUnavailableResponseObject,
+  )
+  @Patch('/:fulfillmentSetId')
+  @UseGuard(StoreManagerOrAdminUserGuard)
+  public async updateFulfillmentSet(
+    @Params({ name: STORE_ID_PARAMETER }) storeId: string,
+    @Params({ name: FULFILLMENT_SET_ID_PARAMETER }) fulfillmentSetId: string,
+    @ValidatedBody() fulfillmentSetUpdate: FulfillmentSetUpdate,
+  ): Promise<FulfillmentSet> {
+    const response: UpdateFulfillmentSetResponse = await callGrpcUnary(
+      this.#fulfillmentSetServiceClient.update.bind(
+        this.#fulfillmentSetServiceClient,
+      ),
+      {
+        id: fulfillmentSetId,
+        name: fulfillmentSetUpdate.name,
+        stockLocationId: fulfillmentSetUpdate.stockLocationId,
+        storeId,
+      },
+      FULFILLMENT_GRPC_TIMEOUT_MILLISECONDS,
+    );
+
+    return buildHttpFulfillmentSet(response.fulfillmentSet);
   }
 }

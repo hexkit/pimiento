@@ -28,6 +28,15 @@ describe(PriceRegionCountryWhereInputFromFindFiltersBuilder, () => {
         { regionIds: [PriceRegionFixtures.any.id] },
         { region_id: { in: [PriceRegionFixtures.any.id] } },
       ],
+      ['no country codes', { countryCodes: [] }, { country_code: { in: [] } }],
+      [
+        'country codes and store ids',
+        { countryCodes: ['ES'], storeIds: [PriceRegionFixtures.any.storeId] },
+        {
+          country_code: { in: ['ES'] },
+          store_id: { in: [PriceRegionFixtures.any.storeId] },
+        },
+      ],
     ])(
       'having %s',
       (

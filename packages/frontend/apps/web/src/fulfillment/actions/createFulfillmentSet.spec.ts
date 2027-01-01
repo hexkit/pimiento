@@ -20,26 +20,27 @@ vitest.mock(import('../server/fulfillmentSetHttpApi.ts'), () => ({
 
 import { revalidatePath } from 'next/cache';
 
+import { type ItemFormState } from '../../common/models/ItemFormState.ts';
 import { HttpApiResultFixtures } from '../../http/fixtures/HttpApiResultFixtures.ts';
 import { SessionFixtures } from '../../sessions/fixtures/SessionFixtures.ts';
 import { runWithSessionToken } from '../../sessions/server/runWithSessionToken.ts';
-import { StoreFixtures } from '../../stores/fixtures/StoreFixtures.ts';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.ts';
-import { type FulfillmentSetCreationState } from '../models/FulfillmentSetCreationState.ts';
+import { StockLocationFixtures } from '../fixtures/StockLocationFixtures.ts';
 import { createFulfillmentSet as createFulfillmentSetInHttpApi } from '../server/fulfillmentSetHttpApi.ts';
 import { createFulfillmentSet } from './createFulfillmentSet.ts';
 
-const PREVIOUS_STATE_FIXTURE: FulfillmentSetCreationState = {
-  createdName: undefined,
+const PREVIOUS_STATE_FIXTURE: ItemFormState = {
   failureCode: undefined,
-  name: '',
+  savedCount: 2,
+  savedName: undefined,
 };
 
 function buildFormData(): FormData {
   const formData: FormData = new FormData();
 
-  formData.set('storeId', StoreFixtures.any.id);
+  formData.set('storeId', FulfillmentSetFixtures.any.storeId);
   formData.set('name', FulfillmentSetFixtures.any.name);
+  formData.set('stockLocationId', StockLocationFixtures.any.id);
 
   return formData;
 }
@@ -67,11 +68,11 @@ describe(createFulfillmentSet, () => {
       expect(revalidatePath).not.toHaveBeenCalled();
     });
 
-    it('should return the failure and keep the name', () => {
-      const expected: FulfillmentSetCreationState = {
-        createdName: undefined,
+    it('should return the failure', () => {
+      const expected: ItemFormState = {
         failureCode: HttpApiResultFixtures.anyFailure.code,
-        name: FulfillmentSetFixtures.any.name,
+        savedCount: 2,
+        savedName: undefined,
       };
 
       expect(result).toStrictEqual(expected);
@@ -106,26 +107,28 @@ describe(createFulfillmentSet, () => {
       vitest.clearAllMocks();
     });
 
-    it('should call createFulfillmentSet() in the HTTP API with the session token, the store id and the name', () => {
+    it('should call createFulfillmentSet() in the HTTP API with the session token and the fields', () => {
       expect(createFulfillmentSetInHttpApi).toHaveBeenCalledExactlyOnceWith(
         SessionFixtures.any.accessToken,
-        StoreFixtures.any.id,
-        { name: FulfillmentSetFixtures.any.name },
+        FulfillmentSetFixtures.any.storeId,
+        {
+          name: FulfillmentSetFixtures.any.name,
+          stockLocationId: StockLocationFixtures.any.id,
+        },
       );
     });
 
-    it('should call revalidatePath() for the fulfillment set pages', () => {
-      expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(
-        '/admin/stores/[storeId]/fulfillment-sets',
-        'page',
-      );
+    it('should call revalidatePath() for the pages that show it', () => {
+      expect(
+        (revalidatePath as Mock<typeof revalidatePath>).mock.calls,
+      ).toStrictEqual([['/admin/stores/[storeId]/fulfillment-sets', 'page']]);
     });
 
-    it('should return the created name and clear the field', () => {
-      const expected: FulfillmentSetCreationState = {
-        createdName: FulfillmentSetFixtures.any.name,
+    it('should return the saved name', () => {
+      const expected: ItemFormState = {
         failureCode: undefined,
-        name: '',
+        savedCount: 3,
+        savedName: FulfillmentSetFixtures.any.name,
       };
 
       expect(result).toStrictEqual(expected);

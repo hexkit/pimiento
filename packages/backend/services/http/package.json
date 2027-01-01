@@ -18,6 +18,7 @@
     "@inversifyjs/open-api-validation": "3.6.14",
     "@opentelemetry/api": "1.10.0",
     "@pimiento/backend-auth-user-grpc": "workspace:*",
+    "@pimiento/backend-cart-grpc": "workspace:*",
     "@pimiento/backend-common": "workspace:*",
     "@pimiento/backend-env": "workspace:*",
     "@pimiento/backend-fulfillment-grpc": "workspace:*",

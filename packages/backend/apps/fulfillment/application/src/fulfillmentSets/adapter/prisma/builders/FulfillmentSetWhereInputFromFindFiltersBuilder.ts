@@ -26,6 +26,12 @@ export class FulfillmentSetWhereInputFromFindFiltersBuilder implements Builder<
       };
     }
 
+    if (filters.stockLocationIds !== undefined) {
+      where.stock_location_id = {
+        in: [...filters.stockLocationIds],
+      };
+    }
+
     if (filters.storeIds !== undefined) {
       where.store_id = {
         in: [...filters.storeIds],

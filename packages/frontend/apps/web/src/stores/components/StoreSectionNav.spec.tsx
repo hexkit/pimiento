@@ -30,6 +30,11 @@ describe(StoreSectionNav, () => {
       'Fulfillment sets',
     ],
     [
+      'the stock locations path',
+      `${STORE_PATH}/stock-locations`,
+      'Stock locations',
+    ],
+    [
       'the shipping profiles path',
       `${STORE_PATH}/shipping-profiles`,
       'Shipping profiles',
@@ -63,6 +68,11 @@ describe(StoreSectionNav, () => {
             .getByRole('link', { name: 'Fulfillment sets' })
             .getAttribute('href'),
         ).toBe(`${STORE_PATH}/fulfillment-sets`);
+        expect(
+          screen
+            .getByRole('link', { name: 'Stock locations' })
+            .getAttribute('href'),
+        ).toBe(`${STORE_PATH}/stock-locations`);
         expect(
           screen
             .getByRole('link', { name: 'Shipping profiles' })

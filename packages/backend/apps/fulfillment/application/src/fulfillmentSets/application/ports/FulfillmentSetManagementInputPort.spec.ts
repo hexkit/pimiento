@@ -16,6 +16,9 @@ import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.js';
 import { CreateManyFulfillmentSetCommand } from '../models/CreateManyFulfillmentSetCommand.js';
 import { DeleteManyFulfillmentSetCommand } from '../models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetFindQuery } from '../models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetNotFoundError } from '../models/FulfillmentSetNotFoundError.js';
+import { type FulfillmentSetToUpdate } from '../models/FulfillmentSetToUpdate.js';
+import { UpdateFulfillmentSetCommand } from '../models/UpdateFulfillmentSetCommand.js';
 import { FulfillmentSetManagementInputPort } from './FulfillmentSetManagementInputPort.js';
 
 describe(FulfillmentSetManagementInputPort, () => {
@@ -64,10 +67,12 @@ describe(FulfillmentSetManagementInputPort, () => {
           result = await fulfillmentSetManagementInputPort.createMany([
             {
               name: shippingFixture.name,
+              stockLocationId: shippingFixture.stockLocationId,
               storeId: shippingFixture.storeId,
             },
             {
               name: pickupFixture.name,
+              stockLocationId: pickupFixture.stockLocationId,
               storeId: pickupFixture.storeId,
             },
           ]);
@@ -83,11 +88,13 @@ describe(FulfillmentSetManagementInputPort, () => {
               {
                 id: shippingFixture.id,
                 name: shippingFixture.name,
+                stockLocationId: shippingFixture.stockLocationId,
                 storeId: shippingFixture.storeId,
               },
               {
                 id: pickupFixture.id,
                 name: pickupFixture.name,
+                stockLocationId: pickupFixture.stockLocationId,
                 storeId: pickupFixture.storeId,
               },
             ]),
@@ -125,6 +132,7 @@ describe(FulfillmentSetManagementInputPort, () => {
             await fulfillmentSetManagementInputPort.createMany([
               {
                 name: FulfillmentSetFixtures.any.name,
+                stockLocationId: FulfillmentSetFixtures.any.stockLocationId,
                 storeId: FulfillmentSetFixtures.any.storeId,
               },
             ]);
@@ -269,6 +277,112 @@ describe(FulfillmentSetManagementInputPort, () => {
 
         it('should return the fulfillment sets', () => {
           expect(result).toBe(fulfillmentSetsFixture);
+        });
+      });
+    });
+  });
+
+  describe('.update', () => {
+    describe('having a fulfillment set to update', () => {
+      let fulfillmentSetToUpdateFixture: FulfillmentSetToUpdate;
+
+      beforeAll(() => {
+        fulfillmentSetToUpdateFixture = {
+          id: FulfillmentSetFixtures.any.id,
+          name: FulfillmentSetFixtures.any.name,
+          storeId: FulfillmentSetFixtures.any.storeId,
+        };
+      });
+
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([FulfillmentSetFixtures.any]);
+
+          result = await fulfillmentSetManagementInputPort.update(
+            fulfillmentSetToUpdateFixture,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send an UpdateFulfillmentSetCommand', () => {
+          expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new UpdateFulfillmentSetCommand(fulfillmentSetToUpdateFixture),
+          );
+        });
+
+        it('should find the fulfillment set of the store', () => {
+          expect(queryBusMock.send).toHaveBeenCalledExactlyOnceWith(
+            new FulfillmentSetFindQuery({
+              filters: {
+                ids: [FulfillmentSetFixtures.any.id],
+                storeIds: [FulfillmentSetFixtures.any.storeId],
+              },
+            }),
+          );
+        });
+
+        it('should return the fulfillment set', () => {
+          expect(result).toStrictEqual(FulfillmentSetFixtures.any);
+        });
+      });
+
+      describe('when called, and the command bus rejects', () => {
+        let commandErrorFixture: Error;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          commandErrorFixture = new Error('command bus rejected');
+
+          commandBusMock.send.mockRejectedValueOnce(commandErrorFixture);
+
+          try {
+            await fulfillmentSetManagementInputPort.update(
+              fulfillmentSetToUpdateFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the command error', () => {
+          expect(thrown).toBe(commandErrorFixture);
+        });
+
+        it('should not send a query', () => {
+          expect(queryBusMock.send).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the fulfillment set is deleted before it is read', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          queryBusMock.send.mockResolvedValueOnce([]);
+
+          try {
+            await fulfillmentSetManagementInputPort.update(
+              fulfillmentSetToUpdateFixture,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a FulfillmentSetNotFoundError', () => {
+          expect(FulfillmentSetNotFoundError.is(thrown)).toBe(true);
         });
       });
     });

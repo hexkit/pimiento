@@ -1,6 +1,7 @@
 import {
   type FulfillmentSet,
   type FulfillmentSetPage,
+  type StockLocation,
 } from '@pimiento/backend-http';
 import { ChevronRight, Truck } from 'lucide-react';
 import Link from 'next/link';
@@ -10,11 +11,12 @@ import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSecti
 import { deleteFulfillmentSet } from '../actions/deleteFulfillmentSet.ts';
 import { buildFulfillmentSetHref } from '../calculations/buildFulfillmentSetHref.ts';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
-import { FulfillmentSetCreationForm } from './FulfillmentSetCreationForm.tsx';
+import { FulfillmentSetCreationPanel } from './FulfillmentSetCreationPanel.tsx';
 import { FulfillmentSetNameSearch } from './FulfillmentSetNameSearch.tsx';
 
 interface FulfillmentSetDirectoryProps {
   fulfillmentSetPage: FulfillmentSetPage;
+  stockLocations: readonly StockLocation[];
   storeId: string;
 }
 
@@ -22,6 +24,7 @@ const FIRST_PAGE: number = 1;
 
 export function FulfillmentSetDirectory({
   fulfillmentSetPage,
+  stockLocations,
   storeId,
 }: FulfillmentSetDirectoryProps): React.JSX.Element {
   const isLaterPage: boolean = fulfillmentSetPage.page > FIRST_PAGE;
@@ -125,7 +128,10 @@ export function FulfillmentSetDirectory({
           >
             New fulfillment set
           </h2>
-          <FulfillmentSetCreationForm storeId={storeId} />
+          <FulfillmentSetCreationPanel
+            stockLocations={stockLocations}
+            storeId={storeId}
+          />
         </section>
       </div>
     </div>

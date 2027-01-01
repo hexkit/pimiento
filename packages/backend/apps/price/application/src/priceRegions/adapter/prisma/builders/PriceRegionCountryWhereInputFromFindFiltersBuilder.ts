@@ -12,9 +12,21 @@ export class PriceRegionCountryWhereInputFromFindFiltersBuilder implements Build
   ): Prisma.PriceRegionCountryWhereInput {
     const where: Prisma.PriceRegionCountryWhereInput = {};
 
+    if (filters.countryCodes !== undefined) {
+      where.country_code = {
+        in: [...filters.countryCodes],
+      };
+    }
+
     if (filters.regionIds !== undefined) {
       where.region_id = {
         in: [...filters.regionIds],
+      };
+    }
+
+    if (filters.storeIds !== undefined) {
+      where.store_id = {
+        in: [...filters.storeIds],
       };
     }
 

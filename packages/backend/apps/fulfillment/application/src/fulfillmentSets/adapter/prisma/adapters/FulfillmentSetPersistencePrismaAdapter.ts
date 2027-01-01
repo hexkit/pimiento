@@ -10,17 +10,27 @@ import {
 } from '../../../../generated/prisma/client.js';
 import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
+import { StockLocationNotFoundError } from '../../../../stockLocations/application/models/StockLocationNotFoundError.js';
 import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
 import { type CreateFulfillmentSetCommand } from '../../../application/models/CreateFulfillmentSetCommand.js';
 import { type CreateManyFulfillmentSetCommand } from '../../../application/models/CreateManyFulfillmentSetCommand.js';
 import { type DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
 import { type FulfillmentSetFindQuery } from '../../../application/models/FulfillmentSetFindQuery.js';
+import { FulfillmentSetNotFoundError } from '../../../application/models/FulfillmentSetNotFoundError.js';
 import { FulfillmentSetPersistenceUnavailableError } from '../../../application/models/FulfillmentSetPersistenceUnavailableError.js';
+import { type UpdateFulfillmentSetCommand } from '../../../application/models/UpdateFulfillmentSetCommand.js';
 import { type FulfillmentSetPersistenceOutputPort } from '../../../application/ports/FulfillmentSetPersistenceOutputPort.js';
 import { type FulfillmentSet } from '../../../domain/models/FulfillmentSet.js';
 import { FulfillmentSetWhereInputFromFindFiltersBuilder } from '../builders/FulfillmentSetWhereInputFromFindFiltersBuilder.js';
 
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
+const NOT_FOUND_ERROR_CODE: string = 'P2025';
+const STOCK_LOCATION_FOREIGN_KEY_CONSTRAINT: string =
+  'FulfillmentSet_stock_location_id_store_id_fkey';
+
+interface DriverAdapterForeignKeyError {
+  cause?: { constraint?: { index?: unknown } };
+}
 
 @injectable()
 export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPersistenceOutputPort {
@@ -50,16 +60,13 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
           ): Prisma.FulfillmentSetCreateManyInput => ({
             id: fulfillmentSet.id,
             name: fulfillmentSet.name,
+            stock_location_id: fulfillmentSet.stockLocationId,
             store_id: fulfillmentSet.storeId,
           }),
         ),
       });
     } catch (error: unknown) {
-      if (this.#isForeignKeyError(error)) {
-        throw new StoreNotFoundError(error);
-      }
-
-      throw this.#toPersistenceError(error);
+      throw this.#toWriteError(error);
     }
   }
 
@@ -112,10 +119,34 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
     return fulfillmentSet ?? null;
   }
 
-  #isForeignKeyError(error: unknown): boolean {
+  public async update(command: UpdateFulfillmentSetCommand): Promise<void> {
+    try {
+      await this.#prismaClient.fulfillmentSet.update({
+        data: {
+          ...(command.name === undefined ? {} : { name: command.name }),
+          ...(command.stockLocationId === undefined
+            ? {}
+            : { stock_location_id: command.stockLocationId }),
+        },
+        where: {
+          id: command.id,
+          store_id: command.storeId,
+        },
+      });
+    } catch (error: unknown) {
+      throw this.#toWriteError(error);
+    }
+  }
+
+  #isStockLocationForeignKeyError(
+    error: Prisma.PrismaClientKnownRequestError,
+  ): boolean {
+    const driverAdapterError: DriverAdapterForeignKeyError | undefined = error
+      .meta?.['driverAdapterError'] as DriverAdapterForeignKeyError | undefined;
+
     return (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === FOREIGN_KEY_ERROR_CODE
+      driverAdapterError?.cause?.constraint?.index ===
+      STOCK_LOCATION_FOREIGN_KEY_CONSTRAINT
     );
   }
 
@@ -124,6 +155,7 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
       createdAt: fulfillmentSet.created_at,
       id: fulfillmentSet.id,
       name: fulfillmentSet.name,
+      stockLocationId: fulfillmentSet.stock_location_id,
       storeId: fulfillmentSet.store_id,
       updatedAt: fulfillmentSet.updated_at,
     };
@@ -135,5 +167,21 @@ export class FulfillmentSetPersistencePrismaAdapter implements FulfillmentSetPer
     }
 
     return error;
+  }
+
+  #toWriteError(error: unknown): unknown {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === FOREIGN_KEY_ERROR_CODE) {
+        return this.#isStockLocationForeignKeyError(error)
+          ? new StockLocationNotFoundError(error)
+          : new StoreNotFoundError(error);
+      }
+
+      if (error.code === NOT_FOUND_ERROR_CODE) {
+        return new FulfillmentSetNotFoundError(error);
+      }
+    }
+
+    return this.#toPersistenceError(error);
   }
 }

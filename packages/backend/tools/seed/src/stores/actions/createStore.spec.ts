@@ -10,12 +10,14 @@ import {
 
 vitest.mock(import('../../fulfillment/actions/createFulfillmentSet.js'));
 vitest.mock(import('../../fulfillment/actions/createShippingProfiles.js'));
+vitest.mock(import('../../fulfillment/actions/createStockLocations.js'));
 vitest.mock(import('../../priceRegions/actions/createPriceRegions.js'));
 vitest.mock(import('../../products/actions/createCatalog.js'));
 vitest.mock(import('../../taxes/actions/createTaxSetup.js'));
 
 import { createFulfillmentSet } from '../../fulfillment/actions/createFulfillmentSet.js';
 import { createShippingProfiles } from '../../fulfillment/actions/createShippingProfiles.js';
+import { createStockLocations } from '../../fulfillment/actions/createStockLocations.js';
 import { GrpcUnaryMethodFixtures } from '../../grpc/fixtures/GrpcUnaryMethodFixtures.js';
 import { readRequests } from '../../grpc/fixtures/readRequests.js';
 import { type GrpcClients } from '../../grpc/models/GrpcClients.js';
@@ -33,11 +35,27 @@ const SEED_STORE_FIXTURE: SeedStore = {
     tags: [],
     types: [],
   },
-  fulfillmentSets: [{ name: 'Warehouse', serviceZones: [] }],
+  fulfillmentSets: [
+    {
+      name: 'Warehouse',
+      serviceZones: [],
+      stockLocationName: 'Bilbao warehouse',
+    },
+  ],
   managerEmails: ['manager.marta@seed.pimiento.test'],
   name: 'Harbor & Pine [seed]',
   priceRegions: [],
   shippingProfileNames: ['Parcels'],
+  stockLocations: [
+    {
+      address: {
+        address1: 'Muelle de Uribitarte 1',
+        countryCode: 'ES',
+        provinceCode: 'BI',
+      },
+      name: 'Bilbao warehouse',
+    },
+  ],
   taxSetup: { classNames: [], requirements: [], taxes: [], zones: [] },
 };
 
@@ -47,6 +65,7 @@ describe(createStore, () => {
     let createMock: Mock;
     let grpcClientsFixture: GrpcClients;
     let shippingProfileIdByNameFixture: Map<string, string>;
+    let stockLocationIdByNameFixture: Map<string, string>;
     let taxClassIdByNameFixture: Map<string, string>;
 
     beforeAll(async () => {
@@ -59,11 +78,17 @@ describe(createStore, () => {
         storeManager: { add: addMock },
       } as unknown as GrpcClients;
       shippingProfileIdByNameFixture = new Map([['Parcels', 'profile-id']]);
+      stockLocationIdByNameFixture = new Map([
+        ['Bilbao warehouse', 'stock-location-id'],
+      ]);
       taxClassIdByNameFixture = new Map([['Books', 'tax-class-id']]);
 
       vitest
         .mocked(createShippingProfiles)
         .mockResolvedValueOnce(shippingProfileIdByNameFixture);
+      vitest
+        .mocked(createStockLocations)
+        .mockResolvedValueOnce(stockLocationIdByNameFixture);
       vitest
         .mocked(createTaxSetup)
         .mockResolvedValueOnce(taxClassIdByNameFixture);
@@ -99,17 +124,23 @@ describe(createStore, () => {
       );
     });
 
-    it('should create its shipping profiles and fulfillment sets', () => {
+    it('should create its shipping profiles, stock locations and fulfillment sets', () => {
       expect(createShippingProfiles).toHaveBeenCalledExactlyOnceWith(
         grpcClientsFixture,
         'store-id',
         ['Parcels'],
       );
+      expect(createStockLocations).toHaveBeenCalledExactlyOnceWith(
+        grpcClientsFixture,
+        'store-id',
+        SEED_STORE_FIXTURE.stockLocations,
+      );
       expect(createFulfillmentSet).toHaveBeenCalledExactlyOnceWith(
         grpcClientsFixture,
         'store-id',
-        { name: 'Warehouse', serviceZones: [] },
+        SEED_STORE_FIXTURE.fulfillmentSets[0],
         shippingProfileIdByNameFixture,
+        stockLocationIdByNameFixture,
       );
     });
 

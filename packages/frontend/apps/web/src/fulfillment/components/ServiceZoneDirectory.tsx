@@ -2,22 +2,26 @@ import {
   type FulfillmentSet,
   type ServiceZone,
   type ServiceZonePage,
+  type StockLocation,
 } from '@pimiento/backend-http';
 import { ChevronRight, MapPinned } from 'lucide-react';
 import Link from 'next/link';
 
 import { Breadcrumbs } from '../../common/components/Breadcrumbs.tsx';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
+import { Panel } from '../../common/components/Panel.tsx';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { deleteServiceZone } from '../actions/deleteServiceZone.ts';
 import { buildFulfillmentSetHref } from '../calculations/buildFulfillmentSetHref.ts';
 import { buildServiceZoneHref } from '../calculations/buildServiceZoneHref.ts';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
+import { FulfillmentSetStockLocationForm } from './FulfillmentSetStockLocationForm.tsx';
 import { ServiceZoneCreationForm } from './ServiceZoneCreationForm.tsx';
 
 interface ServiceZoneDirectoryProps {
   fulfillmentSet: FulfillmentSet;
   serviceZonePage: ServiceZonePage;
+  stockLocations: readonly StockLocation[];
 }
 
 const FIRST_PAGE: number = 1;
@@ -25,6 +29,7 @@ const FIRST_PAGE: number = 1;
 export function ServiceZoneDirectory({
   fulfillmentSet,
   serviceZonePage,
+  stockLocations,
 }: ServiceZoneDirectoryProps): React.JSX.Element {
   const isLaterPage: boolean = serviceZonePage.page > FIRST_PAGE;
 
@@ -128,21 +133,32 @@ export function ServiceZoneDirectory({
             )}
           />
         </section>
-        <section
-          aria-labelledby="service-zone-creation-heading"
-          className="space-y-4 self-start rounded-3xl bg-white p-6 ring-1 ring-stone-200"
-        >
-          <h2
-            className="font-display text-xl font-bold"
-            id="service-zone-creation-heading"
+        <div className="space-y-6 self-start">
+          <Panel
+            description="Where the goods of this fulfillment set leave from."
+            heading="Stock location"
           >
-            New service zone
-          </h2>
-          <ServiceZoneCreationForm
-            fulfillmentSetId={fulfillmentSet.id}
-            storeId={fulfillmentSet.storeId}
-          />
-        </section>
+            <FulfillmentSetStockLocationForm
+              fulfillmentSet={fulfillmentSet}
+              stockLocations={stockLocations}
+            />
+          </Panel>
+          <section
+            aria-labelledby="service-zone-creation-heading"
+            className="space-y-4 rounded-3xl bg-white p-6 ring-1 ring-stone-200"
+          >
+            <h2
+              className="font-display text-xl font-bold"
+              id="service-zone-creation-heading"
+            >
+              New service zone
+            </h2>
+            <ServiceZoneCreationForm
+              fulfillmentSetId={fulfillmentSet.id}
+              storeId={fulfillmentSet.storeId}
+            />
+          </section>
+        </div>
       </div>
     </div>
   );

@@ -14,11 +14,13 @@ import {
 import { Container, type Newable } from 'inversify';
 
 import { ShippingOptionRemovalService } from '../../../../shippingOptions/application/services/ShippingOptionRemovalService.js';
+import { StockLocationScopeService } from '../../../../stockLocations/application/services/StockLocationScopeService.js';
 import { StoreReferenceResolver } from '../../../../storeDirectory/application/services/StoreReferenceResolver.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { CreateManyFulfillmentSetCommandHandler } from '../../../application/handlers/CreateManyFulfillmentSetCommandHandler.js';
 import { DeleteManyFulfillmentSetCommandHandler } from '../../../application/handlers/DeleteManyFulfillmentSetCommandHandler.js';
 import { FulfillmentSetFindQueryHandler } from '../../../application/handlers/FulfillmentSetFindQueryHandler.js';
+import { UpdateFulfillmentSetCommandHandler } from '../../../application/handlers/UpdateFulfillmentSetCommandHandler.js';
 import { DeleteManyFulfillmentSetCommand } from '../../../application/models/DeleteManyFulfillmentSetCommand.js';
 import { FulfillmentSetManagementInputPort } from '../../../application/ports/FulfillmentSetManagementInputPort.js';
 import {
@@ -40,6 +42,12 @@ function bindStoreReferenceResolver(container: Container): void {
   container.bind(StoreReferenceResolver).toConstantValue({
     resolve: vitest.fn(),
   } as unknown as StoreReferenceResolver);
+}
+
+function bindStockLocationScopeService(container: Container): void {
+  container.bind(StockLocationScopeService).toConstantValue({
+    assertStockLocationsOfStores: vitest.fn(),
+  } as unknown as StockLocationScopeService);
 }
 
 function bindShippingOptionRemovalService(container: Container): void {
@@ -68,6 +76,7 @@ describe(FulfillmentSetContainerModule, () => {
         container.bind(queryBusIdentifier).toConstantValue(queryBus);
         container.bind(prismaClientServiceIdentifier).toConstantValue({});
         bindStoreReferenceResolver(container);
+        bindStockLocationScopeService(container);
         bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),
@@ -92,6 +101,10 @@ describe(FulfillmentSetContainerModule, () => {
         [
           'FulfillmentSetManagementInputPort',
           FulfillmentSetManagementInputPort,
+        ],
+        [
+          'UpdateFulfillmentSetCommandHandler',
+          UpdateFulfillmentSetCommandHandler,
         ],
       ])(
         'should bind %s as a singleton',
@@ -135,6 +148,7 @@ describe(FulfillmentSetContainerModule, () => {
                 created_at: new Date('2026-01-01T00:00:00.000Z'),
                 id: FULFILLMENT_SET_ID_FIXTURE,
                 name: 'Home delivery',
+                stock_location_id: '60000000-0000-4000-8000-000000000001',
                 store_id: STORE_ID_FIXTURE,
                 updated_at: new Date('2026-01-01T00:00:00.000Z'),
               },
@@ -143,6 +157,7 @@ describe(FulfillmentSetContainerModule, () => {
           },
         });
         bindStoreReferenceResolver(container);
+        bindStockLocationScopeService(container);
         bindShippingOptionRemovalService(container);
         container.load(
           new UuidContainerModule(),

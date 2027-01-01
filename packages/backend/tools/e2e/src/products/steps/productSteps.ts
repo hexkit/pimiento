@@ -456,6 +456,17 @@ When(
 );
 
 When(
+  '{string} takes the product {string} back to draft',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+  ): Promise<void> {
+    await updateProduct(this, name, productAlias, { status: 'draft' });
+  },
+);
+
+When(
   '{string} publishes the product {string}',
   async function (
     this: E2eWorld,

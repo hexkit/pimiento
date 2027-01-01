@@ -19,6 +19,8 @@ import {
   FulfillmentSetServiceService,
   type FindManyFulfillmentSetResponse,
   type FindOneFulfillmentSetResponse,
+  type UpdateFulfillmentSetRequest,
+  type UpdateFulfillmentSetResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { readRepeatedFilter } from '@pimiento/backend-grpc';
 import { inject } from 'inversify';
@@ -46,6 +48,7 @@ export class FulfillmentSetGrpcService {
         call.request.fulfillmentSets.map(
           (fulfillmentSet: CreateFulfillmentSet): FulfillmentSetToCreate => ({
             name: fulfillmentSet.name,
+            stockLocationId: fulfillmentSet.stockLocationId,
             storeId: fulfillmentSet.storeId,
           }),
         ),
@@ -106,6 +109,23 @@ export class FulfillmentSetGrpcService {
     };
   }
 
+  @RPC('update')
+  public async update(call: {
+    request: UpdateFulfillmentSetRequest;
+  }): Promise<UpdateFulfillmentSetResponse> {
+    const fulfillmentSet: FulfillmentSet =
+      await this.#fulfillmentSetManagementInputPort.update({
+        id: call.request.id,
+        name: call.request.name,
+        stockLocationId: call.request.stockLocationId,
+        storeId: call.request.storeId,
+      });
+
+    return {
+      fulfillmentSet: this.#toFulfillmentSetMessage(fulfillmentSet),
+    };
+  }
+
   #toFulfillmentSetFindQuery(
     query: FulfillmentSetFindQueryMessage,
   ): FulfillmentSetFindQuery {
@@ -113,6 +133,7 @@ export class FulfillmentSetGrpcService {
       filters: {
         ids: readRepeatedFilter(query.filters?.ids),
         nameLike: query.filters?.nameLike,
+        stockLocationIds: readRepeatedFilter(query.filters?.stockLocationIds),
         storeIds: readRepeatedFilter(query.filters?.storeIds),
       },
       pagination:
@@ -129,6 +150,7 @@ export class FulfillmentSetGrpcService {
       createdAt: fulfillmentSet.createdAt,
       id: fulfillmentSet.id,
       name: fulfillmentSet.name,
+      stockLocationId: fulfillmentSet.stockLocationId,
       storeId: fulfillmentSet.storeId,
       updatedAt: fulfillmentSet.updatedAt,
     };

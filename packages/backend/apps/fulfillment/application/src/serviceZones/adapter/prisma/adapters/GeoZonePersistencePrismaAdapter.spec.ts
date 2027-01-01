@@ -69,6 +69,7 @@ function buildGeoZoneRow(geoZone: GeoZone): Record<string, unknown> {
     country_code: geoZone.country_code,
     created_at: CREATED_AT,
     id: geoZone.id,
+    normalized_zip: 'zip' in geoZone ? geoZone.zip : null,
     province_code: 'province_code' in geoZone ? geoZone.province_code : null,
     service_zone_id: geoZone.serviceZone.id,
     serviceZone: {

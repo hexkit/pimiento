@@ -70,7 +70,9 @@ export class PriceRegionCountryGrpcService {
   ): PriceRegionCountryFindQuery {
     return {
       filters: {
+        countryCodes: readRepeatedFilter(query.filters?.countryCodes),
         regionIds: readRepeatedFilter(query.filters?.regionIds),
+        storeIds: readRepeatedFilter(query.filters?.storeIds),
       },
     };
   }

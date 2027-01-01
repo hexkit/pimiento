@@ -51,3 +51,11 @@ scrape_configs:
     static_configs:
       - targets:
           - host.docker.internal:9475
+  - job_name: cart-grpc
+    static_configs:
+      - targets:
+          - host.docker.internal:9476
+  - job_name: cart-amqp
+    static_configs:
+      - targets:
+          - host.docker.internal:9477

@@ -152,6 +152,7 @@ export const CIRCUIT_ALLEY_STORE: SeedStore = {
           ],
         },
       ],
+      stockLocationName: 'Reno distribution center',
     },
   ],
   managerEmails: ['manager.mina@seed.pimiento.test'],
@@ -160,5 +161,18 @@ export const CIRCUIT_ALLEY_STORE: SeedStore = {
     { countryCodes: ['US'], currencyCode: 'usd', name: 'United States' },
   ],
   shippingProfileNames: ['Lithium batteries', 'Small electronics'],
+  stockLocations: [
+    {
+      address: {
+        address1: '4400 Longley Lane',
+        city: 'Reno',
+        company: 'Circuit Alley',
+        countryCode: 'US',
+        postalCode: '89502',
+        provinceCode: 'NV',
+      },
+      name: 'Reno distribution center',
+    },
+  ],
   taxSetup: SPAIN_TAX_SETUP,
 };

@@ -24,6 +24,15 @@ describe(FulfillmentSetWhereInputFromFindFiltersBuilder, () => {
         { id: { in: [FulfillmentSetFixtures.any.id] } },
       ],
       [
+        'stock location ids',
+        { stockLocationIds: [FulfillmentSetFixtures.any.stockLocationId] },
+        {
+          stock_location_id: {
+            in: [FulfillmentSetFixtures.any.stockLocationId],
+          },
+        },
+      ],
+      [
         'store ids',
         { storeIds: [FulfillmentSetFixtures.any.storeId] },
         { store_id: { in: [FulfillmentSetFixtures.any.storeId] } },
@@ -38,11 +47,15 @@ describe(FulfillmentSetWhereInputFromFindFiltersBuilder, () => {
         {
           ids: [FulfillmentSetFixtures.any.id],
           nameLike: 'Pick',
+          stockLocationIds: [FulfillmentSetFixtures.any.stockLocationId],
           storeIds: [FulfillmentSetFixtures.any.storeId],
         },
         {
           id: { in: [FulfillmentSetFixtures.any.id] },
           name: { contains: 'Pick', mode: 'insensitive' },
+          stock_location_id: {
+            in: [FulfillmentSetFixtures.any.stockLocationId],
+          },
           store_id: { in: [FulfillmentSetFixtures.any.storeId] },
         },
       ],

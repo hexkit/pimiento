@@ -165,3 +165,52 @@ export const shippingOptionPageResponseObject: OpenApi3Dot1ResponseObject = {
   description:
     'One page of the shipping options of the shipping profile, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last shipping option has no items.',
 };
+
+export const updatedFulfillmentSetResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/FulfillmentSet',
+      },
+    },
+  },
+  description: 'The fulfillment set, as stored now.',
+};
+
+export const createdStockLocationResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StockLocation',
+      },
+    },
+  },
+  description: 'The created stock location.',
+};
+
+export const updatedStockLocationResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StockLocation',
+      },
+    },
+  },
+  description: 'The stock location, as stored now.',
+};
+
+export const deletedStockLocationResponseObject: OpenApi3Dot1ResponseObject = {
+  description: 'The stock location is deleted. No body is returned.',
+};
+
+export const stockLocationPageResponseObject: OpenApi3Dot1ResponseObject = {
+  content: {
+    'application/json': {
+      schema: {
+        $ref: '#/components/schemas/StockLocationPage',
+      },
+    },
+  },
+  description:
+    'One page of the stock locations of the store whose name matches, ordered by name, then by identifier, with the page and the page size it was read with. A page past the last match has no items.',
+};

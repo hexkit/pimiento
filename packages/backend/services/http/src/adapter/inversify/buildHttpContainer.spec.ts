@@ -14,11 +14,16 @@ import {
   UserSelfServiceClient,
 } from '@pimiento/backend-auth-user-grpc';
 import {
+  CartServiceClient,
+  CartShippingOptionServiceClient,
+} from '@pimiento/backend-cart-grpc';
+import {
   FulfillmentSetServiceClient,
   GeoZoneServiceClient,
   ServiceZoneServiceClient,
   ShippingOptionServiceClient,
   ShippingProfileServiceClient,
+  StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import {
   CurrencyServiceClient,
@@ -48,12 +53,17 @@ import {
 } from '@pimiento/backend-tax-grpc';
 import { type Container, type Newable } from 'inversify';
 
+import { CartHttpController } from '../../carts/adapter/http/controllers/CartHttpController.js';
+import { CartItemHttpController } from '../../carts/adapter/http/controllers/CartItemHttpController.js';
+import { CartShippingMethodHttpController } from '../../carts/adapter/http/controllers/CartShippingMethodHttpController.js';
+import { CartShippingOptionHttpController } from '../../carts/adapter/http/controllers/CartShippingOptionHttpController.js';
 import { HttpEnvironmentService } from '../../env/application/services/HttpEnvironmentService.js';
 import { FulfillmentSetHttpController } from '../../fulfillment/adapter/http/controllers/FulfillmentSetHttpController.js';
 import { GeoZoneHttpController } from '../../fulfillment/adapter/http/controllers/GeoZoneHttpController.js';
 import { ServiceZoneHttpController } from '../../fulfillment/adapter/http/controllers/ServiceZoneHttpController.js';
 import { ShippingOptionHttpController } from '../../fulfillment/adapter/http/controllers/ShippingOptionHttpController.js';
 import { ShippingProfileHttpController } from '../../fulfillment/adapter/http/controllers/ShippingProfileHttpController.js';
+import { StockLocationHttpController } from '../../fulfillment/adapter/http/controllers/StockLocationHttpController.js';
 import { loggerServiceIdentifier } from '../../logger/application/ports/loggerServiceIdentifier.js';
 import { CurrencyHttpController } from '../../prices/adapter/http/controllers/CurrencyHttpController.js';
 import { PriceRegionHttpController } from '../../prices/adapter/http/controllers/PriceRegionHttpController.js';
@@ -91,6 +101,7 @@ vitest.mock(import('@inversifyjs/config-dotenv'), () => ({
 const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://app.example.com',
   PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: '127.0.0.1:50053',
+  PIMIENTO_HTTP_CART_GRPC_ADDRESS: '127.0.0.1:50057',
   PIMIENTO_HTTP_FORWARDING_SECRETS: 'storefront-forwarding-secret-0123456789',
   PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
   PIMIENTO_HTTP_HOST: '127.0.0.1',
@@ -104,6 +115,7 @@ const ENV_FILE_FIXTURE: Readonly<Record<string, string>> = {
 const PROCESS_ENVIRONMENT_FIXTURE: Readonly<Record<string, string>> = {
   PIMIENTO_HTTP_ALLOWED_ORIGINS: 'https://shop.example.com',
   PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: 'auth-grpc.internal:50053',
+  PIMIENTO_HTTP_CART_GRPC_ADDRESS: 'cart-grpc.internal:50057',
   PIMIENTO_HTTP_FORWARDING_SECRETS: 'process-forwarding-secret-0123456789',
   PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: 'fulfillment-grpc.internal:50051',
   PIMIENTO_HTTP_HOST: '0.0.0.0',
@@ -159,6 +171,12 @@ describe(buildHttpContainer, () => {
     it.each<[string, Newable<object>]>([
       ['AccessTokenServiceClient', AccessTokenServiceClient],
       ['AuthenticationHttpController', AuthenticationHttpController],
+      ['CartHttpController', CartHttpController],
+      ['CartItemHttpController', CartItemHttpController],
+      ['CartServiceClient', CartServiceClient],
+      ['CartShippingMethodHttpController', CartShippingMethodHttpController],
+      ['CartShippingOptionHttpController', CartShippingOptionHttpController],
+      ['CartShippingOptionServiceClient', CartShippingOptionServiceClient],
       ['CurrencyHttpController', CurrencyHttpController],
       ['CurrencyServiceClient', CurrencyServiceClient],
       ['EmailVerificationHttpController', EmailVerificationHttpController],
@@ -200,6 +218,8 @@ describe(buildHttpContainer, () => {
       ['ShippingOptionServiceClient', ShippingOptionServiceClient],
       ['ShippingProfileHttpController', ShippingProfileHttpController],
       ['ShippingProfileServiceClient', ShippingProfileServiceClient],
+      ['StockLocationHttpController', StockLocationHttpController],
+      ['StockLocationServiceClient', StockLocationServiceClient],
       ['StoreHttpController', StoreHttpController],
       ['StoreManagerHttpController', StoreManagerHttpController],
       ['StoreManagerServiceClient', StoreManagerServiceClient],
@@ -230,6 +250,7 @@ describe(buildHttpContainer, () => {
       expect(container.get(HttpEnvironmentService).get()).toStrictEqual({
         allowedOrigins: ['https://app.example.com'],
         authGrpcAddress: '127.0.0.1:50053',
+        cartGrpcAddress: '127.0.0.1:50057',
         forwardingSecrets: ['storefront-forwarding-secret-0123456789'],
         fulfillmentGrpcAddress: '127.0.0.1:50051',
         host: '127.0.0.1',
@@ -268,6 +289,7 @@ describe(buildHttpContainer, () => {
       expect(container.get(HttpEnvironmentService).get()).toStrictEqual({
         allowedOrigins: ['https://shop.example.com'],
         authGrpcAddress: 'auth-grpc.internal:50053',
+        cartGrpcAddress: 'cart-grpc.internal:50057',
         forwardingSecrets: ['process-forwarding-secret-0123456789'],
         fulfillmentGrpcAddress: 'fulfillment-grpc.internal:50051',
         host: '0.0.0.0',

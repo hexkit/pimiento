@@ -3,28 +3,41 @@
 import { type FulfillmentSet } from '@pimiento/backend-http';
 import { revalidatePath } from 'next/cache';
 
+import { type ItemFormState } from '../../common/models/ItemFormState.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { runWithSessionToken } from '../../sessions/server/runWithSessionToken.ts';
 import { readFormText } from '../../users/calculations/readFormText.ts';
-import { type FulfillmentSetCreationState } from '../models/FulfillmentSetCreationState.ts';
 import { createFulfillmentSet as createFulfillmentSetInHttpApi } from '../server/fulfillmentSetHttpApi.ts';
 
 export async function createFulfillmentSet(
-  _previousState: FulfillmentSetCreationState,
+  previousState: ItemFormState,
   formData: FormData,
-): Promise<FulfillmentSetCreationState> {
-  const storeId: string = readFormText(formData, 'storeId');
-  const name: string = readFormText(formData, 'name');
+): Promise<ItemFormState> {
   const result: HttpApiResult<FulfillmentSet> = await runWithSessionToken(
     async (accessToken: string): Promise<HttpApiResult<FulfillmentSet>> =>
-      createFulfillmentSetInHttpApi(accessToken, storeId, { name }),
+      createFulfillmentSetInHttpApi(
+        accessToken,
+        readFormText(formData, 'storeId'),
+        {
+          name: readFormText(formData, 'name'),
+          stockLocationId: readFormText(formData, 'stockLocationId'),
+        },
+      ),
   );
 
   if (!result.isSuccess) {
-    return { createdName: undefined, failureCode: result.code, name };
+    return {
+      failureCode: result.code,
+      savedCount: previousState.savedCount,
+      savedName: undefined,
+    };
   }
 
   revalidatePath('/admin/stores/[storeId]/fulfillment-sets', 'page');
 
-  return { createdName: result.value.name, failureCode: undefined, name: '' };
+  return {
+    failureCode: undefined,
+    savedCount: previousState.savedCount + 1,
+    savedName: result.value.name,
+  };
 }

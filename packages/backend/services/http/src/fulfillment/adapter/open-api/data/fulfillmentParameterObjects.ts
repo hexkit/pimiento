@@ -165,3 +165,61 @@ export const shippingOptionIdsParameterObject: OpenApi3Dot1ParameterObject = {
   ),
   style: 'form',
 };
+
+export const stockLocationIdParameterObject: OpenApi3Dot1ParameterObject = {
+  description:
+    'The stock location identifier. One that the store has no stock location with, or that is not a UUID, answers 404 `stock-location-not-found`.',
+  in: 'path',
+  name: 'stockLocationId',
+  required: true,
+  schema: {
+    type: 'string',
+  },
+};
+
+export const stockLocationNameLikeParameterObject: OpenApi3Dot1ParameterObject =
+  {
+    description:
+      'Only stock locations whose name contains this text, ignoring case. At least 3 characters once trimmed. Leave it out to list every stock location of the store.',
+    in: 'query',
+    name: 'nameLike',
+    required: false,
+    schema: {
+      maxLength: MAXIMUM_NAME_LIKE_LENGTH,
+      minLength: MINIMUM_NAME_LIKE_LENGTH,
+      type: 'string',
+    },
+  };
+
+export const stockLocationIdsParameterObject: OpenApi3Dot1ParameterObject = {
+  description: `Only stock locations with one of these identifiers, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?ids=a&ids=b\`. An identifier that is not a UUID matches no stock location.`,
+  explode: true,
+  in: 'query',
+  name: 'ids',
+  required: false,
+  schema: buildOneOrManyQuerySchema(
+    {
+      minLength: 1,
+      type: 'string',
+    },
+    MAXIMUM_IDS,
+  ),
+  style: 'form',
+};
+
+export const fulfillmentSetStockLocationIdsParameterObject: OpenApi3Dot1ParameterObject =
+  {
+    description: `Only fulfillment sets with one of these stock locations, at most ${String(MAXIMUM_IDS)}. Repeat the parameter for each identifier: \`?stockLocationIds=a&stockLocationIds=b\`. An identifier that is not a UUID matches no fulfillment set.`,
+    explode: true,
+    in: 'query',
+    name: 'stockLocationIds',
+    required: false,
+    schema: buildOneOrManyQuerySchema(
+      {
+        minLength: 1,
+        type: 'string',
+      },
+      MAXIMUM_IDS,
+    ),
+    style: 'form',
+  };

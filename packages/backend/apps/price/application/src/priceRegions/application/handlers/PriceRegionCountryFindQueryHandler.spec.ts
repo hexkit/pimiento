@@ -10,6 +10,8 @@ import {
 
 import { type PriceRegionCountry } from '../../domain/models/PriceRegionCountry.js';
 import { PriceRegionCountryFixtures } from '../fixtures/PriceRegionCountryFixtures.js';
+import { PriceRegionFixtures } from '../fixtures/PriceRegionFixtures.js';
+import { type PriceRegionCountryFindFilters } from '../models/PriceRegionCountryFindFilters.js';
 import { PriceRegionCountryFindQuery } from '../models/PriceRegionCountryFindQuery.js';
 import { type PriceRegionCountryPersistenceOutputPort } from '../ports/PriceRegionCountryPersistenceOutputPort.js';
 import { PriceRegionCountryFindQueryHandler } from './PriceRegionCountryFindQueryHandler.js';
@@ -47,6 +49,21 @@ describe(PriceRegionCountryFindQueryHandler, () => {
         }),
         new PriceRegionCountryFindQuery({
           filters: { regionIds: [PriceRegionCountryFixtures.any.regionId] },
+        }),
+      ],
+      [
+        'countryCodes and storeIds, one of them not a UUID',
+        new PriceRegionCountryFindQuery({
+          filters: {
+            countryCodes: ['ES'],
+            storeIds: ['not-a-uuid', PriceRegionFixtures.any.storeId],
+          },
+        }),
+        new PriceRegionCountryFindQuery({
+          filters: {
+            countryCodes: ['ES'],
+            storeIds: [PriceRegionFixtures.any.storeId],
+          },
         }),
       ],
     ])(
@@ -88,32 +105,38 @@ describe(PriceRegionCountryFindQueryHandler, () => {
       },
     );
 
-    describe('having only regionIds that are not UUIDs', () => {
-      describe('when called', () => {
-        let result: unknown;
+    describe.each<[string, PriceRegionCountryFindFilters]>([
+      ['regionIds', { regionIds: ['not-a-uuid'] }],
+      ['storeIds', { countryCodes: ['ES'], storeIds: ['not-a-uuid'] }],
+    ])(
+      'having only %s that are not UUIDs',
+      (_: string, filtersFixture: PriceRegionCountryFindFilters) => {
+        describe('when called', () => {
+          let result: unknown;
 
-        beforeAll(async () => {
-          result = await priceRegionCountryFindQueryHandler.handle(
-            new PriceRegionCountryFindQuery({
-              filters: { regionIds: ['not-a-uuid'] },
-            }),
-          );
-        });
+          beforeAll(async () => {
+            result = await priceRegionCountryFindQueryHandler.handle(
+              new PriceRegionCountryFindQuery({
+                filters: filtersFixture,
+              }),
+            );
+          });
 
-        afterAll(() => {
-          vitest.clearAllMocks();
-        });
+          afterAll(() => {
+            vitest.clearAllMocks();
+          });
 
-        it('should not call priceRegionCountryPersistenceOutputPort.findMany()', () => {
-          expect(
-            priceRegionCountryPersistenceOutputPortMock.findMany,
-          ).not.toHaveBeenCalled();
-        });
+          it('should not call priceRegionCountryPersistenceOutputPort.findMany()', () => {
+            expect(
+              priceRegionCountryPersistenceOutputPortMock.findMany,
+            ).not.toHaveBeenCalled();
+          });
 
-        it('should return an empty list', () => {
-          expect(result).toStrictEqual([]);
+          it('should return an empty list', () => {
+            expect(result).toStrictEqual([]);
+          });
         });
-      });
-    });
+      },
+    );
   });
 });

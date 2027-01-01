@@ -8,7 +8,7 @@ describe(describeFulfillmentAdministrationFailure, () => {
   describe.each<[HttpApiFailureCode, string]>([
     [
       'forbidden',
-      'Only admins and managers of this store can manage its fulfillment sets, shipping profiles and shipping options.',
+      'Only admins and managers of this store can manage its fulfillment sets, stock locations, shipping profiles and shipping options.',
     ],
     ['fulfillment-set-not-found', 'That fulfillment set no longer exists.'],
     ['geo-zone-not-found', 'That area is no longer in this service zone.'],
@@ -16,6 +16,11 @@ describe(describeFulfillmentAdministrationFailure, () => {
     ['service-zone-not-found', 'That service zone no longer exists.'],
     ['shipping-option-not-found', 'That shipping option no longer exists.'],
     ['shipping-profile-not-found', 'That shipping profile no longer exists.'],
+    [
+      'stock-location-in-use',
+      'Fulfillment sets still use that stock location. Choose another one for them first.',
+    ],
+    ['stock-location-not-found', 'That stock location no longer exists.'],
     ['store-not-found', 'That store no longer exists.'],
     ['unreachable', describeHttpApiFailure('unreachable')],
   ])(

@@ -8,6 +8,8 @@ import {
   vitest,
 } from 'vitest';
 
+import { StockLocationNotFoundError } from '../../../stockLocations/application/models/StockLocationNotFoundError.js';
+import { type StockLocationScopeService } from '../../../stockLocations/application/services/StockLocationScopeService.js';
 import { type StoreReferenceResolver } from '../../../storeDirectory/application/services/StoreReferenceResolver.js';
 import { StoreNotFoundError } from '../../../storeEntityRefs/application/models/StoreNotFoundError.js';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.js';
@@ -22,12 +24,14 @@ function buildFulfillmentSetCommandFixture(
   return {
     id: FulfillmentSetFixtures.any.id,
     name: FulfillmentSetFixtures.any.name,
+    stockLocationId: FulfillmentSetFixtures.any.stockLocationId,
     storeId,
   };
 }
 
 describe(CreateManyFulfillmentSetCommandHandler, () => {
   let fulfillmentSetPersistenceOutputPortMock: Mocked<FulfillmentSetPersistenceOutputPort>;
+  let assertStockLocationsOfStoresMock: ReturnType<typeof vitest.fn>;
   let resolveMock: ReturnType<typeof vitest.fn>;
   let createManyFulfillmentSetCommandHandler: CreateManyFulfillmentSetCommandHandler;
 
@@ -37,13 +41,18 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
       findOne: vitest.fn(),
+      update: vitest.fn(),
     };
+    assertStockLocationsOfStoresMock = vitest.fn();
     resolveMock = vitest.fn();
 
     createManyFulfillmentSetCommandHandler =
       new CreateManyFulfillmentSetCommandHandler(
         fulfillmentSetPersistenceOutputPortMock,
         { resolve: resolveMock } as unknown as StoreReferenceResolver,
+        {
+          assertStockLocationsOfStores: assertStockLocationsOfStoresMock,
+        } as unknown as StockLocationScopeService,
       );
   });
 
@@ -116,6 +125,12 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
           );
         });
 
+        it('should call stockLocationScopeService.assertStockLocationsOfStores() with the resolved fulfillment sets', () => {
+          expect(
+            assertStockLocationsOfStoresMock,
+          ).toHaveBeenCalledExactlyOnceWith(resolvedFixture);
+        });
+
         it('should call fulfillmentSetPersistenceOutputPort.createMany() with the resolved fulfillment sets', () => {
           expect(
             fulfillmentSetPersistenceOutputPortMock.createMany,
@@ -150,6 +165,42 @@ describe(CreateManyFulfillmentSetCommandHandler, () => {
         });
 
         it('should reject with the resolver error', () => {
+          expect(thrown).toBe(errorFixture);
+        });
+
+        it('should not call stockLocationScopeService.assertStockLocationsOfStores()', () => {
+          expect(assertStockLocationsOfStoresMock).not.toHaveBeenCalled();
+        });
+
+        it('should not call fulfillmentSetPersistenceOutputPort.createMany()', () => {
+          expect(
+            fulfillmentSetPersistenceOutputPortMock.createMany,
+          ).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when called, and the store has no stock location with the id', () => {
+        let errorFixture: StockLocationNotFoundError;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          errorFixture = new StockLocationNotFoundError();
+
+          resolveMock.mockResolvedValueOnce(commandFixture.fulfillmentSets);
+          assertStockLocationsOfStoresMock.mockRejectedValueOnce(errorFixture);
+
+          try {
+            await createManyFulfillmentSetCommandHandler.handle(commandFixture);
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should reject with the scope service error', () => {
           expect(thrown).toBe(errorFixture);
         });
 

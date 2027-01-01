@@ -68,8 +68,10 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `fulfillment.fulfillment.v1` | `GEO_ZONE_NOT_FOUND` | `geo-zone-not-found` | 404 |
 | `fulfillment.fulfillment.v1` | `SHIPPING_PROFILE_NOT_FOUND` | `shipping-profile-not-found` | 404 |
 | `fulfillment.fulfillment.v1` | `SHIPPING_OPTION_NOT_FOUND` | `shipping-option-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `STOCK_LOCATION_NOT_FOUND` | `stock-location-not-found` | 404 |
+| `fulfillment.fulfillment.v1` | `STOCK_LOCATION_IN_USE` | `stock-location-in-use` | 409 |
 | `fulfillment.fulfillment.v1` | `CURRENCY_NOT_FOUND` | `currency-not-found` | 404 |
-| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES`, `INVALID_FULFILLMENT_QUERY`, `INVALID_GEO_ZONE_CODE`, `INVALID_PRICE` | `invalid-request` | 400 |
+| `fulfillment.fulfillment.v1` | `TOO_MANY_GEO_ZONES`, `INVALID_FULFILLMENT_QUERY`, `INVALID_GEO_ZONE_CODE`, `INVALID_PRICE`, `INVALID_STOCK_LOCATION` | `invalid-request` | 400 |
 | `fulfillment.fulfillment.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `PRICE_SERVICE_UNAVAILABLE`, `FULFILLMENT_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
 | `price.currency.v1` | `CURRENCY_NOT_FOUND` | `currency-not-found` | 404 |
 | `price.currency.v1` | `CURRENCY_CODE_ALREADY_USED` | `currency-code-already-used` | 409 |
@@ -118,6 +120,25 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `tax.tax.v1` | `TAX_REQUIREMENT_IN_USE` | `tax-requirement-in-use` | 409 |
 | `tax.tax.v1` | `INVALID_TAX`, `INVALID_TAX_CLASS`, `INVALID_TAX_QUERY`, `INVALID_TAX_REQUIREMENT`, `INVALID_TAX_RULE`, `INVALID_TAX_ZONE` | `invalid-request` | 400 |
 | `tax.tax.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `TAX_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `cart.cart.v1` | `CART_NOT_FOUND` | `cart-not-found` | 404 |
+| `cart.cart.v1` | `CART_ITEM_NOT_FOUND` | `cart-item-not-found` | 404 |
+| `cart.cart.v1` | `CART_SHIPPING_METHOD_NOT_FOUND` | `cart-shipping-method-not-found` | 404 |
+| `cart.cart.v1` | `STORE_NOT_FOUND` | `store-not-found` | 404 |
+| `cart.cart.v1` | `PRODUCT_VARIANT_NOT_FOUND` | `product-variant-not-found` | 404 |
+| `cart.cart.v1` | `SHIPPING_OPTION_NOT_FOUND` | `shipping-option-not-found` | 404 |
+| `cart.cart.v1` | `CART_ALREADY_OPEN` | `cart-already-open` | 409 |
+| `cart.cart.v1` | `CART_ALREADY_COMPLETED` | `cart-already-completed` | 409 |
+| `cart.cart.v1` | `CART_CHANGED` | `cart-changed` | 409 |
+| `cart.cart.v1` | `CART_COUNTRY_MISMATCH` | `cart-country-mismatch` | 409 |
+| `cart.cart.v1` | `CART_LIMIT_REACHED` | `cart-limit-reached` | 409 |
+| `cart.cart.v1` | `COUNTRY_NOT_SERVED` | `country-not-served` | 409 |
+| `cart.cart.v1` | `PRODUCT_VARIANT_NOT_PRICED` | `product-variant-not-priced` | 409 |
+| `cart.cart.v1` | `PRODUCT_VARIANT_NOT_SHIPPABLE` | `product-variant-not-shippable` | 409 |
+| `cart.cart.v1` | `SHIPPING_OPTION_NOT_AVAILABLE` | `shipping-option-not-available` | 409 |
+| `cart.cart.v1` | `USER_NOT_FOUND` | `authentication-required` | 401 |
+| `cart.cart.v1` | `INVALID_CART`, `INVALID_CART_QUERY` | `invalid-request` | 400 |
+| `cart.cart.v1` | `STORE_DIRECTORY_UNAVAILABLE`, `USER_DIRECTORY_UNAVAILABLE`, `PRODUCT_SERVICE_UNAVAILABLE`, `PRICE_SERVICE_UNAVAILABLE`, `FULFILLMENT_SERVICE_UNAVAILABLE`, `CART_DATABASE_UNAVAILABLE` | `service-unavailable` | 503 |
+| `cart.cart.v1` | `CART_NOT_COMPLETABLE`, `CART_AMOUNT_CHANGED` | none | |
 | `auth.user.v1` | `INVALID_USER` | `invalid-user` | 422 |
 | `auth.user.v1` | `INVALID_USER_QUERY` | `invalid-request` | 400 |
 | `auth.user.v1` | `USER_EMAIL_ALREADY_USED` | `email-already-used` | 409 |
@@ -163,7 +184,7 @@ Sign-in answers with an opaque access token, its expiry, and the user. The token
 
 The auth service stores the SHA-256 of each token in Redis (`auth:access-token:<hash>`) with the user id and the user's credential version, expiring at the token's expiry. The database increments the credential version on every password write, so a password change or reset ends every token issued before it. `DELETE /v1/authentications/current` revokes the token of the request and no other.
 
-An operation that needs a signed-in caller declares `@UseGuard(AuthenticatedUserGuard)`, and one that needs an admin declares `@UseGuard(AdminUserGuard)`. Both guards live in the users feature, read the token from `authorization`, and send it to the `Authenticate` or `AuthenticateAdmin` RPC of `AccessTokenService`. A guard runs before the body is validated, so an anonymous caller gets 401 and a member 403 whatever body they send, and the controller method only does its own work. A guard that fails throws the gRPC error, which the problem filter maps like any other. Only an operation that needs the token or its user itself, such as `DELETE /v1/authentications/current` or `GET /v1/users/me`, reads it with `@BearerToken()` and calls the RPC in the method. The auth service checks the token on every request:
+An operation that needs a signed-in caller declares `@UseGuard(AuthenticatedUserGuard)`, and one that needs an admin declares `@UseGuard(AdminUserGuard)`. Both guards live in the users feature, read the token from `authorization`, and send it to the `Authenticate` or `AuthenticateAdmin` RPC of `AccessTokenService`. A guard runs before the body is validated, so an anonymous caller gets 401 and a member 403 whatever body they send, and the controller method only does its own work. A guard that fails throws the gRPC error, which the problem filter maps like any other. Only an operation that needs the token or its user itself, such as `DELETE /v1/authentications/current`, `GET /v1/users/me`, or a [cart operation](#cart-operations), reads it with `@BearerToken()` and calls the RPC in the method. The auth service checks the token on every request:
 
 - A missing, malformed, unknown, expired, or revoked token, or one older than the user's last password change, answers 401 `authentication-required` with `www-authenticate: Bearer`. A wrong password at sign-in stays 401 `authentication-failed`.
 - A valid token whose user lacks the role an operation needs answers 403 `forbidden`. The role check lives in the auth service (`AuthenticateAdmin`), so the HTTP service never reads or compares roles itself.
@@ -182,7 +203,7 @@ A query parameter that takes several values always follows the OpenAPI `form` st
 
 ## Pagination
 
-An operation that lists a resource always answers one page. `@pimiento/backend-common` holds the page constants every layer uses: the default page is `DEFAULT_PAGE` (1), the default page size is `DEFAULT_PAGE_SIZE` (10), and the largest page size is `MAX_PAGE_SIZE` (50). `page` and `pageSize` are optional query parameters, and each must be a natural number when sent, with `pageSize` at most 50; anything else answers 400 `invalid-request`. The controller fills in the defaults, sends both to the gRPC service, and answers the page it read with: `{ items, page, pageSize }`. The application validates the same rules again, because a gRPC caller can skip the HTTP service.
+An operation that lists a resource always answers one page. `@pimiento/backend-common` holds the page constants every layer uses: the default page is `DEFAULT_PAGE` (1), the default page size is `DEFAULT_PAGE_SIZE` (10), and the largest page size is `MAX_PAGE_SIZE` (50). `page` and `pageSize` are optional query parameters, and each must be a natural number when sent, with `pageSize` at most 50, or at most 10 in the [list of carts](#cart-operations); anything else answers 400 `invalid-request`. The controller fills in the defaults, sends both to the gRPC service, and answers the page it read with: `{ items, page, pageSize }`. The application validates the same rules again, because a gRPC caller can skip the HTTP service.
 
 `GET /v1/users` is the first such operation. Only an admin calls it (`AdminUserGuard`), and it reaches `UserService.FindMany`. Its `emailLike` parameter matches users whose email contains the text, ignoring case. The auth application refuses a substring of fewer than 3 characters once trimmed (`INVALID_USER_QUERY`), because a `pg_trgm` index (`User_email_trgm_idx`) serves `LIKE '%…%'` only from 3 characters, the length of a trigram. The Prisma adapter escapes `%`, `_`, and `\` before matching, since Prisma's `contains` does not. Its `ids` parameter is an [exploded](#query-parameters) list of 1 to 50 unique user identifiers, `?ids=a&ids=b`, and an identifier that is not a UUID matches no user. The storefront uses it to show the email of each store manager.
 
@@ -202,8 +223,9 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 | `GET …/service-zones/{serviceZoneId}/geo-zones` | the service zone, in the fulfillment set and the store, then the fulfillment set | `service-zone-not-found` or `fulfillment-set-not-found` |
 | `GET …/products/{productId}/variants` | the product, in the store | `product-not-found` |
 | `GET …/taxes/{taxId}/tax-rules` | the tax, in the store | `tax-not-found` |
+| `GET /v1/carts/{cartId}/shipping-options` | the cart, of the user | `cart-not-found` |
 
-`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, `findProductOrThrow` the one of the variant list, and `findTaxOrThrow` the one of the tax rule list. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
+`findStoreOrThrow` and `findFulfillmentSetOrThrow` hold the checks that several operations share, `findProductOrThrow` the one of the variant list, `findTaxOrThrow` the one of the tax rule list, and `checkCartExists` the one of the shipping options of a cart. An operation that reads one entity, such as `GET /v1/stores/{storeId}`, calls `FindOne` and answers the entity's 404 when the response carries none.
 
 ## Admin operations
 
@@ -215,12 +237,17 @@ A gRPC find answers nothing for a parent that does not exist, as [gRPC reads](./
 
 ## Fulfillment operations
 
-An admin or a manager of the store manages its fulfillment sets, their service zones, the geo zones of each service zone, its shipping profiles, and the shipping options of each profile. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls the fulfillment gRPC service with `FulfillmentSetServiceClient`, `ServiceZoneServiceClient`, `GeoZoneServiceClient`, `ShippingProfileServiceClient`, or `ShippingOptionServiceClient` from `@pimiento/backend-fulfillment-grpc`, all bound to the one `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`:
+An admin or a manager of the store manages its stock locations, its fulfillment sets, their service zones, the geo zones of each service zone, its shipping profiles, and the shipping options of each profile. Every operation, reads included, declares `@UseGuard(StoreManagerOrAdminUserGuard)` and calls the fulfillment gRPC service with `StockLocationServiceClient`, `FulfillmentSetServiceClient`, `ServiceZoneServiceClient`, `GeoZoneServiceClient`, `ShippingProfileServiceClient`, or `ShippingOptionServiceClient` from `@pimiento/backend-fulfillment-grpc`, all bound to the one `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`:
 
 | Operation | RPC | Answer |
 | --- | --- | --- |
+| `POST /v1/stores/{storeId}/stock-locations` | `StockLocationService.CreateMany` with one location | 201 `StockLocation` |
+| `GET /v1/stores/{storeId}/stock-locations` | `StockLocationService.FindMany` | 200 `StockLocationPage` |
+| `PATCH /v1/stores/{storeId}/stock-locations/{stockLocationId}` | `StockLocationService.Update` | 200 `StockLocation` |
+| `DELETE /v1/stores/{storeId}/stock-locations/{stockLocationId}` | `StockLocationService.DeleteMany` with one identifier | 204 |
 | `POST /v1/stores/{storeId}/fulfillment-sets` | `FulfillmentSetService.CreateMany` with one set | 201 `FulfillmentSet` |
 | `GET /v1/stores/{storeId}/fulfillment-sets` | `FulfillmentSetService.FindMany` | 200 `FulfillmentSetPage` |
+| `PATCH /v1/stores/{storeId}/fulfillment-sets/{fulfillmentSetId}` | `FulfillmentSetService.Update` | 200 `FulfillmentSet` |
 | `DELETE /v1/stores/{storeId}/fulfillment-sets/{fulfillmentSetId}` | `FulfillmentSetService.DeleteMany` with one identifier | 204 |
 | `POST …/fulfillment-sets/{fulfillmentSetId}/service-zones` | `ServiceZoneService.CreateMany` with one zone | 201 `ServiceZone` |
 | `GET …/fulfillment-sets/{fulfillmentSetId}/service-zones` | `ServiceZoneService.FindMany` | 200 `ServiceZonePage` |
@@ -237,9 +264,13 @@ An admin or a manager of the store manages its fulfillment sets, their service z
 | `PATCH …/shipping-options/{shippingOptionId}` | `ShippingOptionService.Update`, then `PriceService.FindMany` | 200 `ShippingOption` |
 | `DELETE …/shipping-options/{shippingOptionId}` | `ShippingOptionService.DeleteMany` with one identifier | 204 |
 
-The path names the whole chain, and every link is checked, by the fulfillment service on a write and by the [filters of the find](#missing-parents) on a list: a fulfillment set of another store answers 404 `fulfillment-set-not-found`, a service zone of another set `service-zone-not-found`, and a geo zone of another service zone `geo-zone-not-found`, so a manager of one store never reaches the data of another. Malformed identifiers answer the same 404. A geo zone addition takes 1 to 50 geo zones, and a client sends several requests to add more. Every geo zone names an assigned ISO 3166-1 alpha-2 country code, and every province, city, or zip geo zone an ISO 3166-2 subdivision of that country, without the country prefix (`M` for `ES-M`). The OpenAPI document checks only the shape of the codes; the fulfillment application checks them with [`@pimiento/backend-iso-3166`](../../../packages/backend/libraries/iso-3166) before any write, for geo zone additions and for service zones created with geo zones, and refuses an unknown code with `INVALID_GEO_ZONE_CODE`, which maps to 400 `invalid-request`. A subdivision of any level counts, so both `ES-M` (a province) and `ES-MD` (an autonomous community) are accepted. Deleting a fulfillment set deletes its service zones and their geo zones, and deleting a service zone deletes its geo zones.
+The path names the whole chain, and every link is checked, by the fulfillment service on a write and by the [filters of the find](#missing-parents) on a list: a fulfillment set of another store answers 404 `fulfillment-set-not-found`, a service zone of another set `service-zone-not-found`, and a geo zone of another service zone `geo-zone-not-found`, so a manager of one store never reaches the data of another. Malformed identifiers answer the same 404. A geo zone addition takes 1 to 50 geo zones, and a client sends several requests to add more. Every geo zone names an assigned ISO 3166-1 alpha-2 country code, and every province, city, or zip geo zone an ISO 3166-2 subdivision of that country, without the country prefix (`M` for `ES-M`). The OpenAPI document checks only the shape of the codes; the fulfillment application checks them with [`@pimiento/backend-iso-3166`](../../../packages/backend/libraries/iso-3166) before any write, for geo zone additions and for service zones created with geo zones, and refuses an unknown code with `INVALID_GEO_ZONE_CODE`, which maps to 400 `invalid-request`. A subdivision of any level counts, so both `ES-M` (a province) and `ES-MD` (an autonomous community) are accepted, and a geo zone of a region covers the provinces inside it. A city and a postal code match an address ignoring case and the spaces around them. Deleting a fulfillment set deletes its service zones and their geo zones, and deleting a service zone deletes its geo zones.
 
 The fulfillment set and service zone lists are [paginated](#pagination) and ordered by name, then by identifier. An optional `nameLike` keeps only the names that contain it, ignoring case. An optional `ids`, an [exploded](#query-parameters) list of 1 to 50 identifiers (`?ids=a&ids=b`), keeps only those items, so a client reads one fulfillment set or service zone through its list, never through a `GET …/{id}` operation; an identifier that is not a UUID matches nothing. The fulfillment application refuses a substring of fewer than 3 characters once trimmed, or an out-of-range page or page size, with `INVALID_FULFILLMENT_QUERY`, which maps to 400 `invalid-request`; the OpenAPI document already refuses a shorter `nameLike`. Without `nameLike`, a B-tree index over the parent, the name and the identifier (`FulfillmentSet_store_id_name_id_idx`, `ServiceZone_fulfillment_set_id_name_id_idx`) reads one page in order. The Prisma adapters escape `%`, `_`, and `\` and match with `contains` in `insensitive` mode (`ILIKE`). With `nameLike`, each search filters on its parent and on the name, so each table also has a GIN index over both columns: `FulfillmentSet_store_id_name_trgm_idx` on `(store_id uuid_ops, name gin_trgm_ops)` and `ServiceZone_fulfillment_set_id_name_trgm_idx` on `(fulfillment_set_id uuid_ops, name gin_trgm_ops)`. `btree_gin` supplies the `uuid_ops` class, and `pg_trgm` serves `ILIKE '%…%'` from 3 characters, the length of a trigram, so one index scan answers both conditions. A fulfillment set search of a store identifier that is not a UUID, or that no store has, answers an empty page to an admin, while the guard answers a manager 404 `store-not-found` before the search runs. A service zone search filters on the fulfillment set and the store, and answers 404 `fulfillment-set-not-found` when the store has no such set.
+
+A stock location is where the goods of a store leave from: a name of 1 to 128 characters, which two stock locations of a store may share, and an address. The address needs a first line, a country, and, when ISO 3166-2 divides the country, a subdivision; the city, the postal code, the second line, the company, and the phone are optional. The fulfillment application checks the codes with `@pimiento/backend-iso-3166` and refuses a bad address with `INVALID_STOCK_LOCATION`, which maps to 400 `invalid-request`. An address sent in an update replaces the whole address. A store that had fulfillment sets before stock locations existed has one named `Unknown location`, with the country `ZZ`, until a manager writes its real address. Its list takes the same `nameLike`, `ids`, `page`, and `pageSize` as the fulfillment set list, with the same order, limits, and kinds of index.
+
+Every fulfillment set names one stock location of its store, given at its creation, and an update may change its name or its stock location without touching its service zones. A stock location of another store answers 404 `stock-location-not-found`. Deleting a stock location that a fulfillment set names answers 409 `stock-location-in-use`: a foreign key decides it, so a fulfillment set created at the same time cannot slip through. The fulfillment set list also takes `stockLocationIds`, an exploded list like `ids`, which answers the fulfillment sets that use a stock location.
 
 A shipping profile has a name of 1 to 128 characters, and two profiles of a store may share one. The fulfillment service checks that the profile belongs to the store of the path: a profile of another store answers 404 `shipping-profile-not-found`, on a rename as on a deletion. Its list takes the same `nameLike`, `ids`, `page`, and `pageSize` as the fulfillment set list, with the same order and limits, and has the same two indexes: `ShippingProfile_store_id_name_id_idx` and `ShippingProfile_store_id_name_trgm_idx`. The gRPC answers also carry the creation and update times, which the HTTP API leaves out.
 
@@ -401,11 +432,37 @@ A rate or an amount is a `TaxDecimal`, `{ decimals, value }`, both integers, so 
 
 `TaxCalculationService` has no operation, so the reasons of `tax.tax.v1` that only a calculation causes map to no code.
 
+## Cart operations
+
+A signed-in user has carts, at most one of them open in each store. Every operation declares `@UseGuard(AuthenticatedUserGuard)`, then asks auth for the user of the access token with `findAuthenticatedUserId`, and sends that user to the cart gRPC service. It never takes a user from the request. A cart of another user answers 404 `cart-not-found`, and an admin or a store manager has no more access than anyone else.
+
+| Operation | RPC | Answer |
+| --- | --- | --- |
+| `POST /v1/carts` | `Create` | 201 `Cart` |
+| `GET /v1/carts` | `CartService.FindMany` | 200 `CartPage` |
+| `PATCH /v1/carts/{cartId}` | `Update` | 204 |
+| `POST /v1/carts/{cartId}/items` | `AddItems` with one item | 204 |
+| `PATCH /v1/carts/{cartId}/items/{cartItemId}` | `UpdateItem` | 204 |
+| `DELETE /v1/carts/{cartId}/items/{cartItemId}` | `DeleteItem` | 204 |
+| `GET /v1/carts/{cartId}/shipping-options` | `CartShippingOptionService.FindMany` | 200 `CartShippingOptionPage` |
+| `POST /v1/carts/{cartId}/shipping-methods` | `AddShippingMethod` | 204 |
+| `DELETE /v1/carts/{cartId}/shipping-methods/{cartShippingMethodId}` | `DeleteShippingMethod` | 204 |
+
+- **The country gives the currency.** A cart names a store and a country, and the price region of the store that has the country gives it its currency. A country without one answers 409 `country-not-served`.
+- **An open cart is read live.** Its prices, titles, amounts, and `issues` are the current ones. An issue, on the cart, an item, or a shipping method, says what keeps the cart from being completed. An amount that is not known is `null`, and so is each sum with it. A write answers no body, so a client reads the cart after it.
+- **An update** changes only what it sends. An address is replaced whole, `null` clears it, and the shipping address must be in the country of the cart, or the update answers 409 `cart-country-mismatch`.
+- **An item** names a product variant, never a product. Adding one that the cart already has adds to its quantity. A cart holds at most 100 items of 999 units, or it answers 409 `cart-limit-reached`.
+- **A shipping method** comes from a shipping option the cart can use, and replaces the one of the same shipping profile.
+- **The list** is ordered from the newest and takes `ids` and `storeIds`, both [exploded](#query-parameters), `isCompleted`, `page`, and `pageSize`. A client reads its open cart in a store with `?storeIds=<id>&isCompleted=false`. Each cart carries its items, so a page has at most 10 carts. An answer can still pass the 4 MiB a gRPC client accepts by default, so `CartHttpContainerModule` builds its clients with a limit of 16 MiB (`cartGrpcClientOptions`).
+- **No stock code** is ever answered. The cart gRPC service has the one of a completed cart, and `buildHttpCart` leaves it out.
+
+No operation completes a cart. `Complete` of `CartService` is internal until a checkout has the user's agreement to the amount, and lint forbids calling `complete` in the HTTP service. The change that adds a checkout removes that rule.
+
 ## Roles
 
 The HTTP service never takes a role from a request and never exposes an operation that grants one. In auth, self-service sign-up always creates a member. Admins are created only through the internal gRPC service. The HTTP service may call `UserService` of the auth contract, such as `FindMany`, `FindOne`, and `DeleteMany`, but never `CreateWithPassword` or `CreateWithOAuthIdentity`, which create a user with the roles the caller chooses. Lint forbids calling `createWithPassword` or `createWithOAuthIdentity` in the HTTP service.
 
-The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS`, `PIMIENTO_HTTP_STORE_GRPC_ADDRESS`, and `PIMIENTO_HTTP_TAX_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
+The listen address, the trusted proxy hops, the allowed origins, the forwarding secrets, and the address of each gRPC service it calls come from the `PIMIENTO_HTTP_*` environment variables, which belong to the service rather than to any application. `PIMIENTO_HTTP_AUTH_GRPC_ADDRESS`, `PIMIENTO_HTTP_CART_GRPC_ADDRESS`, `PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRICE_GRPC_ADDRESS`, `PIMIENTO_HTTP_PRODUCT_GRPC_ADDRESS`, `PIMIENTO_HTTP_STORE_GRPC_ADDRESS`, and `PIMIENTO_HTTP_TAX_GRPC_ADDRESS` are gRPC targets such as `127.0.0.1:50054` or `dns:///store-grpc.internal:50054`. The port is required, and `.env.example` sets 20021. With `PIMIENTO_HTTP_TRUST_PROXY_HOPS` above 0, every trusted proxy must append to `x-forwarded-for`, and the service must be reachable only from the last proxy, or a client could choose the address its attempts are counted under.
 
 ## Forwarded client address
 

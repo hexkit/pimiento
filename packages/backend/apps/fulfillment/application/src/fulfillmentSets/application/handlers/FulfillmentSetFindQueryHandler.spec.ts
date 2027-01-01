@@ -25,6 +25,7 @@ describe(FulfillmentSetFindQueryHandler, () => {
       deleteMany: vitest.fn(),
       findMany: vitest.fn(),
       findOne: vitest.fn(),
+      update: vitest.fn(),
     };
 
     fulfillmentSetFindQueryHandler = new FulfillmentSetFindQueryHandler(
@@ -68,6 +69,22 @@ describe(FulfillmentSetFindQueryHandler, () => {
         }),
         new FulfillmentSetFindQuery({
           filters: { storeIds: [FulfillmentSetFixtures.any.storeId] },
+        }),
+      ],
+      [
+        'stockLocationIds, one of them not a UUID',
+        new FulfillmentSetFindQuery({
+          filters: {
+            stockLocationIds: [
+              'not-a-uuid',
+              FulfillmentSetFixtures.any.stockLocationId,
+            ],
+          },
+        }),
+        new FulfillmentSetFindQuery({
+          filters: {
+            stockLocationIds: [FulfillmentSetFixtures.any.stockLocationId],
+          },
         }),
       ],
       [
@@ -121,6 +138,12 @@ describe(FulfillmentSetFindQueryHandler, () => {
       [
         'only ids that are not UUIDs',
         new FulfillmentSetFindQuery({ filters: { ids: ['not-a-uuid'] } }),
+      ],
+      [
+        'only stockLocationIds that are not UUIDs',
+        new FulfillmentSetFindQuery({
+          filters: { stockLocationIds: ['not-a-uuid'] },
+        }),
       ],
       [
         'only storeIds that are not UUIDs',

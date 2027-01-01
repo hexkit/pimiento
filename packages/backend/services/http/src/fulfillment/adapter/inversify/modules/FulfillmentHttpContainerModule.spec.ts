@@ -9,6 +9,7 @@ import {
   ServiceZoneServiceClient,
   ShippingOptionServiceClient,
   ShippingProfileServiceClient,
+  StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { PriceServiceClient } from '@pimiento/backend-price-currency-grpc';
 import { Container, type Newable } from 'inversify';
@@ -21,6 +22,7 @@ import { GeoZoneHttpController } from '../../http/controllers/GeoZoneHttpControl
 import { ServiceZoneHttpController } from '../../http/controllers/ServiceZoneHttpController.js';
 import { ShippingOptionHttpController } from '../../http/controllers/ShippingOptionHttpController.js';
 import { ShippingProfileHttpController } from '../../http/controllers/ShippingProfileHttpController.js';
+import { StockLocationHttpController } from '../../http/controllers/StockLocationHttpController.js';
 import { FulfillmentHttpContainerModule } from './FulfillmentHttpContainerModule.js';
 
 const {
@@ -31,6 +33,7 @@ const {
   serviceZoneServiceClientMock,
   shippingOptionServiceClientMock,
   shippingProfileServiceClientMock,
+  stockLocationServiceClientMock,
 } = vitest.hoisted(() => {
   const insecureCredentials: symbol = Symbol();
 
@@ -51,6 +54,9 @@ const {
     ),
     shippingProfileServiceClientMock: vitest.fn(
       function ShippingProfileServiceClient(): void {},
+    ),
+    stockLocationServiceClientMock: vitest.fn(
+      function StockLocationServiceClient(): void {},
     ),
   };
 });
@@ -76,6 +82,8 @@ vitest.mock(
       shippingOptionServiceClientMock as unknown as typeof ShippingOptionServiceClient,
     ShippingProfileServiceClient:
       shippingProfileServiceClientMock as unknown as typeof ShippingProfileServiceClient,
+    StockLocationServiceClient:
+      stockLocationServiceClientMock as unknown as typeof StockLocationServiceClient,
   }),
 );
 
@@ -100,6 +108,7 @@ describe(FulfillmentHttpContainerModule, () => {
         container.get(ServiceZoneServiceClient);
         container.get(ShippingOptionServiceClient);
         container.get(ShippingProfileServiceClient);
+        container.get(StockLocationServiceClient);
       });
 
       afterAll(() => {
@@ -144,17 +153,26 @@ describe(FulfillmentHttpContainerModule, () => {
         );
       });
 
+      it('should build one stock location client for the fulfillment gRPC address with insecure credentials', () => {
+        expect(stockLocationServiceClientMock).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.fulfillmentGrpcAddress,
+          insecureCredentialsFixture,
+        );
+      });
+
       it.each<[string, Newable<object>]>([
         ['FulfillmentSetServiceClient', FulfillmentSetServiceClient],
         ['GeoZoneServiceClient', GeoZoneServiceClient],
         ['ServiceZoneServiceClient', ServiceZoneServiceClient],
         ['ShippingOptionServiceClient', ShippingOptionServiceClient],
         ['ShippingProfileServiceClient', ShippingProfileServiceClient],
+        ['StockLocationServiceClient', StockLocationServiceClient],
         ['ShippingOptionHttpController', ShippingOptionHttpController],
         ['FulfillmentSetHttpController', FulfillmentSetHttpController],
         ['GeoZoneHttpController', GeoZoneHttpController],
         ['ServiceZoneHttpController', ServiceZoneHttpController],
         ['ShippingProfileHttpController', ShippingProfileHttpController],
+        ['StockLocationHttpController', StockLocationHttpController],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {

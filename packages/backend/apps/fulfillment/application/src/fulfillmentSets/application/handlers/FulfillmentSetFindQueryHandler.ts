@@ -40,9 +40,16 @@ export class FulfillmentSetFindQueryHandler implements CqrsQueryHandler<
     }
 
     const ids: string[] | undefined = filterUuids(query.filters.ids);
+    const stockLocationIds: string[] | undefined = filterUuids(
+      query.filters.stockLocationIds,
+    );
     const storeIds: string[] | undefined = filterUuids(query.filters.storeIds);
 
-    if (ids?.length === 0 || storeIds?.length === 0) {
+    if (
+      ids?.length === 0 ||
+      stockLocationIds?.length === 0 ||
+      storeIds?.length === 0
+    ) {
       return [];
     }
 
@@ -52,6 +59,7 @@ export class FulfillmentSetFindQueryHandler implements CqrsQueryHandler<
           ...query.filters,
           ids,
           nameLike: query.filters.nameLike?.trim(),
+          stockLocationIds,
           storeIds,
         },
         pagination: query.pagination,

@@ -1,9 +1,14 @@
-import { type FulfillmentSetPage } from '@pimiento/backend-http';
+import {
+  type FulfillmentSetPage,
+  type StockLocation,
+} from '@pimiento/backend-http';
 import { type Metadata } from 'next';
 
 import { FulfillmentSetDirectory } from '../../../../../../fulfillment/components/FulfillmentSetDirectory.tsx';
 import { FULFILLMENT_SET_PAGE_SIZE } from '../../../../../../fulfillment/models/fulfillmentAdministrationLimits.ts';
 import { searchFulfillmentSets } from '../../../../../../fulfillment/server/fulfillmentSetHttpApi.ts';
+import { listStockLocations } from '../../../../../../fulfillment/server/listStockLocations.ts';
+import { combineHttpApiResults } from '../../../../../../http/calculations/combineHttpApiResults.ts';
 import { type HttpApiResult } from '../../../../../../http/models/HttpApiResult.ts';
 import { runWithSessionToken } from '../../../../../../sessions/server/runWithSessionToken.ts';
 import { readPageNumber } from '../../../../../../stores/calculations/readPageNumber.ts';
@@ -12,6 +17,8 @@ import { readStoreAdministrationResult } from '../../../../../../stores/server/r
 export const metadata: Metadata = {
   title: 'Fulfillment sets',
 };
+
+type FulfillmentSetsPageValues = [FulfillmentSetPage, StockLocation[]];
 
 export default async function AdminStoreFulfillmentSetsPage({
   params,
@@ -22,17 +29,28 @@ export default async function AdminStoreFulfillmentSetsPage({
     searchParams,
   ]);
   const page: number = readPageNumber(pageParameter);
-  const result: HttpApiResult<FulfillmentSetPage> = await runWithSessionToken(
-    async (accessToken: string): Promise<HttpApiResult<FulfillmentSetPage>> =>
-      searchFulfillmentSets(accessToken, storeId, {
-        page,
-        pageSize: FULFILLMENT_SET_PAGE_SIZE,
-      }),
-  );
+  const result: HttpApiResult<FulfillmentSetsPageValues> =
+    await runWithSessionToken(
+      async (
+        accessToken: string,
+      ): Promise<HttpApiResult<FulfillmentSetsPageValues>> =>
+        combineHttpApiResults<FulfillmentSetsPageValues>(
+          await Promise.all([
+            searchFulfillmentSets(accessToken, storeId, {
+              page,
+              pageSize: FULFILLMENT_SET_PAGE_SIZE,
+            }),
+            listStockLocations(accessToken, storeId),
+          ]),
+        ),
+    );
+  const [fulfillmentSetPage, stockLocations]: FulfillmentSetsPageValues =
+    readStoreAdministrationResult(result);
 
   return (
     <FulfillmentSetDirectory
-      fulfillmentSetPage={readStoreAdministrationResult(result)}
+      fulfillmentSetPage={fulfillmentSetPage}
+      stockLocations={stockLocations}
       storeId={storeId}
     />
   );

@@ -17,9 +17,11 @@ export async function createFulfillmentSet(
   name: string,
   fulfillmentSetAlias: string,
   storeId: string,
+  stockLocationId: string,
 ): Promise<void> {
   const fulfillmentSetCreation: FulfillmentSetCreation = {
     name: fulfillmentSetAlias,
+    stockLocationId,
   };
 
   const response: RecordedHttpResponse = await sendFulfillmentOperation(

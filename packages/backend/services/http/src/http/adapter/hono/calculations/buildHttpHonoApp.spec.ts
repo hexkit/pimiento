@@ -43,6 +43,10 @@ const STORE_MANAGER_PATH_PATTERN: string =
   '/v1/stores/:storeId/managers/:userId';
 const FULFILLMENT_SETS_PATH: string = `${STORE_PATH}/fulfillment-sets`;
 const FULFILLMENT_SET_PATH: string = `${FULFILLMENT_SETS_PATH}/3a7c1e5f-0d2b-4c6e-8f1a-9b3d5e7f1a2c`;
+const CARTS_PATH: string = '/v1/carts';
+const CART_PATH: string = `${CARTS_PATH}/e0000001-0000-4000-8000-000000000000`;
+const STOCK_LOCATIONS_PATH: string = `${STORE_PATH}/stock-locations`;
+const STOCK_LOCATION_PATH: string = `${STOCK_LOCATIONS_PATH}/3a7c1e5f-0d2b-4c6e-8f1a-9b3d5e7f1a2c`;
 const SERVICE_ZONES_PATH: string = `${FULFILLMENT_SET_PATH}/service-zones`;
 const SERVICE_ZONE_PATH: string = `${SERVICE_ZONES_PATH}/4b8d2f6a-1e3c-4d7f-9a2b-0c4e6f8a2b3d`;
 const GEO_ZONES_PATH: string = `${SERVICE_ZONE_PATH}/geo-zones`;
@@ -1222,12 +1226,51 @@ describe(buildHttpHonoApp, () => {
         'a GET to a fulfillment set path',
         FULFILLMENT_SET_PATH,
         'GET',
-        'DELETE',
+        'PATCH, DELETE',
       ],
       ['a PUT to a service zones path', SERVICE_ZONES_PATH, 'PUT', 'POST, GET'],
       ['a GET to a service zone path', SERVICE_ZONE_PATH, 'GET', 'DELETE'],
       ['a PUT to a geo zones path', GEO_ZONES_PATH, 'PUT', 'POST, GET'],
       ['a GET to a geo zone path', GEO_ZONE_PATH, 'GET', 'DELETE'],
+      ['a PUT to the carts path', CARTS_PATH, 'PUT', 'POST, GET'],
+      ['a GET to a cart path', CART_PATH, 'GET', 'PATCH'],
+      ['a PUT to a cart items path', `${CART_PATH}/items`, 'PUT', 'POST'],
+      [
+        'a GET to a cart item path',
+        `${CART_PATH}/items/1`,
+        'GET',
+        'PATCH, DELETE',
+      ],
+      [
+        'a GET to a cart shipping methods path',
+        `${CART_PATH}/shipping-methods`,
+        'GET',
+        'POST',
+      ],
+      [
+        'a GET to a cart shipping method path',
+        `${CART_PATH}/shipping-methods/1`,
+        'GET',
+        'DELETE',
+      ],
+      [
+        'a POST to a cart shipping options path',
+        `${CART_PATH}/shipping-options`,
+        'POST',
+        'GET',
+      ],
+      [
+        'a PUT to a stock locations path',
+        STOCK_LOCATIONS_PATH,
+        'PUT',
+        'POST, GET',
+      ],
+      [
+        'a GET to a stock location path',
+        STOCK_LOCATION_PATH,
+        'GET',
+        'PATCH, DELETE',
+      ],
     ])(
       'when called, and %s is sent',
       (_: string, path: string, method: string, allow: string) => {

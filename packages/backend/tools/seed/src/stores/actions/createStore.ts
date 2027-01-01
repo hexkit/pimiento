@@ -3,6 +3,7 @@ import { type CreateStoreResponse } from '@pimiento/backend-store-store-grpc';
 
 import { createFulfillmentSet } from '../../fulfillment/actions/createFulfillmentSet.js';
 import { createShippingProfiles } from '../../fulfillment/actions/createShippingProfiles.js';
+import { createStockLocations } from '../../fulfillment/actions/createStockLocations.js';
 import { GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/grpcTimeoutMilliseconds.js';
 import { type GrpcClients } from '../../grpc/models/GrpcClients.js';
 import { createPriceRegions } from '../../priceRegions/actions/createPriceRegions.js';
@@ -46,12 +47,16 @@ export async function createStore(
       seedStore.shippingProfileNames,
     );
 
+  const stockLocationIdByName: ReadonlyMap<string, string> =
+    await createStockLocations(grpcClients, store.id, seedStore.stockLocations);
+
   for (const fulfillmentSet of seedStore.fulfillmentSets) {
     await createFulfillmentSet(
       grpcClients,
       store.id,
       fulfillmentSet,
       shippingProfileIdByName,
+      stockLocationIdByName,
     );
   }
 

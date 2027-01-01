@@ -5,6 +5,7 @@ export class HttpEnvironmentFixtures {
     const fixture: HttpEnvironment = {
       allowedOrigins: [],
       authGrpcAddress: '127.0.0.1:50053',
+      cartGrpcAddress: '127.0.0.1:50057',
       forwardingSecrets: [],
       fulfillmentGrpcAddress: '127.0.0.1:50051',
       host: '127.0.0.1',

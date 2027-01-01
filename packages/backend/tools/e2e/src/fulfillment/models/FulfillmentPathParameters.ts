@@ -4,5 +4,6 @@ export interface FulfillmentPathParameters {
   serviceZoneId?: string;
   shippingOptionId?: string;
   shippingProfileId?: string;
+  stockLocationId?: string;
   storeId: string;
 }

@@ -15,6 +15,7 @@ describe('the HTTP process environment schema', () => {
         beforeAll(() => {
           result = httpProcessEnvironmentSchema.safeParse({
             PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: '127.0.0.1:50053',
+            PIMIENTO_HTTP_CART_GRPC_ADDRESS: '127.0.0.1:50057',
             PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
@@ -44,6 +45,7 @@ describe('the HTTP process environment schema', () => {
         beforeAll(() => {
           result = httpProcessEnvironmentSchema.safeParse({
             PIMIENTO_HTTP_AUTH_GRPC_ADDRESS: '127.0.0.1:50053',
+            PIMIENTO_HTTP_CART_GRPC_ADDRESS: '127.0.0.1:50057',
             PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS: '127.0.0.1:50051',
             PIMIENTO_HTTP_HOST: '127.0.0.1',
             PIMIENTO_HTTP_PORT: '20021',
@@ -81,6 +83,7 @@ describe('the HTTP process environment schema', () => {
             ),
           ).toStrictEqual([
             ['PIMIENTO_HTTP_AUTH_GRPC_ADDRESS'],
+            ['PIMIENTO_HTTP_CART_GRPC_ADDRESS'],
             ['PIMIENTO_HTTP_FULFILLMENT_GRPC_ADDRESS'],
             ['PIMIENTO_HTTP_HOST'],
             ['PIMIENTO_HTTP_PORT'],

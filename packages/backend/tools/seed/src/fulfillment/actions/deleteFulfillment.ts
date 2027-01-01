@@ -1,6 +1,7 @@
 import {
   type FindManyFulfillmentSetResponse,
   type FindManyShippingProfileResponse,
+  type FindManyStockLocationResponse,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary } from '@pimiento/backend-grpc';
 
@@ -12,13 +13,14 @@ export async function deleteFulfillment(
   {
     fulfillmentSet: fulfillmentSetClient,
     shippingProfile: shippingProfileClient,
+    stockLocation: stockLocationClient,
   }: GrpcClients,
   storeId: string,
 ): Promise<void> {
   const { fulfillmentSets }: FindManyFulfillmentSetResponse =
     await callGrpcUnary(
       fulfillmentSetClient.findMany.bind(fulfillmentSetClient),
-      { filters: { ids: [], storeIds: [storeId] } },
+      { filters: { ids: [], stockLocationIds: [], storeIds: [storeId] } },
       GRPC_TIMEOUT_MILLISECONDS,
     );
 
@@ -39,5 +41,17 @@ export async function deleteFulfillment(
     shippingProfileClient.deleteMany.bind(shippingProfileClient),
     storeId,
     shippingProfiles,
+  );
+
+  const { stockLocations }: FindManyStockLocationResponse = await callGrpcUnary(
+    stockLocationClient.findMany.bind(stockLocationClient),
+    { filters: { ids: [], storeIds: [storeId] } },
+    GRPC_TIMEOUT_MILLISECONDS,
+  );
+
+  await deleteStoreEntities(
+    stockLocationClient.deleteMany.bind(stockLocationClient),
+    storeId,
+    stockLocations,
   );
 }

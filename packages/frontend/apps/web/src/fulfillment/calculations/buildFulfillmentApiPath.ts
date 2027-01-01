@@ -27,3 +27,7 @@ export function buildGeoZonesApiPath(
 ): string {
   return `${buildServiceZonesApiPath(storeId, fulfillmentSetId)}/${encodeURIComponent(serviceZoneId)}/geo-zones`;
 }
+
+export function buildStockLocationsApiPath(storeId: string): string {
+  return `/v1/stores/${encodeURIComponent(storeId)}/stock-locations`;
+}

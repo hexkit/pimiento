@@ -76,6 +76,7 @@ describe(ServiceZoneContainerModule, () => {
             deleteMany: vitest.fn(),
             findMany: vitest.fn(),
             findOne: vitest.fn(),
+            update: vitest.fn(),
           });
         bindShippingOptionRemovalService(container);
         container.load(
@@ -201,6 +202,7 @@ describe(ServiceZoneContainerModule, () => {
             deleteMany: vitest.fn(),
             findMany: vitest.fn(async () => [FulfillmentSetFixtures.any]),
             findOne: vitest.fn(),
+            update: vitest.fn(),
           });
         bindShippingOptionRemovalService(container);
         container.load(

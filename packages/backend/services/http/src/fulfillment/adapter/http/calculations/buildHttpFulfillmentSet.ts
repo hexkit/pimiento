@@ -13,6 +13,7 @@ export function buildHttpFulfillmentSet(
   return {
     id: fulfillmentSet.id,
     name: fulfillmentSet.name,
+    stockLocationId: fulfillmentSet.stockLocationId,
     storeId: fulfillmentSet.storeId,
   };
 }

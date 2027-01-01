@@ -8,8 +8,8 @@ import {
   vitest,
 } from 'vitest';
 
-vitest.mock(import('./FulfillmentSetCreationForm.tsx'), () => ({
-  FulfillmentSetCreationForm: vitest.fn((): React.JSX.Element => <div />),
+vitest.mock(import('./FulfillmentSetCreationPanel.tsx'), () => ({
+  FulfillmentSetCreationPanel: vitest.fn((): React.JSX.Element => <div />),
 }));
 vitest.mock(import('../actions/deleteFulfillmentSet.ts'), () => ({
   deleteFulfillmentSet: vitest.fn(),
@@ -26,8 +26,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { StoreFixtures } from '../../stores/fixtures/StoreFixtures.ts';
 import { deleteFulfillmentSet } from '../actions/deleteFulfillmentSet.ts';
 import { FulfillmentSetFixtures } from '../fixtures/FulfillmentSetFixtures.ts';
+import { StockLocationFixtures } from '../fixtures/StockLocationFixtures.ts';
 import { FulfillmentDeletionButton } from './FulfillmentDeletionButton.tsx';
-import { FulfillmentSetCreationForm } from './FulfillmentSetCreationForm.tsx';
+import { FulfillmentSetCreationPanel } from './FulfillmentSetCreationPanel.tsx';
 import { FulfillmentSetDirectory } from './FulfillmentSetDirectory.tsx';
 import { FulfillmentSetNameSearch } from './FulfillmentSetNameSearch.tsx';
 
@@ -40,6 +41,7 @@ describe(FulfillmentSetDirectory, () => {
         render(
           <FulfillmentSetDirectory
             fulfillmentSetPage={{ items: [], page: 1, pageSize: 20 }}
+            stockLocations={[StockLocationFixtures.any]}
             storeId={StoreFixtures.any.id}
           />,
         );
@@ -62,13 +64,16 @@ describe(FulfillmentSetDirectory, () => {
         expect(screen.queryByRole('navigation')).toBeNull();
       });
 
-      it('should pass the store id to the search and the creation form', () => {
+      it('should pass the store id to the search, and the stock locations too to the creation panel', () => {
         expect(
           (FulfillmentSetNameSearch as Mock).mock.calls[0]?.[0],
         ).toStrictEqual({ storeId: StoreFixtures.any.id });
         expect(
-          (FulfillmentSetCreationForm as Mock).mock.calls[0]?.[0],
-        ).toStrictEqual({ storeId: StoreFixtures.any.id });
+          (FulfillmentSetCreationPanel as Mock).mock.calls[0]?.[0],
+        ).toStrictEqual({
+          stockLocations: [StockLocationFixtures.any],
+          storeId: StoreFixtures.any.id,
+        });
       });
     });
   });
@@ -83,6 +88,7 @@ describe(FulfillmentSetDirectory, () => {
               page: 2,
               pageSize: 1,
             }}
+            stockLocations={[StockLocationFixtures.any]}
             storeId={StoreFixtures.any.id}
           />,
         );
@@ -134,6 +140,7 @@ describe(FulfillmentSetDirectory, () => {
         render(
           <FulfillmentSetDirectory
             fulfillmentSetPage={{ items: [], page: 3, pageSize: 20 }}
+            stockLocations={[StockLocationFixtures.any]}
             storeId={StoreFixtures.any.id}
           />,
         );

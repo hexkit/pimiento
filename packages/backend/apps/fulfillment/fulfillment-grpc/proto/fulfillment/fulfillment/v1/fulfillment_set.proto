@@ -10,9 +10,10 @@ import "google/protobuf/timestamp.proto";
 // and one FulfillmentErrorReason name as its reason. A failure without that
 // detail is INTERNAL or comes from the transport.
 service FulfillmentSetService {
-  // Creates every fulfillment set or none. NOT_FOUND with STORE_NOT_FOUND,
-  // UNAVAILABLE with STORE_DIRECTORY_UNAVAILABLE or
-  // FULFILLMENT_DATABASE_UNAVAILABLE.
+  // Creates every fulfillment set or none. NOT_FOUND with STORE_NOT_FOUND, or
+  // with STOCK_LOCATION_NOT_FOUND when the store of a fulfillment set has no
+  // stock location with the identifier. UNAVAILABLE with
+  // STORE_DIRECTORY_UNAVAILABLE or FULFILLMENT_DATABASE_UNAVAILABLE.
   rpc CreateMany(CreateManyFulfillmentSetRequest) returns (CreateManyFulfillmentSetResponse);
   // Deletes every fulfillment set of the store, with its service zones, their
   // geo zones and their shipping options. NOT_FOUND with
@@ -31,6 +32,10 @@ service FulfillmentSetService {
   // the answer is then empty. Set at least one filter: a query without filters
   // answers any fulfillment set. Fails like FindMany.
   rpc FindOne(FulfillmentSetFindQuery) returns (FindOneFulfillmentSetResponse);
+  // Changes the fields that are set. NOT_FOUND with FULFILLMENT_SET_NOT_FOUND
+  // or STOCK_LOCATION_NOT_FOUND when the store has none with the identifier,
+  // UNAVAILABLE with FULFILLMENT_DATABASE_UNAVAILABLE.
+  rpc Update(UpdateFulfillmentSetRequest) returns (UpdateFulfillmentSetResponse);
 }
 
 message CreateManyFulfillmentSetRequest {
@@ -55,6 +60,7 @@ message FulfillmentSetFindFilters {
   // Matches names that contain this text, ignoring case.
   optional string name_like = 2;
   repeated string store_ids = 3;
+  repeated string stock_location_ids = 4;
 }
 
 message FulfillmentSetFindQuery {
@@ -72,9 +78,21 @@ message FindOneFulfillmentSetResponse {
   FulfillmentSet fulfillment_set = 1;
 }
 
+message UpdateFulfillmentSetRequest {
+  string id = 1;
+  string store_id = 2;
+  optional string name = 3;
+  optional string stock_location_id = 4;
+}
+
+message UpdateFulfillmentSetResponse {
+  FulfillmentSet fulfillment_set = 1;
+}
+
 message CreateFulfillmentSet {
   string name = 1;
   string store_id = 2;
+  string stock_location_id = 3;
 }
 
 message FulfillmentSet {
@@ -83,6 +101,7 @@ message FulfillmentSet {
   string store_id = 3;
   google.protobuf.Timestamp created_at = 4;
   google.protobuf.Timestamp updated_at = 5;
+  string stock_location_id = 6;
 }
 
 // The reasons of every fulfillment service. Each call names the ones it
@@ -128,4 +147,11 @@ enum FulfillmentErrorReason {
   CURRENCY_NOT_FOUND = 13;
   // INVALID_ARGUMENT: a price has a negative value, or decimals out of range.
   INVALID_PRICE = 14;
+  // NOT_FOUND: the store has no stock location with the identifier, or an
+  // identifier is not a UUID.
+  STOCK_LOCATION_NOT_FOUND = 15;
+  // FAILED_PRECONDITION: a fulfillment set uses the stock location.
+  STOCK_LOCATION_IN_USE = 16;
+  // INVALID_ARGUMENT: the name or the address of a stock location is not valid.
+  INVALID_STOCK_LOCATION = 17;
 }

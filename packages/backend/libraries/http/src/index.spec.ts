@@ -550,6 +550,7 @@ describe('HTTP OpenAPI document', () => {
             {
               id: '30000000-0000-4000-8000-000000000001',
               name: 'Pickup',
+              stockLocationId: '60000000-0000-4000-8000-000000000001',
               storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
             },
           ],
@@ -644,6 +645,62 @@ describe('HTTP OpenAPI document', () => {
             {
               id: '50000000-0000-4000-8000-000000000001',
               name: 'Fragile',
+              storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+            },
+          ],
+          page: 1,
+          pageSize: 10,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 50 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 10 }, false],
+      ['no page size', { items: [], page: 1 }, false],
+      [
+        'an unknown property',
+        { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('StockLocationPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('StockLocationPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of stock locations',
+        {
+          items: [
+            {
+              address: {
+                address1: 'Calle de Alcalá 1',
+                address2: null,
+                city: 'Madrid',
+                company: null,
+                countryCode: 'ES',
+                phone: null,
+                postalCode: '28014',
+                provinceCode: 'M',
+              },
+              id: '60000000-0000-4000-8000-000000000001',
+              name: 'Madrid warehouse',
               storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
             },
           ],
@@ -1213,18 +1270,397 @@ describe('HTTP OpenAPI document', () => {
     ['ProductCategoryUpdate', 'a negative rank', { rank: -1 }, false],
     ['ProductTagCreation', 'an empty value', { value: '' }, false],
     ['ProductTypeUpdate', 'a value', { value: 'Clothing' }, true],
-    ['FulfillmentSetCreation', 'a name', { name: 'Shipping' }, true],
-    ['FulfillmentSetCreation', 'an empty name', { name: '' }, false],
+    [
+      'FulfillmentSetCreation',
+      'a name and a stock location',
+      {
+        name: 'Shipping',
+        stockLocationId: '60000000-0000-4000-8000-000000000001',
+      },
+      true,
+    ],
+    [
+      'FulfillmentSetCreation',
+      'no stock location',
+      { name: 'Shipping' },
+      false,
+    ],
+    [
+      'FulfillmentSetCreation',
+      'an empty name',
+      { name: '', stockLocationId: '60000000-0000-4000-8000-000000000001' },
+      false,
+    ],
     [
       'FulfillmentSetCreation',
       'a name of 129 characters',
-      { name: 'a'.repeat(129) },
+      {
+        name: 'a'.repeat(129),
+        stockLocationId: '60000000-0000-4000-8000-000000000001',
+      },
       false,
     ],
     [
       'FulfillmentSetCreation',
       'a store id',
-      { name: 'Shipping', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      {
+        name: 'Shipping',
+        stockLocationId: '60000000-0000-4000-8000-000000000001',
+        storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+      },
+      false,
+    ],
+    ['FulfillmentSetUpdate', 'a name', { name: 'Shipping' }, true],
+    [
+      'FulfillmentSetUpdate',
+      'a stock location',
+      { stockLocationId: '60000000-0000-4000-8000-000000000001' },
+      true,
+    ],
+    ['FulfillmentSetUpdate', 'no field', {}, false],
+    [
+      'FulfillmentSetUpdate',
+      'a null stock location',
+      { stockLocationId: null },
+      false,
+    ],
+    [
+      'CartCreation',
+      'a store and a country',
+      { countryCode: 'ES', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      true,
+    ],
+    [
+      'CartCreation',
+      'no country',
+      { storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    ['CartCreation', 'no store', { countryCode: 'ES' }, false],
+    [
+      'CartCreation',
+      'an empty store',
+      { countryCode: 'ES', storeId: '' },
+      false,
+    ],
+    [
+      'CartCreation',
+      'a lowercase country code',
+      { countryCode: 'es', storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    [
+      'CartCreation',
+      'a user',
+      {
+        countryCode: 'ES',
+        storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        userId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+      },
+      false,
+    ],
+    [
+      'CartCreation',
+      'a currency',
+      {
+        countryCode: 'ES',
+        currencyCode: 'eur',
+        storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+      },
+      false,
+    ],
+    ['CartUpdate', 'a country', { countryCode: 'ES' }, true],
+    [
+      'CartUpdate',
+      'an address',
+      {
+        shippingAddress: {
+          address1: 'Calle Mayor 1',
+          city: 'Madrid',
+          countryCode: 'ES',
+          firstName: 'Mina',
+          lastName: 'Prieto',
+          provinceCode: 'M',
+        },
+      },
+      true,
+    ],
+    [
+      'CartUpdate',
+      'null addresses',
+      { billingAddress: null, shippingAddress: null },
+      true,
+    ],
+    ['CartUpdate', 'no field', {}, false],
+    ['CartUpdate', 'a null country', { countryCode: null }, false],
+    [
+      'CartUpdate',
+      'a completion date',
+      { completedAt: '2026-12-30T11:00:00.000Z' },
+      false,
+    ],
+    [
+      'CartUpdate',
+      'a store',
+      { storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    [
+      'CartAddressCreation',
+      'the required fields',
+      {
+        address1: 'Calle Mayor 1',
+        city: 'Madrid',
+        countryCode: 'ES',
+        firstName: 'Mina',
+        lastName: 'Prieto',
+        provinceCode: 'M',
+      },
+      true,
+    ],
+    [
+      'CartAddressCreation',
+      'null fields',
+      {
+        address1: 'Oude School 1',
+        address2: null,
+        city: 'Oranjestad',
+        company: null,
+        countryCode: 'AW',
+        firstName: 'Mina',
+        lastName: 'Prieto',
+        phone: null,
+        postalCode: null,
+        provinceCode: null,
+      },
+      true,
+    ],
+    [
+      'CartAddressCreation',
+      'no name',
+      {
+        address1: 'Calle Mayor 1',
+        city: 'Madrid',
+        countryCode: 'ES',
+        provinceCode: 'M',
+      },
+      false,
+    ],
+    [
+      'CartAddressCreation',
+      'no city',
+      {
+        address1: 'Calle Mayor 1',
+        countryCode: 'ES',
+        firstName: 'Mina',
+        lastName: 'Prieto',
+      },
+      false,
+    ],
+    [
+      'CartAddressCreation',
+      'a first line of 256 characters',
+      {
+        ...{
+          address1: 'Calle Mayor 1',
+          city: 'Madrid',
+          countryCode: 'ES',
+          firstName: 'Mina',
+          lastName: 'Prieto',
+          provinceCode: 'M',
+        },
+        address1: 'a'.repeat(256),
+      },
+      false,
+    ],
+    [
+      'CartAddressCreation',
+      'an email',
+      {
+        ...{
+          address1: 'Calle Mayor 1',
+          city: 'Madrid',
+          countryCode: 'ES',
+          firstName: 'Mina',
+          lastName: 'Prieto',
+          provinceCode: 'M',
+        },
+        email: 'mina@example.com',
+      },
+      false,
+    ],
+    [
+      'CartItemCreation',
+      'one unit',
+      { productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b', quantity: 1 },
+      true,
+    ],
+    [
+      'CartItemCreation',
+      '999 units',
+      {
+        productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        quantity: 999,
+      },
+      true,
+    ],
+    [
+      'CartItemCreation',
+      '1000 units',
+      {
+        productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        quantity: 1000,
+      },
+      false,
+    ],
+    [
+      'CartItemCreation',
+      'no units',
+      { productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b', quantity: 0 },
+      false,
+    ],
+    [
+      'CartItemCreation',
+      'half a unit',
+      {
+        productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        quantity: 0.5,
+      },
+      false,
+    ],
+    [
+      'CartItemCreation',
+      'a product instead of a product variant',
+      { productId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b', quantity: 1 },
+      false,
+    ],
+    [
+      'CartItemCreation',
+      'a price',
+      {
+        productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        quantity: 1,
+        unitPrice: 1,
+      },
+      false,
+    ],
+    ['CartItemUpdate', 'units', { quantity: 3 }, true],
+    ['CartItemUpdate', 'no units', { quantity: 0 }, false],
+    ['CartItemUpdate', 'no field', {}, false],
+    [
+      'CartShippingMethodCreation',
+      'a shipping option',
+      { shippingOptionId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      true,
+    ],
+    ['CartShippingMethodCreation', 'no shipping option', {}, false],
+    [
+      'CartShippingMethodCreation',
+      'an amount',
+      { amount: 1, shippingOptionId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+      false,
+    ],
+    [
+      'StockLocationCreation',
+      'only the required fields',
+      {
+        address: { address1: 'Oude School 1', countryCode: 'AW' },
+        name: 'Aruba',
+      },
+      true,
+    ],
+    [
+      'StockLocationCreation',
+      'fields that are null',
+      {
+        address: {
+          address1: 'Calle de Alcalá 1',
+          address2: null,
+          city: null,
+          company: null,
+          countryCode: 'ES',
+          phone: null,
+          postalCode: null,
+          provinceCode: 'M',
+        },
+        name: 'Madrid',
+      },
+      true,
+    ],
+    ['StockLocationCreation', 'no address', { name: 'Madrid' }, false],
+    [
+      'StockLocationCreation',
+      'no name',
+      {
+        address: {
+          address1: 'Calle de Alcalá 1',
+          countryCode: 'ES',
+          provinceCode: 'M',
+        },
+      },
+      false,
+    ],
+    [
+      'StockLocationCreation',
+      'a store id',
+      {
+        address: {
+          address1: 'Calle de Alcalá 1',
+          countryCode: 'ES',
+          provinceCode: 'M',
+        },
+        name: 'Madrid',
+        storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+      },
+      false,
+    ],
+    ['StockLocationUpdate', 'a name', { name: 'Madrid' }, true],
+    [
+      'StockLocationUpdate',
+      'an address',
+      {
+        address: {
+          address1: 'Calle de Alcalá 1',
+          countryCode: 'ES',
+          provinceCode: 'M',
+        },
+      },
+      true,
+    ],
+    ['StockLocationUpdate', 'no field', {}, false],
+    [
+      'StockLocationAddressCreation',
+      'a first line of 256 characters',
+      { address1: 'a'.repeat(256), countryCode: 'ES' },
+      false,
+    ],
+    [
+      'StockLocationAddressCreation',
+      'an empty city',
+      {
+        address1: 'Calle de Alcalá 1',
+        city: '',
+        countryCode: 'ES',
+        provinceCode: 'M',
+      },
+      false,
+    ],
+    [
+      'StockLocationAddressCreation',
+      'a lowercase country code',
+      { address1: 'Calle', countryCode: 'es' },
+      false,
+    ],
+    [
+      'StockLocationAddressCreation',
+      'a province code with its country',
+      { address1: 'Calle', countryCode: 'ES', provinceCode: 'ES-M' },
+      false,
+    ],
+    [
+      'StockLocationAddressCreation',
+      'no country',
+      { address1: 'Calle' },
       false,
     ],
     ['ShippingProfileCreation', 'a name', { name: 'Fragile' }, true],
