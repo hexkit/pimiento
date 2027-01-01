@@ -46,7 +46,7 @@ Price regions shipped without a spec, so `price-region` starts with the behavior
 
 - New packages: `@pimiento/backend-cart-application`, `@pimiento/backend-cart-grpc`, `@pimiento/backend-cart-grcp`, and `@pimiento/backend-cart-amqp`, with a `pimiento_cart` database.
 - `@pimiento/backend-price-application`, `@pimiento/backend-price-currency-grpc`, and `@pimiento/backend-price-grcp`: two additive filters.
-- `@pimiento/backend-fulfillment-application`: how service zones match a location, and migrations that remove the spaces around stored cities and postal codes make PostgreSQL generate the form that postal codes are compared in, and refuse cities with spaces around them.
+- `@pimiento/backend-fulfillment-application`: how service zones match a location, and migrations that remove the spaces around stored cities and postal codes, make PostgreSQL generate the form that postal codes are compared in, and refuse cities with spaces around them.
 - `@pimiento/backend-iso-3166`: the subdivisions that contain a subdivision.
 - `@pimiento/backend-http` and `@pimiento/backend-http-service`: nine operations, a `carts` feature, and `PIMIENTO_HTTP_CART_GRPC_ADDRESS`.
 - Broker definitions: two queues with their dead letter queues, on exchanges that already exist.

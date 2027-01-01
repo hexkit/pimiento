@@ -167,7 +167,7 @@ A country geo zone SHALL cover every location with the same country code. It SHA
 - **THEN** the result does not contain that service zone
 
 ### Requirement: Province geo zone coverage
-A province geo zone SHALL cover a province, city, or zip location with the same country code and province code. It SHALL cover neither a country location nor a location in another province. For a zip location, the city and zip are irrelevant once the country code and province code match.
+A province geo zone SHALL cover a province, city, or zip location with the same country code and the same province code, or the code of a province inside its own by ISO 3166-2. It SHALL cover neither a country location nor a location in another province. For a zip location, the city and zip are irrelevant once the country code and province code match.
 
 #### Scenario: Province location
 - **WHEN** a service zone has a province geo zone for ES and M
@@ -194,8 +194,23 @@ A province geo zone SHALL cover a province, city, or zip location with the same 
 - **AND** a caller finds service zones for province B of country ES
 - **THEN** the result does not contain that service zone
 
+#### Scenario: Province inside a region
+- **WHEN** a service zone has a province geo zone for ES and MD, the region that contains the province M
+- **AND** a caller finds service zones for province M of country ES
+- **THEN** the result contains that service zone
+
+#### Scenario: Council inside a nation
+- **WHEN** a service zone has a province geo zone for GB and SCT, Scotland
+- **AND** a caller finds service zones for province EDH, Edinburgh, of country GB
+- **THEN** the result contains that service zone
+
+#### Scenario: Region that contains the province
+- **WHEN** a service zone has a province geo zone for ES and M
+- **AND** a caller finds service zones for MD of country ES
+- **THEN** the result does not contain that service zone
+
 ### Requirement: City geo zone coverage
-A city geo zone SHALL cover that city and any zip in that city. A zip is in that city when the country code, province code, and city match. It SHALL cover neither a country location, nor a province location, nor another city.
+A city geo zone SHALL cover that city and any zip in that city. A zip is in that city when the country code and the city match, and its province code is the same or inside the one of the geo zone by ISO 3166-2. It SHALL cover neither a country location, nor a province location, nor another city.
 
 #### Scenario: Same city
 - **WHEN** a service zone has a city geo zone for Madrid in province M of country ES
@@ -227,8 +242,13 @@ A city geo zone SHALL cover that city and any zip in that city. A zip is in that
 - **AND** a caller finds service zones for Madrid in province B of country ES
 - **THEN** the result does not contain that service zone
 
+#### Scenario: City of a region
+- **WHEN** a service zone has a city geo zone for Madrid in the region MD of country ES
+- **AND** a caller finds service zones for Madrid in province M of country ES
+- **THEN** the result contains that service zone
+
 ### Requirement: Zip geo zone coverage
-A zip geo zone SHALL cover a zip location only when the country code, province code, city, and zip are the same. It SHALL cover neither a country location, nor a province location, nor a city location.
+A zip geo zone SHALL cover a zip location only when the country code, city, and zip are the same, and its province code is the same or inside the one of the geo zone by ISO 3166-2. It SHALL cover neither a country location, nor a province location, nor a city location.
 
 #### Scenario: Same zip
 - **WHEN** a service zone has a zip geo zone for 28013 in Madrid, province M, country ES
@@ -250,12 +270,32 @@ A zip geo zone SHALL cover a zip location only when the country code, province c
 - **AND** a caller finds service zones for Madrid in province M of country ES
 - **THEN** the result does not contain that service zone
 
-### Requirement: Exact location text
-The system SHALL compare country code, province code, city, and zip as exact strings.
+### Requirement: Location text
+The system SHALL compare country codes and province codes as exact strings. It SHALL compare cities ignoring case and the spaces around them, and zips ignoring case, spaces, and hyphens. It SHALL store the city and the zip of a new geo zone without the spaces around them. A zip that was stored before MAY keep unusual ones, such as a no-break space, which change no comparison.
 
 #### Scenario: Country code differs by case
 - **WHEN** a service zone has a country geo zone for ES
 - **AND** a caller finds service zones for country es
+- **THEN** the result does not contain that service zone
+
+#### Scenario: City differs by case and spaces
+- **WHEN** a service zone has a city geo zone for Madrid in province M of country ES
+- **AND** a caller finds service zones for `madrid ` in province M of country ES
+- **THEN** the result contains that service zone
+
+#### Scenario: Zip differs by case and inner spaces
+- **WHEN** a service zone has a zip geo zone for `EH6 5DT` in Edinburgh, province EDH, country GB
+- **AND** a caller finds service zones for zip `eh65dt` in Edinburgh, province EDH, country GB
+- **THEN** the result contains that service zone
+
+#### Scenario: Zip stored before with a no-break space
+- **WHEN** a zip geo zone from before has a no-break space after its zip 28013
+- **AND** a caller finds service zones for zip 28013 in the same city and province
+- **THEN** the result contains that service zone
+
+#### Scenario: City with a wildcard
+- **WHEN** a service zone has a city geo zone for Madrid in province M of country ES
+- **AND** a caller finds service zones for `Madr%` in province M of country ES
 - **THEN** the result does not contain that service zone
 
 ### Requirement: Reject a geo zone with no kind
