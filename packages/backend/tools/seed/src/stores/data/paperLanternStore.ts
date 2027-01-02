@@ -153,8 +153,18 @@ export const PAPER_LANTERN_STORE: SeedStore = {
   ],
   name: 'Paper Lantern [seed]',
   priceRegions: [
-    { countryCodes: ['GB'], currencyCode: 'gbp', name: 'United Kingdom' },
-    { countryCodes: ['IE'], currencyCode: 'eur', name: 'Ireland' },
+    {
+      countryCodes: ['GB'],
+      currencyCode: 'gbp',
+      name: 'United Kingdom',
+      pricesIncludeTax: true,
+    },
+    {
+      countryCodes: ['IE'],
+      currencyCode: 'eur',
+      name: 'Ireland',
+      pricesIncludeTax: true,
+    },
   ],
   shippingProfileNames: ['Flat mail', 'Fragile'],
   stockLocations: [

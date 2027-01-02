@@ -19,5 +19,6 @@ export function readPriceRegionCreation(
     countryCodes: [firstCountryCode, ...otherCountryCodes],
     currencyCode: readFormText(formData, 'currencyCode'),
     name: readFormText(formData, 'name'),
+    pricesIncludeTax: formData.has('pricesIncludeTax'),
   };
 }

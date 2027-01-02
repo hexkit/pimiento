@@ -2,6 +2,7 @@ import { type ServiceIdentifier } from 'inversify';
 
 import { type DeliveryAddress } from '../../domain/models/DeliveryAddress.js';
 import { type ShippingOption } from '../../domain/models/ShippingOption.js';
+import { type StockLocation } from '../../domain/models/StockLocation.js';
 import { type ShippingOptionDeliveryCriteria } from '../models/ShippingOptionDeliveryCriteria.js';
 
 export const fulfillmentDirectoryOutputPortIdentifier: ServiceIdentifier<FulfillmentDirectoryOutputPort> =
@@ -25,4 +26,10 @@ export interface FulfillmentDirectoryOutputPort {
     storeIds: readonly string[],
     deadline: Date,
   ): Promise<ShippingOption[]>;
+  /** The stock locations with one of the identifiers in one of the stores. */
+  findStockLocations(
+    ids: readonly string[],
+    storeIds: readonly string[],
+    deadline: Date,
+  ): Promise<StockLocation[]>;
 }

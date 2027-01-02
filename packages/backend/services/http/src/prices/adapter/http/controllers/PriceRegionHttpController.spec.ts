@@ -112,7 +112,12 @@ describe(PriceRegionHttpController, () => {
 
         result = await priceRegionHttpController.createPriceRegion(
           PriceFixtures.anyPriceRegion.storeId,
-          { countryCodes: ['ES', 'FR'], currencyCode: 'eur', name: 'Eurozone' },
+          {
+            countryCodes: ['ES', 'FR'],
+            currencyCode: 'eur',
+            name: 'Eurozone',
+            pricesIncludeTax: true,
+          },
         );
       });
 
@@ -130,6 +135,7 @@ describe(PriceRegionHttpController, () => {
                 countryCodes: ['ES', 'FR'],
                 currencyCode: 'eur',
                 name: 'Eurozone',
+                pricesIncludeTax: true,
                 storeId: PriceFixtures.anyPriceRegion.storeId,
               },
             ],
@@ -171,6 +177,7 @@ describe(PriceRegionHttpController, () => {
               countryCodes: ['ES', 'FR'],
               currencyCode: 'eur',
               name: 'Eurozone',
+              pricesIncludeTax: true,
             },
           );
         } catch (error: unknown) {
@@ -452,7 +459,12 @@ describe(PriceRegionHttpController, () => {
         result = await priceRegionHttpController.updatePriceRegion(
           PriceFixtures.anyPriceRegion.storeId,
           PriceFixtures.anyPriceRegion.id,
-          { countryCodes: ['ES', 'FR'], currencyCode: 'eur', name: 'Eurozone' },
+          {
+            countryCodes: ['ES', 'FR'],
+            currencyCode: 'eur',
+            name: 'Eurozone',
+            pricesIncludeTax: true,
+          },
         );
       });
 
@@ -469,6 +481,7 @@ describe(PriceRegionHttpController, () => {
             currencyCode: 'eur',
             id: PriceFixtures.anyPriceRegion.id,
             name: 'Eurozone',
+            pricesIncludeTax: true,
             storeId: PriceFixtures.anyPriceRegion.storeId,
           },
           new Metadata(),
@@ -532,6 +545,7 @@ describe(PriceRegionHttpController, () => {
             currencyCode: 'eur',
             id: PriceFixtures.anyPriceRegion.id,
             name: undefined,
+            pricesIncludeTax: undefined,
             storeId: PriceFixtures.anyPriceRegion.storeId,
           },
           new Metadata(),
@@ -560,6 +574,7 @@ describe(PriceRegionHttpController, () => {
               countryCodes: ['ES', 'FR'],
               currencyCode: 'eur',
               name: 'Eurozone',
+              pricesIncludeTax: true,
             },
           );
         } catch (error: unknown) {

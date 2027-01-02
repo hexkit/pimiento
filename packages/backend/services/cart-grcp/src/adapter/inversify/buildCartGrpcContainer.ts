@@ -23,6 +23,7 @@ import {
   ProductCatalogContainerModule,
   StoreDirectoryContainerModule,
   StoreEntityRefContainerModule,
+  TaxCalculationContainerModule,
   UserDirectoryContainerModule,
   UserEntityRefContainerModule,
   UuidContainerModule,
@@ -55,6 +56,7 @@ const PROCESS_ENVIRONMENT_NAMES: readonly string[] = [
   'PIMIENTO_CART_PRICE_GRPC_ADDRESS',
   'PIMIENTO_CART_PRODUCT_GRPC_ADDRESS',
   'PIMIENTO_CART_STORE_GRPC_ADDRESS',
+  'PIMIENTO_CART_TAX_GRPC_ADDRESS',
   'PIMIENTO_METRICS_HOST',
   'PIMIENTO_METRICS_PORT',
 ];
@@ -84,6 +86,7 @@ export async function buildCartGrpcContainer(
     new ProductCatalogContainerModule(),
     new StoreDirectoryContainerModule(),
     new StoreEntityRefContainerModule(),
+    new TaxCalculationContainerModule(logger),
     new UserDirectoryContainerModule(),
     new UserEntityRefContainerModule(),
     new MetricsEnvContainerModule(),

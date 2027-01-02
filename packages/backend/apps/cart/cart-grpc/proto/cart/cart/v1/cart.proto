@@ -12,11 +12,12 @@ import "google/protobuf/timestamp.proto";
 // its user, and a cart of another user is CART_NOT_FOUND. A failure carries a
 // google.rpc.ErrorInfo with a CartErrorReason and the domain "cart.cart.v1".
 //
-// An open cart is resolved on every read: its prices, titles, and issues are the
-// current ones. A completed cart answers what it had when it was completed.
+// An open cart is resolved on every read: its prices, taxes, titles, and issues
+// are the current ones. A completed cart answers what it had when it was
+// completed.
 //
-// An answer can take up to 9 MB, so a client needs a
-// grpc.max_receive_message_length of 16 MiB.
+// An answer can take up to 9 MB, and the tax lines of its completed carts
+// besides, so a client needs a grpc.max_receive_message_length of 16 MiB.
 service CartService {
   // Adds product variants to a cart, or to the quantity of the items that
   // already have them. All of them are added, or none is.
@@ -58,13 +59,90 @@ message Cart {
   CartMoney items_subtotal = 10;
   // Unset while an amount in it is unknown.
   CartMoney shipping_subtotal = 11;
-  // The sum of both subtotals, without taxes. Unset while one of them is.
+  // What the user pays: both subtotals, the taxes that the prices do not
+  // include, and what taxes withhold. Unset while the taxes are.
   CartMoney total = 12;
   repeated CartIssue issues = 13;
   // Unset while the cart is open.
   google.protobuf.Timestamp completed_at = 14;
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
+  // Unset while the cart has an issue, because its taxes are not known.
+  CartTaxes taxes = 17;
+  // Whether the prices of the cart include taxes. Unset when the store no longer
+  // serves the country.
+  optional bool prices_include_tax = 18;
+  // Set only in a completed cart.
+  repeated CartTaxLine tax_lines = 19;
+}
+
+message CartTaxes {
+  // The sums of the lines, by name. Empty when the cart has no taxes.
+  repeated CartTax taxes = 1;
+  // The date whose taxes the cart has, in UTC, such as 2027-01-31.
+  string taxed_on = 2;
+}
+
+// A tax at one rate. Both amounts have the decimals of the currency.
+message CartTax {
+  string tax_id = 1;
+  string name = 2;
+  CartTaxEffect effect = 3;
+  // Whether the prices include it.
+  bool included = 4;
+  CartMoney taxable_amount = 5;
+  CartMoney amount = 6;
+  oneof treatment {
+    // Neither is set for a fixed amount.
+    CartTaxRate rate = 7;
+    CartUntaxedTreatment untaxed = 8;
+  }
+}
+
+// A tax of an item or of a shipping method.
+message CartTaxLine {
+  CartTax tax = 1;
+  // One of them, when several tax rules would tax the line in the same way.
+  string tax_rule_id = 2;
+  // Neither is set for a fee of the whole order.
+  oneof subject {
+    string cart_item_id = 3;
+    string cart_shipping_method_id = 4;
+  }
+}
+
+enum CartTaxEffect {
+  CART_TAX_EFFECT_UNSPECIFIED = 0;
+  // The user pays it.
+  CART_TAX_EFFECT_CHARGE = 1;
+  // The user pays less, and owes the difference to the state.
+  CART_TAX_EFFECT_WITHHOLD = 2;
+  // It changes no amount.
+  CART_TAX_EFFECT_REPORT = 3;
+}
+
+// The rate is value / 10^decimals: 21% is the value 21 with 2 decimals.
+message CartTaxRate {
+  int64 value = 1;
+  int32 decimals = 2;
+}
+
+message CartUntaxedTreatment {
+  CartUntaxedCategory category = 1;
+  // A code for the invoice, such as VATEX-EU-IC.
+  optional string reason_code = 2;
+  // A text for the invoice.
+  optional string reason = 3;
+}
+
+enum CartUntaxedCategory {
+  CART_UNTAXED_CATEGORY_UNSPECIFIED = 0;
+  CART_UNTAXED_CATEGORY_ZERO_RATED = 1;
+  CART_UNTAXED_CATEGORY_EXEMPT = 2;
+  CART_UNTAXED_CATEGORY_REVERSE_CHARGE = 3;
+  CART_UNTAXED_CATEGORY_INTRA_COMMUNITY = 4;
+  CART_UNTAXED_CATEGORY_EXPORT = 5;
+  CART_UNTAXED_CATEGORY_OUT_OF_SCOPE = 6;
 }
 
 message CartCurrency {
@@ -114,6 +192,19 @@ message CartShippingMethod {
   string name = 4;
   CartMoney amount = 5;
   repeated CartShippingMethodIssue issues = 6;
+  // The stock location it leaves from. Set only in a completed cart.
+  optional string stock_location_id = 7;
+  // The address of the stock location. Set only in a completed cart.
+  CartOriginAddress origin_address = 8;
+}
+
+// The part of an address that decides a tax.
+message CartOriginAddress {
+  string country_code = 1;
+  // The ISO 3166-2 subdivision without the country prefix, such as M.
+  optional string province_code = 2;
+  optional string city = 3;
+  optional string postal_code = 4;
 }
 
 // The amount is value / 10^decimals: 10.50 is the value 1050 with 2 decimals.
@@ -153,7 +244,7 @@ message AddCartShippingMethodResponse {}
 message CompleteCartRequest {
   string id = 1;
   string user_id = 2;
-  // The sum of the cart the user agreed to.
+  // The total of the cart the user agreed to.
   CartMoney expected_amount = 3;
 }
 
@@ -243,8 +334,13 @@ enum CartIssue {
   CART_ISSUE_SHIPPING_ADDRESS_MISSING = 2;
   // The store no longer serves the country, so the cart has no currency.
   CART_ISSUE_COUNTRY_NOT_SERVED = 3;
-  // A subtotal or the sum is above 9007199254740991, and is not set.
+  // A subtotal, a tax, or the total is above 9007199254740991, and is not set.
   CART_ISSUE_AMOUNT_TOO_LARGE = 4;
+  // The taxes depend on a field that the shipping or the billing address lacks,
+  // such as the postal code.
+  CART_ISSUE_ADDRESS_INCOMPLETE = 5;
+  // The taxes cannot be calculated, and the user cannot change that.
+  CART_ISSUE_TAXES_UNKNOWN = 6;
 }
 
 enum CartItemIssue {
@@ -317,8 +413,8 @@ enum CartErrorReason {
   SHIPPING_OPTION_NOT_AVAILABLE = 18;
   // FAILED_PRECONDITION: the cart has an issue. Read it to know which.
   CART_NOT_COMPLETABLE = 19;
-  // FAILED_PRECONDITION: the sum of the cart is not the expected one. Show it to
-  // the user again.
+  // FAILED_PRECONDITION: the total of the cart is not the expected one. Show it
+  // to the user again.
   CART_AMOUNT_CHANGED = 20;
   // UNAVAILABLE: the store service cannot be reached. Retry later.
   STORE_DIRECTORY_UNAVAILABLE = 21;
@@ -335,4 +431,6 @@ enum CartErrorReason {
   // FAILED_PRECONDITION: the cart is not for the expected country. Show the user
   // its country and ask.
   CART_COUNTRY_CHANGED = 27;
+  // UNAVAILABLE: the tax service cannot be reached. Retry later.
+  TAX_SERVICE_UNAVAILABLE = 28;
 }

@@ -9,7 +9,7 @@ import { inject, injectable } from 'inversify';
 
 import { buildDeadline } from '../../../deadlines/application/calculations/buildDeadline.js';
 import { CountryCurrencyFindQuery } from '../../../prices/application/models/CountryCurrencyFindQuery.js';
-import { type Currency } from '../../../prices/domain/models/Currency.js';
+import { type CountryCurrency } from '../../../prices/domain/models/CountryCurrency.js';
 import { UuidV4Generator } from '../../../uuid/application/services/UuidV4Generator.js';
 import { resolveNewCart } from '../../domain/calculations/resolveNewCart.js';
 import { type ResolvedCart } from '../../domain/models/ResolvedCart.js';
@@ -91,8 +91,8 @@ export class CartManagementInputPort {
     userId,
   }: CartToCreate): Promise<ResolvedCart> {
     const deadline: Date = buildDeadline();
-    const currency: Currency | null =
-      await this.#queryBus.send<Currency | null>(
+    const currency: CountryCurrency | null =
+      await this.#queryBus.send<CountryCurrency | null>(
         new CountryCurrencyFindQuery({
           deadline,
           filters: { countryCode, storeId: storeId.toLowerCase() },

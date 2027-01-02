@@ -182,6 +182,7 @@ export class ShippingOptionGrpcService {
       priceSetId: shippingOption.priceSetId,
       serviceZoneId: shippingOption.serviceZoneId,
       shippingProfileId: shippingOption.shippingProfileId,
+      stockLocationId: shippingOption.stockLocationId,
       storeId: shippingOption.storeId,
       updatedAt: shippingOption.updatedAt,
     };

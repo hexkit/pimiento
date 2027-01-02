@@ -78,9 +78,12 @@ describe(PriceRegionDirectory, () => {
           <PriceRegionDirectory
             currencies={[CurrencyFixtures.withCodeEur]}
             priceRegionPage={{
-              items: [PriceRegionFixtures.any],
+              items: [
+                PriceRegionFixtures.any,
+                PriceRegionFixtures.withoutTaxInPrices,
+              ],
               page: 2,
-              pageSize: 1,
+              pageSize: 2,
             }}
             storeId={StoreFixtures.any.id}
           />,
@@ -94,7 +97,7 @@ describe(PriceRegionDirectory, () => {
 
       it('should show the name, the currency and the countries of each price region', () => {
         expect(screen.getByText(PriceRegionFixtures.any.name)).toBeDefined();
-        expect(screen.getByText('EUR')).toBeDefined();
+        expect(screen.getByText(/^EUR/)).toBeDefined();
         expect(
           within(
             screen.getByRole('list', {
@@ -104,6 +107,13 @@ describe(PriceRegionDirectory, () => {
             .getAllByRole('listitem')
             .map((item: HTMLElement): string | null => item.textContent),
         ).toStrictEqual(['Spain', 'France']);
+      });
+
+      it('should show whether the prices of each price region include taxes', () => {
+        expect(screen.getByText('EUR · Prices include taxes')).toBeDefined();
+        expect(
+          screen.getByText('USD · Taxes are added to the prices'),
+        ).toBeDefined();
       });
 
       it('should give each price region a deletion button and an edit form', () => {

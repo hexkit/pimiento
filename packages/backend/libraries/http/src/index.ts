@@ -21,6 +21,8 @@ export type {
   CartShippingOption,
   CartShippingOptionPage,
   CartStore,
+  CartTax,
+  CartTaxEffect,
   CartUpdate,
   CityGeoZone,
   CityGeoZoneCreation,

@@ -287,6 +287,33 @@ describe(evaluateTaxCondition, () => {
       HOLDS,
     ],
     [
+      'a region and one of its provinces',
+      SAME_PROVINCE,
+      buildLineBetween(
+        { countryCode: 'ES', provinceCode: 'MD' },
+        { countryCode: 'ES', provinceCode: 'M' },
+      ),
+      HOLDS,
+    ],
+    [
+      'a province and its region',
+      SAME_PROVINCE,
+      buildLineBetween(
+        { countryCode: 'ES', provinceCode: 'TF' },
+        { countryCode: 'ES', provinceCode: 'CN' },
+      ),
+      HOLDS,
+    ],
+    [
+      'two provinces of one region',
+      SAME_PROVINCE,
+      buildLineBetween(
+        { countryCode: 'ES', provinceCode: 'TF' },
+        { countryCode: 'ES', provinceCode: 'GC' },
+      ),
+      FAILS,
+    ],
+    [
       'the same province code in two countries',
       SAME_PROVINCE,
       buildLineBetween(

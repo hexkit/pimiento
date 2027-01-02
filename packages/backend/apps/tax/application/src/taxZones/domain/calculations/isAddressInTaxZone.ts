@@ -10,6 +10,7 @@ import { type TaxZoneArea } from '../models/TaxZoneArea.js';
 import { TaxZoneAreaEffect } from '../models/TaxZoneAreaEffect.js';
 import { type TaxZonePostalCode } from '../models/TaxZonePostalCode.js';
 import { evaluatePostalCode } from './evaluatePostalCode.js';
+import { evaluateProvince } from './evaluateProvince.js';
 import { normalizeCity } from './normalizeCity.js';
 
 function evaluateField<TAreaValue>(
@@ -32,13 +33,6 @@ function evaluateField<TAreaValue>(
   return evaluate(areaValue, addressValue);
 }
 
-function isSameCode(
-  areaCode: string,
-  addressCode: string,
-): Truth<TaxAddressField> {
-  return buildDecidedTruth(areaCode === addressCode);
-}
-
 function isAddressInArea(
   area: TaxZoneArea,
   address: TaxAddress,
@@ -48,13 +42,18 @@ function isAddressInArea(
       TaxAddressField.countryCode,
       area.countryCode,
       address.countryCode,
-      isSameCode,
+      (areaCountryCode: string, countryCode: string): Truth<TaxAddressField> =>
+        buildDecidedTruth(areaCountryCode === countryCode),
     ),
     evaluateField(
       TaxAddressField.provinceCode,
       area.provinceCode,
       address.provinceCode,
-      isSameCode,
+      (
+        areaProvinceCode: string,
+        provinceCode: string,
+      ): Truth<TaxAddressField> =>
+        evaluateProvince(areaProvinceCode, provinceCode, area.countryCode),
     ),
     evaluateField(
       TaxAddressField.city,

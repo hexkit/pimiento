@@ -41,6 +41,8 @@ function buildFormData(countryCodes: readonly string[]): FormData {
   formData.append('name', PriceRegionFixtures.any.name);
   formData.append('currencyCode', PriceRegionFixtures.any.currencyCode);
 
+  formData.append('pricesIncludeTax', 'true');
+
   for (const countryCode of countryCodes) {
     formData.append('countryCodes', countryCode);
   }
@@ -148,6 +150,7 @@ describe(createPriceRegion, () => {
             countryCodes: PriceRegionFixtures.any.countryCodes,
             currencyCode: PriceRegionFixtures.any.currencyCode,
             name: PriceRegionFixtures.any.name,
+            pricesIncludeTax: true,
           },
         );
       });

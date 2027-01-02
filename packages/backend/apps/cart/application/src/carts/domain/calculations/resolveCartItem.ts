@@ -21,6 +21,7 @@ function resolveUnavailableItem(
     shippingProfileId: null,
     sku: null,
     subtotal: null,
+    taxClassId: null,
     unitPrice: null,
   };
 }
@@ -89,6 +90,7 @@ export function resolveCartItem(
     shippingProfileId: product.shippingProfileId,
     sku: productVariant.sku,
     subtotal: calculateItemSubtotal(unitPrice, item.quantity, context.currency),
+    taxClassId: product.taxClassId,
     thumbnail: productVariant.thumbnail ?? product.thumbnail,
     unitPrice,
     variantTitle: productVariant.title,

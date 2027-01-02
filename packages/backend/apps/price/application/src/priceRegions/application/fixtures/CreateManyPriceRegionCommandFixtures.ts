@@ -12,6 +12,7 @@ export class CreateManyPriceRegionCommandFixtures {
         currencyCode: PriceRegionFixtures.another.currencyCode,
         id: PriceRegionFixtures.another.id,
         name: PriceRegionFixtures.another.name,
+        pricesIncludeTax: PriceRegionFixtures.another.pricesIncludeTax,
         storeId: PriceRegionFixtures.another.storeId,
       },
     ]);
@@ -66,6 +67,7 @@ export class CreateManyPriceRegionCommandFixtures {
       currencyCode: PriceRegionFixtures.any.currencyCode,
       id: PriceRegionFixtures.any.id,
       name: PriceRegionFixtures.any.name,
+      pricesIncludeTax: PriceRegionFixtures.any.pricesIncludeTax,
       storeId: PriceRegionFixtures.any.storeId,
     };
   }

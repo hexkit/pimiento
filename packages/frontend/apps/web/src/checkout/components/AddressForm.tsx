@@ -17,7 +17,9 @@ import { saveAddresses } from '../actions/saveAddresses.ts';
 import { buildAddressFieldName } from '../calculations/buildAddressFieldName.ts';
 import { describeCheckoutFailure } from '../calculations/describeCheckoutFailure.ts';
 import { initialCheckoutFormState } from '../data/initialCheckoutFormState.ts';
+import { type CheckoutIssue } from '../models/CheckoutIssue.ts';
 import { AddressFields } from './AddressFields.tsx';
+import { CheckoutIssueList } from './CheckoutIssueList.tsx';
 
 interface KnownAddresses {
   billingAddress: CartAddress | null;
@@ -31,6 +33,8 @@ interface AddressFormProps extends KnownAddresses {
   cartId: string;
   /** The one of the cart, where its prices come from. */
   countryCode: string;
+  /** Why the stored address is not enough. */
+  issues: readonly CheckoutIssue[];
 }
 
 /**
@@ -42,6 +46,7 @@ export function AddressForm({
   canChangeCountry,
   cartId,
   countryCode,
+  issues,
   ...knownAddresses
 }: AddressFormProps): React.JSX.Element {
   const [{ billingAddress, shippingAddress, suggestedAddress }] =
@@ -123,7 +128,9 @@ export function AddressForm({
           </AddressFields>
         </fieldset>
       )}
-      {failureCode === undefined ? null : (
+      {failureCode === undefined ? (
+        <CheckoutIssueList issues={issues} />
+      ) : (
         <Alert tone="error">
           <p>{describeCheckoutFailure(failureCode)}</p>
         </Alert>

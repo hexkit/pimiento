@@ -4,4 +4,5 @@ export interface SeedPriceRegion {
   countryCodes: readonly string[];
   currencyCode: SeedCurrencyCode;
   name: string;
+  pricesIncludeTax: boolean;
 }

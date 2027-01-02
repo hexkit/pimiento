@@ -26,7 +26,10 @@ function findIssues(cart: Cart, context: CartResolutionContext): CartIssue[] {
   return issues;
 }
 
-/** Decides both what an open cart shows as wrong and what stops its completion. */
+/**
+ * Decides both what an open cart shows as wrong and what stops its completion,
+ * except for its taxes, which applyTaxes adds to a cart without issues.
+ */
 export function resolveCart(
   cart: Cart,
   context: CartResolutionContext,
@@ -36,12 +39,20 @@ export function resolveCart(
   );
 
   return buildResolvedCart(cart, {
-    currency: context.currency,
+    currency:
+      context.currency === null
+        ? null
+        : {
+            code: context.currency.code,
+            decimalDigits: context.currency.decimalDigits,
+          },
     issues: findIssues(cart, context),
     items,
+    pricesIncludeTax: context.currency?.pricesIncludeTax ?? null,
     shippingMethods: cart.shippingMethods.map(
       (shippingMethod: CartShippingMethod): ResolvedCartShippingMethod =>
         resolveCartShippingMethod(cart, shippingMethod, items, context),
     ),
+    taxes: null,
   });
 }

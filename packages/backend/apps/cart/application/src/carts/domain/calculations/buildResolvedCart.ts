@@ -1,4 +1,5 @@
 import { type Currency } from '../../../prices/domain/models/Currency.js';
+import { type Tax } from '../../../taxes/domain/models/Tax.js';
 import { type Cart } from '../models/Cart.js';
 import { CartIssue } from '../models/CartIssue.js';
 import { type MoneyAmount } from '../models/MoneyAmount.js';
@@ -13,12 +14,21 @@ export interface ResolvedCartParts {
   readonly currency: Currency | null;
   readonly issues: readonly CartIssue[];
   readonly items: readonly ResolvedCartItem[];
+  readonly pricesIncludeTax: boolean | null;
   readonly shippingMethods: readonly ResolvedCartShippingMethod[];
+  readonly taxes: readonly Tax[] | null;
 }
 
 export function buildResolvedCart(
   cart: Cart,
-  { currency, issues, items, shippingMethods }: ResolvedCartParts,
+  {
+    currency,
+    issues,
+    items,
+    pricesIncludeTax,
+    shippingMethods,
+    taxes,
+  }: ResolvedCartParts,
 ): ResolvedCart {
   const itemSubtotals: (MoneyAmount | null)[] = items.map(
     (item: ResolvedCartItem): MoneyAmount | null => item.subtotal,
@@ -35,7 +45,7 @@ export function buildResolvedCart(
     currency === null
       ? null
       : sumAmounts(shippingAmounts, currency.decimalDigits);
-  const total: MoneyAmount | null =
+  const sumBeforeTaxes: MoneyAmount | null =
     currency === null
       ? null
       : sumAmounts([itemsSubtotal, shippingSubtotal], currency.decimalDigits);
@@ -44,7 +54,7 @@ export function buildResolvedCart(
     ...shippingAmounts,
     itemsSubtotal,
     shippingSubtotal,
-    total,
+    sumBeforeTaxes,
   ].some(isTooLargeAmount);
 
   return {
@@ -56,6 +66,7 @@ export function buildResolvedCart(
       subtotal: omitTooLargeAmount(item.subtotal),
     })),
     itemsSubtotal: omitTooLargeAmount(itemsSubtotal),
+    pricesIncludeTax,
     shippingMethods: shippingMethods.map(
       (
         shippingMethod: ResolvedCartShippingMethod,
@@ -65,6 +76,6 @@ export function buildResolvedCart(
       }),
     ),
     shippingSubtotal: omitTooLargeAmount(shippingSubtotal),
-    total: omitTooLargeAmount(total),
+    taxes,
   };
 }

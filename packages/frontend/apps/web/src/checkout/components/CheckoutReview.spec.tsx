@@ -12,6 +12,12 @@ function readRow(label: string): string | undefined {
   return screen.queryByText(label)?.parentElement?.textContent;
 }
 
+function readLabels(): (string | null)[] {
+  return screen
+    .getAllByRole('term')
+    .map((term: HTMLElement): string | null => term.textContent);
+}
+
 describe(CheckoutReview, () => {
   describe('having nothing left to fix', () => {
     describe('when called', () => {
@@ -29,12 +35,83 @@ describe(CheckoutReview, () => {
         );
         expect(readRow('Sum of the items')).toBe('Sum of the items €39.98');
         expect(readRow('Delivery')).toBe('Delivery €4.99');
-        expect(readRow('Sum')).toBe('Sum €44.97');
+      });
+
+      it('should show the total, and the tax that it includes after it', () => {
+        expect(readRow('Total')).toBe('Total €44.97');
+        expect(readRow('Includes IVA 23%')).toBe('Includes IVA 23% €8.41');
+        expect(readLabels()).toStrictEqual([
+          'Sum of the items',
+          'Delivery',
+          'Total',
+          'Includes IVA 23%',
+        ]);
       });
 
       it('should show nothing to fix', () => {
         expect(screen.queryByRole('alert')).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
+      });
+    });
+  });
+
+  describe('having taxes that the prices do not include', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <CheckoutReview
+            cart={{
+              ...CheckoutFixtures.cartWithDelivery,
+              taxes: [
+                CheckoutFixtures.addedFee,
+                CheckoutFixtures.includedTax,
+                CheckoutFixtures.withheldTax,
+              ],
+            }}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should show them between the subtotals and the total', () => {
+        expect(readLabels()).toStrictEqual([
+          'Sum of the items',
+          'Delivery',
+          'Plus Delivery fee',
+          'Less Retention 1.5%',
+          'Total',
+          'Includes IVA 23%',
+        ]);
+        expect(readRow('Plus Delivery fee')).toBe('Plus Delivery fee €0.50');
+        expect(readRow('Less Retention 1.5%')).toBe(
+          'Less Retention 1.5% −€0.67',
+        );
+      });
+    });
+  });
+
+  describe('having taxes that the store cannot calculate', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(<CheckoutReview cart={CheckoutFixtures.cartWithUnknownTaxes} />);
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should say that the store cannot take the order, and ask for nothing', () => {
+        expect(screen.getByRole('alert').textContent).toBe(
+          'This store cannot take the order yet, because we cannot calculate its taxes.',
+        );
+        expect(screen.queryByRole('link')).toBeNull();
+      });
+
+      it('should show the subtotals and no total', () => {
+        expect(readLabels()).toStrictEqual(['Sum of the items', 'Delivery']);
       });
     });
   });
@@ -97,7 +174,7 @@ describe(CheckoutReview, () => {
         });
 
         it('should leave out a sum that is not known', () => {
-          expect(readRow('Sum')).toBeUndefined();
+          expect(readRow('Total')).toBeUndefined();
         });
       });
     },

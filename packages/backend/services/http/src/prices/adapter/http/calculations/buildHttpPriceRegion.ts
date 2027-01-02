@@ -14,6 +14,7 @@ export function buildHttpPriceRegion(
     currencyCode: priceRegion.currencyCode,
     id: priceRegion.id,
     name: priceRegion.name,
+    pricesIncludeTax: priceRegion.pricesIncludeTax,
     storeId: priceRegion.storeId,
   };
 }

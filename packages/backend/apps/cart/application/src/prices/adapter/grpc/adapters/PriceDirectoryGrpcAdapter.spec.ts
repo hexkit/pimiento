@@ -350,6 +350,7 @@ describe(PriceDirectoryGrpcAdapter, () => {
                   currencyCode: 'eur',
                   id: 'region',
                   name: 'Iberia',
+                  pricesIncludeTax: true,
                   storeId: 'store',
                 },
               ],
@@ -373,7 +374,12 @@ describe(PriceDirectoryGrpcAdapter, () => {
 
         it('should return the expected value', () => {
           expect(result).toStrictEqual([
-            { currencyCode: 'eur', id: 'region', storeId: 'store' },
+            {
+              currencyCode: 'eur',
+              id: 'region',
+              pricesIncludeTax: true,
+              storeId: 'store',
+            },
           ]);
         });
       });

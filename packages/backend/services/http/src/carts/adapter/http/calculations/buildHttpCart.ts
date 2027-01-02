@@ -14,6 +14,7 @@ import { buildHttpCartIssue } from './buildHttpCartIssue.js';
 import { buildHttpCartItemIssue } from './buildHttpCartItemIssue.js';
 import { buildHttpCartMoney } from './buildHttpCartMoney.js';
 import { buildHttpCartShippingMethodIssue } from './buildHttpCartShippingMethodIssue.js';
+import { buildHttpCartTaxes } from './buildHttpCartTaxes.js';
 
 function buildHttpCartItem(item: CartItem): HttpCartItem {
   return {
@@ -70,10 +71,12 @@ export function buildHttpCart(
     issues: cart.issues.map(buildHttpCartIssue),
     items: cart.items.map(buildHttpCartItem),
     itemsSubtotal: buildHttpCartMoney(cart.itemsSubtotal),
+    pricesIncludeTax: cart.pricesIncludeTax ?? null,
     shippingAddress: buildHttpCartAddress(cart.shippingAddress),
     shippingMethods: cart.shippingMethods.map(buildHttpCartShippingMethod),
     shippingSubtotal: buildHttpCartMoney(cart.shippingSubtotal),
     store: { id: cart.storeId, name: storeName },
+    taxes: buildHttpCartTaxes(cart.taxes),
     total: buildHttpCartMoney(cart.total),
   };
 }

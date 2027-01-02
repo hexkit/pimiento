@@ -137,4 +137,7 @@ message ShippingOption {
   string price_set_id = 6;
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // The stock location it sends from, which the fulfillment set of its service
+  // zone names.
+  string stock_location_id = 9;
 }

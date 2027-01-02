@@ -14,6 +14,7 @@ import { CountryCurrencyFinder } from '../../../../prices/application/services/C
 import { PriceFinder } from '../../../../prices/application/services/PriceFinder.js';
 import { CatalogItemFinder } from '../../../../productCatalog/application/services/CatalogItemFinder.js';
 import { StoreReferenceResolver } from '../../../../storeDirectory/application/services/StoreReferenceResolver.js';
+import { taxCalculationOutputPortIdentifier } from '../../../../taxes/application/ports/TaxCalculationOutputPort.js';
 import { UserReferenceResolver } from '../../../../userDirectory/application/services/UserReferenceResolver.js';
 import { UuidContainerModule } from '../../../../uuid/adapter/inversify/modules/UuidContainerModule.js';
 import { AddCartItemsCommandHandler } from '../../../application/handlers/AddCartItemsCommandHandler.js';
@@ -29,6 +30,7 @@ import { CartManagementInputPort } from '../../../application/ports/CartManageme
 import { cartPersistenceOutputPortIdentifier } from '../../../application/ports/CartPersistenceOutputPort.js';
 import { CartResolver } from '../../../application/services/CartResolver.js';
 import { OpenCartFinder } from '../../../application/services/OpenCartFinder.js';
+import { TaxedCartResolver } from '../../../application/services/TaxedCartResolver.js';
 import { CartPersistencePrismaAdapter } from '../../prisma/adapters/CartPersistencePrismaAdapter.js';
 import { CartContainerModule } from './CartContainerModule.js';
 
@@ -55,6 +57,7 @@ describe(CartContainerModule, () => {
           fulfillmentDirectoryOutputPortIdentifier,
           PRISMA_CLIENT_IDENTIFIER,
           queryBusIdentifier,
+          taxCalculationOutputPortIdentifier,
         ] as ServiceIdentifier[]) {
           container
             .bind(serviceIdentifier)
@@ -113,6 +116,7 @@ describe(CartContainerModule, () => {
         ],
         ['CartResolver', CartResolver, CartResolver],
         ['OpenCartFinder', OpenCartFinder, OpenCartFinder],
+        ['TaxedCartResolver', TaxedCartResolver, TaxedCartResolver],
         [
           'CartPersistenceOutputPort',
           cartPersistenceOutputPortIdentifier,

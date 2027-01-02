@@ -4,9 +4,11 @@ import {
   type CartItem,
   type CartShippingMethod,
   type CartShippingOption,
+  type CartTax,
 } from '@pimiento/backend-http';
 
 import { CartFixtures } from '../../carts/fixtures/CartFixtures.ts';
+import { type CheckoutIssue } from '../models/CheckoutIssue.ts';
 import { type DeliveryGroup } from '../models/DeliveryGroup.ts';
 
 const CHAIR_SHIPPING_PROFILE_ID: string =
@@ -14,6 +16,21 @@ const CHAIR_SHIPPING_PROFILE_ID: string =
 
 /** Carts for Portugal on their way to an order. */
 export class CheckoutFixtures {
+  /** A fixed amount that the prices do not include. */
+  public static get addedFee(): CartTax {
+    const fixture: CartTax = {
+      amount: { currencyCode: 'eur', decimals: 2, value: 50 },
+      effect: 'charge',
+      isIncluded: false,
+      name: 'Delivery fee',
+      rate: null,
+      taxableAmount: { currencyCode: 'eur', decimals: 2, value: 4497 },
+      taxId: 'b7000000-0000-4000-8000-000000000002',
+    };
+
+    return fixture;
+  }
+
   public static get bilbaoAddress(): CartAddress {
     const fixture: CartAddress = {
       address1: 'Gran Vía 1',
@@ -43,7 +60,19 @@ export class CheckoutFixtures {
       items: [CheckoutFixtures.sentShirts],
       shippingMethods: [CheckoutFixtures.standardShippingMethod],
       shippingSubtotal: { currencyCode: 'eur', decimals: 2, value: 499 },
+      taxes: [CheckoutFixtures.includedTax],
       total: { currencyCode: 'eur', decimals: 2, value: 4497 },
+    };
+
+    return fixture;
+  }
+
+  public static get cartWithIncompleteAddress(): Cart {
+    const fixture: Cart = {
+      ...CheckoutFixtures.cartWithDelivery,
+      issues: ['address-incomplete'],
+      taxes: null,
+      total: null,
     };
 
     return fixture;
@@ -54,6 +83,8 @@ export class CheckoutFixtures {
     const fixture: Cart = {
       ...CheckoutFixtures.cartWithDelivery,
       items: [CheckoutFixtures.sentShirts, CheckoutFixtures.chair],
+      taxes: null,
+      total: null,
     };
 
     return fixture;
@@ -68,6 +99,19 @@ export class CheckoutFixtures {
           issues: ['shipping-address-not-covered'],
         },
       ],
+      taxes: null,
+      total: null,
+    };
+
+    return fixture;
+  }
+
+  public static get cartWithUnknownTaxes(): Cart {
+    const fixture: Cart = {
+      ...CheckoutFixtures.cartWithDelivery,
+      issues: ['taxes-unknown'],
+      taxes: null,
+      total: null,
     };
 
     return fixture;
@@ -80,6 +124,8 @@ export class CheckoutFixtures {
         CheckoutFixtures.standardShippingMethod,
         CheckoutFixtures.unusedShippingMethod,
       ],
+      taxes: null,
+      total: null,
     };
 
     return fixture;
@@ -148,6 +194,31 @@ export class CheckoutFixtures {
     return fixture;
   }
 
+  public static get includedTax(): CartTax {
+    const fixture: CartTax = {
+      amount: { currencyCode: 'eur', decimals: 2, value: 841 },
+      effect: 'charge',
+      isIncluded: true,
+      name: 'IVA',
+      rate: { decimals: 2, value: 23 },
+      taxableAmount: { currencyCode: 'eur', decimals: 2, value: 3656 },
+      taxId: 'b7000000-0000-4000-8000-000000000001',
+    };
+
+    return fixture;
+  }
+
+  public static get incompleteAddressIssue(): CheckoutIssue {
+    const fixture: CheckoutIssue = {
+      message:
+        'The taxes there depend on the full postal code. Complete the address.',
+      place: 'address',
+      subject: undefined,
+    };
+
+    return fixture;
+  }
+
   public static get parisAddress(): CartAddress {
     const fixture: CartAddress = {
       ...CheckoutFixtures.bilbaoAddress,
@@ -202,6 +273,20 @@ export class CheckoutFixtures {
       name: CheckoutFixtures.chairShippingOption.name,
       shippingOptionId: CheckoutFixtures.chairShippingOption.id,
       shippingProfileId: CHAIR_SHIPPING_PROFILE_ID,
+    };
+
+    return fixture;
+  }
+
+  public static get withheldTax(): CartTax {
+    const fixture: CartTax = {
+      amount: { currencyCode: 'eur', decimals: 2, value: 67 },
+      effect: 'withhold',
+      isIncluded: false,
+      name: 'Retention',
+      rate: { decimals: 3, value: 15 },
+      taxableAmount: { currencyCode: 'eur', decimals: 2, value: 4497 },
+      taxId: 'b7000000-0000-4000-8000-000000000003',
     };
 
     return fixture;

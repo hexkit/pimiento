@@ -44,6 +44,7 @@ function buildPriceRegionRow(priceRegion: PriceRegion): PrismaPriceRegion {
     currency_code: priceRegion.currencyCode,
     id: priceRegion.id,
     name: priceRegion.name,
+    prices_include_tax: priceRegion.pricesIncludeTax,
     store_id: priceRegion.storeId,
     updated_at: priceRegion.updatedAt,
   };
@@ -156,12 +157,15 @@ describe(PriceRegionPersistencePrismaAdapter, () => {
                 currency_code: PriceRegionFixtures.any.currencyCode,
                 id: PriceRegionFixtures.any.id,
                 name: PriceRegionFixtures.any.name,
+                prices_include_tax: PriceRegionFixtures.any.pricesIncludeTax,
                 store_id: PriceRegionFixtures.any.storeId,
               },
               {
                 currency_code: PriceRegionFixtures.another.currencyCode,
                 id: PriceRegionFixtures.another.id,
                 name: PriceRegionFixtures.another.name,
+                prices_include_tax:
+                  PriceRegionFixtures.another.pricesIncludeTax,
                 store_id: PriceRegionFixtures.another.storeId,
               },
             ],
@@ -506,6 +510,7 @@ describe(PriceRegionPersistencePrismaAdapter, () => {
             data: {
               currency_code: PriceRegionFixtures.any.currencyCode,
               name: PriceRegionFixtures.any.name,
+              prices_include_tax: PriceRegionFixtures.any.pricesIncludeTax,
               updated_at: expect.any(Date) as Date,
             },
             where: {
@@ -678,6 +683,33 @@ describe(PriceRegionPersistencePrismaAdapter, () => {
           expect(priceRegionUpdateMock).toHaveBeenCalledExactlyOnceWith({
             data: {
               name: PriceRegionFixtures.any.name,
+              updated_at: expect.any(Date) as Date,
+            },
+            where: {
+              id: PriceRegionFixtures.any.id,
+              store_id: PriceRegionFixtures.any.storeId,
+            },
+          });
+        });
+      });
+    });
+
+    describe('having only whether the prices include taxes', () => {
+      describe('when called', () => {
+        beforeAll(async () => {
+          await priceRegionPersistencePrismaAdapter.update(
+            UpdatePriceRegionCommandFixtures.withOnlyPricesIncludeTax,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call priceRegion.update() with only that', () => {
+          expect(priceRegionUpdateMock).toHaveBeenCalledExactlyOnceWith({
+            data: {
+              prices_include_tax: false,
               updated_at: expect.any(Date) as Date,
             },
             where: {

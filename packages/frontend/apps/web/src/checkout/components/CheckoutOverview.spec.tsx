@@ -113,6 +113,7 @@ describe(CheckoutOverview, () => {
             canChangeCountry: true,
             cartId: CartFixtures.any.id,
             countryCode: 'PT',
+            issues: [],
             shippingAddress: cartFixture.shippingAddress,
             suggestedAddress: suggestedAddressFixture,
           });
@@ -126,6 +127,55 @@ describe(CheckoutOverview, () => {
       });
     },
   );
+
+  describe('having an address that does not decide the taxes', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        renderOverview({
+          canChangeCountry: true,
+          cart: CheckoutFixtures.cartWithIncompleteAddress,
+          openSection: 'address',
+          storeName: STORE_NAME_FIXTURE,
+          suggestedAddress: undefined,
+        });
+      });
+
+      afterAll(() => {
+        cleanup();
+        vitest.clearAllMocks();
+      });
+
+      it('should open the address with what is missing', () => {
+        expect((AddressForm as Mock).mock.calls[0]?.[0]).toStrictEqual({
+          billingAddress: null,
+          canChangeCountry: true,
+          cartId: CartFixtures.any.id,
+          countryCode: 'PT',
+          issues: [CheckoutFixtures.incompleteAddressIssue],
+          shippingAddress:
+            CheckoutFixtures.cartWithIncompleteAddress.shippingAddress,
+          suggestedAddress: undefined,
+        });
+      });
+
+      it('should not offer to keep the address', () => {
+        expect(readHref('Keep the address as it was')).toBeUndefined();
+      });
+
+      it('should show the subtotals, and say that the taxes come later', () => {
+        expect(
+          screen
+            .getAllByRole('term')
+            .map((term: HTMLElement): string | null => term.textContent),
+        ).toStrictEqual(['Sum of the items', 'Delivery']);
+        expect(
+          screen.getByText(
+            'You see the taxes and the total here once the steps before are done.',
+          ),
+        ).toBeDefined();
+      });
+    });
+  });
 
   describe.each<[string, Cart, string | undefined, string | undefined]>([
     ['no delivery', CheckoutFixtures.cartWithAddress, undefined, undefined],

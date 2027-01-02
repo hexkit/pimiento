@@ -12,6 +12,7 @@ export class CartFixtures {
       issues: [],
       items: [CartFixtures.anyItem],
       itemsSubtotal: null,
+      pricesIncludeTax: null,
       shippingAddress: null,
       shippingMethods: [],
       shippingSubtotal: null,
@@ -19,6 +20,7 @@ export class CartFixtures {
         id: 'e0000001-0000-4000-8000-000000000001',
         name: 'Corner shop',
       },
+      taxes: null,
       total: null,
     };
 

@@ -52,6 +52,31 @@ async function createAnyPriceRegion(): Promise<void> {
 
 describe(PriceRegionForm, () => {
   describe('having no price region', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <PriceRegionForm
+            currencies={CurrencyFixtures.anyList.currencies}
+            storeId={StoreFixtures.any.id}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should propose prices that include taxes, and say what that means', () => {
+        expect(
+          screen.getByRole<HTMLInputElement>('checkbox', {
+            description:
+              'Then shoppers pay the prices as written. Otherwise, the checkout adds the taxes to them.',
+            name: 'The prices include taxes',
+          }).checked,
+        ).toBe(true);
+      });
+    });
+
     describe('when submitted, and createPriceRegion() resolves a failure', () => {
       beforeAll(async () => {
         (
@@ -81,6 +106,7 @@ describe(PriceRegionForm, () => {
           ['name', 'Iberia'],
           ['currencyCode', 'usd'],
           ['countryCodes', 'ES'],
+          ['pricesIncludeTax', 'true'],
         ]);
       });
 
@@ -178,6 +204,7 @@ describe(PriceRegionForm, () => {
           ['currencyCode', PriceRegionFixtures.any.currencyCode],
           ['countryCodes', 'ES'],
           ['countryCodes', 'FR'],
+          ['pricesIncludeTax', 'true'],
         ]);
       });
 
@@ -185,6 +212,30 @@ describe(PriceRegionForm, () => {
         expect(screen.getByRole('status').textContent).toBe(
           `Saved “${PriceRegionFixtures.any.name}”.`,
         );
+      });
+    });
+
+    describe('when called, and its prices do not include taxes', () => {
+      beforeAll(() => {
+        render(
+          <PriceRegionForm
+            currencies={CurrencyFixtures.anyList.currencies}
+            priceRegion={PriceRegionFixtures.withoutTaxInPrices}
+            storeId={StoreFixtures.any.id}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should not check that they do', () => {
+        expect(
+          screen.getByRole<HTMLInputElement>('checkbox', {
+            name: 'The prices include taxes',
+          }).checked,
+        ).toBe(false);
       });
     });
   });

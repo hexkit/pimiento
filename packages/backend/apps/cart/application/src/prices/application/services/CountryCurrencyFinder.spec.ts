@@ -41,10 +41,15 @@ describe(CountryCurrencyFinder, () => {
             [{ countryCode: 'ES', regionId: 'region' }],
           );
           priceDirectoryOutputPortMock.findPriceRegions.mockResolvedValueOnce([
-            { currencyCode: 'eur', id: 'region', storeId: 'store' },
+            {
+              currencyCode: 'eur',
+              id: 'region',
+              pricesIncludeTax: true,
+              storeId: 'store',
+            },
           ]);
           priceDirectoryOutputPortMock.findCurrencies.mockResolvedValueOnce([
-            PriceFixtures.anyCurrency,
+            { code: 'eur', decimalDigits: 2 },
           ]);
           result = await countryCurrencyFinder.findOne(
             { countryCode: 'ES', storeId: 'store' },
@@ -149,7 +154,12 @@ describe(CountryCurrencyFinder, () => {
             [{ countryCode: 'ES', regionId: 'region' }],
           );
           priceDirectoryOutputPortMock.findPriceRegions.mockResolvedValueOnce([
-            { currencyCode: 'eur', id: 'region', storeId: 'store' },
+            {
+              currencyCode: 'eur',
+              id: 'region',
+              pricesIncludeTax: true,
+              storeId: 'store',
+            },
           ]);
           priceDirectoryOutputPortMock.findCurrencies.mockResolvedValueOnce([]);
           result = await countryCurrencyFinder.findOne(
@@ -182,11 +192,21 @@ describe(CountryCurrencyFinder, () => {
             ],
           );
           priceDirectoryOutputPortMock.findPriceRegions.mockResolvedValueOnce([
-            { currencyCode: 'eur', id: 'region', storeId: 'store' },
-            { currencyCode: 'usd', id: 'other-region', storeId: 'other-store' },
+            {
+              currencyCode: 'eur',
+              id: 'region',
+              pricesIncludeTax: true,
+              storeId: 'store',
+            },
+            {
+              currencyCode: 'usd',
+              id: 'other-region',
+              pricesIncludeTax: false,
+              storeId: 'other-store',
+            },
           ]);
           priceDirectoryOutputPortMock.findCurrencies.mockResolvedValueOnce([
-            PriceFixtures.anyCurrency,
+            { code: 'eur', decimalDigits: 2 },
             { code: 'usd', decimalDigits: 2 },
           ]);
 

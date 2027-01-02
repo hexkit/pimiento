@@ -12,6 +12,7 @@ export class CatalogItemsFixtures {
       id: '00000005-0000-4000-8000-000000000000',
       isPublished: true,
       shippingProfileId: '00000009-0000-4000-8000-000000000000',
+      taxClassId: '0000000f-0000-4000-8000-000000000000',
       thumbnail: 'https://example.com/product.png',
       title: 'Current product',
     };

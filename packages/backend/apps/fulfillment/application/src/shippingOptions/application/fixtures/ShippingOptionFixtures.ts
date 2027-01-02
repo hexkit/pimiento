@@ -1,6 +1,7 @@
 import { PriceSetFixtures } from '../../../priceSets/application/fixtures/PriceSetFixtures.js';
 import { ServiceZoneFixtures } from '../../../serviceZones/application/fixtures/ServiceZoneFixtures.js';
 import { ShippingProfileFixtures } from '../../../shippingProfiles/application/fixtures/ShippingProfileFixtures.js';
+import { StockLocationFixtures } from '../../../stockLocations/application/fixtures/StockLocationFixtures.js';
 import { type ShippingOption } from '../../domain/models/ShippingOption.js';
 import { type CreateShippingOptionCommand } from '../models/CreateShippingOptionCommand.js';
 import { type PricedShippingOption } from '../models/PricedShippingOption.js';
@@ -10,6 +11,7 @@ export class ShippingOptionFixtures {
     const fixture: ShippingOption = {
       ...ShippingOptionFixtures.anyPriced,
       createdAt: new Date('2026-12-24T00:00:00.000Z'),
+      stockLocationId: StockLocationFixtures.any.id,
       updatedAt: new Date('2026-12-24T00:00:00.000Z'),
     };
 

@@ -6,6 +6,7 @@ import { configServiceIdentifier } from '@inversifyjs/config';
 import {
   ServiceZoneServiceClient,
   ShippingOptionServiceClient,
+  StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { Container, type Newable, type ServiceIdentifier } from 'inversify';
 
@@ -54,6 +55,11 @@ describe(FulfillmentDirectoryContainerModule, () => {
           'ShippingOptionServiceClient',
           ShippingOptionServiceClient,
           ShippingOptionServiceClient,
+        ],
+        [
+          'StockLocationServiceClient',
+          StockLocationServiceClient,
+          StockLocationServiceClient,
         ],
         [
           'FulfillmentDirectoryEnvironmentService',

@@ -122,6 +122,7 @@ export class FulfillmentFixtures {
       priceSetId: PriceFixtures.anyPrice.priceSetId,
       serviceZoneId: FulfillmentFixtures.anyServiceZone.id,
       shippingProfileId: FulfillmentFixtures.anyShippingProfile.id,
+      stockLocationId: FulfillmentFixtures.anyStockLocation.id,
       storeId: StoreFixtures.any.id,
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     };

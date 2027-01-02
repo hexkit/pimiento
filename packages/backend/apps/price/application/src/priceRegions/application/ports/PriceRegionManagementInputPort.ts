@@ -19,6 +19,8 @@ import { type PriceRegionToCreate } from '../models/PriceRegionToCreate.js';
 import { type PriceRegionToUpdate } from '../models/PriceRegionToUpdate.js';
 import { UpdatePriceRegionCommand } from '../models/UpdatePriceRegionCommand.js';
 
+const DEFAULT_PRICES_INCLUDE_TAX: boolean = true;
+
 @injectable()
 export class PriceRegionManagementInputPort {
   readonly #commandBus: CommandBus;
@@ -96,6 +98,7 @@ export class PriceRegionManagementInputPort {
         currencyCode: priceRegion.currencyCode,
         id: priceRegion.id,
         name: priceRegion.name,
+        pricesIncludeTax: priceRegion.pricesIncludeTax,
         storeId: priceRegion.storeId,
       }),
     );
@@ -147,6 +150,8 @@ export class PriceRegionManagementInputPort {
       currencyCode: priceRegion.currencyCode,
       id,
       name: priceRegion.name,
+      pricesIncludeTax:
+        priceRegion.pricesIncludeTax ?? DEFAULT_PRICES_INCLUDE_TAX,
       storeId: priceRegion.storeId,
     };
   }

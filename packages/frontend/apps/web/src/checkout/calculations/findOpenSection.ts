@@ -14,7 +14,11 @@ export function findOpenSection(
     return 'items';
   }
 
-  if (cart.shippingAddress === null || step === 'address') {
+  const isAddressDone: boolean =
+    cart.shippingAddress !== null &&
+    (!cart.issues.includes('address-incomplete') || step === 'delivery');
+
+  if (!isAddressDone || step === 'address') {
     return 'address';
   }
 

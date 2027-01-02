@@ -18,6 +18,7 @@ export async function createPriceRegions(
           countryCodes: [...priceRegion.countryCodes],
           currencyCode: priceRegion.currencyCode,
           name: priceRegion.name,
+          pricesIncludeTax: priceRegion.pricesIncludeTax,
           storeId,
         }),
       ),

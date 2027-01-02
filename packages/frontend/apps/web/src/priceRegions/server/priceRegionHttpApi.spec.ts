@@ -51,6 +51,7 @@ const PRICE_REGION_CREATION_FIXTURE: PriceRegionCreation = {
   countryCodes: ['ES', 'FR'],
   currencyCode: PriceRegionFixtures.any.currencyCode,
   name: PriceRegionFixtures.any.name,
+  pricesIncludeTax: true,
 };
 const STORE_ID_FIXTURE: string = StoreFixtures.any.id;
 

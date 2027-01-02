@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { TaxFixtures } from '../../../taxes/application/fixtures/TaxFixtures.js';
 import { CartFixtures } from '../../application/fixtures/CartFixtures.js';
 import { type CartItem } from '../models/CartItem.js';
 import { type CartShippingMethod } from '../models/CartShippingMethod.js';
@@ -25,6 +26,7 @@ describe(resolveCompletedCart, () => {
               ...item,
               issues: [],
               subtotal: { decimals: 2, value: 2100n },
+              taxClassId: null,
             }),
           ),
           itemsSubtotal: { decimals: 2, value: 2100n },
@@ -37,7 +39,7 @@ describe(resolveCompletedCart, () => {
             }),
           ),
           shippingSubtotal: { decimals: 2, value: 495n },
-          total: { decimals: 2, value: 2595n },
+          taxes: [TaxFixtures.any],
         });
       });
     });

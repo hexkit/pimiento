@@ -15,14 +15,14 @@ import { CartInvalidError } from '../models/CartInvalidError.js';
 import { CartNotCompletableError } from '../models/CartNotCompletableError.js';
 import { CompleteCartCommand } from '../models/CompleteCartCommand.js';
 import { type CartPersistenceOutputPort } from '../ports/CartPersistenceOutputPort.js';
-import { type CartResolver } from '../services/CartResolver.js';
 import { type OpenCartFinder } from '../services/OpenCartFinder.js';
+import { type TaxedCartResolver } from '../services/TaxedCartResolver.js';
 import { CompleteCartCommandHandler } from './CompleteCartCommandHandler.js';
 
 const DEADLINE_FIXTURE: Date = new Date('2026-12-31T10:00:04.000Z');
 
 describe(CompleteCartCommandHandler, () => {
-  let cartResolverMock: Mocked<CartResolver>;
+  let taxedCartResolverMock: Mocked<TaxedCartResolver>;
   let openCartFinderMock: Mocked<OpenCartFinder>;
   let cartPersistenceOutputPortMock: Mocked<CartPersistenceOutputPort>;
   let completeCartCommandHandler: CompleteCartCommandHandler;
@@ -30,10 +30,10 @@ describe(CompleteCartCommandHandler, () => {
   beforeAll(() => {
     vitest.useFakeTimers({ now: new Date('2026-12-31T10:00:00.000Z') });
 
-    cartResolverMock = {
+    taxedCartResolverMock = {
       resolveMany: vitest.fn(),
       resolveOne: vitest.fn(),
-    } as Partial<Mocked<CartResolver>> as Mocked<CartResolver>;
+    } as Partial<Mocked<TaxedCartResolver>> as Mocked<TaxedCartResolver>;
     openCartFinderMock = { findOrThrow: vitest.fn() } as Partial<
       Mocked<OpenCartFinder>
     > as Mocked<OpenCartFinder>;
@@ -50,7 +50,7 @@ describe(CompleteCartCommandHandler, () => {
       updateItem: vitest.fn(),
     };
     completeCartCommandHandler = new CompleteCartCommandHandler(
-      cartResolverMock,
+      taxedCartResolverMock,
       openCartFinderMock,
       cartPersistenceOutputPortMock,
     );
@@ -67,8 +67,8 @@ describe(CompleteCartCommandHandler, () => {
           openCartFinderMock.findOrThrow.mockResolvedValueOnce(
             CartFixtures.any,
           );
-          cartResolverMock.resolveOne.mockResolvedValueOnce(
-            ResolvedCartFixtures.any,
+          taxedCartResolverMock.resolveOne.mockResolvedValueOnce(
+            ResolvedCartFixtures.withTaxes,
           );
           await completeCartCommandHandler.handle(
             new CompleteCartCommand({
@@ -88,17 +88,16 @@ describe(CompleteCartCommandHandler, () => {
         });
 
         it('should resolve the cart', () => {
-          expect(cartResolverMock.resolveOne).toHaveBeenCalledExactlyOnceWith(
-            CartFixtures.any,
-            DEADLINE_FIXTURE,
-          );
+          expect(
+            taxedCartResolverMock.resolveOne,
+          ).toHaveBeenCalledExactlyOnceWith(CartFixtures.any, DEADLINE_FIXTURE);
         });
 
         it('should complete the cart', () => {
           expect(
             cartPersistenceOutputPortMock.complete,
           ).toHaveBeenCalledExactlyOnceWith(
-            ResolvedCartFixtures.any,
+            ResolvedCartFixtures.withTaxes,
             new Date('2026-12-31T10:00:00.000Z'),
             DEADLINE_FIXTURE,
           );
@@ -112,8 +111,8 @@ describe(CompleteCartCommandHandler, () => {
           openCartFinderMock.findOrThrow.mockResolvedValueOnce(
             CartFixtures.any,
           );
-          cartResolverMock.resolveOne.mockResolvedValueOnce(
-            ResolvedCartFixtures.any,
+          taxedCartResolverMock.resolveOne.mockResolvedValueOnce(
+            ResolvedCartFixtures.withTaxes,
           );
           await completeCartCommandHandler.handle(
             new CompleteCartCommand({
@@ -148,8 +147,8 @@ describe(CompleteCartCommandHandler, () => {
           openCartFinderMock.findOrThrow.mockResolvedValueOnce(
             CartFixtures.any,
           );
-          cartResolverMock.resolveOne.mockResolvedValueOnce(
-            ResolvedCartFixtures.any,
+          taxedCartResolverMock.resolveOne.mockResolvedValueOnce(
+            ResolvedCartFixtures.withTaxes,
           );
           try {
             await completeCartCommandHandler.handle(
@@ -190,8 +189,8 @@ describe(CompleteCartCommandHandler, () => {
           openCartFinderMock.findOrThrow.mockResolvedValueOnce(
             CartFixtures.any,
           );
-          cartResolverMock.resolveOne.mockResolvedValueOnce(
-            ResolvedCartFixtures.any,
+          taxedCartResolverMock.resolveOne.mockResolvedValueOnce(
+            ResolvedCartFixtures.withTaxes,
           );
           try {
             await completeCartCommandHandler.handle(
@@ -232,7 +231,7 @@ describe(CompleteCartCommandHandler, () => {
           openCartFinderMock.findOrThrow.mockResolvedValueOnce(
             CartFixtures.any,
           );
-          cartResolverMock.resolveOne.mockResolvedValueOnce(
+          taxedCartResolverMock.resolveOne.mockResolvedValueOnce(
             ResolvedCartFixtures.withoutItems,
           );
           try {

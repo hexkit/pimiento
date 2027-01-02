@@ -1,4 +1,7 @@
-import { hasIso3166Subdivisions } from '@pimiento/backend-iso-3166';
+import {
+  hasIso3166Subdivisions,
+  listIso3166SubdivisionLineage,
+} from '@pimiento/backend-iso-3166';
 
 import { type TaxAttributeCondition } from '../../../taxConditions/domain/models/TaxAttributeCondition.js';
 import { TaxAttributeSubject } from '../../../taxConditions/domain/models/TaxAttributeSubject.js';
@@ -32,12 +35,18 @@ function compareAddressField(
   condition: TaxSamePlaceCondition,
   addressField: 'countryCode' | 'provinceCode',
   line: TaxLine,
+  isSame: (first: string, second: string) => boolean,
 ): Truth<UnknownTaxFact> {
   const places: TaxPlace[] = [condition.firstPlace, condition.secondPlace];
-  const [first, second]: (string | null)[] = places.map(
-    (place: TaxPlace): string | null =>
-      line.addressByPlace[place][addressField],
-  );
+  const first: string | null =
+    line.addressByPlace[condition.firstPlace][addressField];
+  const second: string | null =
+    line.addressByPlace[condition.secondPlace][addressField];
+
+  if (first !== null && second !== null) {
+    return buildDecidedTruth(isSame(first, second));
+  }
+
   const missing: UnknownTaxFact[] = places
     .filter(
       (place: TaxPlace): boolean =>
@@ -49,9 +58,19 @@ function compareAddressField(
       type: UnknownTaxFactType.addressField,
     }));
 
-  return missing.length === 0
-    ? buildDecidedTruth(first === second)
-    : { isDecided: false, missing };
+  return { isDecided: false, missing };
+}
+
+/** An address can name only the region around its province. */
+function isSameProvince(
+  countryCode: string,
+  first: string,
+  second: string,
+): boolean {
+  return (
+    listIso3166SubdivisionLineage(countryCode, first).includes(second) ||
+    listIso3166SubdivisionLineage(countryCode, second).includes(first)
+  );
 }
 
 /** A country without provinces is all one province. */
@@ -63,6 +82,7 @@ function isSamePlace(
     condition,
     'countryCode',
     line,
+    (first: string, second: string): boolean => first === second,
   );
   const { countryCode }: TaxAddress = line.addressByPlace[condition.firstPlace];
 
@@ -71,7 +91,13 @@ function isSamePlace(
     isSameCountry.holds &&
     countryCode !== null &&
     hasIso3166Subdivisions(countryCode)
-    ? compareAddressField(condition, 'provinceCode', line)
+    ? compareAddressField(
+        condition,
+        'provinceCode',
+        line,
+        (first: string, second: string): boolean =>
+          isSameProvince(countryCode, first, second),
+      )
     : isSameCountry;
 }
 

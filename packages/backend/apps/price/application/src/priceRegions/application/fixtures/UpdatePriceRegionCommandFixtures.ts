@@ -52,6 +52,7 @@ export class UpdatePriceRegionCommandFixtures {
       ...UpdatePriceRegionCommandFixtures.#anyProperties,
       currencyCode: undefined,
       name: undefined,
+      pricesIncludeTax: undefined,
     });
   }
 
@@ -60,6 +61,7 @@ export class UpdatePriceRegionCommandFixtures {
       ...UpdatePriceRegionCommandFixtures.#anyProperties,
       countries: undefined,
       name: undefined,
+      pricesIncludeTax: undefined,
     });
   }
 
@@ -68,6 +70,17 @@ export class UpdatePriceRegionCommandFixtures {
       ...UpdatePriceRegionCommandFixtures.#anyProperties,
       countries: undefined,
       currencyCode: undefined,
+      pricesIncludeTax: undefined,
+    });
+  }
+
+  public static get withOnlyPricesIncludeTax(): UpdatePriceRegionCommand {
+    return new UpdatePriceRegionCommand({
+      ...UpdatePriceRegionCommandFixtures.#anyProperties,
+      countries: undefined,
+      currencyCode: undefined,
+      name: undefined,
+      pricesIncludeTax: false,
     });
   }
 
@@ -80,13 +93,19 @@ export class UpdatePriceRegionCommandFixtures {
 
   static get #anyProperties(): Pick<
     UpdatePriceRegionCommand,
-    'countries' | 'currencyCode' | 'id' | 'name' | 'storeId'
+    | 'countries'
+    | 'currencyCode'
+    | 'id'
+    | 'name'
+    | 'pricesIncludeTax'
+    | 'storeId'
   > {
     return {
       countries: [PriceRegionCountryFixtures.any],
       currencyCode: PriceRegionFixtures.any.currencyCode,
       id: PriceRegionFixtures.any.id,
       name: PriceRegionFixtures.any.name,
+      pricesIncludeTax: PriceRegionFixtures.any.pricesIncludeTax,
       storeId: PriceRegionFixtures.any.storeId,
     };
   }

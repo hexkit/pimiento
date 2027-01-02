@@ -32,12 +32,34 @@ function buildCartIssue(issue: CartIssue, countryCode: string): CheckoutIssue {
   );
 
   return cartPageMessage === undefined
-    ? {
+    ? buildCheckoutOnlyIssue(issue)
+    : { message: cartPageMessage, place: 'cart', subject: undefined };
+}
+
+/** For an issue that the cart page cannot fix. */
+function buildCheckoutOnlyIssue(issue: CartIssue): CheckoutIssue {
+  switch (issue) {
+    case 'address-incomplete':
+      return {
+        message:
+          'The taxes there depend on the full postal code. Complete the address.',
+        place: 'address',
+        subject: undefined,
+      };
+    case 'taxes-unknown':
+      return {
+        message:
+          'This store cannot take the order yet, because we cannot calculate its taxes.',
+        place: undefined,
+        subject: undefined,
+      };
+    default:
+      return {
         message: 'This cart has no shipping address.',
         place: 'address',
         subject: undefined,
-      }
-    : { message: cartPageMessage, place: 'cart', subject: undefined };
+      };
+  }
 }
 
 function buildItemIssue(issue: CartItemIssue, item: CartItem): CheckoutIssue {

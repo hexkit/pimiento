@@ -3,7 +3,12 @@ import {
   type CartAddressType,
   type CartItem as PrismaCartItem,
   type CartShippingMethod as PrismaCartShippingMethod,
+  type CartTaxLine as PrismaCartTaxLine,
 } from '../../../../generated/prisma/client.js';
+import { TaxEffect } from '../../../../taxes/domain/models/TaxEffect.js';
+import { type TaxLine } from '../../../../taxes/domain/models/TaxLine.js';
+import { UntaxedCategory } from '../../../../taxes/domain/models/UntaxedCategory.js';
+import { buildUtcDate } from '../../../application/calculations/buildUtcDate.js';
 import { type Cart } from '../../../domain/models/Cart.js';
 import { type CartAddress } from '../../../domain/models/CartAddress.js';
 import { type CartItem } from '../../../domain/models/CartItem.js';
@@ -67,8 +72,44 @@ function buildShippingMethod(
     ),
     id: shippingMethod.id,
     name: shippingMethod.name,
+    originAddress:
+      shippingMethod.origin_country_code === null
+        ? null
+        : {
+            city: shippingMethod.origin_city,
+            countryCode: shippingMethod.origin_country_code,
+            postalCode: shippingMethod.origin_postal_code,
+            provinceCode: shippingMethod.origin_province_code,
+          },
     shippingOptionId: shippingMethod.shipping_option_id,
     shippingProfileId: shippingMethod.shipping_profile_id,
+    stockLocationId: shippingMethod.stock_location_id,
+  };
+}
+
+function buildTaxLine(taxLine: PrismaCartTaxLine): TaxLine {
+  return {
+    amount: { decimals: taxLine.amount_decimals, value: taxLine.amount_value },
+    effect: TaxEffect[taxLine.effect],
+    isIncluded: taxLine.is_included,
+    itemId: taxLine.cart_item_id,
+    name: taxLine.name,
+    rate: buildAmount(taxLine.rate_value, taxLine.rate_decimals),
+    shippingMethodId: taxLine.cart_shipping_method_id,
+    taxableAmount: {
+      decimals: taxLine.amount_decimals,
+      value: taxLine.taxable_amount_value,
+    },
+    taxId: taxLine.tax_id,
+    taxRuleId: taxLine.tax_rule_id,
+    untaxed:
+      taxLine.untaxed_category === null
+        ? null
+        : {
+            category: UntaxedCategory[taxLine.untaxed_category],
+            reason: taxLine.untaxed_reason,
+            reasonCode: taxLine.untaxed_reason_code,
+          },
   };
 }
 
@@ -84,9 +125,14 @@ export function buildCart(cart: CartWithRelations): Cart {
         : { code: cart.currency_code, decimalDigits: cart.currency_digits },
     id: cart.id,
     items: cart.items.map(buildItem),
+    pricesIncludeTax: cart.prices_include_tax,
     shippingAddress: findAddress(cart.addresses, 'shipping'),
     shippingMethods: cart.shippingMethods.map(buildShippingMethod),
     storeId: cart.store_id,
+    taxedOn: cart.taxed_on === null ? null : buildUtcDate(cart.taxed_on),
+    taxLines:
+      cart.completed_at === null ? null : cart.taxLines.map(buildTaxLine),
+    total: buildAmount(cart.total_value, cart.currency_digits),
     updatedAt: cart.updated_at,
     userId: cart.user_id,
     version: cart.version,

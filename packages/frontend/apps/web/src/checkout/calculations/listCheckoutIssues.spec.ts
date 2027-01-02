@@ -38,6 +38,16 @@ describe(listCheckoutIssues, () => {
       'address',
       'This cart has no shipping address.',
     ],
+    [
+      'address-incomplete',
+      'address',
+      'The taxes there depend on the full postal code. Complete the address.',
+    ],
+    [
+      'taxes-unknown',
+      undefined,
+      'This store cannot take the order yet, because we cannot calculate its taxes.',
+    ],
   ])(
     'having a cart with %s',
     (

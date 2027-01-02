@@ -52,6 +52,7 @@ function buildPriceRegionCreation(
     countryCodes: [firstCountryCode, secondCountryCode],
     currencyCode: requireCurrencyCode(world, currencyAlias),
     name: priceRegionName,
+    pricesIncludeTax: true,
   };
 }
 
@@ -123,6 +124,73 @@ Given(
   },
 );
 
+Given(
+  '{string} created the price region {string} of the store {string} in {string} for the countries {string} and {string}, with prices without taxes',
+  async function (
+    this: E2eWorld,
+    name: string,
+    priceRegionAlias: string,
+    storeAlias: string,
+    currencyAlias: string,
+    firstCountryCode: string,
+    secondCountryCode: string,
+  ): Promise<void> {
+    await createPriceRegion(
+      this,
+      name,
+      priceRegionAlias,
+      requireStoreId(this, storeAlias),
+      {
+        ...buildPriceRegionCreation(
+          this,
+          priceRegionAlias,
+          currencyAlias,
+          firstCountryCode,
+          secondCountryCode,
+        ),
+        pricesIncludeTax: false,
+      },
+    );
+  },
+);
+
+When(
+  '{string} creates the price region {string} of the store {string} in {string} without saying whether its prices include taxes',
+  async function (
+    this: E2eWorld,
+    name: string,
+    priceRegionName: string,
+    storeAlias: string,
+    currencyAlias: string,
+  ): Promise<void> {
+    await sendPriceRegionOperation(this, name, createPriceRegionOperation, {
+      body: {
+        countryCodes: [ANY_COUNTRY_CODE],
+        currencyCode: requireCurrencyCode(this, currencyAlias),
+        name: priceRegionName,
+      },
+      pathParameters: { storeId: requireStoreId(this, storeAlias) },
+    });
+  },
+);
+
+When(
+  '{string} says that the prices of the price region {string} do not include taxes',
+  async function (
+    this: E2eWorld,
+    name: string,
+    priceRegionAlias: string,
+  ): Promise<void> {
+    await sendPriceRegionUpdate(
+      this,
+      name,
+      priceRegionAlias,
+      requirePriceRegion(this, priceRegionAlias).storeId,
+      { pricesIncludeTax: false },
+    );
+  },
+);
+
 When(
   '{string} creates the price region {string} of the store {string} in {string} for the countries {string} and {string}',
   async function (
@@ -161,6 +229,7 @@ When(
         countryCodes: [],
         currencyCode: requireCurrencyCode(this, currencyAlias),
         name: priceRegionName,
+        pricesIncludeTax: true,
       },
       pathParameters: { storeId: requireStoreId(this, storeAlias) },
     });
@@ -180,6 +249,7 @@ When(
         countryCodes: [ANY_COUNTRY_CODE],
         currencyCode: buildScenarioCurrencyCode(),
         name: priceRegionName,
+        pricesIncludeTax: true,
       },
       pathParameters: { storeId: requireStoreId(this, storeAlias) },
     });
@@ -199,6 +269,7 @@ When(
         countryCodes: [ANY_COUNTRY_CODE],
         currencyCode: requireCurrencyCode(this, currencyAlias),
         name: priceRegionName,
+        pricesIncludeTax: true,
       },
       pathParameters: { storeId: UNKNOWN_STORE_ID },
     });
@@ -364,6 +435,23 @@ Then(
         (priceRegion: PriceRegion): string => priceRegion.name,
       ),
       [priceRegionName],
+    );
+  },
+);
+
+Then(
+  /^the prices of the price region "([^"]*)" (include|do not include) taxes for "([^"]*)"$/,
+  async function (
+    this: E2eWorld,
+    priceRegionAlias: string,
+    verb: string,
+    name: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      (await readPriceRegions(this, name, priceRegionAlias)).map(
+        (priceRegion: PriceRegion): boolean => priceRegion.pricesIncludeTax,
+      ),
+      [verb === 'include'],
     );
   },
 );

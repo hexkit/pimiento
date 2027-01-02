@@ -14,7 +14,9 @@ export function describeCartIssue(
       return `This store no longer delivers to ${findCountryName(countryCode)}. Change the country of the cart.`;
     case 'no-items':
       return 'This cart is empty.';
+    case 'address-incomplete':
     case 'shipping-address-missing':
+    case 'taxes-unknown':
       return undefined;
   }
 }

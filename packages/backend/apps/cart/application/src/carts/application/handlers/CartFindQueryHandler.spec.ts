@@ -13,23 +13,23 @@ import { ResolvedCartFixtures } from '../fixtures/ResolvedCartFixtures.js';
 import { CartFindQuery } from '../models/CartFindQuery.js';
 import { CartFindQueryInvalidError } from '../models/CartFindQueryInvalidError.js';
 import { type CartPersistenceOutputPort } from '../ports/CartPersistenceOutputPort.js';
-import { type CartResolver } from '../services/CartResolver.js';
+import { type TaxedCartResolver } from '../services/TaxedCartResolver.js';
 import { CartFindQueryHandler } from './CartFindQueryHandler.js';
 
 const DEADLINE_FIXTURE: Date = new Date('2026-12-31T10:00:04.000Z');
 
 describe(CartFindQueryHandler, () => {
-  let cartResolverMock: Mocked<CartResolver>;
+  let taxedCartResolverMock: Mocked<TaxedCartResolver>;
   let cartPersistenceOutputPortMock: Mocked<CartPersistenceOutputPort>;
   let cartFindQueryHandler: CartFindQueryHandler;
 
   beforeAll(() => {
     vitest.useFakeTimers({ now: new Date('2026-12-31T10:00:00.000Z') });
 
-    cartResolverMock = {
+    taxedCartResolverMock = {
       resolveMany: vitest.fn(),
       resolveOne: vitest.fn(),
-    } as Partial<Mocked<CartResolver>> as Mocked<CartResolver>;
+    } as Partial<Mocked<TaxedCartResolver>> as Mocked<TaxedCartResolver>;
     cartPersistenceOutputPortMock = {
       addItems: vitest.fn(),
       addShippingMethod: vitest.fn(),
@@ -43,7 +43,7 @@ describe(CartFindQueryHandler, () => {
       updateItem: vitest.fn(),
     };
     cartFindQueryHandler = new CartFindQueryHandler(
-      cartResolverMock,
+      taxedCartResolverMock,
       cartPersistenceOutputPortMock,
     );
   });
@@ -61,7 +61,7 @@ describe(CartFindQueryHandler, () => {
           cartPersistenceOutputPortMock.findMany.mockResolvedValueOnce([
             CartFixtures.any,
           ]);
-          cartResolverMock.resolveMany.mockResolvedValueOnce([
+          taxedCartResolverMock.resolveMany.mockResolvedValueOnce([
             ResolvedCartFixtures.any,
           ]);
           result = await cartFindQueryHandler.handle(
@@ -96,7 +96,9 @@ describe(CartFindQueryHandler, () => {
         });
 
         it('should resolve them', () => {
-          expect(cartResolverMock.resolveMany).toHaveBeenCalledExactlyOnceWith(
+          expect(
+            taxedCartResolverMock.resolveMany,
+          ).toHaveBeenCalledExactlyOnceWith(
             [CartFixtures.any],
             DEADLINE_FIXTURE,
           );

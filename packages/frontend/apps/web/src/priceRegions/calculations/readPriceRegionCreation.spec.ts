@@ -22,7 +22,27 @@ describe(readPriceRegionCreation, () => {
         ['countryCodes', 'ES'],
         ['countryCodes', 'FR'],
       ],
-      { countryCodes: ['ES', 'FR'], currencyCode: 'eur', name: 'Eurozone' },
+      {
+        countryCodes: ['ES', 'FR'],
+        currencyCode: 'eur',
+        name: 'Eurozone',
+        pricesIncludeTax: false,
+      },
+    ],
+    [
+      'prices that include taxes',
+      [
+        ['name', 'Eurozone'],
+        ['currencyCode', 'eur'],
+        ['countryCodes', 'ES'],
+        ['pricesIncludeTax', 'true'],
+      ],
+      {
+        countryCodes: ['ES'],
+        currencyCode: 'eur',
+        name: 'Eurozone',
+        pricesIncludeTax: true,
+      },
     ],
   ])(
     'having form data with %s',

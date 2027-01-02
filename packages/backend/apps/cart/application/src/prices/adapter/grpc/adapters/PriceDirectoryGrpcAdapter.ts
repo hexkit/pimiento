@@ -139,6 +139,7 @@ export class PriceDirectoryGrpcAdapter implements PriceDirectoryOutputPort {
     return priceRegions.map((priceRegion: PriceRegionMessage): PriceRegion => ({
       currencyCode: priceRegion.currencyCode,
       id: priceRegion.id,
+      pricesIncludeTax: priceRegion.pricesIncludeTax,
       storeId: priceRegion.storeId,
     }));
   }

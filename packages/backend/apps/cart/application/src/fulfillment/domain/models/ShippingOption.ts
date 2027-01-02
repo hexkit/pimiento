@@ -4,5 +4,7 @@ export interface ShippingOption {
   readonly priceSetId: string;
   readonly serviceZoneId: string;
   readonly shippingProfileId: string;
+  /** Where it sends from. */
+  readonly stockLocationId: string;
   readonly storeId: string;
 }

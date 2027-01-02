@@ -1,13 +1,20 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  type ResolvedCartShippingMethod,
+  type TaxLine,
+} from '@pimiento/backend-cart-application';
+import {
   CartIssue,
   CartItemIssue,
   CartShippingMethodIssue,
+  type CartTaxLine,
 } from '@pimiento/backend-cart-grpc';
 
 import { ResolvedCartFixtures } from '../fixtures/ResolvedCartFixtures.js';
 import { buildCartMessage } from './buildCartMessage.js';
+import { buildCartTaxLineMessage } from './buildCartTaxLineMessage.js';
+import { buildCartTaxMessage } from './buildCartTaxMessage.js';
 
 describe(buildCartMessage, () => {
   describe('having an open cart', () => {
@@ -18,7 +25,7 @@ describe(buildCartMessage, () => {
         result = buildCartMessage(ResolvedCartFixtures.any);
       });
 
-      it('should return the message without a stock code', () => {
+      it('should return the message without a stock code, an origin, or tax lines', () => {
         expect(result).toStrictEqual({
           billingAddress: undefined,
           completedAt: undefined,
@@ -44,6 +51,7 @@ describe(buildCartMessage, () => {
             },
           ],
           itemsSubtotal: { currencyCode: 'eur', decimals: 2, value: 2100n },
+          pricesIncludeTax: true,
           shippingAddress: {
             address1: 'Calle Mayor 1',
             address2: '3B',
@@ -62,12 +70,24 @@ describe(buildCartMessage, () => {
               id: '00000007-0000-4000-8000-000000000000',
               issues: [],
               name: 'Standard',
+              originAddress: undefined,
               shippingOptionId: '00000008-0000-4000-8000-000000000000',
               shippingProfileId: '00000009-0000-4000-8000-000000000000',
+              stockLocationId: undefined,
             },
           ],
           shippingSubtotal: { currencyCode: 'eur', decimals: 2, value: 495n },
           storeId: '00000002-0000-4000-8000-000000000000',
+          taxes: {
+            taxedOn: '2026-12-31',
+            taxes: [
+              buildCartTaxMessage(ResolvedCartFixtures.anyTax, {
+                code: 'eur',
+                decimalDigits: 2,
+              }),
+            ],
+          },
+          taxLines: [],
           total: { currencyCode: 'eur', decimals: 2, value: 2595n },
           updatedAt: ResolvedCartFixtures.any.updatedAt,
           userId: '00000003-0000-4000-8000-000000000000',
@@ -90,6 +110,36 @@ describe(buildCartMessage, () => {
           items: [{ sku: 'SKU-1' }],
         });
       });
+
+      it('should return where the delivery leaves from', () => {
+        expect(result).toMatchObject({
+          shippingMethods: [
+            {
+              originAddress: {
+                city: 'Getafe',
+                countryCode: 'ES',
+                postalCode: '28901',
+                provinceCode: 'M',
+              },
+              stockLocationId: '0000000e-0000-4000-8000-000000000000',
+            },
+          ],
+        });
+      });
+
+      it('should return the tax lines', () => {
+        expect(result).toMatchObject({
+          taxLines: [
+            ResolvedCartFixtures.anyItemTaxLine,
+            ResolvedCartFixtures.anyShippingMethodTaxLine,
+          ].map((taxLine: TaxLine): CartTaxLine =>
+            buildCartTaxLineMessage(taxLine, {
+              code: 'eur',
+              decimalDigits: 2,
+            }),
+          ),
+        });
+      });
     });
   });
 
@@ -101,11 +151,36 @@ describe(buildCartMessage, () => {
         result = buildCartMessage({
           ...ResolvedCartFixtures.withIssues,
           completedAt: new Date(),
+          shippingMethods: ResolvedCartFixtures.any.shippingMethods.map(
+            (
+              shippingMethod: ResolvedCartShippingMethod,
+            ): ResolvedCartShippingMethod => ({
+              ...shippingMethod,
+              originAddress: {
+                city: null,
+                countryCode: 'GI',
+                postalCode: null,
+                provinceCode: null,
+              },
+            }),
+          ),
         });
       });
 
-      it('should leave it unset', () => {
-        expect(result).toMatchObject({ items: [{ sku: undefined }] });
+      it('should leave it unset, like what the origin lacks', () => {
+        expect(result).toMatchObject({
+          items: [{ sku: undefined }],
+          shippingMethods: [
+            {
+              originAddress: {
+                city: undefined,
+                countryCode: 'GI',
+                postalCode: undefined,
+                provinceCode: undefined,
+              },
+            },
+          ],
+        });
       });
     });
   });
@@ -132,6 +207,7 @@ describe(buildCartMessage, () => {
             },
           ],
           itemsSubtotal: undefined,
+          pricesIncludeTax: undefined,
           shippingAddress: undefined,
           shippingMethods: [
             {
@@ -142,6 +218,8 @@ describe(buildCartMessage, () => {
             },
           ],
           shippingSubtotal: undefined,
+          taxes: undefined,
+          taxLines: [],
           total: undefined,
         });
       });

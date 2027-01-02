@@ -124,6 +124,7 @@ export class ProductCatalogGrpcAdapter implements ProductCatalogOutputPort {
       id: product.id,
       isPublished: product.status === ProductStatus.PRODUCT_STATUS_PUBLISHED,
       shippingProfileId: product.shippingProfileId ?? null,
+      taxClassId: product.effectiveTaxClass?.taxClassId ?? null,
       thumbnail: product.thumbnail ?? product.images[0]?.url ?? null,
       title: product.title,
     };

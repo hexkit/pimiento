@@ -140,7 +140,7 @@ When nobody is signed in, `addToCart` adds the item to the ones in the cookie `p
 
 ### Cart page
 
-`/cart` shows a section for each open cart, newest first, 10 on a page. A cart whose store is gone has no name for it, and its section is left out. The issues of a cart and of its items are shown in words, except those that only an address or a shipping method fixes. When the carts cannot be read, the page asks to try again and shows no old price.
+`/cart` shows a section for each open cart, newest first, 10 on a page. A cart whose store is gone has no name for it, and its section is left out. The issues of a cart and of its items are shown in words, except those that only an address, a shipping method, or the store fixes. When the carts cannot be read, the page asks to try again and shows no old price.
 
 The quantity of an item, its deletion, and the country of a cart are Server Actions that render the page again, also after a failure. The shipping address of a cart is always in its country, so changing the country of a cart that has one sends `{"countryCode": "FR", "shippingAddress": null}` in one request, after the shopper confirms that the address is removed.
 
@@ -155,7 +155,7 @@ Each cart with items links to its checkout.
 | Section | Open |
 | --- | --- |
 | The items | While one cannot be bought, or the store no longer serves the country. The page only says so and links to the cart, because no address fixes it. |
-| Address | While the cart has no shipping address, or with `?step=address` |
+| Address | While the cart has no shipping address or has the issue `address-incomplete`, or with `?step=address` |
 | Delivery | While an item has `shipping-method-missing` or a shipping method has an issue, or with `?step=delivery` |
 | Review | Once the others are done |
 
@@ -166,7 +166,8 @@ A `?step=` that the cart is not ready for is ignored. A cart that is completed, 
 - **The fields keep the addresses they started with.** The page is read again after a failure, and it can then know another address, such as one the shopper saved in another tab. `AddressForm` ignores it, because React would put it into the fields that the shopper left alone, next to what they typed in the others.
 - **The delivery.** `buildDeliveryGroups` groups the items by shipping profile, and each group has its own choice. A group with a single option has it chosen, but it is stored like any other, when the shopper sends the form. When a group has no option there is nothing to send: the page links to the address and to the cart.
 - **Storing the delivery.** `storeDelivery` deletes the shipping methods that no item needs any more, then adds the chosen ones, one after another. It stops at the first failure, and what it stored before stays and is marked as saved.
-- **The review** shows what the API answers and calculates nothing. `listCheckoutIssues` puts every issue that is left into words, with the place where it can be fixed.
+- **The taxes** depend on the address and the delivery, so the page shows the subtotals until both are stored, and says that the taxes come later. When they depend on a postal code that the address lacks, the address is open again and says so above its button, where the shopper is.
+- **The review** shows what the API answers and calculates nothing. `describeCartTax` names each tax: one that the prices do not include stands before the total, after "Plus", or "Less" when it is withheld, and one that they include stands after it, after "Includes". `listCheckoutIssues` puts every issue that is left into words, with the place where it can be fixed.
 
 ## Administration
 

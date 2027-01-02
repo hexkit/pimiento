@@ -35,6 +35,7 @@ import {
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
+  TaxServiceUnavailableError,
   UserDirectoryUnavailableError,
   UserEntityRefPersistenceUnavailableError,
   UserNotFoundError,
@@ -208,6 +209,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'fulfillment service unavailable',
     errorType: FulfillmentServiceUnavailableError,
     reason: CartErrorReason.FULFILLMENT_SERVICE_UNAVAILABLE,
+  },
+  {
+    code: GrpcStatusCode.UNAVAILABLE,
+    details: 'tax service unavailable',
+    errorType: TaxServiceUnavailableError,
+    reason: CartErrorReason.TAX_SERVICE_UNAVAILABLE,
   },
   {
     code: GrpcStatusCode.UNAVAILABLE,

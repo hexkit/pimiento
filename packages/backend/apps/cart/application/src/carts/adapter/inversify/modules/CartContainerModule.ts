@@ -13,6 +13,7 @@ import { CartManagementInputPort } from '../../../application/ports/CartManageme
 import { cartPersistenceOutputPortIdentifier } from '../../../application/ports/CartPersistenceOutputPort.js';
 import { CartResolver } from '../../../application/services/CartResolver.js';
 import { OpenCartFinder } from '../../../application/services/OpenCartFinder.js';
+import { TaxedCartResolver } from '../../../application/services/TaxedCartResolver.js';
 import { CartPersistencePrismaAdapter } from '../../prisma/adapters/CartPersistencePrismaAdapter.js';
 
 export class CartContainerModule extends ContainerModule {
@@ -36,6 +37,7 @@ export class CartContainerModule extends ContainerModule {
       options.bind(CartManagementInputPort).toSelf().inSingletonScope();
       options.bind(CartResolver).toSelf().inSingletonScope();
       options.bind(OpenCartFinder).toSelf().inSingletonScope();
+      options.bind(TaxedCartResolver).toSelf().inSingletonScope();
       options
         .bind(cartPersistenceOutputPortIdentifier)
         .to(CartPersistencePrismaAdapter)

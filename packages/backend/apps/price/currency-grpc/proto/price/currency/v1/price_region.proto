@@ -90,6 +90,9 @@ message UpdatePriceRegionRequest {
   // Replaces every country when set.
   PriceRegionCountryCodes country_codes = 4;
   optional string name = 5;
+  // Whether the prices of the store include taxes in the countries of the price
+  // region, for product variants and for shipping options.
+  optional bool prices_include_tax = 6;
 }
 
 message UpdatePriceRegionResponse {
@@ -103,6 +106,9 @@ message CreatePriceRegion {
   // ISO 3166-1 alpha-2 codes, such as ES. None is repeated.
   repeated string country_codes = 3;
   string name = 4;
+  // Whether the prices of the store include taxes in the countries of the price
+  // region, for product variants and for shipping options. They do when unset.
+  optional bool prices_include_tax = 5;
 }
 
 // ISO 3166-1 alpha-2 codes, such as ES. None is repeated.
@@ -117,4 +123,7 @@ message PriceRegion {
   google.protobuf.Timestamp created_at = 4;
   google.protobuf.Timestamp updated_at = 5;
   string name = 6;
+  // Whether the prices of the store include taxes in the countries of the price
+  // region, for product variants and for shipping options.
+  bool prices_include_tax = 7;
 }

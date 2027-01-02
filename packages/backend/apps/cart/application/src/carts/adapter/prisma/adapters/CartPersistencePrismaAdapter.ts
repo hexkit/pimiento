@@ -12,6 +12,7 @@ import {
 import { buildPageArgs } from '../../../../prisma/adapter/calculations/buildPageArgs.js';
 import { isPrismaUnavailableError } from '../../../../prisma/adapter/calculations/isPrismaUnavailableError.js';
 import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
+import { type TaxLine } from '../../../../taxes/domain/models/TaxLine.js';
 import { UserNotFoundError } from '../../../../userEntityRefs/application/models/UserNotFoundError.js';
 import { CartAlreadyCompletedError } from '../../../application/models/CartAlreadyCompletedError.js';
 import { CartAlreadyOpenError } from '../../../application/models/CartAlreadyOpenError.js';
@@ -139,10 +140,14 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
         completed_at: completedAt,
         currency_code: cart.currency?.code ?? null,
         currency_digits: cart.currency?.decimalDigits ?? null,
+        prices_include_tax: cart.pricesIncludeTax,
+        taxed_on: cart.taxedOn === null ? null : new Date(cart.taxedOn),
+        total_value: cart.total?.value ?? null,
       },
       async (transaction: Prisma.TransactionClient): Promise<void> => {
         await this.#fixItems(transaction, cart);
         await this.#fixShippingMethods(transaction, cart);
+        await this.#createTaxLines(transaction, cart);
       },
     );
   }
@@ -221,6 +226,7 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
           addresses: true,
           items: { orderBy: [{ created_at: 'asc' }, { id: 'asc' }] },
           shippingMethods: { orderBy: [{ created_at: 'asc' }, { id: 'asc' }] },
+          taxLines: { orderBy: [{ id: 'asc' }] },
         },
         orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
         where: this.#cartWhereInputBuilder.build(query.filters),
@@ -373,6 +379,34 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
     );
   }
 
+  async #createTaxLines(
+    transaction: Prisma.TransactionClient,
+    cart: ResolvedCart,
+  ): Promise<void> {
+    await transaction.cartTaxLine.createMany({
+      data: (cart.taxLines ?? []).map(
+        (taxLine: TaxLine): Prisma.CartTaxLineCreateManyInput => ({
+          amount_decimals: taxLine.amount.decimals,
+          amount_value: taxLine.amount.value,
+          cart_id: cart.id,
+          cart_item_id: taxLine.itemId,
+          cart_shipping_method_id: taxLine.shippingMethodId,
+          effect: taxLine.effect,
+          is_included: taxLine.isIncluded,
+          name: taxLine.name,
+          rate_decimals: taxLine.rate?.decimals ?? null,
+          rate_value: taxLine.rate?.value ?? null,
+          tax_id: taxLine.taxId,
+          tax_rule_id: taxLine.taxRuleId,
+          taxable_amount_value: taxLine.taxableAmount.value,
+          untaxed_category: taxLine.untaxed?.category ?? null,
+          untaxed_reason: taxLine.untaxed?.reason ?? null,
+          untaxed_reason_code: taxLine.untaxed?.reasonCode ?? null,
+        }),
+      ),
+    });
+  }
+
   async #findRefusal(
     transaction: Prisma.TransactionClient,
     { expectedCountryCode, id, userId }: CartToChange,
@@ -413,12 +447,12 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
     transaction: Prisma.TransactionClient,
     cart: ResolvedCart,
   ): Promise<void> {
-    await transaction.$executeRaw`UPDATE "CartShippingMethod" SET "name" = "fixed"."name", "amount_value" = "fixed"."amount_value", "amount_decimals" = "fixed"."amount_decimals", "updated_at" = CURRENT_TIMESTAMP FROM (VALUES ${Prisma.join(
+    await transaction.$executeRaw`UPDATE "CartShippingMethod" SET "name" = "fixed"."name", "amount_value" = "fixed"."amount_value", "amount_decimals" = "fixed"."amount_decimals", "stock_location_id" = "fixed"."stock_location_id", "origin_country_code" = "fixed"."origin_country_code", "origin_province_code" = "fixed"."origin_province_code", "origin_city" = "fixed"."origin_city", "origin_postal_code" = "fixed"."origin_postal_code", "updated_at" = CURRENT_TIMESTAMP FROM (VALUES ${Prisma.join(
       cart.shippingMethods.map(
         (shippingMethod: ResolvedCartShippingMethod): Prisma.Sql =>
-          Prisma.sql`(${shippingMethod.id}::uuid, ${shippingMethod.name}::text, ${shippingMethod.amount?.value ?? null}::bigint, ${shippingMethod.amount?.decimals ?? null}::integer)`,
+          Prisma.sql`(${shippingMethod.id}::uuid, ${shippingMethod.name}::text, ${shippingMethod.amount?.value ?? null}::bigint, ${shippingMethod.amount?.decimals ?? null}::integer, ${shippingMethod.stockLocationId}::uuid, ${shippingMethod.originAddress?.countryCode ?? null}::text, ${shippingMethod.originAddress?.provinceCode ?? null}::text, ${shippingMethod.originAddress?.city ?? null}::text, ${shippingMethod.originAddress?.postalCode ?? null}::text)`,
       ),
-    )}) AS "fixed"("id", "name", "amount_value", "amount_decimals") WHERE "CartShippingMethod"."id" = "fixed"."id" AND "CartShippingMethod"."cart_id" = ${cart.id}::uuid`;
+    )}) AS "fixed"("id", "name", "amount_value", "amount_decimals", "stock_location_id", "origin_country_code", "origin_province_code", "origin_city", "origin_postal_code") WHERE "CartShippingMethod"."id" = "fixed"."id" AND "CartShippingMethod"."cart_id" = ${cart.id}::uuid`;
   }
 
   #isUserForeignKeyError(error: Prisma.PrismaClientKnownRequestError): boolean {

@@ -193,8 +193,14 @@ export const HARBOR_AND_PINE_STORE: SeedStore = {
       countryCodes: ['BE', 'DE', 'ES', 'FR', 'IT', 'NL', 'PT'],
       currencyCode: 'eur',
       name: 'Eurozone',
+      pricesIncludeTax: true,
     },
-    { countryCodes: ['GB'], currencyCode: 'gbp', name: 'United Kingdom' },
+    {
+      countryCodes: ['GB'],
+      currencyCode: 'gbp',
+      name: 'United Kingdom',
+      pricesIncludeTax: true,
+    },
   ],
   shippingProfileNames: ['Bulky goods', 'Standard parcels'],
   stockLocations: [

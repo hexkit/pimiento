@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vitest } from 'vitest';
 import {
   type ServiceZoneServiceClient,
   type ShippingOptionServiceClient,
+  type StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 
 import { FulfillmentServiceUnavailableError } from '../../../application/models/FulfillmentServiceUnavailableError.js';
@@ -47,6 +48,7 @@ function readRequests(findManyMock: ReturnType<typeof vitest.fn>): unknown[] {
 describe(FulfillmentDirectoryGrpcAdapter, () => {
   let serviceZoneServiceClientFindManyMock: ReturnType<typeof vitest.fn>;
   let shippingOptionServiceClientFindManyMock: ReturnType<typeof vitest.fn>;
+  let stockLocationServiceClientFindManyMock: ReturnType<typeof vitest.fn>;
   let fulfillmentDirectoryGrpcAdapter: FulfillmentDirectoryGrpcAdapter;
 
   beforeAll(() => {
@@ -54,6 +56,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
 
     serviceZoneServiceClientFindManyMock = vitest.fn();
     shippingOptionServiceClientFindManyMock = vitest.fn();
+    stockLocationServiceClientFindManyMock = vitest.fn();
     fulfillmentDirectoryGrpcAdapter = new FulfillmentDirectoryGrpcAdapter(
       {
         findMany: serviceZoneServiceClientFindManyMock,
@@ -61,6 +64,9 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
       {
         findMany: shippingOptionServiceClientFindManyMock,
       } as unknown as ShippingOptionServiceClient,
+      {
+        findMany: stockLocationServiceClientFindManyMock,
+      } as unknown as StockLocationServiceClient,
     );
   });
 
@@ -278,6 +284,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
                   priceSetId: 'set',
                   serviceZoneId: 'zone',
                   shippingProfileId: 'profile',
+                  stockLocationId: 'stockLocation',
                   storeId: 'store',
                 },
               ],
@@ -323,6 +330,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
               priceSetId: 'set',
               serviceZoneId: 'zone',
               shippingProfileId: 'profile',
+              stockLocationId: 'stockLocation',
               storeId: 'store',
             },
           ]);
@@ -345,6 +353,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
                     priceSetId: 'set',
                     serviceZoneId: 'zone',
                     shippingProfileId: 'profile',
+                    stockLocationId: 'stockLocation',
                     storeId: 'store',
                   },
                 ],
@@ -400,6 +409,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
               priceSetId: 'set',
               serviceZoneId: 'zone',
               shippingProfileId: 'profile',
+              stockLocationId: 'stockLocation',
               storeId: 'store',
             },
           ]);
@@ -513,6 +523,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
                     priceSetId: 'set',
                     serviceZoneId: 'zone',
                     shippingProfileId: 'profile',
+                    stockLocationId: 'stockLocation',
                     storeId: 'store',
                   },
                 ],
@@ -563,6 +574,7 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
               priceSetId: 'set',
               serviceZoneId: 'zone',
               shippingProfileId: 'profile',
+              stockLocationId: 'stockLocation',
               storeId: 'store',
             },
           ]);
@@ -580,6 +592,144 @@ describe(FulfillmentDirectoryGrpcAdapter, () => {
           );
           try {
             await fulfillmentDirectoryGrpcAdapter.findShippingOptions(
+              ['1'],
+              ['store'],
+              DEADLINE_FIXTURE,
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a FulfillmentServiceUnavailableError', () => {
+          expect(FulfillmentServiceUnavailableError.is(thrown)).toBe(true);
+        });
+      });
+    });
+  });
+
+  describe('.findStockLocations', () => {
+    describe('having no store ids', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          result = await fulfillmentDirectoryGrpcAdapter.findStockLocations(
+            ['1'],
+            [],
+            DEADLINE_FIXTURE,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should not call the service', () => {
+          expect(
+            readRequests(stockLocationServiceClientFindManyMock),
+          ).toStrictEqual([]);
+        });
+
+        it('should return no stock locations', () => {
+          expect(result).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe('having ids and store ids', () => {
+      describe('when called', () => {
+        let result: unknown;
+
+        beforeAll(async () => {
+          stockLocationServiceClientFindManyMock.mockImplementationOnce(
+            answer(null, {
+              stockLocations: [
+                {
+                  address: {
+                    address1: 'Calle Mayor 1',
+                    city: 'Getafe',
+                    countryCode: 'ES',
+                    postalCode: '28901',
+                    provinceCode: 'M',
+                  },
+                  id: '1',
+                  name: 'Warehouse',
+                  storeId: 'store',
+                },
+                {
+                  address: { address1: 'Main Street 1', countryCode: 'GI' },
+                  id: '2',
+                  name: 'Shop',
+                  storeId: 'store',
+                },
+                {
+                  address: undefined,
+                  id: '3',
+                  name: 'Unknown',
+                  storeId: 'store',
+                },
+              ],
+            }),
+          );
+          result = await fulfillmentDirectoryGrpcAdapter.findStockLocations(
+            ['1', '2', '3'],
+            ['store'],
+            DEADLINE_FIXTURE,
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should send the expected request', () => {
+          expect(
+            readRequests(stockLocationServiceClientFindManyMock),
+          ).toStrictEqual([
+            { filters: { ids: ['1', '2', '3'], storeIds: ['store'] } },
+          ]);
+        });
+
+        it('should return the ones with an address', () => {
+          expect(result).toStrictEqual([
+            {
+              address: {
+                city: 'Getafe',
+                countryCode: 'ES',
+                postalCode: '28901',
+                provinceCode: 'M',
+              },
+              id: '1',
+            },
+            {
+              address: {
+                city: null,
+                countryCode: 'GI',
+                postalCode: null,
+                provinceCode: null,
+              },
+              id: '2',
+            },
+          ]);
+        });
+      });
+    });
+
+    describe('having a call that fails', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          stockLocationServiceClientFindManyMock.mockImplementationOnce(
+            answer(new Error('failed')),
+          );
+          try {
+            await fulfillmentDirectoryGrpcAdapter.findStockLocations(
               ['1'],
               ['store'],
               DEADLINE_FIXTURE,

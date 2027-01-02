@@ -16,7 +16,7 @@ import {
   type CartPersistenceOutputPort,
   cartPersistenceOutputPortIdentifier,
 } from '../ports/CartPersistenceOutputPort.js';
-import { CartResolver } from '../services/CartResolver.js';
+import { TaxedCartResolver } from '../services/TaxedCartResolver.js';
 
 @QueryHandler({
   query: CartFindQuery,
@@ -26,16 +26,16 @@ export class CartFindQueryHandler implements CqrsQueryHandler<
   CartFindQuery,
   ResolvedCart[]
 > {
-  readonly #cartResolver: CartResolver;
+  readonly #taxedTaxedCartResolver: TaxedCartResolver;
   readonly #cartPersistenceOutputPort: CartPersistenceOutputPort;
 
   constructor(
-    @inject(CartResolver)
-    cartResolver: CartResolver,
+    @inject(TaxedCartResolver)
+    taxedTaxedCartResolver: TaxedCartResolver,
     @inject(cartPersistenceOutputPortIdentifier)
     cartPersistenceOutputPort: CartPersistenceOutputPort,
   ) {
-    this.#cartResolver = cartResolver;
+    this.#taxedTaxedCartResolver = taxedTaxedCartResolver;
     this.#cartPersistenceOutputPort = cartPersistenceOutputPort;
   }
 
@@ -64,6 +64,6 @@ export class CartFindQueryHandler implements CqrsQueryHandler<
       new CartFindQuery({ filters, pagination: query.pagination }),
     );
 
-    return this.#cartResolver.resolveMany(carts, deadline);
+    return this.#taxedTaxedCartResolver.resolveMany(carts, deadline);
   }
 }

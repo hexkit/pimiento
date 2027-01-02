@@ -49,6 +49,7 @@ describe(AddCartShippingMethodCommandHandler, () => {
       findCoveringServiceZoneIds: vitest.fn(),
       findDeliveringShippingOptions: vitest.fn(),
       findShippingOptions: vitest.fn(),
+      findStockLocations: vitest.fn(),
     };
     openCartFinderMock = { findOrThrow: vitest.fn() } as Partial<
       Mocked<OpenCartFinder>

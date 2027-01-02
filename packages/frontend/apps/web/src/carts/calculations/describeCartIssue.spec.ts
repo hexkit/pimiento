@@ -16,6 +16,8 @@ describe(describeCartIssue, () => {
     ],
     ['no-items', 'This cart is empty.'],
     ['shipping-address-missing', undefined],
+    ['address-incomplete', undefined],
+    ['taxes-unknown', undefined],
   ])(
     'having %s',
     (issueFixture: CartIssue, expectedResult: string | undefined) => {

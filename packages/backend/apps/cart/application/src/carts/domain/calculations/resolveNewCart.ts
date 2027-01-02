@@ -1,4 +1,4 @@
-import { type Currency } from '../../../prices/domain/models/Currency.js';
+import { type CountryCurrency } from '../../../prices/domain/models/CountryCurrency.js';
 import { type Cart } from '../models/Cart.js';
 import { type ResolvedCart } from '../models/ResolvedCart.js';
 import { resolveCart } from './resolveCart.js';
@@ -6,7 +6,7 @@ import { resolveCart } from './resolveCart.js';
 export interface NewCart {
   readonly countryCode: string;
   readonly createdAt: Date;
-  readonly currency: Currency | null;
+  readonly currency: CountryCurrency | null;
   readonly id: string;
   readonly storeId: string;
   readonly userId: string;
@@ -29,9 +29,13 @@ export function resolveNewCart({
     currency: null,
     id,
     items: [],
+    pricesIncludeTax: null,
     shippingAddress: null,
     shippingMethods: [],
     storeId,
+    taxedOn: null,
+    taxLines: null,
+    total: null,
     updatedAt: createdAt,
     userId,
     version: 0,

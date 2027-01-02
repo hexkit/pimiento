@@ -220,6 +220,47 @@ Given(
   },
 );
 
+Given(
+  '{string} created the tax rule {string} of the tax {string} with the rank {int} and a rate of {int}% for sellers in the tax zone {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    taxRuleAlias: string,
+    taxAlias: string,
+    rank: number,
+    percentage: number,
+    taxZoneAlias: string,
+  ): Promise<void> {
+    await createTaxRule(
+      this,
+      name,
+      taxRuleAlias,
+      this.resources.require('tax', taxAlias),
+      {
+        ...buildPercentageTaxRuleCreation(
+          taxRuleAlias,
+          rank,
+          percentage,
+          [],
+          [],
+        ),
+        match: {
+          conditions: [
+            {
+              isNegated: false,
+              place: 'seller',
+              taxZoneIds: [this.resources.require('taxZone', taxZoneAlias).id],
+              type: 'place',
+            },
+          ],
+          taxClassIds: [],
+          taxRequirementIds: [],
+        },
+      },
+    );
+  },
+);
+
 When(
   '{string} changes the rank of the tax rule {string} to {int}',
   async function (

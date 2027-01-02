@@ -219,7 +219,7 @@ describe(resolveCart, () => {
           items: [{ issues: [CartItemIssue.shippingMethodMissing] }],
           shippingMethods: [],
           shippingSubtotal: { decimals: 2, value: 0n },
-          total: { decimals: 2, value: 2100n },
+          total: null,
         });
       });
     });
@@ -372,7 +372,7 @@ describe(resolveCart, () => {
           issues: [CartIssue.noItems],
           itemsSubtotal: { decimals: 2, value: 0n },
           shippingSubtotal: { decimals: 2, value: 0n },
-          total: { decimals: 2, value: 0n },
+          total: null,
         });
       });
     });

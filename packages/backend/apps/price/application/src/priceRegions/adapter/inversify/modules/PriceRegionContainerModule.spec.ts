@@ -175,6 +175,7 @@ describe(PriceRegionContainerModule, () => {
               currency_code: PriceRegionFixtures.any.currencyCode,
               id: PriceRegionFixtures.any.id,
               name: PriceRegionFixtures.any.name,
+              prices_include_tax: PriceRegionFixtures.any.pricesIncludeTax,
               store_id: PriceRegionFixtures.any.storeId,
             },
           ],

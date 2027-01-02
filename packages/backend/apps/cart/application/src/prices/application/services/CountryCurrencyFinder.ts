@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { inject, injectable } from 'inversify';
 
 import { indexBy } from '../../../collections/domain/calculations/indexBy.js';
+import { type CountryCurrency } from '../../domain/models/CountryCurrency.js';
 import { type Currency } from '../../domain/models/Currency.js';
 import { type PriceRegion } from '../../domain/models/PriceRegion.js';
 import { type PriceRegionCountry } from '../../domain/models/PriceRegionCountry.js';
@@ -67,7 +68,7 @@ export class CountryCurrencyFinder {
   public async findOne(
     storeCountry: StoreCountry,
     deadline: Date,
-  ): Promise<Currency | null> {
+  ): Promise<CountryCurrency | null> {
     const storeCountryCurrencies: StoreCountryCurrencies = await this.findMany(
       [storeCountry],
       deadline,
@@ -103,7 +104,7 @@ export class CountryCurrencyFinder {
       if (priceRegion !== undefined && currency !== undefined) {
         storeCountryCurrencies.set(
           { countryCode, storeId: priceRegion.storeId },
-          currency,
+          { ...currency, pricesIncludeTax: priceRegion.pricesIncludeTax },
         );
       }
     }
