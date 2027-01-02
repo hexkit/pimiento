@@ -1,10 +1,46 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vitest,
+} from 'vitest';
 
 import { cleanup, render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 
 import { CheckboxField } from './CheckboxField.tsx';
 
 describe(CheckboxField, () => {
+  describe('when clicked twice', () => {
+    let onChangeMock: Mock<(isChecked: boolean) => void>;
+
+    beforeAll(async () => {
+      onChangeMock = vitest.fn();
+
+      render(
+        <CheckboxField
+          isCheckedByDefault={false}
+          label="Red"
+          name="colors"
+          onChange={onChangeMock}
+        />,
+      );
+
+      await userEvent.dblClick(screen.getByRole('checkbox', { name: 'Red' }));
+    });
+
+    afterAll(() => {
+      cleanup();
+    });
+
+    it('should call onChange() with each state', () => {
+      expect(onChangeMock.mock.calls).toStrictEqual([[true], [false]]);
+    });
+  });
+
   describe.each<[string, boolean, string | undefined, string]>([
     ['no value', false, undefined, 'true'],
     ['a value, checked by default', true, 'red', 'red'],

@@ -1,9 +1,15 @@
 import { useId } from 'react';
 
 import { buildFieldClassName } from '../calculations/buildFieldClassName.ts';
+import { type AddressAutoComplete } from '../models/AddressAutoComplete.ts';
 
 interface TextFieldProps {
-  autoComplete: 'current-password' | 'email' | 'new-password' | 'off';
+  autoComplete:
+    | AddressAutoComplete
+    | 'current-password'
+    | 'email'
+    | 'new-password'
+    | 'off';
   defaultValue?: string;
   error?: string;
   hint?: string;
@@ -19,7 +25,15 @@ interface TextFieldProps {
   pattern?: string;
   step?: number | 'any';
   title?: string;
-  type: 'date' | 'email' | 'number' | 'password' | 'search' | 'text' | 'url';
+  type:
+    | 'date'
+    | 'email'
+    | 'number'
+    | 'password'
+    | 'search'
+    | 'tel'
+    | 'text'
+    | 'url';
 }
 
 export function TextField({

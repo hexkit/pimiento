@@ -1,7 +1,7 @@
 import { type StockLocationAddress } from '@pimiento/backend-http';
 
-import { findCountryName } from './findCountryName.ts';
-import { findRegionName } from './findRegionName.ts';
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
+import { findRegionName } from '../../common/calculations/findRegionName.ts';
 
 export function describeStockLocationAddress({
   address1,

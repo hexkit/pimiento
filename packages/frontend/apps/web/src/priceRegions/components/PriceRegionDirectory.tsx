@@ -5,8 +5,8 @@ import {
 } from '@pimiento/backend-http';
 import { Globe } from 'lucide-react';
 
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
 import { PageNavigation } from '../../common/components/PageNavigation.tsx';
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
 import { buildStoreSectionHref } from '../../stores/calculations/buildStoreSectionHref.ts';
 import { PriceRegionCreationPanel } from './PriceRegionCreationPanel.tsx';
 import { PriceRegionDeletionButton } from './PriceRegionDeletionButton.tsx';

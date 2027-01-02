@@ -3,8 +3,8 @@
 import { useState } from 'react';
 
 import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
-import { GeoOptionSelect } from '../../fulfillment/components/GeoOptionSelect.tsx';
-import { countryOptions } from '../../fulfillment/data/countryOptions.ts';
+import { GeoOptionSelect } from '../../common/components/GeoOptionSelect.tsx';
+import { countryOptions } from '../../common/data/countryOptions.ts';
 
 interface OriginCountryFieldProps {
   countryCode: string | null;

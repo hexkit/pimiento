@@ -2,6 +2,7 @@ interface CheckboxFieldProps {
   isCheckedByDefault: boolean;
   label: string;
   name: string;
+  onChange?: (isChecked: boolean) => void;
   value?: string;
 }
 
@@ -11,6 +12,7 @@ export function CheckboxField({
   isCheckedByDefault,
   label,
   name,
+  onChange,
   value = CHECKED_VALUE,
 }: CheckboxFieldProps): React.JSX.Element {
   return (
@@ -19,6 +21,13 @@ export function CheckboxField({
         className="mt-0.5 size-4 shrink-0 accent-purple-700"
         defaultChecked={isCheckedByDefault}
         name={name}
+        onChange={
+          onChange === undefined
+            ? undefined
+            : (event: React.ChangeEvent<HTMLInputElement>) => {
+                onChange(event.target.checked);
+              }
+        }
         type="checkbox"
         value={value}
       />

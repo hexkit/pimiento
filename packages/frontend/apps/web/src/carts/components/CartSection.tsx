@@ -3,10 +3,14 @@ import {
   type CartItem,
   type StoreCountry,
 } from '@pimiento/backend-http';
+import Link from 'next/link';
 
+import { buildCheckoutHref } from '../../checkout/calculations/buildCheckoutHref.ts';
+import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
 import { Alert } from '../../common/components/Alert.tsx';
 import { Panel } from '../../common/components/Panel.tsx';
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
+import { listOtherCountries } from '../../countries/calculations/listOtherCountries.ts';
 import { formatMoney } from '../../prices/calculations/formatMoney.ts';
 import { describeCartIssue } from '../calculations/describeCartIssue.ts';
 import { type OpenCart } from '../models/OpenCart.ts';
@@ -66,6 +70,13 @@ export function CartSection({
               </>
             )}
           </p>
+          <Link
+            className={`${buildButtonClassName('primary')} w-full`}
+            href={buildCheckoutHref(cart.id)}
+          >
+            Go to the checkout{' '}
+            <span className="sr-only">{`of ${storeName}`}</span>
+          </Link>
         </>
       )}
     </Panel>
@@ -93,9 +104,9 @@ function CartCountryChange({
     );
   }
 
-  const otherCountries: StoreCountry[] = storeCountries.filter(
-    (storeCountry: StoreCountry): boolean =>
-      storeCountry.countryCode !== countryCode,
+  const otherCountries: StoreCountry[] = listOtherCountries(
+    storeCountries,
+    countryCode,
   );
 
   return otherCountries.length === 0 ? null : (

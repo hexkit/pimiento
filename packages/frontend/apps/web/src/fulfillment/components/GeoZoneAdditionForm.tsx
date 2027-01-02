@@ -3,20 +3,20 @@
 import { useActionState, useId, useState } from 'react';
 
 import { Alert } from '../../common/components/Alert.tsx';
+import { GeoOptionSelect } from '../../common/components/GeoOptionSelect.tsx';
 import { SubmitButton } from '../../common/components/SubmitButton.tsx';
 import { TextField } from '../../common/components/TextField.tsx';
+import { countryOptions } from '../../common/data/countryOptions.ts';
+import { regionOptionsByCountry } from '../../common/data/regionOptionsByCountry.ts';
+import { type GeoOption } from '../../common/models/GeoOption.ts';
 import { addGeoZones } from '../actions/addGeoZones.ts';
 import { describeGeoZoneAdditionFailure } from '../calculations/describeGeoZoneAdditionFailure.ts';
-import { countryOptions } from '../data/countryOptions.ts';
 import { geoZoneCoverageChoices } from '../data/geoZoneCoverageChoices.ts';
-import { regionOptionsByCountry } from '../data/regionOptionsByCountry.ts';
 import { MAXIMUM_CITY_LENGTH } from '../models/fulfillmentAdministrationLimits.ts';
-import { type GeoOption } from '../models/GeoOption.ts';
 import { type GeoZoneAdditionState } from '../models/GeoZoneAdditionState.ts';
 import { type GeoZoneCoverage } from '../models/GeoZoneCoverage.ts';
 import { type GeoZoneCoverageChoice } from '../models/GeoZoneCoverageChoice.ts';
 import { type ServiceZonePath } from '../models/ServiceZonePath.ts';
-import { GeoOptionSelect } from './GeoOptionSelect.tsx';
 
 interface GeoZoneAdditionFormProps {
   serviceZonePath: ServiceZonePath;

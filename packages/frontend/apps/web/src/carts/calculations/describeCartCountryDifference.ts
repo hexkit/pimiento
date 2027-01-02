@@ -1,4 +1,4 @@
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
 
 export function describeCartCountryDifference(
   cartCountryCode: string,

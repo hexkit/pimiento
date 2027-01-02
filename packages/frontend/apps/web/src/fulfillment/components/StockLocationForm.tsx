@@ -2,9 +2,11 @@
 
 import { type StockLocation } from '@pimiento/backend-http';
 
+import { AddressRegionFields } from '../../common/components/AddressRegionFields.tsx';
 import { FieldPair } from '../../common/components/FieldPair.tsx';
 import { ItemForm } from '../../common/components/ItemForm.tsx';
 import { TextField } from '../../common/components/TextField.tsx';
+import { regionOptionsByCountry } from '../../common/data/regionOptionsByCountry.ts';
 import { createStockLocation } from '../actions/createStockLocation.ts';
 import { updateStockLocation } from '../actions/updateStockLocation.ts';
 import { describeStockLocationFormFailure } from '../calculations/describeStockLocationFormFailure.ts';
@@ -16,7 +18,6 @@ import {
   MAXIMUM_POSTAL_CODE_LENGTH,
   MAXIMUM_STOCK_LOCATION_NAME_LENGTH,
 } from '../models/fulfillmentAdministrationLimits.ts';
-import { AddressRegionFields } from './AddressRegionFields.tsx';
 
 interface StockLocationFormProps {
   stockLocation?: StockLocation;
@@ -52,7 +53,10 @@ export function StockLocationForm({
           />
           <AddressRegionFields
             countryCode={stockLocation?.address.countryCode}
+            countryFieldName="countryCode"
             provinceCode={stockLocation?.address.provinceCode ?? undefined}
+            provinceFieldName="provinceCode"
+            regionOptionsByCountry={regionOptionsByCountry}
           />
           <TextField
             autoComplete="off"

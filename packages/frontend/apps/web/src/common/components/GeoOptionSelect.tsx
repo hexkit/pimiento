@@ -20,7 +20,6 @@ interface GeoOptionSelectProps {
 }
 
 const FIRST_INDEX: number = 0;
-const MAXIMUM_VISIBLE_OPTIONS: number = 100;
 
 export function GeoOptionSelect({
   disabled = false,
@@ -48,11 +47,7 @@ export function GeoOptionSelect({
     [options, value],
   );
   const matchingOptions: GeoOption[] = useMemo(
-    (): GeoOption[] =>
-      filterGeoOptions(options, isEditing ? text : '').slice(
-        FIRST_INDEX,
-        MAXIMUM_VISIBLE_OPTIONS,
-      ),
+    (): GeoOption[] => filterGeoOptions(options, isEditing ? text : ''),
     [isEditing, options, text],
   );
   const activeOption: GeoOption | undefined = isEditing

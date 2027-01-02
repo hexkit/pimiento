@@ -3,8 +3,8 @@ import {
   type TaxZonePostalCode,
 } from '@pimiento/backend-http';
 
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
-import { findRegionName } from '../../fulfillment/calculations/findRegionName.ts';
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
+import { findRegionName } from '../../common/calculations/findRegionName.ts';
 
 function describePostalCode(postalCode: TaxZonePostalCode): string {
   switch (postalCode.type) {
