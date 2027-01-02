@@ -11,19 +11,19 @@ import {
 vitest.mock(import('../actions/addGeoZones.ts'), () => ({
   addGeoZones: vitest.fn(),
 }));
-vitest.mock(import('./GeoOptionSelect.tsx'), () => ({
+vitest.mock(import('../../common/components/GeoOptionSelect.tsx'), () => ({
   GeoOptionSelect: vitest.fn((): React.JSX.Element => <div />),
 }));
 
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { GeoOptionSelect } from '../../common/components/GeoOptionSelect.tsx';
+import { countryOptions } from '../../common/data/countryOptions.ts';
+import { regionOptionsByCountry } from '../../common/data/regionOptionsByCountry.ts';
+import { type GeoOption } from '../../common/models/GeoOption.ts';
 import { addGeoZones } from '../actions/addGeoZones.ts';
-import { countryOptions } from '../data/countryOptions.ts';
-import { regionOptionsByCountry } from '../data/regionOptionsByCountry.ts';
 import { ServiceZoneFixtures } from '../fixtures/ServiceZoneFixtures.ts';
-import { type GeoOption } from '../models/GeoOption.ts';
-import { GeoOptionSelect } from './GeoOptionSelect.tsx';
 import { GeoZoneAdditionForm } from './GeoZoneAdditionForm.tsx';
 
 interface GeoOptionSelectPropsFixture {

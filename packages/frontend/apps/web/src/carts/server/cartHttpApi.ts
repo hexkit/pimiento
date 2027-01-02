@@ -15,10 +15,11 @@ import { patchToHttpApi } from '../../http/api/patchToHttpApi.ts';
 import { postToHttpApi } from '../../http/api/postToHttpApi.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { buildHttpApiBearerHeaders } from '../../http/server/buildHttpApiBearerHeaders.ts';
+import { buildCartApiPath } from '../calculations/buildCartApiPath.ts';
+import { CARTS_API_PATH } from '../data/cartsApiPath.ts';
 import { type CartItemChoice } from '../models/CartItemChoice.ts';
 import { CART_PAGE_SIZE } from '../models/cartLimits.ts';
 
-const CARTS_PATH: string = '/v1/carts';
 const SINGLE_ITEM_PAGE_SIZE: number = 1;
 
 export async function addCartItem(
@@ -35,7 +36,7 @@ export async function addCartItem(
 
   return postToHttpApi(
     httpApiUrl,
-    `${buildCartPath(cartId)}/items`,
+    `${buildCartApiPath(cartId)}/items`,
     cartItemCreation,
     buildHttpApiBearerHeaders(accessToken),
   );
@@ -56,7 +57,7 @@ export async function changeCartCountry(
 
   return patchToHttpApi(
     httpApiUrl,
-    buildCartPath(cartId),
+    buildCartApiPath(cartId),
     cartUpdate,
     buildHttpApiBearerHeaders(accessToken),
   );
@@ -71,7 +72,7 @@ export async function createCart(
 
   return postToHttpApi<Cart>(
     httpApiUrl,
-    CARTS_PATH,
+    CARTS_API_PATH,
     { countryCode, storeId },
     buildHttpApiBearerHeaders(accessToken),
   );
@@ -138,11 +139,7 @@ export async function updateCartItemQuantity(
 }
 
 function buildCartItemPath(cartId: string, cartItemId: string): string {
-  return `${buildCartPath(cartId)}/items/${encodeURIComponent(cartItemId)}`;
-}
-
-function buildCartPath(cartId: string): string {
-  return `${CARTS_PATH}/${encodeURIComponent(cartId)}`;
+  return `${buildCartApiPath(cartId)}/items/${encodeURIComponent(cartItemId)}`;
 }
 
 async function searchOpenCarts(
@@ -153,7 +150,7 @@ async function searchOpenCarts(
 
   return getFromHttpApi<CartPage>(
     httpApiUrl,
-    `${CARTS_PATH}?isCompleted=false&${query.toString()}`,
+    `${CARTS_API_PATH}?isCompleted=false&${query.toString()}`,
     buildHttpApiBearerHeaders(accessToken),
   );
 }

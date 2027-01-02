@@ -1,7 +1,7 @@
 import { type StoreCountry } from '@pimiento/backend-http';
 
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
 import { type SelectChoice } from '../../common/models/SelectChoice.ts';
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
 
 export function buildCountryChoices(
   storeCountries: readonly StoreCountry[],

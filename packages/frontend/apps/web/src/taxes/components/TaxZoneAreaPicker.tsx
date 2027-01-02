@@ -11,10 +11,10 @@ import { buildButtonClassName } from '../../common/calculations/buildButtonClass
 import { buildFieldClassName } from '../../common/calculations/buildFieldClassName.ts';
 import { Alert } from '../../common/components/Alert.tsx';
 import { FieldPair } from '../../common/components/FieldPair.tsx';
-import { GeoOptionSelect } from '../../fulfillment/components/GeoOptionSelect.tsx';
-import { countryOptions } from '../../fulfillment/data/countryOptions.ts';
-import { regionOptionsByCountry } from '../../fulfillment/data/regionOptionsByCountry.ts';
-import { type GeoOption } from '../../fulfillment/models/GeoOption.ts';
+import { GeoOptionSelect } from '../../common/components/GeoOptionSelect.tsx';
+import { countryOptions } from '../../common/data/countryOptions.ts';
+import { regionOptionsByCountry } from '../../common/data/regionOptionsByCountry.ts';
+import { type GeoOption } from '../../common/models/GeoOption.ts';
 import { buildTaxZoneAreaDraft } from '../calculations/buildTaxZoneAreaDraft.ts';
 import { buildTaxZoneAreas } from '../calculations/buildTaxZoneAreas.ts';
 import { taxZoneAreaEffectChoices } from '../data/taxZoneAreaEffectChoices.ts';

@@ -1,9 +1,9 @@
 import { type StoreCountry } from '@pimiento/backend-http';
 
 import { buildButtonClassName } from '../../common/calculations/buildButtonClassName.ts';
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
 import { Alert } from '../../common/components/Alert.tsx';
 import { SelectField } from '../../common/components/SelectField.tsx';
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
 import { chooseCountry } from '../actions/chooseCountry.ts';
 import { buildCountryChoices } from '../calculations/buildCountryChoices.ts';
 import { type ShopperCountry } from '../models/ShopperCountry.ts';

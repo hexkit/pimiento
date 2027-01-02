@@ -26,10 +26,21 @@ const OPTIONS_FIXTURE: readonly GeoOption[] = [
   { code: 'ES', hint: 'ES', label: 'Spain' },
 ];
 
+/** As many as the largest countries have regions. */
+const MANY_OPTIONS_FIXTURE: readonly GeoOption[] = Array.from(
+  { length: 250 },
+  (_: unknown, index: number): GeoOption => ({
+    code: index.toString(),
+    hint: index.toString(),
+    label: `Region ${index.toString()}`,
+  }),
+);
+
 interface GeoOptionSelectFixtureProps {
   disabled?: boolean;
   multiple: boolean;
   onChange: OnChange;
+  options?: readonly GeoOption[];
   value: readonly string[];
 }
 
@@ -37,6 +48,7 @@ function renderSelect({
   disabled,
   multiple,
   onChange,
+  options = OPTIONS_FIXTURE,
   value,
 }: GeoOptionSelectFixtureProps): void {
   render(
@@ -48,7 +60,7 @@ function renderSelect({
       multiple={multiple}
       name={NAME_FIXTURE}
       onChange={onChange}
-      options={OPTIONS_FIXTURE}
+      options={options}
       placeholder="Search"
       value={value}
     />,
@@ -216,6 +228,33 @@ describe(GeoOptionSelect, () => {
         expect(combobox.getAttribute('aria-expanded')).toBe('false');
         expect(combobox.value).toBe('');
         expect(onChangeMock).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('having many options', () => {
+    describe('when the combobox is clicked', () => {
+      beforeAll(async () => {
+        renderSelect({
+          multiple: false,
+          onChange: onChangeMock,
+          options: MANY_OPTIONS_FIXTURE,
+          value: [],
+        });
+
+        await userEvent.click(
+          screen.getByRole('combobox', { name: LABEL_FIXTURE }),
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should list every option', () => {
+        expect(readOptionLabels()).toStrictEqual(
+          MANY_OPTIONS_FIXTURE.map(({ label }: GeoOption): string => label),
+        );
       });
     });
   });

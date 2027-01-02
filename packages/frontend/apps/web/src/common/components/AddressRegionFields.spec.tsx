@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { regionOptionsByCountry } from '../data/regionOptionsByCountry.ts';
 import { AddressRegionFields } from './AddressRegionFields.tsx';
 
 function readField(name: string): string | undefined {
@@ -17,7 +18,10 @@ function renderFields(
   render(
     <AddressRegionFields
       countryCode={countryCode}
+      countryFieldName="countryCode"
       provinceCode={provinceCode}
+      provinceFieldName="provinceCode"
+      regionOptionsByCountry={regionOptionsByCountry}
     />,
   );
 }

@@ -1,6 +1,6 @@
 import { type CartIssue } from '@pimiento/backend-http';
 
-import { findCountryName } from '../../fulfillment/calculations/findCountryName.ts';
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
 
 /** Answers nothing for an issue that the cart page cannot fix. */
 export function describeCartIssue(

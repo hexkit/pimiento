@@ -38,7 +38,8 @@ The features today are:
 | `admin` | The `/admin` overview: one card per admin area the user can open, listed in `adminSectionsByRole`, and who can open the administration. |
 | `carts` | The [cart](#cart): adding a product to it, the items that wait for a sign-in, and the `/cart` page. |
 | `catalog` | The landing page: hero, categories, featured products. Static data for now. |
-| `common` | Site chrome and UI primitives: header, footer, logo, panels, buttons, fields, alerts. |
+| `checkout` | The [checkout](#checkout-page) of a cart at `/cart/[cartId]/checkout`: its addresses, its delivery, and a review. |
+| `common` | Site chrome and UI primitives: header, footer, logo, panels, buttons, fields, alerts. Also the [country and region fields](#country-and-region-fields). |
 | `countries` | The [country of the shopper](#country-of-the-shopper): the cookie that remembers it, the Server Action that sets it, and the choice among the countries of a store. |
 | `currencies` | Currency administration under `/admin/currencies`, for admins only: list, create, edit and delete currencies. Its list also feeds the prices of shipping options and product variants, and the currency of price regions. |
 | `environment` | Reads and validates the `PIMIENTO_WEB_*` variables at request time. |
@@ -74,6 +75,10 @@ The backend's ports and container modules are not used here. Next.js has no comp
 - `app/(shop)/error.tsx` shows what a page or an action throws, such as a lost connection. Its button reads the page again, so it shows a change that was saved without an answer. The account page and the administration have their own.
 - Form states are interfaces in `users/models` with a `failureCode`. Components turn a code into text with `describeUserFormFailure`. Problem codes come from the contract; `unreachable` and `password-mismatch` are the only codes the storefront adds.
 - Tokens from mail links are checked against the contract pattern before any call. A malformed link shows the form that requests a new one.
+
+### Country and region fields
+
+The country and region dropdowns are `GeoOptionSelect`, a combobox that lists every option, filters them as the user types, ignoring case and accents, and submits each chosen code as a hidden input. Its options come from the [`iso-3166`](https://www.npmjs.com/package/iso-3166) package, the same one the backend validates codes with: `common/data/countryOptions.ts` lists the assigned countries, and `regionOptionsByCountry.ts` the ISO 3166-2 subdivisions of each, of every level, with the code the API expects (`M` for `ES-M`). `smallestRegionOptionsByCountry.ts` has only those that contain no other, for the address of a shopper. It asks `containsIso3166Subdivisions` of `@pimiento/backend-iso-3166`, because the `iso-3166` package places some subdivisions, such as the councils of Scotland, directly in their country.
 
 ## Product search
 
@@ -141,6 +146,28 @@ The quantity of an item, its deletion, and the country of a cart are Server Acti
 
 The header links to the cart without a count, because a count would need the prices of every cart on every page, and a header that fails while Redis is down.
 
+Each cart with items links to its checkout.
+
+## Checkout page
+
+`/cart/[cartId]/checkout` takes one open cart to the point where it could be ordered. The cart is the only state: nothing is kept in the browser or in the session, so a reload, a second tab and another device show the same section. `getCheckout` reads the cart and `findOpenSection` decides which section is open:
+
+| Section | Open |
+| --- | --- |
+| The items | While one cannot be bought, or the store no longer serves the country. The page only says so and links to the cart, because no address fixes it. |
+| Address | While the cart has no shipping address, or with `?step=address` |
+| Delivery | While an item has `shipping-method-missing` or a shipping method has an issue, or with `?step=delivery` |
+| Review | Once the others are done |
+
+A `?step=` that the cart is not ready for is ignored. A cart that is completed, belongs to someone else, or whose store is gone shows the not-found page, and an empty one goes back to the cart page. Every form is a Server Action that redirects to the page without `?step=`, and renders it again after a failure.
+
+- **The address.** The country is the one of the cart, and only the cart page changes it, because it can change every price. The form links there only when the store serves another country, or when its countries cannot be read, which the cart page says. The region field offers only the regions that contain no other, since an address that names a whole community is not in a service zone of one of its provinces. An address without a postal code reaches fewer shipping options and the API cannot tell why it is missing, so the form asks for it until the shopper says that there is none. `findAddressGap` holds these rules. Both addresses go in one request, and `billingAddress` is `null` when the shopper says that they are the same.
+- **The suggestion.** The form of a cart without an address starts with the newest shipping address in the same country among the last 10 carts of the user. It is not stored until the shopper sends it. When the carts cannot be read, the form starts empty.
+- **The fields keep the addresses they started with.** The page is read again after a failure, and it can then know another address, such as one the shopper saved in another tab. `AddressForm` ignores it, because React would put it into the fields that the shopper left alone, next to what they typed in the others.
+- **The delivery.** `buildDeliveryGroups` groups the items by shipping profile, and each group has its own choice. A group with a single option has it chosen, but it is stored like any other, when the shopper sends the form. When a group has no option there is nothing to send: the page links to the address and to the cart.
+- **Storing the delivery.** `storeDelivery` deletes the shipping methods that no item needs any more, then adds the chosen ones, one after another. It stops at the first failure, and what it stored before stays and is marked as saved.
+- **The review** shows what the API answers and calculates nothing. `listCheckoutIssues` puts every issue that is left into words, with the place where it can be fixed.
+
 ## Administration
 
 Admins and store managers open the administration, and each sees only what the HTTP API lets them do:
@@ -173,8 +200,6 @@ The tax class of a product is read-only on its page: `findTaxClassOfProduct` rea
 Taxes, tax zones and tax requirements share their list, search, deletion and API client, which take a `TaxItemKind`. `getTaxAdministration` reads what the page of a tax needs: the tax, all its tax rules, and the currencies, tax classes, taxes, tax requirements and tax zones its forms choose from. `describeTaxRule` puts a tax rule into words with their names. Each choice whose effect is not obvious is an `ExplainedSelectField`, which shows the hint of the chosen option. The options live in `taxes/data`, one ordered list per enum, with their labels and hints.
 
 A tax form has lists that grow, such as steps, relations, conditions and brackets, some inside others. `TaxListField` gives each item a key and submits the keys in order as `<list>.keys`, and the fields of an item as `<list>.<key>.<field>`. `readTaxListItems` reads them back on the server, so a Server Action never parses JSON from the browser. A form must save an entity unchanged when nobody edits it: `TaxRuleForm.spec.tsx` checks it for every kind of condition and treatment, so a new kind needs a fixture there. Percentages are typed as percentages and converted by moving the decimal point in the text (`parsePercentage`, `formatPercentage`), never with floating-point arithmetic.
-
-The country and region dropdowns are `GeoOptionSelect`, a combobox that filters its options as the user types, ignoring case and accents, and submits each chosen code as a hidden input. Its options come from the [`iso-3166`](https://www.npmjs.com/package/iso-3166) package, the same one the backend validates codes with: `fulfillment/data/countryOptions.ts` lists the assigned countries, and `regionOptionsByCountry.ts` the ISO 3166-2 subdivisions of each, of every level, with the code the API expects (`M` for `ES-M`).
 
 A section that lists a resource reads one page from the API, shows `PageNavigation` from `common/components` (`?page=` links, with a next page only when the page is full), and offers a live search, a creation form and a two-step deletion beside the list. Its Server Actions call `revalidatePath` for the section's route, so the list shows the change. A filter of a list lives in the URL, as the `status` of the products, the `valueLike` of tags and types and the `nameLike` of tax classes do, and `PageNavigation` keeps it through its `query`.
 

@@ -54,6 +54,16 @@ describe(CartSection, () => {
         ).toBe('Sum of the items €39.98');
       });
 
+      it('should link to its checkout', () => {
+        expect(
+          screen
+            .getByRole('link', {
+              name: `Go to the checkout of ${StoreFixtures.any.name}`,
+            })
+            .getAttribute('href'),
+        ).toBe(`/cart/${CartFixtures.any.id}/checkout`);
+      });
+
       it('should show its items', () => {
         expect((CartItemRow as Mock).mock.calls[0]?.[0]).toStrictEqual({
           cartId: CartFixtures.any.id,
@@ -141,8 +151,9 @@ describe(CartSection, () => {
           expect(screen.getByRole('status').textContent).toBe(expectedText);
         });
 
-        it('should show no list and no sum', () => {
+        it('should show no list, no sum and no checkout', () => {
           expect(screen.queryByRole('list')).toBeNull();
+          expect(screen.queryByRole('link')).toBeNull();
           expect(screen.queryByText('Sum of the items')).toBeNull();
         });
       });

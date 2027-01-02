@@ -1,8 +1,8 @@
 import { type GeoZone } from '@pimiento/backend-http';
 
+import { findCountryName } from '../../common/calculations/findCountryName.ts';
+import { findRegionName } from '../../common/calculations/findRegionName.ts';
 import { type GeoZoneDescription } from '../models/GeoZoneDescription.ts';
-import { findCountryName } from './findCountryName.ts';
-import { findRegionName } from './findRegionName.ts';
 
 export function describeGeoZone(geoZone: GeoZone): GeoZoneDescription {
   const countryName: string = findCountryName(geoZone.countryCode);
