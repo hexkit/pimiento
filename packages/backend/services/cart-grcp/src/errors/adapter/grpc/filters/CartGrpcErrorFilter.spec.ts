@@ -41,6 +41,7 @@ import {
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
+  TaxServiceUnavailableError,
   UserDirectoryUnavailableError,
   UserEntityRefPersistenceUnavailableError,
   UserNotFoundError,
@@ -255,6 +256,13 @@ describe(CartGrpcErrorFilter, () => {
         GrpcStatusCode.UNAVAILABLE,
         'fulfillment service unavailable',
         CartErrorReason.FULFILLMENT_SERVICE_UNAVAILABLE,
+      ],
+      [
+        'a TaxServiceUnavailableError',
+        new TaxServiceUnavailableError(new Error('cause fixture')),
+        GrpcStatusCode.UNAVAILABLE,
+        'tax service unavailable',
+        CartErrorReason.TAX_SERVICE_UNAVAILABLE,
       ],
       [
         'a CartPersistenceUnavailableError',

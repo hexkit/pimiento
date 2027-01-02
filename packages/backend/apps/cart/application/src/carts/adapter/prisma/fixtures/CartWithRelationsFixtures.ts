@@ -1,4 +1,5 @@
 import { type CartAddressType } from '../../../../generated/prisma/client.js';
+import { type TaxLine } from '../../../../taxes/domain/models/TaxLine.js';
 import { CartAddressFixtures } from '../../../application/fixtures/CartAddressFixtures.js';
 import { CartFixtures } from '../../../application/fixtures/CartFixtures.js';
 import { type Cart } from '../../../domain/models/Cart.js';
@@ -66,6 +67,7 @@ export class CartWithRelationsFixtures {
           variant_title: item.variantTitle,
         }),
       ),
+      prices_include_tax: cart.pricesIncludeTax,
       shippingMethods: cart.shippingMethods.map(
         (
           shippingMethod: CartShippingMethod,
@@ -76,11 +78,44 @@ export class CartWithRelationsFixtures {
           cart_id: cart.id,
           id: shippingMethod.id,
           name: shippingMethod.name,
+          origin_city: shippingMethod.originAddress?.city ?? null,
+          origin_country_code:
+            shippingMethod.originAddress?.countryCode ?? null,
+          origin_postal_code: shippingMethod.originAddress?.postalCode ?? null,
+          origin_province_code:
+            shippingMethod.originAddress?.provinceCode ?? null,
           shipping_option_id: shippingMethod.shippingOptionId,
           shipping_profile_id: shippingMethod.shippingProfileId,
+          stock_location_id: shippingMethod.stockLocationId,
         }),
       ),
       store_id: cart.storeId,
+      taxed_on: cart.taxedOn === null ? null : new Date(cart.taxedOn),
+      taxLines: (cart.taxLines ?? []).map(
+        (
+          taxLine: TaxLine,
+          index: number,
+        ): CartWithRelations['taxLines'][number] => ({
+          amount_decimals: taxLine.amount.decimals,
+          amount_value: taxLine.amount.value,
+          cart_id: cart.id,
+          cart_item_id: taxLine.itemId,
+          cart_shipping_method_id: taxLine.shippingMethodId,
+          effect: taxLine.effect,
+          id: `taxLine${String(index)}`,
+          is_included: taxLine.isIncluded,
+          name: taxLine.name,
+          rate_decimals: taxLine.rate?.decimals ?? null,
+          rate_value: taxLine.rate?.value ?? null,
+          tax_id: taxLine.taxId,
+          tax_rule_id: taxLine.taxRuleId,
+          taxable_amount_value: taxLine.taxableAmount.value,
+          untaxed_category: taxLine.untaxed?.category ?? null,
+          untaxed_reason: taxLine.untaxed?.reason ?? null,
+          untaxed_reason_code: taxLine.untaxed?.reasonCode ?? null,
+        }),
+      ),
+      total_value: cart.total?.value ?? null,
       user_id: cart.userId,
       version: cart.version,
     };

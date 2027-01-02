@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 
 import { ActionForm } from '../../common/components/ActionForm.tsx';
 import { Alert } from '../../common/components/Alert.tsx';
+import { CheckboxField } from '../../common/components/CheckboxField.tsx';
 import { SelectField } from '../../common/components/SelectField.tsx';
 import { SubmitButton } from '../../common/components/SubmitButton.tsx';
 import { TextField } from '../../common/components/TextField.tsx';
@@ -75,6 +76,12 @@ export function PriceRegionForm({
         />
         <PriceRegionCountryField
           countryCodes={priceRegion?.countryCodes ?? []}
+        />
+        <CheckboxField
+          hint="Then shoppers pay the prices as written. Otherwise, the checkout adds the taxes to them."
+          isCheckedByDefault={priceRegion?.pricesIncludeTax ?? true}
+          label="The prices include taxes"
+          name="pricesIncludeTax"
         />
       </div>
       <SubmitButton

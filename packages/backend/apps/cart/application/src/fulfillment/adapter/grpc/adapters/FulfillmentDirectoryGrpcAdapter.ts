@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import {
   type FindManyServiceZoneResponse,
   type FindManyShippingOptionResponse,
+  type FindManyStockLocationResponse,
   type ServiceZone,
   type ServiceZoneFindQuery,
   ServiceZoneServiceClient,
@@ -10,6 +11,10 @@ import {
   type ShippingOptionFindFilters,
   type ShippingOptionFindQuery,
   ShippingOptionServiceClient,
+  type StockLocation as StockLocationMessage,
+  type StockLocationAddress as StockLocationAddressMessage,
+  type StockLocationFindQuery,
+  StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { callGrpcUnary, type GrpcUnaryMethod } from '@pimiento/backend-grpc';
 import { inject, injectable } from 'inversify';
@@ -21,6 +26,8 @@ import { type ShippingOptionDeliveryCriteria } from '../../../application/models
 import { type FulfillmentDirectoryOutputPort } from '../../../application/ports/FulfillmentDirectoryOutputPort.js';
 import { type DeliveryAddress } from '../../../domain/models/DeliveryAddress.js';
 import { type ShippingOption } from '../../../domain/models/ShippingOption.js';
+import { type StockLocation } from '../../../domain/models/StockLocation.js';
+import { type StockLocationAddress } from '../../../domain/models/StockLocationAddress.js';
 import { buildGeoZoneInclusionFilter } from '../calculations/buildGeoZoneInclusionFilter.js';
 
 /**
@@ -33,15 +40,19 @@ const IDS_PER_CALL: number = 500;
 export class FulfillmentDirectoryGrpcAdapter implements FulfillmentDirectoryOutputPort {
   readonly #serviceZoneServiceClient: ServiceZoneServiceClient;
   readonly #shippingOptionServiceClient: ShippingOptionServiceClient;
+  readonly #stockLocationServiceClient: StockLocationServiceClient;
 
   constructor(
     @inject(ServiceZoneServiceClient)
     serviceZoneServiceClient: ServiceZoneServiceClient,
     @inject(ShippingOptionServiceClient)
     shippingOptionServiceClient: ShippingOptionServiceClient,
+    @inject(StockLocationServiceClient)
+    stockLocationServiceClient: StockLocationServiceClient,
   ) {
     this.#serviceZoneServiceClient = serviceZoneServiceClient;
     this.#shippingOptionServiceClient = shippingOptionServiceClient;
+    this.#stockLocationServiceClient = stockLocationServiceClient;
   }
 
   public async findCoveringServiceZoneIds(
@@ -128,6 +139,41 @@ export class FulfillmentDirectoryGrpcAdapter implements FulfillmentDirectoryOutp
     );
   }
 
+  public async findStockLocations(
+    ids: readonly string[],
+    storeIds: readonly string[],
+    deadline: Date,
+  ): Promise<StockLocation[]> {
+    if (storeIds.length === 0) {
+      return [];
+    }
+
+    return findInBatches(
+      ids,
+      IDS_PER_CALL,
+      async (batchIds: string[]): Promise<StockLocation[]> => {
+        const { stockLocations }: FindManyStockLocationResponse =
+          await this.#call<
+            StockLocationFindQuery,
+            FindManyStockLocationResponse
+          >(
+            this.#stockLocationServiceClient.findMany.bind(
+              this.#stockLocationServiceClient,
+            ),
+            { filters: { ids: batchIds, storeIds: [...storeIds] } },
+            deadline,
+          );
+
+        return stockLocations.flatMap(
+          ({ address, id }: StockLocationMessage): StockLocation[] =>
+            address === undefined
+              ? []
+              : [{ address: this.#toStockLocationAddress(address), id }],
+        );
+      },
+    );
+  }
+
   async #call<TRequest, TResponse>(
     method: GrpcUnaryMethod<TRequest, TResponse>,
     request: TRequest,
@@ -164,8 +210,20 @@ export class FulfillmentDirectoryGrpcAdapter implements FulfillmentDirectoryOutp
         priceSetId: shippingOption.priceSetId,
         serviceZoneId: shippingOption.serviceZoneId,
         shippingProfileId: shippingOption.shippingProfileId,
+        stockLocationId: shippingOption.stockLocationId,
         storeId: shippingOption.storeId,
       }),
     );
+  }
+
+  #toStockLocationAddress(
+    address: StockLocationAddressMessage,
+  ): StockLocationAddress {
+    return {
+      city: address.city ?? null,
+      countryCode: address.countryCode,
+      postalCode: address.postalCode ?? null,
+      provinceCode: address.provinceCode ?? null,
+    };
   }
 }

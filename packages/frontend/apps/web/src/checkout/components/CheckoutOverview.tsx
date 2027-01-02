@@ -23,6 +23,7 @@ import { CheckoutIssueList } from './CheckoutIssueList.tsx';
 import { CheckoutReview } from './CheckoutReview.tsx';
 import { DeliveryForm } from './DeliveryForm.tsx';
 import { ShippingMethodList } from './ShippingMethodList.tsx';
+import { SubtotalRows } from './SubtotalRows.tsx';
 
 interface CheckoutOverviewProps {
   checkout: Checkout;
@@ -56,9 +57,7 @@ export function CheckoutOverview({
         {checkout.openSection === 'review' ? (
           <CheckoutReview cart={checkout.cart} />
         ) : (
-          <p className="text-sm text-stone-600">
-            You see everything here once the steps before are done.
-          </p>
+          <ReviewSummary cart={checkout.cart} />
         )}
       </Panel>
     </div>
@@ -92,6 +91,8 @@ interface OpenAddressProps {
 function OpenAddress({
   checkout: { canChangeCountry, cart, suggestedAddress },
 }: OpenAddressProps): React.JSX.Element {
+  const isIncomplete: boolean = cart.issues.includes('address-incomplete');
+
   return (
     <>
       <AddressForm
@@ -99,10 +100,11 @@ function OpenAddress({
         canChangeCountry={canChangeCountry}
         cartId={cart.id}
         countryCode={cart.countryCode}
+        issues={isIncomplete ? listCheckoutIssues(cart) : []}
         shippingAddress={cart.shippingAddress}
         suggestedAddress={suggestedAddress}
       />
-      {cart.shippingAddress === null ? null : (
+      {cart.shippingAddress === null || isIncomplete ? null : (
         <Link className={LINK_CLASS_NAME} href={buildCheckoutHref(cart.id)}>
           Keep the address as it was
         </Link>
@@ -183,5 +185,18 @@ function DeliverySummary({ cart }: CartProps): React.JSX.Element {
     <p className="text-sm text-stone-600">
       You choose it once the address is saved.
     </p>
+  );
+}
+
+function ReviewSummary({ cart }: CartProps): React.JSX.Element {
+  return (
+    <>
+      <dl className="space-y-1">
+        <SubtotalRows cart={cart} />
+      </dl>
+      <p className="text-sm text-stone-600">
+        You see the taxes and the total here once the steps before are done.
+      </p>
+    </>
   );
 }

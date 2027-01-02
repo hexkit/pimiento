@@ -13,6 +13,7 @@ import { ShippingOptionNotFoundError } from '../../../application/models/Shippin
 import { ShippingOptionPersistenceUnavailableError } from '../../../application/models/ShippingOptionPersistenceUnavailableError.js';
 import { UpdateShippingOptionCommand } from '../../../application/models/UpdateShippingOptionCommand.js';
 import { type ShippingOption } from '../../../domain/models/ShippingOption.js';
+import { SHIPPING_OPTION_INCLUDE } from '../data/shippingOptionInclude.js';
 import { ShippingOptionPersistencePrismaAdapter } from './ShippingOptionPersistencePrismaAdapter.js';
 
 function buildForeignKeyError(
@@ -328,6 +329,11 @@ describe(ShippingOptionPersistencePrismaAdapter, () => {
                 name: shippingOptionFixture.name,
                 price_set_id: shippingOptionFixture.priceSetId,
                 service_zone_id: shippingOptionFixture.serviceZoneId,
+                serviceZone: {
+                  fulfillmentSet: {
+                    stock_location_id: shippingOptionFixture.stockLocationId,
+                  },
+                },
                 shipping_profile_id: shippingOptionFixture.shippingProfileId,
                 store_id: shippingOptionFixture.storeId,
                 updated_at: shippingOptionFixture.updatedAt,
@@ -346,6 +352,7 @@ describe(ShippingOptionPersistencePrismaAdapter, () => {
 
           it('should call prismaClient.shippingOption.findMany()', () => {
             expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+              include: SHIPPING_OPTION_INCLUDE,
               orderBy: [{ name: 'asc' }, { id: 'asc' }],
               where: expectedWhere,
             });
@@ -409,6 +416,7 @@ describe(ShippingOptionPersistencePrismaAdapter, () => {
 
         it('should call prismaClient.shippingOption.findMany() with the page', () => {
           expect(findManyMock).toHaveBeenCalledExactlyOnceWith({
+            include: SHIPPING_OPTION_INCLUDE,
             orderBy: [{ name: 'asc' }, { id: 'asc' }],
             skip: 40,
             take: 20,
@@ -440,6 +448,11 @@ describe(ShippingOptionPersistencePrismaAdapter, () => {
               name: ShippingOptionFixtures.any.name,
               price_set_id: ShippingOptionFixtures.any.priceSetId,
               service_zone_id: ShippingOptionFixtures.any.serviceZoneId,
+              serviceZone: {
+                fulfillmentSet: {
+                  stock_location_id: ShippingOptionFixtures.any.stockLocationId,
+                },
+              },
               shipping_profile_id: ShippingOptionFixtures.any.shippingProfileId,
               store_id: ShippingOptionFixtures.any.storeId,
               updated_at: ShippingOptionFixtures.any.updatedAt,

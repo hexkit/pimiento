@@ -158,7 +158,12 @@ export const CIRCUIT_ALLEY_STORE: SeedStore = {
   managerEmails: ['manager.mina@seed.pimiento.test'],
   name: 'Circuit Alley [seed]',
   priceRegions: [
-    { countryCodes: ['US'], currencyCode: 'usd', name: 'United States' },
+    {
+      countryCodes: ['US'],
+      currencyCode: 'usd',
+      name: 'United States',
+      pricesIncludeTax: false,
+    },
   ],
   shippingProfileNames: ['Lithium batteries', 'Small electronics'],
   stockLocations: [

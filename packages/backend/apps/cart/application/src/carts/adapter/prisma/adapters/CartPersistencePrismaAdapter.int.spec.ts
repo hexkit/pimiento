@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type Mocked,
+  vitest,
+} from 'vitest';
 
 import { randomUUID } from 'node:crypto';
 import { env } from 'node:process';
@@ -10,12 +18,23 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 import { type Environment } from '../../../../env/application/models/Environment.js';
 import { processEnvironmentSchema } from '../../../../env/application/schemas/processEnvironmentSchema.js';
+import { StockLocationFixtures } from '../../../../fulfillment/application/fixtures/StockLocationFixtures.js';
+import { type FulfillmentDirectoryOutputPort } from '../../../../fulfillment/application/ports/FulfillmentDirectoryOutputPort.js';
 import {
   type Prisma,
   PrismaClient,
 } from '../../../../generated/prisma/client.js';
+import { PriceFixtures } from '../../../../prices/application/fixtures/PriceFixtures.js';
+import { type CountryCurrencyFinder } from '../../../../prices/application/services/CountryCurrencyFinder.js';
+import { type PriceFinder } from '../../../../prices/application/services/PriceFinder.js';
+import { type CatalogItemFinder } from '../../../../productCatalog/application/services/CatalogItemFinder.js';
 import { StoreEntityRefPersistencePrismaAdapter } from '../../../../storeEntityRefs/adapter/prisma/adapters/StoreEntityRefPersistencePrismaAdapter.js';
 import { StoreNotFoundError } from '../../../../storeEntityRefs/application/models/StoreNotFoundError.js';
+import { TaxFixtures } from '../../../../taxes/application/fixtures/TaxFixtures.js';
+import { type TaxCalculationOutputPort } from '../../../../taxes/application/ports/TaxCalculationOutputPort.js';
+import { TaxEffect } from '../../../../taxes/domain/models/TaxEffect.js';
+import { type TaxLine } from '../../../../taxes/domain/models/TaxLine.js';
+import { UntaxedCategory } from '../../../../taxes/domain/models/UntaxedCategory.js';
 import { UserEntityRefPersistencePrismaAdapter } from '../../../../userEntityRefs/adapter/prisma/adapters/UserEntityRefPersistencePrismaAdapter.js';
 import { UserNotFoundError } from '../../../../userEntityRefs/application/models/UserNotFoundError.js';
 import { CartAddressFixtures } from '../../../application/fixtures/CartAddressFixtures.js';
@@ -31,6 +50,9 @@ import { CartNotFoundError } from '../../../application/models/CartNotFoundError
 import { CartPersistenceUnavailableError } from '../../../application/models/CartPersistenceUnavailableError.js';
 import { CartShippingMethodNotFoundError } from '../../../application/models/CartShippingMethodNotFoundError.js';
 import { type CartShippingMethodSnapshot } from '../../../application/models/CartShippingMethodSnapshot.js';
+import { CartResolver } from '../../../application/services/CartResolver.js';
+import { TaxedCartResolver } from '../../../application/services/TaxedCartResolver.js';
+import { sumTaxLines } from '../../../domain/calculations/sumTaxLines.js';
 import { type Cart } from '../../../domain/models/Cart.js';
 import { type CartItem } from '../../../domain/models/CartItem.js';
 import { type CartShippingMethod } from '../../../domain/models/CartShippingMethod.js';
@@ -107,7 +129,35 @@ function buildShippingMethodSnapshot(
   };
 }
 
+function buildItemTaxLine(itemId: string): TaxLine {
+  return {
+    ...TaxFixtures.anyItemLine,
+    itemId,
+    rate: null,
+    untaxed: {
+      category: UntaxedCategory.export,
+      reason: 'Export outside the EU',
+      reasonCode: 'VATEX-EU-G',
+    },
+  };
+}
+
 function resolve(cart: Cart, shippingProfileId: string): ResolvedCart {
+  const taxLines: TaxLine[] = [
+    ...cart.items.map(({ id }: CartItem): TaxLine => buildItemTaxLine(id)),
+    ...cart.shippingMethods.map(({ id }: CartShippingMethod): TaxLine => ({
+      ...TaxFixtures.anyShippingMethodLine,
+      shippingMethodId: id,
+    })),
+    {
+      ...TaxFixtures.anyItemLine,
+      effect: TaxEffect.withhold,
+      itemId: null,
+      name: 'Order fee',
+      rate: null,
+    },
+  ];
+
   return {
     ...cart,
     currency: { code: 'eur', decimalDigits: 2 },
@@ -119,20 +169,27 @@ function resolve(cart: Cart, shippingProfileId: string): ResolvedCart {
       shippingProfileId,
       sku: null,
       subtotal: { decimals: 2, value: 1050n },
+      taxClassId: null,
       thumbnail: 'https://example.com/current.png',
       unitPrice: { decimals: 3, value: 10500n },
       variantTitle: 'Current variant',
     })),
     itemsSubtotal: { decimals: 2, value: 1050n },
+    pricesIncludeTax: true,
     shippingMethods: cart.shippingMethods.map(
       (shippingMethod: CartShippingMethod): ResolvedCartShippingMethod => ({
         ...shippingMethod,
         amount: { decimals: 2, value: 495n },
         issues: [],
         name: 'Current option',
+        originAddress: StockLocationFixtures.any.address,
+        stockLocationId: StockLocationFixtures.any.id,
       }),
     ),
     shippingSubtotal: { decimals: 2, value: 495n },
+    taxedOn: '2026-12-31',
+    taxes: sumTaxLines(taxLines),
+    taxLines,
     total: { decimals: 2, value: 1545n },
   };
 }
@@ -162,7 +219,7 @@ describe(CartPersistencePrismaAdapter, () => {
     await cartPersistencePrismaAdapter.create({
       countryCode: 'ES',
       createdAt: new Date(),
-      currency: { code: 'eur', decimalDigits: 2 },
+      currency: PriceFixtures.anyCurrency,
       deadline: buildLaterDate(),
       id,
       storeId,
@@ -257,7 +314,7 @@ describe(CartPersistencePrismaAdapter, () => {
                         cartPersistencePrismaAdapter.create({
                           countryCode: 'ES',
                           createdAt: new Date(),
-                          currency: { code: 'eur', decimalDigits: 2 },
+                          currency: PriceFixtures.anyCurrency,
                           deadline: buildLaterDate(),
                           id,
                           storeId,
@@ -321,7 +378,7 @@ describe(CartPersistencePrismaAdapter, () => {
             cartPersistencePrismaAdapter.create({
               countryCode: 'ES',
               createdAt: new Date(),
-              currency: { code: 'eur', decimalDigits: 2 },
+              currency: PriceFixtures.anyCurrency,
               deadline: buildLaterDate(),
               id: randomUUID(),
               storeId: randomUUID(),
@@ -348,7 +405,7 @@ describe(CartPersistencePrismaAdapter, () => {
             cartPersistencePrismaAdapter.create({
               countryCode: 'ES',
               createdAt: new Date(),
-              currency: { code: 'eur', decimalDigits: 2 },
+              currency: PriceFixtures.anyCurrency,
               deadline: buildLaterDate(),
               id: randomUUID(),
               storeId,
@@ -1068,6 +1125,100 @@ describe(CartPersistencePrismaAdapter, () => {
           expect(result.shippingMethods[0]).toMatchObject({
             amount: { decimals: 2, value: 495n },
             name: 'Current option',
+          });
+        });
+
+        it('should keep where the delivery leaves from', () => {
+          expect(result.shippingMethods[0]).toMatchObject({
+            originAddress: StockLocationFixtures.any.address,
+            stockLocationId: StockLocationFixtures.any.id,
+          });
+        });
+
+        it('should keep the taxes, their date, and the total', () => {
+          expect(result).toMatchObject({
+            pricesIncludeTax: true,
+            taxedOn: '2026-12-31',
+            total: { decimals: 2, value: 1545n },
+          });
+          expect(new Set(result.taxLines)).toStrictEqual(
+            new Set([
+              ...result.items.map(({ id }: CartItem): TaxLine =>
+                buildItemTaxLine(id),
+              ),
+              {
+                ...TaxFixtures.anyShippingMethodLine,
+                shippingMethodId: result.shippingMethods[0]?.id,
+              },
+              {
+                ...TaxFixtures.anyItemLine,
+                effect: TaxEffect.withhold,
+                itemId: null,
+                name: 'Order fee',
+                rate: null,
+              },
+            ]),
+          );
+        });
+      });
+    });
+
+    describe('having a completed cart that is read back', () => {
+      describe('when resolved', () => {
+        let completedCart: ResolvedCart;
+        let result: ResolvedCart;
+        let taxCalculationOutputPortMock: Mocked<TaxCalculationOutputPort>;
+
+        beforeAll(async () => {
+          const fulfillmentDirectoryOutputPortMock: Mocked<FulfillmentDirectoryOutputPort> =
+            {
+              findCoveringServiceZoneIds: vitest.fn(),
+              findDeliveringShippingOptions: vitest.fn(),
+              findShippingOptions: vitest.fn(),
+              findStockLocations: vitest.fn(),
+            };
+          const cart: Cart = await createCart();
+
+          taxCalculationOutputPortMock = { calculate: vitest.fn() };
+
+          await cartPersistencePrismaAdapter.addItems(
+            cart,
+            [buildItemSnapshot()],
+            buildLaterDate(),
+          );
+          await cartPersistencePrismaAdapter.addShippingMethod(
+            cart,
+            buildShippingMethodSnapshot(),
+            buildLaterDate(),
+          );
+          completedCart = resolve(await readCart(cart.id), randomUUID());
+          await cartPersistencePrismaAdapter.complete(
+            completedCart,
+            COMPLETED_AT_FIXTURE,
+            buildLaterDate(),
+          );
+
+          result = await new TaxedCartResolver(
+            new CartResolver(
+              {} as CatalogItemFinder,
+              {} as CountryCurrencyFinder,
+              fulfillmentDirectoryOutputPortMock,
+              {} as PriceFinder,
+            ),
+            fulfillmentDirectoryOutputPortMock,
+            taxCalculationOutputPortMock,
+          ).resolveOne(await readCart(cart.id), buildLaterDate());
+        });
+
+        it('should not calculate its taxes again', () => {
+          expect(taxCalculationOutputPortMock.calculate).not.toHaveBeenCalled();
+        });
+
+        it('should answer the taxes and the total the user saw', () => {
+          expect(result).toMatchObject({
+            issues: [],
+            taxes: completedCart.taxes,
+            total: completedCart.total,
           });
         });
       });

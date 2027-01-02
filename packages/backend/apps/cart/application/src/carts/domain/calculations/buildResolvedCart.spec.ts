@@ -14,7 +14,9 @@ describe(buildResolvedCart, () => {
           currency: null,
           issues: [],
           items: [],
+          pricesIncludeTax: null,
           shippingMethods: [],
+          taxes: null,
         });
       });
 
@@ -43,8 +45,10 @@ describe(buildResolvedCart, () => {
               ...CartFixtures.anyItem,
               issues: [],
               subtotal: { decimals: 2, value: BigInt(Number.MAX_SAFE_INTEGER) },
+              taxClassId: null,
             },
           ],
+          pricesIncludeTax: true,
           shippingMethods: [
             {
               ...CartFixtures.anyShippingMethod,
@@ -52,6 +56,7 @@ describe(buildResolvedCart, () => {
               issues: [],
             },
           ],
+          taxes: null,
         });
       });
 

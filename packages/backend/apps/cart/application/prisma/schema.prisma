@@ -34,24 +34,31 @@ model UserEntityRefTombstone {
 }
 
 model Cart {
-  id              String               @id @default(uuid()) @db.Uuid
-  store_id        String               @db.Uuid
-  store           StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
-  user_id         String               @db.Uuid
-  user            UserEntityRef        @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  country_code    String               @db.VarChar(2)
+  id                 String               @id @default(uuid()) @db.Uuid
+  store_id           String               @db.Uuid
+  store              StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  user_id            String               @db.Uuid
+  user               UserEntityRef        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  country_code       String               @db.VarChar(2)
   /// Set when the cart is completed.
-  currency_code   String?              @db.VarChar(32)
+  currency_code      String?              @db.VarChar(32)
   /// Set when the cart is completed: the decimals its amounts are rounded to.
-  currency_digits Int?
+  currency_digits    Int?
+  /// Set when the cart is completed: whether its prices contain its taxes.
+  prices_include_tax Boolean?
+  /// Set when the cart is completed: the date whose taxes it has.
+  taxed_on           DateTime?            @db.Date
+  /// Set when the cart is completed: what the user pays, taxes included.
+  total_value        BigInt?
   /// Grows with every change, so a write based on an older read is refused.
-  version         Int                  @default(0)
-  completed_at    DateTime?
-  addresses       CartAddress[]
-  items           CartItem[]
-  shippingMethods CartShippingMethod[]
-  created_at      DateTime             @default(now())
-  updated_at      DateTime             @updatedAt
+  version            Int                  @default(0)
+  completed_at       DateTime?
+  addresses          CartAddress[]
+  items              CartItem[]
+  shippingMethods    CartShippingMethod[]
+  taxLines           CartTaxLine[]
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
 
   @@unique([store_id, user_id], map: "Cart_store_id_user_id_open_key", where: raw("completed_at IS NULL"))
   @@index([store_id])
@@ -82,19 +89,68 @@ model CartItem {
 }
 
 model CartShippingMethod {
-  id                  String   @id @default(uuid()) @db.Uuid
-  cart_id             String   @db.Uuid
-  cart                Cart     @relation(fields: [cart_id], references: [id], onDelete: Cascade)
-  shipping_option_id  String   @db.Uuid
-  shipping_profile_id String   @db.Uuid
-  name                String
+  id                   String   @id @default(uuid()) @db.Uuid
+  cart_id              String   @db.Uuid
+  cart                 Cart     @relation(fields: [cart_id], references: [id], onDelete: Cascade)
+  shipping_option_id   String   @db.Uuid
+  shipping_profile_id  String   @db.Uuid
+  name                 String
   /// Set when the cart is completed.
-  amount_value        BigInt?
-  amount_decimals     Int?
-  created_at          DateTime @default(now())
-  updated_at          DateTime @updatedAt
+  amount_value         BigInt?
+  amount_decimals      Int?
+  /// Set when the cart is completed: the stock location the delivery leaves
+  /// from, and the address it had.
+  stock_location_id    String?  @db.Uuid
+  origin_country_code  String?  @db.VarChar(2)
+  origin_province_code String?  @db.VarChar(3)
+  origin_city          String?  @db.VarChar(128)
+  origin_postal_code   String?  @db.VarChar(16)
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
 
   @@unique([cart_id, shipping_profile_id])
+}
+
+enum CartTaxEffect {
+  charge
+  withhold
+  report
+}
+
+enum CartUntaxedCategory {
+  zeroRated
+  exempt
+  reverseCharge
+  intraCommunity
+  export
+  outOfScope
+}
+
+/// The taxes of a completed cart. An open cart has none stored.
+model CartTaxLine {
+  id                      String               @id @default(uuid()) @db.Uuid
+  cart_id                 String               @db.Uuid
+  cart                    Cart                 @relation(fields: [cart_id], references: [id], onDelete: Cascade)
+  /// Neither is set for a fee of the whole order.
+  cart_item_id            String?              @db.Uuid
+  cart_shipping_method_id String?              @db.Uuid
+  /// The tax application owns the tax and its rule, and can delete them.
+  tax_id                  String               @db.Uuid
+  tax_rule_id             String               @db.Uuid
+  name                    String
+  effect                  CartTaxEffect
+  is_included             Boolean
+  /// Neither the rate nor the category is set for a fixed amount.
+  rate_value              BigInt?
+  rate_decimals           Int?
+  untaxed_category        CartUntaxedCategory?
+  untaxed_reason_code     String?
+  untaxed_reason          String?
+  taxable_amount_value    BigInt
+  amount_value            BigInt
+  amount_decimals         Int
+
+  @@index([cart_id])
 }
 
 enum CartAddressType {

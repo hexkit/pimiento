@@ -1,9 +1,9 @@
-import { type Currency } from '../../domain/models/Currency.js';
+import { type CountryCurrency } from '../../domain/models/CountryCurrency.js';
 import { type Price } from '../../domain/models/Price.js';
 
 export class PriceFixtures {
-  public static get anyCurrency(): Currency {
-    return { code: 'eur', decimalDigits: 2 };
+  public static get anyCurrency(): CountryCurrency {
+    return { code: 'eur', decimalDigits: 2, pricesIncludeTax: true };
   }
 
   public static get ofProductVariant(): Price {

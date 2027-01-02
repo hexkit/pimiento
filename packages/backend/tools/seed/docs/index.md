@@ -67,6 +67,8 @@ It leaves out excise duties, the AIEM of the Canary Islands, the car registratio
 
 Some seeded categories have a tax class, and their products get it from them: `Clothing` and `Backpacks` of Harbor and Pine, and `Notebooks` of Paper Lantern. Circuit Alley has none, so its products get the general rate. A tax calculation still gets the tax class of each item from its caller.
 
+The prices of every seeded price region include taxes, except the ones of `United States`, where Circuit Alley adds them. It sends from Reno, and no tax of Spain applies to that, so its carts have no taxes.
+
 The rates come from these texts:
 
 - IVA and _recargo de equivalencia_: [Ley 37/1992](https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740), articles 90, 91, and 161.

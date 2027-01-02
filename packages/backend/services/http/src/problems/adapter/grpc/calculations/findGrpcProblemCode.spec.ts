@@ -764,6 +764,11 @@ describe(findGrpcProblemCode, () => {
       'store-not-found',
     ],
     [
+      'the TAX_SERVICE_UNAVAILABLE cart reason',
+      { domain: 'cart.cart.v1', reason: 'TAX_SERVICE_UNAVAILABLE' },
+      'service-unavailable',
+    ],
+    [
       'the USER_DIRECTORY_UNAVAILABLE cart reason',
       { domain: 'cart.cart.v1', reason: 'USER_DIRECTORY_UNAVAILABLE' },
       'service-unavailable',

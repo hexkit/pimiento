@@ -2,7 +2,8 @@ Feature: Price regions
 
   An admin, or a manager of the store, creates, changes, deletes and lists the
   price regions of a store. Each one gives a group of countries the currency
-  they are priced in, and a country is in at most one price region of a store.
+  they are priced in, and says whether their prices include taxes. A country is
+  in at most one price region of a store.
 
   Background:
     Given "Ada" is a verified admin with password "correct horse battery staple"
@@ -22,6 +23,21 @@ Feature: Price regions
     Then the price region "Eurozone" is named "Eurozone" for "Ada"
     And the price region "Eurozone" is in "Euro" for "Ada"
     And the price region "Eurozone" has only the countries "ES" and "FR" for "Ada"
+    And the prices of the price region "Eurozone" include taxes for "Ada"
+
+  Scenario: A price region says whether its prices include taxes
+    When "Ada" creates the price region "Eurozone" of the store "Corner shop" in "Euro" without saying whether its prices include taxes
+    Then the price region creation of "Ada" is refused with 400 "invalid-request"
+
+  Scenario: A store manager corrects whether the prices of a price region include taxes
+    Given "Ada" made "Alice" a manager of the store "Corner shop"
+    And "Alice" created the price region "Eurozone" of the store "Corner shop" in "Euro" for the countries "ES" and "FR"
+    When "Alice" says that the prices of the price region "Eurozone" do not include taxes
+    Then the price region update of "Alice" succeeds with 200
+    And the prices of the price region "Eurozone" do not include taxes for "Alice"
+    And the price region "Eurozone" is named "Eurozone" for "Alice"
+    And the price region "Eurozone" is in "Euro" for "Alice"
+    And the price region "Eurozone" has only the countries "ES" and "FR" for "Alice"
 
   Scenario: A price region needs a currency that exists
     When "Ada" creates the price region "Eurozone" of the store "Corner shop" in an unknown currency

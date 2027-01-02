@@ -57,15 +57,16 @@ model StoreEntityRefTombstone {
 }
 
 model PriceRegion {
-  id            String               @id @default(uuid()) @db.Uuid
-  name          String
-  currency_code String               @db.VarChar(32)
-  currency      Currency             @relation(fields: [currency_code], references: [code], onDelete: NoAction)
-  store_id      String               @db.Uuid
-  store         StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
-  countries     PriceRegionCountry[]
-  created_at    DateTime             @default(now())
-  updated_at    DateTime             @updatedAt
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String
+  currency_code      String               @db.VarChar(32)
+  currency           Currency             @relation(fields: [currency_code], references: [code], onDelete: NoAction)
+  prices_include_tax Boolean              @default(true)
+  store_id           String               @db.Uuid
+  store              StoreEntityRef       @relation(fields: [store_id], references: [id], onDelete: Cascade)
+  countries          PriceRegionCountry[]
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
 
   @@unique([id, store_id])
   @@index([currency_code])

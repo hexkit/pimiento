@@ -4,7 +4,6 @@ import { injectPrismaClient } from '@inversifyjs/prisma';
 import { injectable } from 'inversify';
 
 import {
-  type ShippingOption as PrismaShippingOption,
   Prisma,
   type PrismaClient,
 } from '../../../../generated/prisma/client.js';
@@ -20,6 +19,8 @@ import { type UpdateShippingOptionCommand } from '../../../application/models/Up
 import { type ShippingOptionPersistenceOutputPort } from '../../../application/ports/ShippingOptionPersistenceOutputPort.js';
 import { type ShippingOption } from '../../../domain/models/ShippingOption.js';
 import { ShippingOptionWhereInputFromFindFiltersBuilder } from '../builders/ShippingOptionWhereInputFromFindFiltersBuilder.js';
+import { SHIPPING_OPTION_INCLUDE } from '../data/shippingOptionInclude.js';
+import { type ShippingOptionWithStockLocation } from '../models/ShippingOptionWithStockLocation.js';
 
 const FOREIGN_KEY_ERROR_CODE: string = 'P2003';
 const NOT_FOUND_ERROR_CODE: string = 'P2025';
@@ -87,11 +88,12 @@ export class ShippingOptionPersistencePrismaAdapter implements ShippingOptionPer
   public async findMany(
     query: ShippingOptionFindQuery,
   ): Promise<ShippingOption[]> {
-    let shippingOptions: PrismaShippingOption[];
+    let shippingOptions: ShippingOptionWithStockLocation[];
 
     try {
       shippingOptions = await this.#prismaClient.shippingOption.findMany({
         ...buildPageArgs(query.pagination),
+        include: SHIPPING_OPTION_INCLUDE,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         where: this.#shippingOptionWhereInputBuilder.build(query.filters),
       });
@@ -100,7 +102,7 @@ export class ShippingOptionPersistencePrismaAdapter implements ShippingOptionPer
     }
 
     return shippingOptions.map(
-      (shippingOption: PrismaShippingOption): ShippingOption =>
+      (shippingOption: ShippingOptionWithStockLocation): ShippingOption =>
         this.#toShippingOption(shippingOption),
     );
   }
@@ -146,7 +148,9 @@ export class ShippingOptionPersistencePrismaAdapter implements ShippingOptionPer
     );
   }
 
-  #toShippingOption(shippingOption: PrismaShippingOption): ShippingOption {
+  #toShippingOption(
+    shippingOption: ShippingOptionWithStockLocation,
+  ): ShippingOption {
     return {
       createdAt: shippingOption.created_at,
       id: shippingOption.id,
@@ -154,6 +158,8 @@ export class ShippingOptionPersistencePrismaAdapter implements ShippingOptionPer
       priceSetId: shippingOption.price_set_id,
       serviceZoneId: shippingOption.service_zone_id,
       shippingProfileId: shippingOption.shipping_profile_id,
+      stockLocationId:
+        shippingOption.serviceZone.fulfillmentSet.stock_location_id,
       storeId: shippingOption.store_id,
       updatedAt: shippingOption.updated_at,
     };

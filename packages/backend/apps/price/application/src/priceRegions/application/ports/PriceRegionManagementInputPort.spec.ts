@@ -61,12 +61,14 @@ describe(PriceRegionManagementInputPort, () => {
             ],
             currencyCode: PriceRegionFixtures.any.currencyCode,
             name: PriceRegionFixtures.any.name,
+            pricesIncludeTax: undefined,
             storeId: PriceRegionFixtures.any.storeId,
           },
           {
             countryCodes: [],
             currencyCode: PriceRegionFixtures.another.currencyCode,
             name: PriceRegionFixtures.another.name,
+            pricesIncludeTax: PriceRegionFixtures.another.pricesIncludeTax,
             storeId: PriceRegionFixtures.another.storeId,
           },
         ];
@@ -97,7 +99,7 @@ describe(PriceRegionManagementInputPort, () => {
           vitest.clearAllMocks();
         });
 
-        it('should send a CreateManyPriceRegionCommand', () => {
+        it('should send a CreateManyPriceRegionCommand, whose prices include taxes unless the store says otherwise', () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             CreateManyPriceRegionCommandFixtures.any,
           );
@@ -291,6 +293,7 @@ describe(PriceRegionManagementInputPort, () => {
           currencyCode: PriceRegionFixtures.any.currencyCode,
           id: PriceRegionFixtures.any.id,
           name: PriceRegionFixtures.any.name,
+          pricesIncludeTax: PriceRegionFixtures.any.pricesIncludeTax,
           storeId: PriceRegionFixtures.any.storeId,
         },
         UpdatePriceRegionCommandFixtures.any,
@@ -302,6 +305,7 @@ describe(PriceRegionManagementInputPort, () => {
           currencyCode: PriceRegionFixtures.any.currencyCode,
           id: PriceRegionFixtures.any.id,
           name: undefined,
+          pricesIncludeTax: undefined,
           storeId: PriceRegionFixtures.any.storeId,
         },
         UpdatePriceRegionCommandFixtures.withOnlyCurrencyCode,
@@ -368,6 +372,7 @@ describe(PriceRegionManagementInputPort, () => {
               currencyCode: PriceRegionFixtures.any.currencyCode,
               id: PriceRegionFixtures.any.id,
               name: undefined,
+              pricesIncludeTax: undefined,
               storeId: PriceRegionFixtures.any.storeId,
             });
           } catch (error: unknown) {

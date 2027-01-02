@@ -7,10 +7,12 @@ import { buildHttpCartIssue } from './buildHttpCartIssue.js';
 
 describe(buildHttpCartIssue, () => {
   describe.each<[HttpCartIssue, CartIssue]>([
+    ['address-incomplete', CartIssue.CART_ISSUE_ADDRESS_INCOMPLETE],
     ['amount-too-large', CartIssue.CART_ISSUE_AMOUNT_TOO_LARGE],
     ['country-not-served', CartIssue.CART_ISSUE_COUNTRY_NOT_SERVED],
     ['no-items', CartIssue.CART_ISSUE_NO_ITEMS],
     ['shipping-address-missing', CartIssue.CART_ISSUE_SHIPPING_ADDRESS_MISSING],
+    ['taxes-unknown', CartIssue.CART_ISSUE_TAXES_UNKNOWN],
   ])(
     'having the issue %s',
     (expected: HttpCartIssue, issueFixture: CartIssue) => {

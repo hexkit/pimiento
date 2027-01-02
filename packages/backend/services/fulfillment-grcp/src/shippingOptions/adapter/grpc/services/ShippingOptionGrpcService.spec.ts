@@ -31,6 +31,7 @@ const SHIPPING_OPTION_FIXTURE: ShippingOption = {
   priceSetId: '70000000-0000-4000-8000-000000000001',
   serviceZoneId: '20000000-0000-4000-8000-000000000001',
   shippingProfileId: '50000000-0000-4000-8000-000000000001',
+  stockLocationId: '90000000-0000-4000-8000-000000000001',
   storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
   updatedAt: new Date('2026-12-20T01:00:00.000Z'),
 };

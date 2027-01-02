@@ -41,8 +41,9 @@ export function PriceRegionDirectory({
             Price regions
           </h2>
           <p className="text-sm text-stone-600">
-            Each price region sets the currency of a group of countries. A
-            country can be in only one.
+            Each price region sets the currency of a group of countries, and
+            whether the prices there include taxes. A country can be in only
+            one.
           </p>
         </div>
         {priceRegionPage.items.length === 0 ? (
@@ -67,7 +68,7 @@ export function PriceRegionDirectory({
                           {priceRegion.name}
                         </p>
                         <p className="text-xs break-all text-stone-500">
-                          {priceRegion.currencyCode.toUpperCase()}
+                          {`${priceRegion.currencyCode.toUpperCase()} · ${priceRegion.pricesIncludeTax ? 'Prices include taxes' : 'Taxes are added to the prices'}`}
                         </p>
                         <ul
                           aria-label={`Countries of ${priceRegion.name}`}

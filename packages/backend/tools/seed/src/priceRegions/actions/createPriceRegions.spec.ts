@@ -17,7 +17,14 @@ describe(createPriceRegions, () => {
           priceRegion: { createMany: createManyMock },
         } as unknown as GrpcClients,
         'store-id',
-        [{ countryCodes: ['ES', 'PT'], currencyCode: 'eur', name: 'Iberia' }],
+        [
+          {
+            countryCodes: ['ES', 'PT'],
+            currencyCode: 'eur',
+            name: 'Iberia',
+            pricesIncludeTax: true,
+          },
+        ],
       );
     });
 
@@ -29,6 +36,7 @@ describe(createPriceRegions, () => {
               countryCodes: ['ES', 'PT'],
               currencyCode: 'eur',
               name: 'Iberia',
+              pricesIncludeTax: true,
               storeId: 'store-id',
             },
           ],

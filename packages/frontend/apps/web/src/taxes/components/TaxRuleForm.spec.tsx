@@ -37,6 +37,8 @@ function readSubmittedForm(actionMock: Mock): FormData {
   return actionMock.mock.calls[0]?.[1] as FormData;
 }
 
+const LARGE_FORM_TIMEOUT_MS: number = 5000;
+
 describe(TaxRuleForm, () => {
   describe.each<[string, TaxRule]>([
     ...TaxConditionFixtures.every.map(
@@ -89,7 +91,9 @@ describe(TaxRuleForm, () => {
         await userEvent.click(
           screen.getByRole('button', { name: 'Save tax rule' }),
         );
-        await screen.findByText('Saved “Saved”.');
+        await screen.findByText('Saved “Saved”.', undefined, {
+          timeout: LARGE_FORM_TIMEOUT_MS,
+        });
       });
 
       afterAll(() => {

@@ -1,3 +1,4 @@
+import { type Tax } from '../../../taxes/domain/models/Tax.js';
 import { type Cart } from './Cart.js';
 import { type CartIssue } from './CartIssue.js';
 import { type MoneyAmount } from './MoneyAmount.js';
@@ -10,5 +11,6 @@ export interface ResolvedCart extends Cart {
   readonly itemsSubtotal: MoneyAmount | null;
   readonly shippingMethods: readonly ResolvedCartShippingMethod[];
   readonly shippingSubtotal: MoneyAmount | null;
-  readonly total: MoneyAmount | null;
+  /** One for each tax and rate. Unknown while the cart has an issue. */
+  readonly taxes: readonly Tax[] | null;
 }

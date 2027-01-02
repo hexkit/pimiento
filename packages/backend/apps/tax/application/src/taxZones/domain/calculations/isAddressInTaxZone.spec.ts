@@ -26,6 +26,16 @@ const MAINLAND_FIXTURE: TaxZoneArea[] = [
   TaxZoneAreaFixtures.any,
   TaxZoneAreaFixtures.withEffectExcludeAndProvinceCode,
 ];
+const SPAIN_WITHOUT_CANARY_ISLANDS_FIXTURE: TaxZoneArea[] = [
+  TaxZoneAreaFixtures.any,
+  {
+    ...TaxZoneAreaFixtures.withEffectExcludeAndProvinceCode,
+    provinceCode: 'CN',
+  },
+];
+const TENERIFE_FIXTURE: TaxZoneArea[] = [
+  { ...TaxZoneAreaFixtures.any, provinceCode: 'TF' },
+];
 const BEVERLY_HILLS_FIXTURE: TaxZoneArea[] = [
   ...buildPostalCodeAreas({ type: TaxZonePostalCodeType.prefix, value: '902' }),
   {
@@ -58,6 +68,30 @@ describe(isAddressInTaxZone, () => {
       'an excluded province',
       MAINLAND_FIXTURE,
       { countryCode: 'ES', provinceCode: 'TF' },
+      OUTSIDE,
+    ],
+    [
+      'a province of an excluded region',
+      SPAIN_WITHOUT_CANARY_ISLANDS_FIXTURE,
+      { countryCode: 'ES', provinceCode: 'TF' },
+      OUTSIDE,
+    ],
+    [
+      'a province outside an excluded region',
+      SPAIN_WITHOUT_CANARY_ISLANDS_FIXTURE,
+      { countryCode: 'ES', provinceCode: 'M' },
+      INSIDE,
+    ],
+    [
+      'only the region of an included province',
+      TENERIFE_FIXTURE,
+      { countryCode: 'ES', provinceCode: 'CN' },
+      buildUndecided(TaxAddressField.provinceCode),
+    ],
+    [
+      'the code of an included province in another country',
+      [{ ...TaxZoneAreaFixtures.any, provinceCode: 'CA' }],
+      { countryCode: 'US', provinceCode: 'CA' },
       OUTSIDE,
     ],
     [

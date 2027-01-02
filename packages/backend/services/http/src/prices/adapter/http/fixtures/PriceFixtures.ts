@@ -40,6 +40,7 @@ export class PriceFixtures {
       currencyCode: 'eur',
       id: '80000000-0000-4000-8000-000000000001',
       name: 'Eurozone',
+      pricesIncludeTax: true,
       storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     };
@@ -70,6 +71,7 @@ export class PriceFixtures {
       currencyCode: 'eur',
       id: '80000000-0000-4000-8000-000000000001',
       name: 'Eurozone',
+      pricesIncludeTax: true,
       storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
     };
 

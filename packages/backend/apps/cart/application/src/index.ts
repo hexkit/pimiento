@@ -57,6 +57,7 @@ export type { CartShippingOptionFindFilters } from './cartShippingOptions/applic
 export { CartShippingOptionFindQuery } from './cartShippingOptions/application/models/CartShippingOptionFindQuery.js';
 export type { CartShippingOption } from './cartShippingOptions/domain/models/CartShippingOption.js';
 export type { Currency } from './prices/domain/models/Currency.js';
+export type { StockLocationAddress } from './fulfillment/domain/models/StockLocationAddress.js';
 export { FulfillmentDirectoryContainerModule } from './fulfillment/adapter/inversify/modules/FulfillmentDirectoryContainerModule.js';
 export { FulfillmentServiceUnavailableError } from './fulfillment/application/models/FulfillmentServiceUnavailableError.js';
 export type { FulfillmentDirectoryEnvironment } from './fulfillment/application/models/FulfillmentDirectoryEnvironment.js';
@@ -73,6 +74,15 @@ export { StoreDirectoryContainerModule } from './storeDirectory/adapter/inversif
 export { StoreDirectoryUnavailableError } from './storeDirectory/application/models/StoreDirectoryUnavailableError.js';
 export type { StoreDirectoryEnvironment } from './storeDirectory/application/models/StoreDirectoryEnvironment.js';
 export { StoreDirectoryEnvironmentService } from './storeDirectory/application/services/StoreDirectoryEnvironmentService.js';
+export { TaxCalculationContainerModule } from './taxes/adapter/inversify/modules/TaxCalculationContainerModule.js';
+export type { TaxCalculationEnvironment } from './taxes/application/models/TaxCalculationEnvironment.js';
+export { TaxCalculationEnvironmentService } from './taxes/application/services/TaxCalculationEnvironmentService.js';
+export { TaxServiceUnavailableError } from './taxes/application/models/TaxServiceUnavailableError.js';
+export type { Tax } from './taxes/domain/models/Tax.js';
+export { TaxEffect } from './taxes/domain/models/TaxEffect.js';
+export type { TaxLine } from './taxes/domain/models/TaxLine.js';
+export { UntaxedCategory } from './taxes/domain/models/UntaxedCategory.js';
+export type { UntaxedTreatment } from './taxes/domain/models/UntaxedTreatment.js';
 export { UserDirectoryContainerModule } from './userDirectory/adapter/inversify/modules/UserDirectoryContainerModule.js';
 export { UserDirectoryUnavailableError } from './userDirectory/application/models/UserDirectoryUnavailableError.js';
 export type { UserDirectoryEnvironment } from './userDirectory/application/models/UserDirectoryEnvironment.js';

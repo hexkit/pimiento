@@ -4,7 +4,7 @@ import {
 } from '@inversifyjs/framework-cqrs';
 import { inject, injectable } from 'inversify';
 
-import { type Currency } from '../../domain/models/Currency.js';
+import { type CountryCurrency } from '../../domain/models/CountryCurrency.js';
 import { CountryCurrencyFindQuery } from '../models/CountryCurrencyFindQuery.js';
 import { CountryCurrencyFinder } from '../services/CountryCurrencyFinder.js';
 
@@ -14,7 +14,7 @@ import { CountryCurrencyFinder } from '../services/CountryCurrencyFinder.js';
 @injectable()
 export class CountryCurrencyFindQueryHandler implements CqrsQueryHandler<
   CountryCurrencyFindQuery,
-  Currency | null
+  CountryCurrency | null
 > {
   readonly #countryCurrencyFinder: CountryCurrencyFinder;
 
@@ -27,7 +27,7 @@ export class CountryCurrencyFindQueryHandler implements CqrsQueryHandler<
 
   public async handle(
     query: CountryCurrencyFindQuery,
-  ): Promise<Currency | null> {
+  ): Promise<CountryCurrency | null> {
     return this.#countryCurrencyFinder.findOne(query.filters, query.deadline);
   }
 }

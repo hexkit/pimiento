@@ -28,6 +28,7 @@ const PRICE_REGION_FIXTURE: PriceRegion = {
   currencyCode: 'eur',
   id: '80000000-0000-4000-8000-000000000001',
   name: 'Eurozone',
+  pricesIncludeTax: false,
   storeId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
   updatedAt: new Date('2026-12-24T01:00:00.000Z'),
 };
@@ -36,6 +37,7 @@ const CREATE_PRICE_REGION_FIXTURE: CreatePriceRegion = {
   countryCodes: ['ES', 'FR'],
   currencyCode: PRICE_REGION_FIXTURE.currencyCode,
   name: PRICE_REGION_FIXTURE.name,
+  pricesIncludeTax: PRICE_REGION_FIXTURE.pricesIncludeTax,
   storeId: PRICE_REGION_FIXTURE.storeId,
 };
 
@@ -351,6 +353,7 @@ describe(PriceRegionGrpcService, () => {
           currencyCode: PRICE_REGION_FIXTURE.currencyCode,
           id: PRICE_REGION_FIXTURE.id,
           name: PRICE_REGION_FIXTURE.name,
+          pricesIncludeTax: PRICE_REGION_FIXTURE.pricesIncludeTax,
           storeId: PRICE_REGION_FIXTURE.storeId,
         };
       });
@@ -380,6 +383,7 @@ describe(PriceRegionGrpcService, () => {
             currencyCode: PRICE_REGION_FIXTURE.currencyCode,
             id: PRICE_REGION_FIXTURE.id,
             name: PRICE_REGION_FIXTURE.name,
+            pricesIncludeTax: PRICE_REGION_FIXTURE.pricesIncludeTax,
             storeId: PRICE_REGION_FIXTURE.storeId,
           });
         });

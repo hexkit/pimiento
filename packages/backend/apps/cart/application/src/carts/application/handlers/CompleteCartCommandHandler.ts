@@ -19,8 +19,8 @@ import {
   type CartPersistenceOutputPort,
   cartPersistenceOutputPortIdentifier,
 } from '../ports/CartPersistenceOutputPort.js';
-import { CartResolver } from '../services/CartResolver.js';
 import { OpenCartFinder } from '../services/OpenCartFinder.js';
+import { TaxedCartResolver } from '../services/TaxedCartResolver.js';
 
 @CommandHandler({
   command: CompleteCartCommand,
@@ -28,19 +28,19 @@ import { OpenCartFinder } from '../services/OpenCartFinder.js';
 })
 @injectable()
 export class CompleteCartCommandHandler implements CqrsCommandHandler<CompleteCartCommand> {
-  readonly #cartResolver: CartResolver;
+  readonly #taxedTaxedCartResolver: TaxedCartResolver;
   readonly #openCartFinder: OpenCartFinder;
   readonly #cartPersistenceOutputPort: CartPersistenceOutputPort;
 
   constructor(
-    @inject(CartResolver)
-    cartResolver: CartResolver,
+    @inject(TaxedCartResolver)
+    taxedTaxedCartResolver: TaxedCartResolver,
     @inject(OpenCartFinder)
     openCartFinder: OpenCartFinder,
     @inject(cartPersistenceOutputPortIdentifier)
     cartPersistenceOutputPort: CartPersistenceOutputPort,
   ) {
-    this.#cartResolver = cartResolver;
+    this.#taxedTaxedCartResolver = taxedTaxedCartResolver;
     this.#openCartFinder = openCartFinder;
     this.#cartPersistenceOutputPort = cartPersistenceOutputPort;
   }
@@ -52,7 +52,7 @@ export class CompleteCartCommandHandler implements CqrsCommandHandler<CompleteCa
       throw new CartInvalidError();
     }
 
-    const cart: ResolvedCart = await this.#cartResolver.resolveOne(
+    const cart: ResolvedCart = await this.#taxedTaxedCartResolver.resolveOne(
       await this.#openCartFinder.findOrThrow(command),
       deadline,
     );

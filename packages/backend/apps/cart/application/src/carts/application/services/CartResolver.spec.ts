@@ -54,6 +54,7 @@ describe(CartResolver, () => {
       findCoveringServiceZoneIds: vitest.fn(),
       findDeliveringShippingOptions: vitest.fn(),
       findShippingOptions: vitest.fn(),
+      findStockLocations: vitest.fn(),
     };
     priceFinderMock = { findByPriceSetId: vitest.fn() } as Partial<
       Mocked<PriceFinder>

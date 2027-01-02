@@ -41,6 +41,34 @@ describe(CheckboxField, () => {
     });
   });
 
+  describe('having a hint', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <CheckboxField
+            hint="The color of a pepper."
+            isCheckedByDefault
+            label="Red"
+            name="colors"
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should describe the checkbox with it', () => {
+        expect(
+          screen.getByRole('checkbox', {
+            description: 'The color of a pepper.',
+            name: 'Red',
+          }),
+        ).toBeDefined();
+      });
+    });
+  });
+
   describe.each<[string, boolean, string | undefined, string]>([
     ['no value', false, undefined, 'true'],
     ['a value, checked by default', true, 'red', 'red'],

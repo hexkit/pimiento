@@ -8,6 +8,7 @@ import { createTaxItem } from '../actions/createTaxItem.js';
 import { readTaxItems } from '../actions/readTaxItems.js';
 import { sendTaxOperation } from '../actions/sendTaxOperation.js';
 import { buildCountryAreas } from '../calculations/buildCountryAreas.js';
+import { buildPostalCodeAreas } from '../calculations/buildPostalCodeAreas.js';
 import { createTaxZoneOperation } from '../data/taxHttpOperations.js';
 import { taxZoneKind } from '../data/taxItemKinds.js';
 
@@ -27,6 +28,30 @@ Given(
       taxZoneAlias,
       this.resources.require('store', storeAlias).id,
       { areas: buildCountryAreas(countryCode, []), name: taxZoneAlias },
+    );
+  },
+);
+
+Given(
+  '{string} created the tax zone {string} of the postal codes of the country {string} that start with {string} in the store {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    taxZoneAlias: string,
+    countryCode: string,
+    postalCodePrefix: string,
+    storeAlias: string,
+  ): Promise<void> {
+    await createTaxItem(
+      this,
+      name,
+      taxZoneKind,
+      taxZoneAlias,
+      this.resources.require('store', storeAlias).id,
+      {
+        areas: buildPostalCodeAreas(countryCode, postalCodePrefix),
+        name: taxZoneAlias,
+      },
     );
   },
 );

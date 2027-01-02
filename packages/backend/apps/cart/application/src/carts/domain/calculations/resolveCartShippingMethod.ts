@@ -73,7 +73,9 @@ export function resolveCartShippingMethod(
     id: shippingMethod.id,
     issues,
     name: shippingOption.name,
+    originAddress: null,
     shippingOptionId: shippingOption.id,
     shippingProfileId: shippingOption.shippingProfileId,
+    stockLocationId: shippingOption.stockLocationId,
   };
 }

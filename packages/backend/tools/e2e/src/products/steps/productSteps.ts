@@ -240,6 +240,25 @@ Given(
   },
 );
 
+Given(
+  '{string} added the product {string} to the category {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    productAlias: string,
+    productCategoryAlias: string,
+  ): Promise<void> {
+    assertStatus(
+      await updateProduct(this, name, productAlias, {
+        categoryIdsToAdd: [
+          this.resources.require('productCategory', productCategoryAlias).id,
+        ],
+      }),
+      PRODUCT_UPDATED_STATUS,
+    );
+  },
+);
+
 When(
   '{string} adds the product {string} to the category {string}',
   async function (

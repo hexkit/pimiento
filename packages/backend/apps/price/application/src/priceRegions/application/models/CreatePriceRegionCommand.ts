@@ -5,5 +5,6 @@ export interface CreatePriceRegionCommand {
   currencyCode: string;
   id: string;
   name: string;
+  pricesIncludeTax: boolean;
   storeId: string;
 }

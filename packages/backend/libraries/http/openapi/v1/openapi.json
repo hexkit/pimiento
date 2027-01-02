@@ -1226,7 +1226,12 @@
       "PriceRegionCreation": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["countryCodes", "currencyCode", "name"],
+        "required": [
+          "countryCodes",
+          "currencyCode",
+          "name",
+          "pricesIncludeTax"
+        ],
         "properties": {
           "countryCodes": {
             "type": "array",
@@ -1250,6 +1255,10 @@
             "minLength": 1,
             "maxLength": 128,
             "description": "1 to 128 characters."
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the prices of the price region include the taxes of its store. When they do, the shopper pays the price as written. When they do not, the taxes are added to it."
           }
         }
       },
@@ -1281,6 +1290,10 @@
             "minLength": 1,
             "maxLength": 128,
             "description": "1 to 128 characters."
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the prices of the price region include the taxes of its store. When they do, the shopper pays the price as written. When they do not, the taxes are added to it."
           }
         }
       },
@@ -1309,7 +1322,14 @@
       "PriceRegion": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["countryCodes", "currencyCode", "id", "name", "storeId"],
+        "required": [
+          "countryCodes",
+          "currencyCode",
+          "id",
+          "name",
+          "pricesIncludeTax",
+          "storeId"
+        ],
         "properties": {
           "countryCodes": {
             "type": "array",
@@ -1327,6 +1347,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the prices of the price region include the taxes of its store. When they do, the shopper pays the price as written. When they do not, the taxes are added to it."
           },
           "storeId": {
             "type": "string",
@@ -5286,12 +5310,14 @@
       "CartIssue": {
         "type": "string",
         "enum": [
+          "address-incomplete",
           "amount-too-large",
           "country-not-served",
           "no-items",
-          "shipping-address-missing"
+          "shipping-address-missing",
+          "taxes-unknown"
         ],
-        "description": "Why the cart cannot be completed. `amount-too-large`: a subtotal or the total is above 9007199254740991. `country-not-served`: the store no longer serves the country, so the cart has no currency. `no-items`: the cart is empty. `shipping-address-missing`: the cart has items and no shipping address."
+        "description": "Why the cart cannot be completed. `address-incomplete`: the taxes depend on a field that the shipping or the billing address lacks, such as the postal code. `amount-too-large`: a subtotal, a tax, or the total is above 9007199254740991. `country-not-served`: the store no longer serves the country, so the cart has no currency. `no-items`: the cart is empty. `shipping-address-missing`: the cart has items and no shipping address. `taxes-unknown`: the taxes of the store cannot be calculated, and the user cannot change that."
       },
       "CartItemIssue": {
         "type": "string",
@@ -5313,6 +5339,59 @@
           "shipping-profile-not-used"
         ],
         "description": "Why the shipping method keeps the cart from being completed. `price-not-found`: the shipping option has no price in the currency of the cart. `shipping-address-not-covered`: the shipping option does not reach the shipping address, or there is none. `shipping-option-not-found`: the shipping option was deleted. `shipping-profile-not-used`: no item of the cart needs it."
+      },
+      "CartTaxEffect": {
+        "type": "string",
+        "enum": ["charge", "withhold"],
+        "description": "`charge`: the user pays the tax. `withhold`: the user pays that much less, and owes it to the tax authority."
+      },
+      "CartTax": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount",
+          "effect",
+          "isIncluded",
+          "name",
+          "rate",
+          "taxableAmount",
+          "taxId"
+        ],
+        "description": "A tax of the whole cart at one rate. No two of a cart have the same `taxId`, `rate`, `effect`, and `isIncluded`.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/CartMoney"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/CartTaxEffect"
+          },
+          "isIncluded": {
+            "type": "boolean",
+            "description": "Whether the prices include it, and so the subtotals."
+          },
+          "name": {
+            "type": "string"
+          },
+          "rate": {
+            "description": "`null` for a fixed amount.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxDecimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taxableAmount": {
+            "$ref": "#/components/schemas/CartMoney"
+          },
+          "taxId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A completed cart keeps it after the tax is deleted."
+          }
+        }
       },
       "CartItem": {
         "type": "object",
@@ -5469,13 +5548,15 @@
           "issues",
           "items",
           "itemsSubtotal",
+          "pricesIncludeTax",
           "shippingAddress",
           "shippingMethods",
           "shippingSubtotal",
           "store",
+          "taxes",
           "total"
         ],
-        "description": "A cart that is not completed has the current prices, titles, and issues, and a completed one those it was completed with.",
+        "description": "A cart that is not completed has the current prices, taxes, titles, and issues, and a completed one those it was completed with.",
         "properties": {
           "billingAddress": {
             "description": "`null` when the cart is billed to its shipping address.",
@@ -5541,6 +5622,10 @@
               }
             ]
           },
+          "pricesIncludeTax": {
+            "type": ["boolean", "null"],
+            "description": "Whether the prices of the cart include taxes. `null` when the store no longer serves the country."
+          },
           "shippingAddress": {
             "anyOf": [
               {
@@ -5572,8 +5657,15 @@
           "store": {
             "$ref": "#/components/schemas/CartStore"
           },
+          "taxes": {
+            "type": ["array", "null"],
+            "description": "The taxes that the user pays or withholds, by name, those in the prices too. `null` while the cart has an issue, because its taxes are not known. Empty when it has none.",
+            "items": {
+              "$ref": "#/components/schemas/CartTax"
+            }
+          },
           "total": {
-            "description": "The sum of both subtotals, without taxes. `null` while one of them is.",
+            "description": "What the user pays: both subtotals, plus the taxes that the prices do not include, less what taxes withhold. `null` while `taxes` is.",
             "anyOf": [
               {
                 "$ref": "#/components/schemas/CartMoney"

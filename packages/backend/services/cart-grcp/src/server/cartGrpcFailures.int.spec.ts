@@ -46,6 +46,7 @@ import {
   StoreDirectoryUnavailableError,
   StoreEntityRefPersistenceUnavailableError,
   StoreNotFoundError,
+  TaxServiceUnavailableError,
   UserDirectoryUnavailableError,
   UserEntityRefPersistenceUnavailableError,
   UserNotFoundError,
@@ -317,6 +318,12 @@ describe('the failures of the cart gRPC service', () => {
       new FulfillmentServiceUnavailableError(),
       status.UNAVAILABLE,
       CartErrorReason.FULFILLMENT_SERVICE_UNAVAILABLE,
+    ],
+    [
+      'a TaxServiceUnavailableError',
+      new TaxServiceUnavailableError(),
+      status.UNAVAILABLE,
+      CartErrorReason.TAX_SERVICE_UNAVAILABLE,
     ],
     [
       'a CartPersistenceUnavailableError',

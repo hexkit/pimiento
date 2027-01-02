@@ -73,6 +73,7 @@ export class PriceRegionPersistencePrismaAdapter implements PriceRegionPersisten
                 currency_code: priceRegion.currencyCode,
                 id: priceRegion.id,
                 name: priceRegion.name,
+                prices_include_tax: priceRegion.pricesIncludeTax,
                 store_id: priceRegion.storeId,
               }),
             ),
@@ -141,6 +142,9 @@ export class PriceRegionPersistencePrismaAdapter implements PriceRegionPersisten
                 ? {}
                 : { currency_code: command.currencyCode }),
               ...(command.name === undefined ? {} : { name: command.name }),
+              ...(command.pricesIncludeTax === undefined
+                ? {}
+                : { prices_include_tax: command.pricesIncludeTax }),
               updated_at: new Date(),
             },
             where: {
@@ -248,6 +252,7 @@ export class PriceRegionPersistencePrismaAdapter implements PriceRegionPersisten
       currencyCode: priceRegion.currency_code,
       id: priceRegion.id,
       name: priceRegion.name,
+      pricesIncludeTax: priceRegion.prices_include_tax,
       storeId: priceRegion.store_id,
       updatedAt: priceRegion.updated_at,
     };

@@ -2,6 +2,7 @@ import { credentials } from '@grpc/grpc-js';
 import {
   ServiceZoneServiceClient,
   ShippingOptionServiceClient,
+  StockLocationServiceClient,
 } from '@pimiento/backend-fulfillment-grpc';
 import { ContainerModule, type ContainerModuleLoadOptions } from 'inversify';
 
@@ -54,6 +55,26 @@ export class FulfillmentDirectoryContainerModule extends ContainerModule {
         .onDeactivation(
           (shippingOptionServiceClient: ShippingOptionServiceClient): void => {
             shippingOptionServiceClient.close();
+          },
+        );
+
+      options
+        .bind(StockLocationServiceClient)
+        .toResolvedValue(
+          (
+            fulfillmentDirectoryEnvironmentService: FulfillmentDirectoryEnvironmentService,
+          ): StockLocationServiceClient =>
+            new StockLocationServiceClient(
+              fulfillmentDirectoryEnvironmentService.get()
+                .fulfillmentGrpcAddress,
+              credentials.createInsecure(),
+            ),
+          [FulfillmentDirectoryEnvironmentService],
+        )
+        .inSingletonScope()
+        .onDeactivation(
+          (stockLocationServiceClient: StockLocationServiceClient): void => {
+            stockLocationServiceClient.close();
           },
         );
 

@@ -96,6 +96,7 @@ const PROBLEM_CODE_BY_CART_ERROR_REASON: Readonly<
   [CartErrorReason.SHIPPING_OPTION_NOT_FOUND]: 'shipping-option-not-found',
   [CartErrorReason.STORE_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [CartErrorReason.STORE_NOT_FOUND]: 'store-not-found',
+  [CartErrorReason.TAX_SERVICE_UNAVAILABLE]: 'service-unavailable',
   [CartErrorReason.USER_DIRECTORY_UNAVAILABLE]: 'service-unavailable',
   [CartErrorReason.USER_NOT_FOUND]: 'authentication-required',
 };

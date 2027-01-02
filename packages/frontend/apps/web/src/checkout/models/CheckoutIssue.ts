@@ -1,9 +1,9 @@
-import { type CheckoutStep } from './CheckoutStep.ts';
+import { type CheckoutPlace } from './CheckoutPlace.ts';
 
 export interface CheckoutIssue {
   message: string;
-  /** Where it can be fixed. */
-  place: CheckoutStep | 'cart';
+  /** `undefined` when only the store can fix it. */
+  place: CheckoutPlace | undefined;
   /** The item or the shipping method it is about. */
   subject: string | undefined;
 }

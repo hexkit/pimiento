@@ -36,7 +36,25 @@ describe(findOpenSection, () => {
       undefined,
       'delivery',
     ],
+    [
+      'an address that does not decide the taxes',
+      CheckoutFixtures.cartWithIncompleteAddress,
+      undefined,
+      'address',
+    ],
+    [
+      'an address that does not decide the taxes, and a delivery that the shopper wants to change',
+      CheckoutFixtures.cartWithIncompleteAddress,
+      'delivery',
+      'delivery',
+    ],
     ['a delivery', CheckoutFixtures.cartWithDelivery, undefined, 'review'],
+    [
+      'taxes that the store cannot calculate',
+      CheckoutFixtures.cartWithUnknownTaxes,
+      undefined,
+      'review',
+    ],
     [
       'a delivery that the shopper wants to change',
       CheckoutFixtures.cartWithDelivery,

@@ -25,11 +25,13 @@ export class CartFixtures {
       issues: ['shipping-address-missing'],
       items: [CartFixtures.anyItem],
       itemsSubtotal: { currencyCode: 'eur', decimals: 2, value: 3998 },
+      pricesIncludeTax: true,
       shippingAddress: null,
       shippingMethods: [],
       shippingSubtotal: { currencyCode: 'eur', decimals: 2, value: 0 },
       store: StoreFixtures.any,
-      total: { currencyCode: 'eur', decimals: 2, value: 3998 },
+      taxes: null,
+      total: null,
     };
 
     return fixture;
@@ -150,7 +152,6 @@ export class CartFixtures {
         },
       ],
       itemsSubtotal: null,
-      total: null,
     };
 
     return fixture;
@@ -162,7 +163,6 @@ export class CartFixtures {
       issues: ['no-items'],
       items: [],
       itemsSubtotal: { currencyCode: 'eur', decimals: 2, value: 0 },
-      total: { currencyCode: 'eur', decimals: 2, value: 0 },
     };
 
     return fixture;

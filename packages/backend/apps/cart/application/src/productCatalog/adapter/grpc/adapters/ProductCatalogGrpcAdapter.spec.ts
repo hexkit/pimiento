@@ -101,6 +101,10 @@ describe(ProductCatalogGrpcAdapter, () => {
             answer(null, {
               products: [
                 {
+                  effectiveTaxClass: {
+                    productCategoryId: 'category',
+                    taxClassId: 'taxClass',
+                  },
                   id: 'p1',
                   images: [
                     { id: 'image', rank: 0, url: 'https://example.com/1.png' },
@@ -155,6 +159,7 @@ describe(ProductCatalogGrpcAdapter, () => {
               id: 'p1',
               isPublished: true,
               shippingProfileId: 'profile',
+              taxClassId: 'taxClass',
               thumbnail: 'https://example.com/2.png',
               title: 'Book',
             },
@@ -162,6 +167,7 @@ describe(ProductCatalogGrpcAdapter, () => {
               id: 'p2',
               isPublished: false,
               shippingProfileId: null,
+              taxClassId: null,
               thumbnail: 'https://example.com/1.png',
               title: 'Book',
             },
@@ -169,6 +175,7 @@ describe(ProductCatalogGrpcAdapter, () => {
               id: 'p3',
               isPublished: false,
               shippingProfileId: null,
+              taxClassId: null,
               thumbnail: null,
               title: 'Book',
             },
@@ -227,6 +234,7 @@ describe(ProductCatalogGrpcAdapter, () => {
               id: '9',
               isPublished: true,
               shippingProfileId: null,
+              taxClassId: null,
               thumbnail: null,
               title: 'Book',
             },

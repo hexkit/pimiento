@@ -5,12 +5,15 @@ import {
   CartItemIssue,
   CartShippingMethodIssue,
   type CartShippingOption,
+  type CartTax,
+  CartTaxEffect,
 } from '@pimiento/backend-cart-grpc';
 import {
   type Cart as HttpCart,
   type CartAddress as HttpCartAddress,
   type CartAddressCreation,
   type CartShippingOption as HttpCartShippingOption,
+  type CartTax as HttpCartTax,
 } from '@pimiento/backend-http';
 
 import { StoreFixtures } from '../../../../stores/adapter/http/fixtures/StoreFixtures.js';
@@ -42,6 +45,7 @@ export class CartFixtures {
         },
       ],
       itemsSubtotal: { currencyCode: 'eur', decimals: 2, value: 2100n },
+      pricesIncludeTax: true,
       shippingAddress: CartFixtures.anyAddress,
       shippingMethods: [
         {
@@ -55,6 +59,8 @@ export class CartFixtures {
       ],
       shippingSubtotal: { currencyCode: 'eur', decimals: 2, value: 495n },
       storeId: StoreFixtures.any.id,
+      taxes: { taxedOn: '2026-12-31', taxes: [CartFixtures.anyTax] },
+      taxLines: [],
       total: { currencyCode: 'eur', decimals: 2, value: 2595n },
       updatedAt: new Date('2026-12-30T11:00:00.000Z'),
       userId: UserFixtures.any.id,
@@ -191,6 +197,7 @@ export class CartFixtures {
         },
       ],
       itemsSubtotal: { currencyCode: 'eur', decimals: 2, value: 2100 },
+      pricesIncludeTax: true,
       shippingAddress: CartFixtures.anyHttpAddress,
       shippingMethods: [
         {
@@ -204,6 +211,7 @@ export class CartFixtures {
       ],
       shippingSubtotal: { currencyCode: 'eur', decimals: 2, value: 495 },
       store: StoreFixtures.any,
+      taxes: [CartFixtures.anyHttpTax],
       total: { currencyCode: 'eur', decimals: 2, value: 2595 },
     };
 
@@ -216,6 +224,34 @@ export class CartFixtures {
       id: 'e0000001-0000-4000-8000-000000000006',
       name: 'Standard',
       shippingProfileId: 'e0000001-0000-4000-8000-000000000004',
+    };
+
+    return fixture;
+  }
+
+  public static get anyHttpTax(): HttpCartTax {
+    const fixture: HttpCartTax = {
+      amount: { currencyCode: 'eur', decimals: 2, value: 450 },
+      effect: 'charge',
+      isIncluded: true,
+      name: 'IVA',
+      rate: { decimals: 2, value: 21 },
+      taxableAmount: { currencyCode: 'eur', decimals: 2, value: 2145 },
+      taxId: 'e0000001-0000-4000-8000-000000000007',
+    };
+
+    return fixture;
+  }
+
+  public static get anyTax(): CartTax {
+    const fixture: CartTax = {
+      amount: { currencyCode: 'eur', decimals: 2, value: 450n },
+      effect: CartTaxEffect.CART_TAX_EFFECT_CHARGE,
+      included: true,
+      name: 'IVA',
+      taxableAmount: { currencyCode: 'eur', decimals: 2, value: 2145n },
+      taxId: 'e0000001-0000-4000-8000-000000000007',
+      treatment: { $case: 'rate', rate: { decimals: 2, value: 21n } },
     };
 
     return fixture;
@@ -248,6 +284,7 @@ export class CartFixtures {
         },
       ],
       itemsSubtotal: undefined,
+      pricesIncludeTax: undefined,
       shippingAddress: undefined,
       shippingMethods: [
         {
@@ -261,6 +298,7 @@ export class CartFixtures {
         },
       ],
       shippingSubtotal: undefined,
+      taxes: undefined,
       total: undefined,
     };
 
@@ -288,6 +326,7 @@ export class CartFixtures {
         },
       ],
       itemsSubtotal: null,
+      pricesIncludeTax: null,
       shippingAddress: null,
       shippingMethods: [
         {
@@ -300,6 +339,7 @@ export class CartFixtures {
         },
       ],
       shippingSubtotal: null,
+      taxes: null,
       total: null,
     };
 

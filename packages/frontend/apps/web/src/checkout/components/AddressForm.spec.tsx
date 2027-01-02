@@ -59,6 +59,7 @@ const EMPTY_FORM_PROPS: AddressFormProps = {
   canChangeCountry: true,
   cartId: CartFixtures.any.id,
   countryCode: 'ES',
+  issues: [],
   shippingAddress: null,
   suggestedAddress: undefined,
 };
@@ -321,6 +322,57 @@ describe(AddressForm, () => {
           screen.getByRole<HTMLInputElement>('combobox', { name: 'Country' })
             .value,
         ).toBe('Spain');
+      });
+    });
+  });
+
+  describe('having an address that is not enough', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        renderForm({
+          issues: [CheckoutFixtures.incompleteAddressIssue],
+          shippingAddress: CheckoutFixtures.bilbaoAddress,
+        });
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should say why right above the button', () => {
+        expect(
+          screen.getByRole('button', { name: 'Use this address' })
+            .previousElementSibling,
+        ).toBe(screen.getByRole('alert'));
+        expect(screen.getByRole('alert').textContent).toBe(
+          CheckoutFixtures.incompleteAddressIssue.message,
+        );
+      });
+    });
+
+    describe('when submitted, and saveAddresses() resolves a failure', () => {
+      beforeAll(async () => {
+        (saveAddresses as Mock<typeof saveAddresses>).mockResolvedValueOnce({
+          failureCode: 'shipping-postal-code-missing',
+        });
+        renderForm({
+          issues: [CheckoutFixtures.incompleteAddressIssue],
+          shippingAddress: CheckoutFixtures.bilbaoAddress,
+        });
+
+        await submit();
+        await screen.findByText(/^Enter the postal code/);
+      });
+
+      afterAll(() => {
+        cleanup();
+        (saveAddresses as Mock).mockClear();
+      });
+
+      it('should say only what failed', () => {
+        expect(screen.getByRole('alert').textContent).toBe(
+          'Enter the postal code of the shipping address, or say that it has none.',
+        );
       });
     });
   });

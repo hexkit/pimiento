@@ -50,6 +50,7 @@ export class PriceRegionGrpcService {
             countryCodes: priceRegion.countryCodes,
             currencyCode: priceRegion.currencyCode,
             name: priceRegion.name,
+            pricesIncludeTax: priceRegion.pricesIncludeTax,
             storeId: priceRegion.storeId,
           }),
         ),
@@ -116,6 +117,7 @@ export class PriceRegionGrpcService {
         currencyCode: call.request.currencyCode,
         id: call.request.id,
         name: call.request.name,
+        pricesIncludeTax: call.request.pricesIncludeTax,
         storeId: call.request.storeId,
       });
 
@@ -145,6 +147,7 @@ export class PriceRegionGrpcService {
       currencyCode: priceRegion.currencyCode,
       id: priceRegion.id,
       name: priceRegion.name,
+      pricesIncludeTax: priceRegion.pricesIncludeTax,
       storeId: priceRegion.storeId,
       updatedAt: priceRegion.updatedAt,
     };
