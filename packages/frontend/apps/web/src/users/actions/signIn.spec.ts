@@ -11,6 +11,9 @@ import {
 vitest.mock(import('next/navigation'), () => ({
   redirect: vitest.fn<() => never>(),
 }));
+vitest.mock(import('../../carts/server/settlePendingCartItems.ts'), () => ({
+  settlePendingCartItems: vitest.fn(),
+}));
 vitest.mock(import('../../sessions/server/sessionCookie.ts'), () => ({
   writeSessionCookie: vitest.fn(),
 }));
@@ -23,6 +26,7 @@ vitest.mock(import('../server/signInWithPassword.ts'), () => ({
 
 import { redirect } from 'next/navigation';
 
+import { settlePendingCartItems } from '../../carts/server/settlePendingCartItems.ts';
 import { HttpApiResultFixtures } from '../../http/fixtures/HttpApiResultFixtures.ts';
 import { SessionFixtures } from '../../sessions/fixtures/SessionFixtures.ts';
 import { SessionStoreUnavailableError } from '../../sessions/models/SessionStoreUnavailableError.ts';
@@ -38,8 +42,13 @@ const PREVIOUS_STATE_FIXTURE: SignInState = {
   failureCode: undefined,
 };
 
-function buildCredentialsFormData(): FormData {
+function buildCredentialsFormData(returnPath?: string): FormData {
   const formData: FormData = new FormData();
+
+  if (returnPath !== undefined) {
+    formData.set('next', returnPath);
+  }
+
   formData.set('email', UserFixtures.anyPasswordCredentials.email);
   formData.set('password', UserFixtures.anyPasswordCredentials.password);
 
@@ -111,10 +120,79 @@ describe(signIn, () => {
       );
     });
 
+    it('should settle the item that waits with the new token', () => {
+      expect(settlePendingCartItems).toHaveBeenCalledExactlyOnceWith(
+        SessionFixtures.any.accessToken,
+        undefined,
+      );
+    });
+
     it('should call redirect()', () => {
       expect(redirect).toHaveBeenCalledExactlyOnceWith('/account');
     });
   });
+
+  describe.each<[string, string | undefined, string | undefined, string]>([
+    ['a path to return to', '/cart', undefined, '/cart'],
+    [
+      'an absolute address to return to',
+      'https://example.com',
+      undefined,
+      '/account',
+    ],
+    [
+      'an address without a scheme to return to',
+      '//example.com',
+      undefined,
+      '/account',
+    ],
+    [
+      'an address with a backslash to return to',
+      '/\\example.com',
+      undefined,
+      '/account',
+    ],
+    ['an item that waits', undefined, '/cart', '/cart'],
+    ['an item that waits and a path to return to', '/search', '/cart', '/cart'],
+  ])(
+    'having %s',
+    (
+      _: string,
+      returnPathFixture: string | undefined,
+      pendingCartItemPathFixture: string | undefined,
+      expectedPath: string,
+    ) => {
+      describe('when called, and signInWithPassword() resolves an authentication', () => {
+        beforeAll(async () => {
+          (
+            signInWithPassword as Mock<typeof signInWithPassword>
+          ).mockResolvedValueOnce({
+            isSuccess: true,
+            value: SessionFixtures.any,
+          });
+          (createSession as Mock<typeof createSession>).mockResolvedValueOnce(
+            SessionFixtures.anySessionId,
+          );
+          (
+            settlePendingCartItems as Mock<typeof settlePendingCartItems>
+          ).mockResolvedValueOnce(pendingCartItemPathFixture);
+
+          await signIn(
+            PREVIOUS_STATE_FIXTURE,
+            buildCredentialsFormData(returnPathFixture),
+          );
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should call redirect()', () => {
+          expect(redirect).toHaveBeenCalledExactlyOnceWith(expectedPath);
+        });
+      });
+    },
+  );
 
   describe('when called, and createSession() throws a SessionStoreUnavailableError', () => {
     let result: unknown;
@@ -136,6 +214,10 @@ describe(signIn, () => {
 
     it('should not call redirect()', () => {
       expect(redirect).not.toHaveBeenCalled();
+    });
+
+    it('should not touch the item that waits', () => {
+      expect(settlePendingCartItems).not.toHaveBeenCalled();
     });
 
     it('should return a "service-unavailable" SignInState', () => {

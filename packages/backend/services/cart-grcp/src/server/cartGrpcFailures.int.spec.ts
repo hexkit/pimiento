@@ -24,6 +24,7 @@ import {
   CartAlreadyOpenError,
   CartAmountChangedError,
   CartChangedError,
+  CartCountryChangedError,
   CartCountryMismatchError,
   CartFindQueryInvalidError,
   CartInvalidError,
@@ -232,6 +233,12 @@ describe('the failures of the cart gRPC service', () => {
       new CartChangedError(),
       status.ABORTED,
       CartErrorReason.CART_CHANGED,
+    ],
+    [
+      'a CartCountryChangedError',
+      new CartCountryChangedError(),
+      status.FAILED_PRECONDITION,
+      CartErrorReason.CART_COUNTRY_CHANGED,
     ],
     [
       'a CartCountryMismatchError',

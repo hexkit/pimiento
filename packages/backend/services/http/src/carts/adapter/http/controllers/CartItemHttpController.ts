@@ -127,6 +127,7 @@ export class CartItemHttpController {
       this.#cartServiceClient.addItems.bind(this.#cartServiceClient),
       {
         cartId,
+        expectedCountryCode: cartItemCreation.countryCode,
         items: [
           {
             productVariantId: cartItemCreation.productVariantId,

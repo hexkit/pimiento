@@ -123,7 +123,7 @@ pnpm run lint
 pnpm run test:uncommitted
 ```
 
-Turbo runs `build` before `lint` and `test:uncommitted`. `build` regenerates generated code and typechecks. `start:integration` starts the databases the integration tests need, and they fail without them.
+Turbo runs `build` before `lint` and `test:uncommitted`. `build` regenerates generated code and typechecks. `start:integration` starts the databases and the Redis the integration tests need, and they fail without them.
 
 When a change affects the HTTP API, also run the end-to-end suite with the system running (`pnpm start:dev`), as its [AGENTS.md](packages/backend/tools/e2e/AGENTS.md) describes:
 

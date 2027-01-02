@@ -15,6 +15,7 @@ import { CatalogItemsFixtures } from '../../../productCatalog/application/fixtur
 import { type CatalogItemFinder } from '../../../productCatalog/application/services/CatalogItemFinder.js';
 import { CartFixtures } from '../fixtures/CartFixtures.js';
 import { AddCartItemsCommand } from '../models/AddCartItemsCommand.js';
+import { CartCountryChangedError } from '../models/CartCountryChangedError.js';
 import { CartInvalidError } from '../models/CartInvalidError.js';
 import { type CartItemToAdd } from '../models/CartItemToAdd.js';
 import { CountryNotServedError } from '../models/CountryNotServedError.js';
@@ -102,6 +103,7 @@ describe(AddCartItemsCommandHandler, () => {
           await addCartItemsCommandHandler.handle(
             new AddCartItemsCommand({
               cartId: CartFixtures.any.id,
+              expectedCountryCode: CartFixtures.any.countryCode,
               items: [
                 {
                   id: 'item',
@@ -154,7 +156,11 @@ describe(AddCartItemsCommandHandler, () => {
           expect(
             cartPersistenceOutputPortMock.addItems,
           ).toHaveBeenCalledExactlyOnceWith(
-            CartFixtures.any,
+            {
+              expectedCountryCode: CartFixtures.any.countryCode,
+              id: CartFixtures.any.id,
+              userId: CartFixtures.any.userId,
+            },
             [
               {
                 id: 'item',
@@ -218,7 +224,11 @@ describe(AddCartItemsCommandHandler, () => {
           expect(
             cartPersistenceOutputPortMock.addItems,
           ).toHaveBeenCalledExactlyOnceWith(
-            CartFixtures.any,
+            {
+              expectedCountryCode: undefined,
+              id: CartFixtures.any.id,
+              userId: CartFixtures.any.userId,
+            },
             [
               {
                 id: 'item',
@@ -232,6 +242,48 @@ describe(AddCartItemsCommandHandler, () => {
             ],
             DEADLINE_FIXTURE,
           );
+        });
+      });
+    });
+
+    describe('having another country than the one of the cart', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          openCartFinderMock.findOrThrow.mockResolvedValueOnce(
+            CartFixtures.any,
+          );
+          try {
+            await addCartItemsCommandHandler.handle(
+              new AddCartItemsCommand({
+                cartId: CartFixtures.any.id,
+                expectedCountryCode: 'PT',
+                items: [
+                  {
+                    id: 'item',
+                    productVariantId: CartFixtures.anyItem.productVariantId,
+                    quantity: 2,
+                  },
+                ],
+                userId: CartFixtures.any.userId,
+              }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a CartCountryChangedError', () => {
+          expect(CartCountryChangedError.is(thrown)).toBe(true);
+        });
+
+        it('should not store anything', () => {
+          expect(cartPersistenceOutputPortMock.addItems).not.toHaveBeenCalled();
         });
       });
     });

@@ -54,6 +54,7 @@ Feature: Carts
     Given "Bob" created a cart in the store "Corner shop" in the country "ES"
     When "Bob" lists the open carts in the store "Corner shop"
     Then the cart search of "Bob" finds only their cart
+    And the cart of "Bob" names the store "Corner shop"
     When "Bob" lists the completed carts
     Then the cart search of "Bob" finds nothing
 

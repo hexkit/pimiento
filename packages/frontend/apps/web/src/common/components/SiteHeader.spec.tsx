@@ -48,6 +48,12 @@ describe(SiteHeader, () => {
       });
     });
 
+    it('should link to the cart', () => {
+      expect(
+        screen.getByRole('link', { name: 'Cart' }).getAttribute('href'),
+      ).toBe('/cart');
+    });
+
     it('should render sign in and sign up links', () => {
       expect(
         screen.getByRole('link', { name: 'Sign in' }).getAttribute('href'),
@@ -76,6 +82,12 @@ describe(SiteHeader, () => {
     afterAll(() => {
       cleanup();
       vitest.clearAllMocks();
+    });
+
+    it('should link to the cart', () => {
+      expect(
+        screen.getByRole('link', { name: 'Cart' }).getAttribute('href'),
+      ).toBe('/cart');
     });
 
     it('should render an account link', () => {

@@ -9,10 +9,12 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { AddToCartForm } from '../../carts/components/AddToCartForm.tsx';
 import { Alert } from '../../common/components/Alert.tsx';
 import { buildSearchHref } from '../../productSearch/calculations/buildSearchHref.ts';
 import { buildProductDetailsHref } from '../calculations/buildProductDetailsHref.ts';
 import { canOptionsTellVariantsApart } from '../calculations/canOptionsTellVariantsApart.ts';
+import { findLowestPrice } from '../calculations/findLowestPrice.ts';
 import { findVariantByValues } from '../calculations/findVariantByValues.ts';
 import { listShownImageUrls } from '../calculations/listShownImageUrls.ts';
 import { readChosenValueIds } from '../calculations/readChosenValueIds.ts';
@@ -39,6 +41,9 @@ export function ProductDetailsView({
 }: ProductDetailsViewProps): React.JSX.Element {
   const variantIdOfAddress: string | null =
     useSearchParams().get(VARIANT_PARAMETER);
+  const [lastVariantIdOfAddress, setLastVariantIdOfAddress] = useState<
+    string | null
+  >(variantIdOfAddress);
   const [chosenVariantId, setChosenVariantId] = useState<string | null>(
     () => findShownVariant(variants, variantIdOfAddress)?.id ?? null,
   );
@@ -49,6 +54,21 @@ export function ProductDetailsView({
   const [chosenValueIds, setChosenValueIds] = useState<ChosenValueIds>(() =>
     readChosenValueIds(product.options, chosenVariant),
   );
+
+  if (variantIdOfAddress !== lastVariantIdOfAddress) {
+    setLastVariantIdOfAddress(variantIdOfAddress);
+    followAddress(findShownVariant(variants, variantIdOfAddress));
+  }
+
+  /** A choice on this page changes the address too, and then there is nothing to follow. */
+  function followAddress(
+    variantOfAddress: PublishedProductVariant | undefined,
+  ): void {
+    if (variantOfAddress?.id !== chosenVariant?.id) {
+      setChosenVariantId(variantOfAddress?.id ?? null);
+      setChosenValueIds(readChosenValueIds(product.options, variantOfAddress));
+    }
+  }
 
   function chooseVariant(variantId: string | null): void {
     const path: string = buildProductDetailsHref(product.store.id, product.id);
@@ -135,6 +155,20 @@ export function ProductDetailsView({
               />
             )}
             {children}
+            {deliveryCountry === undefined || !product.isShippable ? null : (
+              <AddToCartForm
+                countryCode={deliveryCountry.code}
+                isOnSale={
+                  findLowestPrice(
+                    chosenVariant === undefined ? variants : [chosenVariant],
+                    deliveryCountry.currencyCode,
+                  ) !== undefined
+                }
+                productId={product.id}
+                productVariant={chosenVariant}
+                storeId={product.store.id}
+              />
+            )}
           </>
         )}
         {product.isShippable ? null : (

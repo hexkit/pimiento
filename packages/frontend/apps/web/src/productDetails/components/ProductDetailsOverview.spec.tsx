@@ -22,7 +22,7 @@ describe(ProductDetailsOverview, () => {
     [
       'a country that the store serves',
       'PT',
-      { currencyCode: 'eur', name: 'Portugal' },
+      { code: 'PT', currencyCode: 'eur', name: 'Portugal' },
       {
         storeCountry: StoreCountryFixtures.any,
         unservedCountryCode: undefined,

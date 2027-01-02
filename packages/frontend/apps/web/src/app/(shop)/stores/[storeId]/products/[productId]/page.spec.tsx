@@ -14,6 +14,14 @@ vitest.mock(import('next/navigation'), () => ({
   }),
 }));
 vitest.mock(
+  import('../../../../../../carts/components/PendingCartItemNotice.tsx'),
+  () => ({ PendingCartItemNotice: vitest.fn<() => React.JSX.Element>() }),
+);
+vitest.mock(
+  import('../../../../../../carts/server/reviewPendingCartItem.ts'),
+  () => ({ reviewPendingCartItem: vitest.fn() }),
+);
+vitest.mock(
   import('../../../../../../countries/server/countryCookie.ts'),
   () => ({ readCountryCookie: vitest.fn() }),
 );
@@ -33,6 +41,10 @@ vitest.mock(
 import { type PublishedProduct } from '@pimiento/backend-http';
 import { cleanup, render, screen } from '@testing-library/react';
 
+import { PendingCartItemNotice } from '../../../../../../carts/components/PendingCartItemNotice.tsx';
+import { CartFixtures } from '../../../../../../carts/fixtures/CartFixtures.ts';
+import { type PendingCartItemReview } from '../../../../../../carts/models/PendingCartItemReview.ts';
+import { reviewPendingCartItem } from '../../../../../../carts/server/reviewPendingCartItem.ts';
 import { readCountryCookie } from '../../../../../../countries/server/countryCookie.ts';
 import { HttpApiResultFixtures } from '../../../../../../http/fixtures/HttpApiResultFixtures.ts';
 import {
@@ -51,6 +63,11 @@ const PROPS_FIXTURE: Parameters<typeof ProductPage>[0] = {
     storeId: PublishedProductFixtures.any.store.id,
   }),
   searchParams: Promise.resolve({}),
+};
+
+const REVIEW_FIXTURE: PendingCartItemReview = {
+  item: CartFixtures.anyPendingItem,
+  question: undefined,
 };
 
 describe(generateMetadata, () => {
@@ -103,8 +120,17 @@ describe(ProductPage, () => {
       (
         readCountryCookie as Mock<typeof readCountryCookie>
       ).mockResolvedValueOnce('PT');
+      (
+        reviewPendingCartItem as Mock<typeof reviewPendingCartItem>
+      ).mockResolvedValueOnce(REVIEW_FIXTURE);
 
-      result = await ProductPage(PROPS_FIXTURE);
+      result = await ProductPage({
+        ...PROPS_FIXTURE,
+        searchParams: Promise.resolve({
+          addition: 'product-variant-not-found',
+          variant: CartFixtures.anyPendingItem.productVariantId,
+        }),
+      });
     });
 
     afterAll(() => {
@@ -118,12 +144,27 @@ describe(ProductPage, () => {
       );
     });
 
-    it('should render them with the country of the shopper', () => {
+    it('should look for an item of the product that waits', () => {
+      expect(reviewPendingCartItem).toHaveBeenCalledExactlyOnceWith(
+        PublishedProductFixtures.any.store.id,
+        PublishedProductFixtures.any.id,
+      );
+    });
+
+    it('should render them with the country of the shopper and the item that waits', () => {
       expect(result).toStrictEqual(
-        <ProductDetailsOverview
-          chosenCountryCode="PT"
-          details={PublishedProductFixtures.anyDetails}
-        />,
+        <>
+          <PendingCartItemNotice
+            chosenVariantId={CartFixtures.anyPendingItem.productVariantId}
+            failureCodes={['product-variant-not-found']}
+            review={REVIEW_FIXTURE}
+            variants={PublishedProductFixtures.anyVariants}
+          />
+          <ProductDetailsOverview
+            chosenCountryCode="PT"
+            details={PublishedProductFixtures.anyDetails}
+          />
+        </>,
       );
     });
   });
@@ -165,12 +206,29 @@ describe(ProductPage, () => {
         getProductDetails as Mock<typeof getProductDetails>
       ).mockResolvedValueOnce(HttpApiResultFixtures.anyFailure);
 
-      render(await ProductPage(PROPS_FIXTURE));
+      render(
+        await ProductPage({
+          ...PROPS_FIXTURE,
+          searchParams: Promise.resolve({
+            addition: 'addition-in-doubt',
+            variant: ['several', 'values'],
+          }),
+        }),
+      );
     });
 
     afterAll(() => {
       cleanup();
       vitest.clearAllMocks();
+    });
+
+    it('should still say what became of an item that waited', () => {
+      expect((PendingCartItemNotice as Mock).mock.calls[0]?.[0]).toStrictEqual({
+        chosenVariantId: undefined,
+        failureCodes: ['addition-in-doubt'],
+        review: undefined,
+        variants: [],
+      });
     });
 
     it('should render the failure', () => {

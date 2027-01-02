@@ -11,6 +11,9 @@ import {
 vitest.mock(import('next/navigation'), () => ({
   redirect: vitest.fn<() => never>(),
 }));
+vitest.mock(import('../../carts/server/pendingCartItemsCookie.ts'), () => ({
+  deletePendingCartItemsCookie: vitest.fn(),
+}));
 vitest.mock(import('../../sessions/server/sessionCookie.ts'), () => ({
   deleteSessionCookie: vitest.fn(),
   readSessionCookie: vitest.fn(),
@@ -25,6 +28,7 @@ vitest.mock(import('../server/revokeAccessToken.ts'), () => ({
 
 import { redirect } from 'next/navigation';
 
+import { deletePendingCartItemsCookie } from '../../carts/server/pendingCartItemsCookie.ts';
 import { HttpApiResultFixtures } from '../../http/fixtures/HttpApiResultFixtures.ts';
 import { type HttpApiFailure } from '../../http/models/HttpApiResult.ts';
 import { SessionFixtures } from '../../sessions/fixtures/SessionFixtures.ts';
@@ -74,6 +78,10 @@ describe(signOut, () => {
       expect(deleteSession).not.toHaveBeenCalled();
     });
 
+    it('should delete the cookie of the item that waits', () => {
+      expect(deletePendingCartItemsCookie).toHaveBeenCalledExactlyOnceWith();
+    });
+
     it('should call redirect()', () => {
       expect(redirect).toHaveBeenCalledExactlyOnceWith('/');
     });
@@ -110,6 +118,10 @@ describe(signOut, () => {
 
     it('should call deleteSessionCookie()', () => {
       expect(deleteSessionCookie).toHaveBeenCalledExactlyOnceWith();
+    });
+
+    it('should delete the cookie of the item that waits', () => {
+      expect(deletePendingCartItemsCookie).toHaveBeenCalledExactlyOnceWith();
     });
 
     it('should call redirect()', () => {
@@ -156,6 +168,10 @@ describe(signOut, () => {
       expect(deleteSessionCookie).toHaveBeenCalledExactlyOnceWith();
     });
 
+    it('should delete the cookie of the item that waits', () => {
+      expect(deletePendingCartItemsCookie).toHaveBeenCalledExactlyOnceWith();
+    });
+
     it('should call redirect()', () => {
       expect(redirect).toHaveBeenCalledExactlyOnceWith('/');
     });
@@ -188,6 +204,10 @@ describe(signOut, () => {
 
     it('should call deleteSessionCookie()', () => {
       expect(deleteSessionCookie).toHaveBeenCalledExactlyOnceWith();
+    });
+
+    it('should delete the cookie of the item that waits', () => {
+      expect(deletePendingCartItemsCookie).toHaveBeenCalledExactlyOnceWith();
     });
 
     it('should call redirect()', () => {

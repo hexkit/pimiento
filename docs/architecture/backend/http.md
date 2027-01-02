@@ -129,6 +129,7 @@ A failed gRPC call is mapped by the `ErrorInfo` it carries, as [gRPC failures](.
 | `cart.cart.v1` | `CART_ALREADY_OPEN` | `cart-already-open` | 409 |
 | `cart.cart.v1` | `CART_ALREADY_COMPLETED` | `cart-already-completed` | 409 |
 | `cart.cart.v1` | `CART_CHANGED` | `cart-changed` | 409 |
+| `cart.cart.v1` | `CART_COUNTRY_CHANGED` | `cart-country-changed` | 409 |
 | `cart.cart.v1` | `CART_COUNTRY_MISMATCH` | `cart-country-mismatch` | 409 |
 | `cart.cart.v1` | `CART_LIMIT_REACHED` | `cart-limit-reached` | 409 |
 | `cart.cart.v1` | `COUNTRY_NOT_SERVED` | `country-not-served` | 409 |
@@ -462,8 +463,8 @@ A signed-in user has carts, at most one of them open in each store. Every operat
 
 | Operation | RPC | Answer |
 | --- | --- | --- |
-| `POST /v1/carts` | `Create` | 201 `Cart` |
-| `GET /v1/carts` | `CartService.FindMany` | 200 `CartPage` |
+| `POST /v1/carts` | `StoreService.FindOne`, then `CartService.Create` | 201 `Cart`, or 404 `store-not-found` |
+| `GET /v1/carts` | `CartService.FindMany`, then `StoreService.FindMany` for the stores of the page | 200 `CartPage` |
 | `PATCH /v1/carts/{cartId}` | `Update` | 204 |
 | `POST /v1/carts/{cartId}/items` | `AddItems` with one item | 204 |
 | `PATCH /v1/carts/{cartId}/items/{cartItemId}` | `UpdateItem` | 204 |
@@ -474,8 +475,9 @@ A signed-in user has carts, at most one of them open in each store. Every operat
 
 - **The country gives the currency.** A cart names a store and a country, and the price region of the store that has the country gives it its currency. A country without one answers 409 `country-not-served`.
 - **An open cart is read live.** Its prices, titles, amounts, and `issues` are the current ones. An issue, on the cart, an item, or a shipping method, says what keeps the cart from being completed. An amount that is not known is `null`, and so is each sum with it. A write answers no body, so a client reads the cart after it.
+- **The store** of a cart is its identifier and its current name, which the controller asks the store service for: once for a page, and before a creation, so an unknown store creates nothing and nothing can fail once the cart is stored. A cart whose store was deleted a moment ago stays in its page with `null` as the name, until the cart service deletes it. So a full page still says that there can be another one.
 - **An update** changes only what it sends. An address is replaced whole, `null` clears it, and the shipping address must be in the country of the cart, or the update answers 409 `cart-country-mismatch`.
-- **An item** names a product variant, never a product. Adding one that the cart already has adds to its quantity. A cart holds at most 100 items of 999 units, or it answers 409 `cart-limit-reached`.
+- **An item** names a product variant, never a product. Adding one that the cart already has adds to its quantity. An addition can name the `countryCode` whose prices the user saw. It is then refused with 409 `cart-country-changed` when the cart is for another country at the moment the item is stored. A cart holds at most 100 items of 999 units, or it answers 409 `cart-limit-reached`.
 - **A shipping method** comes from a shipping option the cart can use, and replaces the one of the same shipping profile.
 - **The list** is ordered from the newest and takes `ids` and `storeIds`, both [exploded](#query-parameters), `isCompleted`, `page`, and `pageSize`. A client reads its open cart in a store with `?storeIds=<id>&isCompleted=false`. Each cart carries its items, so a page has at most 10 carts. An answer can still pass the 4 MiB a gRPC client accepts by default, so `CartHttpContainerModule` builds its clients with a limit of 16 MiB (`cartGrpcClientOptions`).
 - **No stock code** is ever answered. The cart gRPC service has the one of a completed cart, and `buildHttpCart` leaves it out.

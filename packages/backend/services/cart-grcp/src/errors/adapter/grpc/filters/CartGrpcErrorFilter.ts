@@ -13,6 +13,7 @@ import {
   CartAlreadyOpenError,
   CartAmountChangedError,
   CartChangedError,
+  CartCountryChangedError,
   CartCountryMismatchError,
   CartFindQueryInvalidError,
   CartInvalidError,
@@ -123,6 +124,12 @@ const REASONED_FAILURES: readonly ReasonedFailure[] = [
     details: 'cart changed',
     errorType: CartChangedError,
     reason: CartErrorReason.CART_CHANGED,
+  },
+  {
+    code: GrpcStatusCode.FAILED_PRECONDITION,
+    details: 'cart country changed',
+    errorType: CartCountryChangedError,
+    reason: CartErrorReason.CART_COUNTRY_CHANGED,
   },
   {
     code: GrpcStatusCode.FAILED_PRECONDITION,

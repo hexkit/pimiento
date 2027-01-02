@@ -659,6 +659,11 @@ describe(findGrpcProblemCode, () => {
       'cart-changed',
     ],
     [
+      'the CART_COUNTRY_CHANGED cart reason',
+      { domain: 'cart.cart.v1', reason: 'CART_COUNTRY_CHANGED' },
+      'cart-country-changed',
+    ],
+    [
       'the CART_COUNTRY_MISMATCH cart reason',
       { domain: 'cart.cart.v1', reason: 'CART_COUNTRY_MISMATCH' },
       'cart-country-mismatch',

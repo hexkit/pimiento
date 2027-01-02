@@ -59,6 +59,10 @@ describe(describeHttpApiFailure, () => {
       'Your cart changed in the meantime. Please check it and try again.',
     ],
     [
+      'cart-country-changed',
+      'The country of your cart changed in the meantime. Please check it and try again.',
+    ],
+    [
       'cart-country-mismatch',
       'The shipping address must be in the country of the cart.',
     ],

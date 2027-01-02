@@ -16,6 +16,7 @@ const PROBLEM_STATUS_BY_CODE: Readonly<
   'cart-already-completed': 409,
   'cart-already-open': 409,
   'cart-changed': 409,
+  'cart-country-changed': 409,
   'cart-country-mismatch': 409,
   'cart-item-not-found': 404,
   'cart-limit-reached': 409,

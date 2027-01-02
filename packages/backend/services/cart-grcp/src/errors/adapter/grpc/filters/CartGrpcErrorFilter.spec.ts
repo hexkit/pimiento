@@ -19,6 +19,7 @@ import {
   CartAlreadyOpenError,
   CartAmountChangedError,
   CartChangedError,
+  CartCountryChangedError,
   CartCountryMismatchError,
   CartFindQueryInvalidError,
   CartInvalidError,
@@ -156,6 +157,13 @@ describe(CartGrpcErrorFilter, () => {
         GrpcStatusCode.ABORTED,
         'cart changed',
         CartErrorReason.CART_CHANGED,
+      ],
+      [
+        'a CartCountryChangedError',
+        new CartCountryChangedError(new Error('cause fixture')),
+        GrpcStatusCode.FAILED_PRECONDITION,
+        'cart country changed',
+        CartErrorReason.CART_COUNTRY_CHANGED,
       ],
       [
         'a CartCountryMismatchError',

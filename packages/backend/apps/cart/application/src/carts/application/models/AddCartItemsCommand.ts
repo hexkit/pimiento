@@ -9,11 +9,16 @@ import { type CartItemToAdd } from './CartItemToAdd.js';
 })
 export class AddCartItemsCommand {
   public readonly cartId: string;
+  public readonly expectedCountryCode: string | undefined;
   public readonly items: readonly CartItemToAdd[];
   public readonly userId: string;
 
-  constructor(properties: AddCartItemsCommand) {
+  constructor(
+    properties: Pick<AddCartItemsCommand, 'cartId' | 'items' | 'userId'> &
+      Partial<AddCartItemsCommand>,
+  ) {
     this.cartId = properties.cartId;
+    this.expectedCountryCode = properties.expectedCountryCode;
     this.items = properties.items;
     this.userId = properties.userId;
   }

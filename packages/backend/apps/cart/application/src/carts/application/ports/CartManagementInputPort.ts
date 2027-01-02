@@ -48,12 +48,14 @@ export class CartManagementInputPort {
 
   public async addItems({
     cartId,
+    expectedCountryCode,
     items,
     userId,
   }: CartItemsToAdd): Promise<void> {
     await this.#commandBus.send(
       new AddCartItemsCommand({
         cartId,
+        expectedCountryCode,
         items: items.map((item: Omit<CartItemToAdd, 'id'>): CartItemToAdd => ({
           id: this.#uuidV4Generator.generate(),
           productVariantId: item.productVariantId,

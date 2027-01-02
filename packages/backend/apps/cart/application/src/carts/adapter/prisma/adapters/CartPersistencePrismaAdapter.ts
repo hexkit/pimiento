@@ -17,6 +17,7 @@ import { CartAlreadyCompletedError } from '../../../application/models/CartAlrea
 import { CartAlreadyOpenError } from '../../../application/models/CartAlreadyOpenError.js';
 import { CartChangedError } from '../../../application/models/CartChangedError.js';
 import { type CartChanges } from '../../../application/models/CartChanges.js';
+import { CartCountryChangedError } from '../../../application/models/CartCountryChangedError.js';
 import { type CartFindQuery } from '../../../application/models/CartFindQuery.js';
 import { CartItemNotFoundError } from '../../../application/models/CartItemNotFoundError.js';
 import { type CartItemSnapshot } from '../../../application/models/CartItemSnapshot.js';
@@ -26,6 +27,7 @@ import { type CartOwnership } from '../../../application/models/CartOwnership.js
 import { CartPersistenceUnavailableError } from '../../../application/models/CartPersistenceUnavailableError.js';
 import { CartShippingMethodNotFoundError } from '../../../application/models/CartShippingMethodNotFoundError.js';
 import { type CartShippingMethodSnapshot } from '../../../application/models/CartShippingMethodSnapshot.js';
+import { type CartToFill } from '../../../application/models/CartToFill.js';
 import { type CreateCartCommand } from '../../../application/models/CreateCartCommand.js';
 import { type DeleteCartItemCommand } from '../../../application/models/DeleteCartItemCommand.js';
 import { type DeleteCartShippingMethodCommand } from '../../../application/models/DeleteCartShippingMethodCommand.js';
@@ -52,7 +54,7 @@ interface DriverAdapterForeignKeyError {
   cause?: { constraint?: { index?: unknown } };
 }
 
-interface CartToChange extends CartOwnership {
+interface CartToChange extends CartToFill {
   /** The version that was read, when the change depends on it. */
   readonly version?: number;
 }
@@ -71,13 +73,13 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
   }
 
   public async addItems(
-    { id, userId }: CartOwnership,
+    { expectedCountryCode, id, userId }: CartToFill,
     items: readonly CartItemSnapshot[],
     deadline: Date,
   ): Promise<void> {
     await this.#change(
       deadline,
-      { id, userId },
+      { expectedCountryCode, id, userId },
       {},
       async (transaction: Prisma.TransactionClient): Promise<void> => {
         await transaction.$executeRaw`INSERT INTO "CartItem" ("id", "cart_id", "product_id", "product_variant_id", "quantity", "product_title", "variant_title", "thumbnail", "updated_at") VALUES ${Prisma.join(
@@ -330,6 +332,9 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
                 completed_at: null,
                 id: cart.id,
                 user_id: cart.userId,
+                ...(cart.expectedCountryCode === undefined
+                  ? {}
+                  : { country_code: cart.expectedCountryCode }),
                 ...(cart.version === undefined
                   ? {}
                   : { version: cart.version }),
@@ -370,11 +375,11 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
 
   async #findRefusal(
     transaction: Prisma.TransactionClient,
-    { id, userId }: CartToChange,
+    { expectedCountryCode, id, userId }: CartToChange,
   ): Promise<Error> {
-    const cart: { completed_at: Date | null } | null =
+    const cart: { completed_at: Date | null; country_code: string } | null =
       await transaction.cart.findFirst({
-        select: { completed_at: true },
+        select: { completed_at: true, country_code: true },
         where: { id, user_id: userId },
       });
 
@@ -382,9 +387,14 @@ export class CartPersistencePrismaAdapter implements CartPersistenceOutputPort {
       return new CartNotFoundError();
     }
 
-    return cart.completed_at === null
-      ? new CartChangedError()
-      : new CartAlreadyCompletedError();
+    if (cart.completed_at !== null) {
+      return new CartAlreadyCompletedError();
+    }
+
+    return expectedCountryCode !== undefined &&
+      expectedCountryCode !== cart.country_code
+      ? new CartCountryChangedError()
+      : new CartChangedError();
   }
 
   async #fixItems(

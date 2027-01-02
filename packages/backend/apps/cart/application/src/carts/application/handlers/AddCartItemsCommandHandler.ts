@@ -22,6 +22,7 @@ import { sumItemQuantities } from '../../domain/calculations/sumItemQuantities.j
 import { MAXIMUM_CART_ITEMS } from '../../domain/data/cartLimits.js';
 import { type Cart } from '../../domain/models/Cart.js';
 import { AddCartItemsCommand } from '../models/AddCartItemsCommand.js';
+import { CartCountryChangedError } from '../models/CartCountryChangedError.js';
 import { CartInvalidError } from '../models/CartInvalidError.js';
 import { type CartItemSnapshot } from '../models/CartItemSnapshot.js';
 import { type CartItemToAdd } from '../models/CartItemToAdd.js';
@@ -77,6 +78,14 @@ export class AddCartItemsCommandHandler implements CqrsCommandHandler<AddCartIte
       id: command.cartId,
       userId: command.userId,
     });
+
+    if (
+      command.expectedCountryCode !== undefined &&
+      command.expectedCountryCode !== cart.countryCode
+    ) {
+      throw new CartCountryChangedError();
+    }
+
     const items: CartItemToAdd[] = sumItemQuantities(command.items);
 
     if (
@@ -112,7 +121,11 @@ export class AddCartItemsCommandHandler implements CqrsCommandHandler<AddCartIte
     this.#assertShippable(itemSnapshots, catalogItems);
 
     await this.#cartPersistenceOutputPort.addItems(
-      cart,
+      {
+        expectedCountryCode: command.expectedCountryCode,
+        id: cart.id,
+        userId: cart.userId,
+      },
       itemSnapshots,
       deadline,
     );

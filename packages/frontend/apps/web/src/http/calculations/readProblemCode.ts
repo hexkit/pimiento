@@ -7,6 +7,7 @@ const IS_PROBLEM_CODE: Readonly<Record<ProblemCode, true>> = {
   'cart-already-completed': true,
   'cart-already-open': true,
   'cart-changed': true,
+  'cart-country-changed': true,
   'cart-country-mismatch': true,
   'cart-item-not-found': true,
   'cart-limit-reached': true,

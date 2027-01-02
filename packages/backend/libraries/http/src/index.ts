@@ -20,6 +20,7 @@ export type {
   CartShippingMethodIssue,
   CartShippingOption,
   CartShippingOptionPage,
+  CartStore,
   CartUpdate,
   CityGeoZone,
   CityGeoZoneCreation,

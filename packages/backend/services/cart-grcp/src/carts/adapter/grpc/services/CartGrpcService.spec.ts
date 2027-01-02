@@ -48,6 +48,7 @@ describe(CartGrpcService, () => {
           result = await cartGrpcService.addItems({
             request: {
               cartId: 'cart',
+              expectedCountryCode: 'ES',
               items: [{ productVariantId: 'variant', quantity: 2 }],
               userId: 'user',
             },
@@ -63,6 +64,7 @@ describe(CartGrpcService, () => {
             cartManagementInputPortMock.addItems,
           ).toHaveBeenCalledExactlyOnceWith({
             cartId: 'cart',
+            expectedCountryCode: 'ES',
             items: [{ productVariantId: 'variant', quantity: 2 }],
             userId: 'user',
           });

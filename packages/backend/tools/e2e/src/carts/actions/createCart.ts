@@ -26,5 +26,5 @@ export async function createCart(
 
   const cart: Cart = requireContractBody(response, 'Cart');
 
-  world.resources.record('cart', name, { id: cart.id, storeId: cart.storeId });
+  world.resources.record('cart', name, { id: cart.id, storeId: cart.store.id });
 }

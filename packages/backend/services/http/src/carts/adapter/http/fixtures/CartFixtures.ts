@@ -203,7 +203,7 @@ export class CartFixtures {
         },
       ],
       shippingSubtotal: { currencyCode: 'eur', decimals: 2, value: 495 },
-      storeId: StoreFixtures.any.id,
+      store: StoreFixtures.any,
       total: { currencyCode: 'eur', decimals: 2, value: 2595 },
     };
 

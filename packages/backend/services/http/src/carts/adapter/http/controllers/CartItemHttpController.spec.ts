@@ -95,6 +95,7 @@ describe(CartItemHttpController, () => {
           result = await cartItemHttpController.addCartItem(
             CartFixtures.any.id,
             {
+              countryCode: 'ES',
               productVariantId: 'e0000001-0000-4000-8000-000000000003',
               quantity: 2,
             },
@@ -123,6 +124,7 @@ describe(CartItemHttpController, () => {
           ).toHaveBeenCalledExactlyOnceWith(
             {
               cartId: CartFixtures.any.id,
+              expectedCountryCode: 'ES',
               items: [
                 {
                   productVariantId: 'e0000001-0000-4000-8000-000000000003',

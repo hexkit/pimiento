@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { deletePendingCartItemsCookie } from '../../carts/server/pendingCartItemsCookie.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
 import { type Session } from '../../sessions/models/Session.ts';
 import { SessionStoreUnavailableError } from '../../sessions/models/SessionStoreUnavailableError.ts';
@@ -44,6 +45,8 @@ export async function signOut(
 
     await deleteSessionCookie();
   }
+
+  await deletePendingCartItemsCookie();
 
   redirect('/');
 }

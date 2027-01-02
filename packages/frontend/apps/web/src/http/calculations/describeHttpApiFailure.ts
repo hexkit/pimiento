@@ -11,6 +11,8 @@ const FAILURE_MESSAGES: Readonly<Record<HttpApiFailureCode, string>> = {
   'cart-already-open': 'You already have an open cart in that store.',
   'cart-changed':
     'Your cart changed in the meantime. Please check it and try again.',
+  'cart-country-changed':
+    'The country of your cart changed in the meantime. Please check it and try again.',
   'cart-country-mismatch':
     'The shipping address must be in the country of the cart.',
   'cart-item-not-found': 'We could not find that item in your cart.',
