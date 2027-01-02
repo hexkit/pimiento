@@ -18,6 +18,27 @@ The product page SHALL let a shopper add the chosen variant to their open cart i
 - **WHEN** the cart has 2 units of the variant and the shopper adds 1 more
 - **THEN** the cart has 3 units
 
+#### Scenario: Another variant chosen before the answer
+- **WHEN** a signed-in shopper adds a variant, and chooses another one before the page answers
+- **THEN** the page says whether the first variant is in the cart, by its name, and why when it is not
+- **AND** it does so even when the other variant is not sold in the country of the page
+
+#### Scenario: Back to the cart
+- **WHEN** a shopper opens the product from the cart page, adds 1 more unit, and goes back with the browser
+- **THEN** the cart page has the new quantity and the new sum
+
+#### Scenario: Connection lost
+- **WHEN** the connection of the shopper is lost after the item is added and before the page knows
+- **THEN** the page says that it could not tell whether the item was added, and links to the cart
+
+#### Scenario: Page still loading
+- **WHEN** the shopper presses the button before the page can add anything
+- **THEN** nothing happens, the button looks disabled, and the chosen variant stays chosen
+
+#### Scenario: Variant chosen while the page loads
+- **WHEN** the shopper clicks another variant before the page can follow the choice
+- **THEN** the page still shows the one before it as chosen, and that is the one the button adds
+
 #### Scenario: No variant chosen
 - **WHEN** the shopper has not chosen a value of each option
 - **THEN** the page asks for the choice and adds nothing
@@ -38,16 +59,37 @@ The storefront SHALL NOT add an item to a cart for another country than the one 
 - **WHEN** the shopper keeps the country of the cart
 - **THEN** nothing is added, and the cart does not change
 
+#### Scenario: Another variant chosen before the question
+- **WHEN** the cart is for another country, and the shopper chooses another variant before the page asks
+- **THEN** nothing is added, and the page says that the first variant was not added, for which country the cart is, and that it can be added again
+
 #### Scenario: Country changed in another tab
 - **WHEN** the cart is for Spain when the page looks at it, and another tab changes it to Portugal before the item is added
 - **THEN** nothing is added, and the page asks the shopper
 
 ### Requirement: Choose first, sign in later
-A shopper who is not signed in SHALL be asked to sign in when they add an item, and the item SHALL be added exactly once after they have signed in, within one hour and in the same browser. When their cart in that store is for another country, the item SHALL wait, with its quantity, until the shopper agrees to change it or not.
+A shopper who is not signed in SHALL be asked to sign in when they add an item, and the item SHALL be added exactly once after they have signed in, within one hour and in the same browser. Up to 10 items SHALL wait for the sign-in. When the cart in the store of an item is for another country, the item SHALL wait, with its quantity, until the shopper agrees to change it or not. An item that is not added SHALL NOT disappear without a message.
 
 #### Scenario: Sign in
 - **WHEN** a shopper who is not signed in adds an item and then signs in
 - **THEN** the cart page appears, and the cart has the item
+
+#### Scenario: Two items
+- **WHEN** a shopper who is not signed in adds an item, goes back, adds another one, and then signs in
+- **THEN** their cart has both
+
+#### Scenario: Another variant chosen meanwhile
+- **WHEN** a shopper who is not signed in adds an item, and chooses another variant before the page answers
+- **THEN** the sign-in page still appears, and the first variant is the one that waits
+
+#### Scenario: Too many items
+- **WHEN** 10 items wait and the shopper adds another variant without signing in
+- **THEN** the page says that it was not added, and asks to sign in first
+
+#### Scenario: Another item behind a question
+- **WHEN** two items wait, and the page asks about the country of the cart for the first one
+- **THEN** the second one is added after the shopper agrees
+- **AND** the cart page offers to add it when they do not agree
 
 #### Scenario: Cart for another country
 - **WHEN** a shopper chooses 2 units at the prices of Spain and signs in, and their cart in that store is for Portugal
@@ -70,6 +112,43 @@ A shopper who is not signed in SHALL be asked to sign in when they add an item, 
 - **WHEN** the store deletes the variant before the shopper has signed in
 - **THEN** the shopper is signed in, and the product page says that the item was not added
 - **AND** the next sign-in in that browser does not try it again
+
+#### Scenario: Product no longer published
+- **WHEN** the store deletes or unpublishes the product before the shopper has signed in
+- **THEN** the shopper is signed in, and the cart page says that an item was not added
+
+#### Scenario: Product cannot be read
+- **WHEN** the product service is down while the item is added after the sign-in
+- **THEN** the product page says that it could not tell whether the item was added, and links to the cart
+
+#### Scenario: No answer about the claim
+- **WHEN** the storefront does not learn in time whether it may add the item, and the shopper tries again
+- **THEN** the item is added
+- **AND** it is not added again when another request had already added it
+
+#### Scenario: Item no longer waits
+- **WHEN** the shopper agrees to change the country more than an hour after they chose the item
+- **THEN** nothing is added, and the cart page asks them to check whether the item is there
+
+#### Scenario: Item no longer waits and the session ended
+- **WHEN** the shopper signs out in another tab, and then agrees to change the country on the page that still asks
+- **THEN** they are asked to sign in, and the cart page then asks them to check whether the item is there
+
+#### Scenario: Two variants of one product
+- **WHEN** two variants of a product wait, the shopper agrees on the page of the first one, and the second one is refused
+- **THEN** the product page names the second one as not added, and has it chosen instead of the first one
+
+#### Scenario: Agreement while the page loads
+- **WHEN** the shopper presses the button that changes the country and adds the item before the page can show that it was pressed
+- **THEN** nothing happens, and the button looks disabled until it works
+
+#### Scenario: Another variant chosen while an item is added
+- **WHEN** the shopper agrees to change the country, chooses another variant before the page answers, and an item is refused
+- **THEN** the product page still names the item that was not added
+
+#### Scenario: Added from the product page
+- **WHEN** an item waits, and the shopper adds its variant with the form of the product page
+- **THEN** no page offers that item any more
 
 #### Scenario: Link from another site
 - **WHEN** a shopper opens any link from another site

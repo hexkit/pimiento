@@ -913,7 +913,7 @@ export const cartItemCreationConflictResponseObject: OpenApi3Dot1ResponseObject 
   {
     content: PROBLEM_CONTENT,
     description:
-      'Code `cart-already-completed`: the cart is completed, and a completed cart never changes. Code `cart-limit-reached`: the cart would have more than 100 items, or more than 999 units of one. Code `country-not-served`: no price region of the store has the country of the cart, so the cart has no currency. Code `product-variant-not-priced`: the product variant has no price in the currency of the cart. Code `product-variant-not-shippable`: the product has no shipping profile, so nothing can send it.',
+      'Code `cart-already-completed`: the cart is completed, and a completed cart never changes. Code `cart-country-changed`: the cart is not for the country in the body. Code `cart-limit-reached`: the cart would have more than 100 items, or more than 999 units of one. Code `country-not-served`: no price region of the store has the country of the cart, so the cart has no currency. Code `product-variant-not-priced`: the product variant has no price in the currency of the cart. Code `product-variant-not-shippable`: the product has no shipping profile, so nothing can send it.',
   };
 
 export const cartItemNotFoundResponseObject: OpenApi3Dot1ResponseObject = {

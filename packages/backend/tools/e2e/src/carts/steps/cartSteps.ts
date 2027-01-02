@@ -85,9 +85,14 @@ async function addCartItem(
   ownerName: string,
   productVariantId: string,
   quantity: number,
+  countryCode?: string,
 ): Promise<RecordedHttpResponse> {
   return sendCartOperation(world, name, addCartItemOperation, {
-    body: { productVariantId, quantity },
+    body: {
+      productVariantId,
+      quantity,
+      ...(countryCode === undefined ? {} : { countryCode }),
+    },
     pathParameters: { cartId: requireCartId(world, ownerName) },
   });
 }
@@ -193,6 +198,27 @@ When(
       ownerName,
       requireProductVariantId(this, productVariantAlias),
       quantity,
+    );
+  },
+);
+
+When(
+  '{string} adds {int} of {string} at the prices of {string} to the cart of {string}',
+  async function (
+    this: E2eWorld,
+    name: string,
+    quantity: number,
+    productVariantAlias: string,
+    countryCode: string,
+    ownerName: string,
+  ): Promise<void> {
+    await addCartItem(
+      this,
+      name,
+      ownerName,
+      requireProductVariantId(this, productVariantAlias),
+      quantity,
+      countryCode,
     );
   },
 );
@@ -630,6 +656,20 @@ Then(
     assert.equal(
       (await readCart(this, ownerName)).currency?.code,
       requireCurrencyCode(this, currencyAlias),
+    );
+  },
+);
+
+Then(
+  'the cart of {string} names the store {string}',
+  async function (
+    this: E2eWorld,
+    ownerName: string,
+    storeAlias: string,
+  ): Promise<void> {
+    assert.deepEqual(
+      (await readCart(this, ownerName)).store,
+      this.resources.require('store', storeAlias),
     );
   },
 );

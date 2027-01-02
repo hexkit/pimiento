@@ -57,6 +57,7 @@ export class CartGrpcService {
   }): Promise<AddCartItemsResponse> {
     await this.#cartManagementInputPort.addItems({
       cartId: call.request.cartId,
+      expectedCountryCode: call.request.expectedCountryCode,
       items: call.request.items.map((item: AddCartItem): AddCartItem => ({
         productVariantId: item.productVariantId,
         quantity: item.quantity,

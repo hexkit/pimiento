@@ -5155,6 +5155,11 @@
         "additionalProperties": false,
         "required": ["productVariantId", "quantity"],
         "properties": {
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country whose prices the user saw, such as `ES`. The item is refused when the cart is for another one. Without it, the item is added whatever the country of the cart."
+          },
           "productVariantId": {
             "type": "string",
             "minLength": 1,
@@ -5436,6 +5441,21 @@
           }
         }
       },
+      "CartStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "The current name. `null` once the store is deleted, and its carts are deleted a moment later."
+          }
+        }
+      },
       "Cart": {
         "type": "object",
         "additionalProperties": false,
@@ -5452,7 +5472,7 @@
           "shippingAddress",
           "shippingMethods",
           "shippingSubtotal",
-          "storeId",
+          "store",
           "total"
         ],
         "description": "A cart that is not completed has the current prices, titles, and issues, and a completed one those it was completed with.",
@@ -5549,9 +5569,8 @@
               }
             ]
           },
-          "storeId": {
-            "type": "string",
-            "format": "uuid"
+          "store": {
+            "$ref": "#/components/schemas/CartStore"
           },
           "total": {
             "description": "The sum of both subtotals, without taxes. `null` while one of them is.",
@@ -5717,6 +5736,7 @@
               "cart-already-open",
               "cart-already-completed",
               "cart-changed",
+              "cart-country-changed",
               "cart-country-mismatch",
               "cart-limit-reached",
               "country-not-served",

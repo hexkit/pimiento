@@ -44,7 +44,10 @@ function buildHttpCartShippingMethod(
   };
 }
 
-export function buildHttpCart(cart: Cart | undefined): HttpCart {
+export function buildHttpCart(
+  cart: Cart | undefined,
+  storeName: string | null,
+): HttpCart {
   if (cart?.createdAt === undefined) {
     throw new Error(
       'The cart service answered without a cart, or without its creation date',
@@ -70,7 +73,7 @@ export function buildHttpCart(cart: Cart | undefined): HttpCart {
     shippingAddress: buildHttpCartAddress(cart.shippingAddress),
     shippingMethods: cart.shippingMethods.map(buildHttpCartShippingMethod),
     shippingSubtotal: buildHttpCartMoney(cart.shippingSubtotal),
-    storeId: cart.storeId,
+    store: { id: cart.storeId, name: storeName },
     total: buildHttpCartMoney(cart.total),
   };
 }

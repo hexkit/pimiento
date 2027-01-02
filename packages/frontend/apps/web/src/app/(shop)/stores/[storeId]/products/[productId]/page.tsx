@@ -2,6 +2,11 @@ import { type PublishedProduct } from '@pimiento/backend-http';
 import { type Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { readCartAdditionFailureCodes } from '../../../../../../carts/calculations/readCartAdditionFailureCodes.ts';
+import { PendingCartItemNotice } from '../../../../../../carts/components/PendingCartItemNotice.tsx';
+import { type CartAdditionFailureCode } from '../../../../../../carts/models/CartAdditionFailureCode.ts';
+import { type PendingCartItemReview } from '../../../../../../carts/models/PendingCartItemReview.ts';
+import { reviewPendingCartItem } from '../../../../../../carts/server/reviewPendingCartItem.ts';
 import { Alert } from '../../../../../../common/components/Alert.tsx';
 import { readCountryCookie } from '../../../../../../countries/server/countryCookie.ts';
 import { describeHttpApiFailure } from '../../../../../../http/calculations/describeHttpApiFailure.ts';
@@ -36,22 +41,38 @@ export async function generateMetadata({
 
 export default async function ProductPage({
   params,
+  searchParams,
 }: ProductPageProps): Promise<React.JSX.Element> {
   const { productId, storeId } = await params;
-  const [result, chosenCountryCode]: [
+  const { addition, variant } = await searchParams;
+  const chosenVariantId: string | undefined =
+    typeof variant === 'string' ? variant : undefined;
+  const failureCodes: CartAdditionFailureCode[] =
+    readCartAdditionFailureCodes(addition);
+  const [result, chosenCountryCode, pendingCartItemReview]: [
     HttpApiResult<ProductDetails>,
     string | undefined,
+    PendingCartItemReview | undefined,
   ] = await Promise.all([
     getProductDetails(storeId, productId),
     readCountryCookie(),
+    reviewPendingCartItem(storeId, productId),
   ]);
 
   if (result.isSuccess) {
     return (
-      <ProductDetailsOverview
-        chosenCountryCode={chosenCountryCode}
-        details={result.value}
-      />
+      <>
+        <PendingCartItemNotice
+          chosenVariantId={chosenVariantId}
+          failureCodes={failureCodes}
+          review={pendingCartItemReview}
+          variants={result.value.variants}
+        />
+        <ProductDetailsOverview
+          chosenCountryCode={chosenCountryCode}
+          details={result.value}
+        />
+      </>
     );
   }
 
@@ -60,10 +81,18 @@ export default async function ProductPage({
   }
 
   return (
-    <div className="mx-auto max-w-xl px-6 py-20">
-      <Alert tone="error">
-        <p>{describeHttpApiFailure(result.code)}</p>
-      </Alert>
-    </div>
+    <>
+      <PendingCartItemNotice
+        chosenVariantId={chosenVariantId}
+        failureCodes={failureCodes}
+        review={undefined}
+        variants={[]}
+      />
+      <div className="mx-auto max-w-xl px-6 py-20">
+        <Alert tone="error">
+          <p>{describeHttpApiFailure(result.code)}</p>
+        </Alert>
+      </div>
+    </>
   );
 }

@@ -88,6 +88,7 @@ describe(buildProblemResponse, () => {
     ['cart-already-completed', 409, 'Conflict'],
     ['cart-already-open', 409, 'Conflict'],
     ['cart-changed', 409, 'Conflict'],
+    ['cart-country-changed', 409, 'Conflict'],
     ['cart-country-mismatch', 409, 'Conflict'],
     ['cart-limit-reached', 409, 'Conflict'],
     ['country-not-served', 409, 'Conflict'],

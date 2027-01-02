@@ -21,6 +21,16 @@ Feature: Cart items
     Then the cart item addition of "Bob" succeeds with 204
     And the cart of "Bob" has 2 of "Plain shirt" at 1050 cents of "Euro"
 
+  Scenario: A user adds a product variant at the prices of the country of the cart
+    When "Bob" adds 2 of "Plain shirt" at the prices of "ES" to the cart of "Bob"
+    Then the cart item addition of "Bob" succeeds with 204
+    And the cart of "Bob" has 2 of "Plain shirt" at 1050 cents of "Euro"
+
+  Scenario: A product variant at the prices of another country is not added
+    When "Bob" adds 2 of "Plain shirt" at the prices of "PT" to the cart of "Bob"
+    Then the cart item addition of "Bob" is refused with 409 "cart-country-changed"
+    And the cart of "Bob" has no items
+
   Scenario: A product variant is in a cart once
     Given "Bob" added 2 of "Plain shirt" to the cart of "Bob"
     When "Bob" adds 3 of "Plain shirt" to the cart of "Bob"

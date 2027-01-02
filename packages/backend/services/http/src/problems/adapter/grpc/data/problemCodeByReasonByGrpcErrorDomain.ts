@@ -72,6 +72,7 @@ const PROBLEM_CODE_BY_CART_ERROR_REASON: Readonly<
   [CartErrorReason.CART_ALREADY_OPEN]: 'cart-already-open',
   [CartErrorReason.CART_AMOUNT_CHANGED]: NO_HTTP_OPERATION_CAUSES_IT,
   [CartErrorReason.CART_CHANGED]: 'cart-changed',
+  [CartErrorReason.CART_COUNTRY_CHANGED]: 'cart-country-changed',
   [CartErrorReason.CART_COUNTRY_MISMATCH]: 'cart-country-mismatch',
   [CartErrorReason.CART_DATABASE_UNAVAILABLE]: 'service-unavailable',
   [CartErrorReason.CART_ITEM_NOT_FOUND]: 'cart-item-not-found',

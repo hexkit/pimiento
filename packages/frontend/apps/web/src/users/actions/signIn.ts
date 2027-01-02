@@ -6,13 +6,19 @@ import {
 } from '@pimiento/backend-http';
 import { redirect } from 'next/navigation';
 
+import { settlePendingCartItems } from '../../carts/server/settlePendingCartItems.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
+import { readReturnPath } from '../../sessions/calculations/readReturnPath.ts';
+import { returnPathParameter } from '../../sessions/data/returnPathParameter.ts';
 import { SessionStoreUnavailableError } from '../../sessions/models/SessionStoreUnavailableError.ts';
 import { writeSessionCookie } from '../../sessions/server/sessionCookie.ts';
 import { createSession } from '../../sessions/server/sessionRedisStore.ts';
+import { readFormText } from '../calculations/readFormText.ts';
 import { readPasswordCredentials } from '../calculations/readPasswordCredentials.ts';
 import { type SignInState } from '../models/SignInState.ts';
 import { signInWithPassword } from '../server/signInWithPassword.ts';
+
+const ACCOUNT_PATH: string = '/account';
 
 export async function signIn(
   _previousState: SignInState,
@@ -38,5 +44,13 @@ export async function signIn(
     throw error;
   }
 
-  redirect('/account');
+  const returnPath: string | undefined = readReturnPath(
+    readFormText(formData, returnPathParameter),
+  );
+  const pendingCartItemsPath: string | undefined = await settlePendingCartItems(
+    result.value.accessToken,
+    returnPath,
+  );
+
+  redirect(pendingCartItemsPath ?? returnPath ?? ACCOUNT_PATH);
 }

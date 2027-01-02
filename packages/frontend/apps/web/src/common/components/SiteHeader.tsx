@@ -1,6 +1,7 @@
-import { UserRound } from 'lucide-react';
+import { ShoppingCart, UserRound } from 'lucide-react';
 import Link from 'next/link';
 
+import { CART_PATH } from '../../carts/data/cartPath.ts';
 import { SearchBox } from '../../productSearch/components/SearchBox.tsx';
 import { readSessionCookie } from '../../sessions/server/sessionCookie.ts';
 import { buildButtonClassName } from '../calculations/buildButtonClassName.ts';
@@ -36,24 +37,36 @@ export async function SiteHeader({
             Why Pimiento
           </Link>
         </nav>
-        {hasSession ? (
-          <Link className={buildButtonClassName('secondary')} href="/account">
-            <UserRound aria-hidden className="size-4" />
-            My account
+        <div className="flex items-center gap-1 sm:gap-2">
+          <Link
+            className="rounded-full p-2.5 text-stone-700 hover:bg-stone-100"
+            href={CART_PATH}
+          >
+            <ShoppingCart aria-hidden className="size-5" />
+            <span className="sr-only">Cart</span>
           </Link>
-        ) : (
-          <div className="flex items-center gap-1 sm:gap-2">
-            <Link
-              className="rounded-full px-3 py-2.5 text-sm font-semibold whitespace-nowrap text-stone-700 hover:bg-stone-100 sm:px-4"
-              href="/login"
-            >
-              Sign in
+          {hasSession ? (
+            <Link className={buildButtonClassName('secondary')} href="/account">
+              <UserRound aria-hidden className="size-4" />
+              My account
             </Link>
-            <Link className={buildButtonClassName('primary')} href="/register">
-              Create account
-            </Link>
-          </div>
-        )}
+          ) : (
+            <>
+              <Link
+                className="rounded-full px-3 py-2.5 text-sm font-semibold whitespace-nowrap text-stone-700 hover:bg-stone-100 sm:px-4"
+                href="/login"
+              >
+                Sign in
+              </Link>
+              <Link
+                className={buildButtonClassName('primary')}
+                href="/register"
+              >
+                Create account
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

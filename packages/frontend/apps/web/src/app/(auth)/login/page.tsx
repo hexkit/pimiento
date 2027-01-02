@@ -4,13 +4,18 @@ import Link from 'next/link';
 import { AuthPanel } from '../../../common/components/AuthPanel.tsx';
 import { type WebEnvironment } from '../../../environment/models/WebEnvironment.ts';
 import { readWebEnvironment } from '../../../environment/server/readWebEnvironment.ts';
+import { readReturnPath } from '../../../sessions/calculations/readReturnPath.ts';
+import { returnPathParameter } from '../../../sessions/data/returnPathParameter.ts';
 import { SignInForm } from '../../../users/components/SignInForm.tsx';
 
 export const metadata: Metadata = {
   title: 'Sign in',
 };
 
-export default async function LoginPage(): Promise<React.JSX.Element> {
+export default async function LoginPage({
+  searchParams,
+}: PageProps<'/login'>): Promise<React.JSX.Element> {
+  const { [returnPathParameter]: returnPath } = await searchParams;
   const { publicHttpApiUrl }: WebEnvironment = await readWebEnvironment();
 
   return (
@@ -29,7 +34,10 @@ export default async function LoginPage(): Promise<React.JSX.Element> {
       }
       title="Sign in"
     >
-      <SignInForm httpApiUrl={publicHttpApiUrl} />
+      <SignInForm
+        httpApiUrl={publicHttpApiUrl}
+        returnPath={readReturnPath(returnPath)}
+      />
     </AuthPanel>
   );
 }

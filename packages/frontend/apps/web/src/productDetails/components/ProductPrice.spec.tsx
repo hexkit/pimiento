@@ -49,6 +49,7 @@ describe(ProductPrice, () => {
             <ProductPrice
               chosenVariant={chosenVariantFixture}
               deliveryCountry={{
+                code: 'PT',
                 currencyCode: currencyCodeFixture,
                 name: nameFixture,
               }}

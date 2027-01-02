@@ -22,6 +22,7 @@ import { CartAddressFixtures } from '../../../application/fixtures/CartAddressFi
 import { CartAlreadyCompletedError } from '../../../application/models/CartAlreadyCompletedError.js';
 import { CartAlreadyOpenError } from '../../../application/models/CartAlreadyOpenError.js';
 import { CartChangedError } from '../../../application/models/CartChangedError.js';
+import { CartCountryChangedError } from '../../../application/models/CartCountryChangedError.js';
 import { type CartFindFilters } from '../../../application/models/CartFindFilters.js';
 import { CartItemNotFoundError } from '../../../application/models/CartItemNotFoundError.js';
 import { type CartItemSnapshot } from '../../../application/models/CartItemSnapshot.js';
@@ -465,6 +466,135 @@ describe(CartPersistencePrismaAdapter, () => {
 
         it('should count both changes', () => {
           expect(result.version).toBe(2);
+        });
+      });
+    });
+
+    describe('having the country of the cart', () => {
+      describe('when called', () => {
+        let result: Cart;
+
+        beforeAll(async () => {
+          const cart: Cart = await createCart();
+
+          await cartPersistencePrismaAdapter.addItems(
+            { expectedCountryCode: 'ES', id: cart.id, userId: cart.userId },
+            [buildItemSnapshot()],
+            buildLaterDate(),
+          );
+          result = await readCart(cart.id);
+        });
+
+        it('should store the item', () => {
+          expect(result.items).toHaveLength(1);
+        });
+      });
+    });
+
+    describe('having another country than the one of the cart', () => {
+      describe('when called', () => {
+        let cart: Cart;
+        let result: Cart;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          cart = await createCart();
+          thrown = await captureError(
+            cartPersistencePrismaAdapter.addItems(
+              { expectedCountryCode: 'PT', id: cart.id, userId: cart.userId },
+              [buildItemSnapshot()],
+              buildLaterDate(),
+            ),
+          );
+          result = await readCart(cart.id);
+        });
+
+        it('should throw a CartCountryChangedError', () => {
+          expect(CartCountryChangedError.is(thrown)).toBe(true);
+        });
+
+        it('should not change the cart', () => {
+          expect(result).toStrictEqual(cart);
+        });
+      });
+    });
+
+    describe('having an addition that names a country racing a change of it', () => {
+      describe('when both run at once, many times', () => {
+        let outcomes: { isItemStored: boolean; isRefused: boolean }[];
+
+        beforeAll(async () => {
+          outcomes = await Promise.all(
+            Array.from({ length: RACE_ROUNDS }, async () => {
+              const { id, userId }: Cart = await createCart();
+              const [additionError]: unknown[] = await Promise.all([
+                captureError(
+                  cartPersistencePrismaAdapter.addItems(
+                    { expectedCountryCode: 'ES', id, userId },
+                    [buildItemSnapshot()],
+                    buildLaterDate(),
+                  ),
+                ),
+                prismaClient.cart.update({
+                  data: { country_code: 'PT' },
+                  where: { id },
+                }),
+              ]);
+
+              return {
+                isItemStored: (await readCart(id)).items.length === 1,
+                isRefused: CartCountryChangedError.is(additionError),
+              };
+            }),
+          );
+        });
+
+        it('should either store the item before the change or refuse it', () => {
+          expect(
+            outcomes.filter(
+              ({ isItemStored, isRefused }): boolean =>
+                isItemStored === isRefused,
+            ),
+          ).toStrictEqual([]);
+        });
+      });
+    });
+
+    describe('having a cart whose country changes while the addition waits for it', () => {
+      describe('when called', () => {
+        let itemCount: number;
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          const { id, userId }: Cart = await createCart();
+          let addition: Promise<unknown> = Promise.resolve();
+
+          await prismaClient.$transaction(
+            async (transaction: Prisma.TransactionClient): Promise<void> => {
+              await transaction.cart.update({
+                data: { country_code: 'PT' },
+                where: { id },
+              });
+              addition = captureError(
+                cartPersistencePrismaAdapter.addItems(
+                  { expectedCountryCode: 'ES', id, userId },
+                  [buildItemSnapshot()],
+                  buildLaterDate(),
+                ),
+              );
+              await sleep(LOCK_MILLISECONDS);
+            },
+          );
+          thrown = await addition;
+          itemCount = (await readCart(id)).items.length;
+        });
+
+        it('should throw a CartCountryChangedError', () => {
+          expect(CartCountryChangedError.is(thrown)).toBe(true);
+        });
+
+        it('should not store the item', () => {
+          expect(itemCount).toBe(0);
         });
       });
     });

@@ -29,7 +29,6 @@ import {
   IndexedProductServiceClient,
 } from '@pimiento/backend-product-grpc';
 import {
-  type FindManyStoreResponse,
   type Store,
   StoreServiceClient,
 } from '@pimiento/backend-store-store-grpc';
@@ -44,8 +43,8 @@ import {
   storeNotFoundResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { findManyStores } from '../../../../stores/adapter/grpc/calculations/findManyStores.js';
 import { findStoreOrThrow } from '../../../../stores/adapter/grpc/calculations/findStoreOrThrow.js';
-import { STORE_GRPC_TIMEOUT_MILLISECONDS } from '../../../../stores/adapter/grpc/data/storeGrpcTimeoutMilliseconds.js';
 import { storeIdParameterObject } from '../../../../stores/adapter/open-api/data/storeParameterObjects.js';
 import { PRODUCT_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/productGrpcTimeoutMilliseconds.js';
 import { productSearchResultPageResponseObject } from '../../open-api/data/productResponseObjects.js';
@@ -107,7 +106,14 @@ export class ProductSearchHttpController {
     return this.#buildPage(
       productSearch,
       indexedProducts,
-      await this.#findStoresOf(indexedProducts),
+      await findManyStores(
+        this.#storeServiceClient,
+        new Set(
+          indexedProducts.map(
+            (indexedProduct: IndexedProduct): string => indexedProduct.storeId,
+          ),
+        ),
+      ),
     );
   }
 
@@ -197,27 +203,5 @@ export class ProductSearchHttpController {
     );
 
     return response.indexedProducts;
-  }
-
-  async #findStoresOf(
-    indexedProducts: readonly IndexedProduct[],
-  ): Promise<Store[]> {
-    const storeIds: Set<string> = new Set(
-      indexedProducts.map(
-        (indexedProduct: IndexedProduct): string => indexedProduct.storeId,
-      ),
-    );
-
-    if (storeIds.size === 0) {
-      return [];
-    }
-
-    const response: FindManyStoreResponse = await callGrpcUnary(
-      this.#storeServiceClient.findMany.bind(this.#storeServiceClient),
-      { filters: { ids: [...storeIds] } },
-      STORE_GRPC_TIMEOUT_MILLISECONDS,
-    );
-
-    return response.stores;
   }
 }

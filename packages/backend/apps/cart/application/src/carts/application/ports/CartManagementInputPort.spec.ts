@@ -52,6 +52,7 @@ describe(CartManagementInputPort, () => {
           uuidV4GeneratorMock.generate.mockReturnValueOnce('new-id');
           await cartManagementInputPort.addItems({
             cartId: CartFixtures.any.id,
+            expectedCountryCode: 'ES',
             items: [{ productVariantId: 'variant', quantity: 2 }],
             userId: CartFixtures.any.userId,
           });
@@ -65,6 +66,7 @@ describe(CartManagementInputPort, () => {
           expect(commandBusMock.send).toHaveBeenCalledExactlyOnceWith(
             new AddCartItemsCommand({
               cartId: CartFixtures.any.id,
+              expectedCountryCode: 'ES',
               items: [
                 { id: 'new-id', productVariantId: 'variant', quantity: 2 },
               ],

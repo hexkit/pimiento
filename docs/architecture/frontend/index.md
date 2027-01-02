@@ -36,6 +36,7 @@ The features today are:
 | Feature | Responsibility |
 | --- | --- |
 | `admin` | The `/admin` overview: one card per admin area the user can open, listed in `adminSectionsByRole`, and who can open the administration. |
+| `carts` | The [cart](#cart): adding a product to it, the items that wait for a sign-in, and the `/cart` page. |
 | `catalog` | The landing page: hero, categories, featured products. Static data for now. |
 | `common` | Site chrome and UI primitives: header, footer, logo, panels, buttons, fields, alerts. |
 | `countries` | The [country of the shopper](#country-of-the-shopper): the cookie that remembers it, the Server Action that sets it, and the choice among the countries of a store. |
@@ -49,7 +50,7 @@ The features today are:
 | `productSearch` | The shoppers' product search: the search box of the header and the `/search` page. |
 | `products` | Product administration under `/admin/stores/[storeId]/products`: list, search, filter by status, create and delete the products of a store; on a product's page, edit its details, organization, images, attributes and options, and list, create, edit and delete its variants with their prices. Also the options, categories, tags and types the products of a store share, each on its own page. A category has a tax class, and the page of a product shows the one it gets from its categories. |
 | `redis` | The Redis client and the call timeout. |
-| `sessions` | The session store, the session cookie, the current session, and `runWithSessionToken` for calls made with its token. |
+| `sessions` | The session store, the session cookie, the current session, and `runWithSessionToken` and `callWithSessionToken` for calls made with its token. |
 | `stores` | Store administration under `/admin/stores`: list and delete stores, create them and add or remove managers found by email as an admin, and the store layout that every store section shares. |
 | `taxes` | Tax administration under `/admin/stores/[storeId]/taxes`: list, search, create, change and delete the taxes, tax zones, tax classes and tax requirements of a store; on a tax's page, its tax rules, its relations with other taxes and its settings. |
 | `users` | Sign-up, sign-in, sign-out, email verification, password reset, account page. |
@@ -68,7 +69,9 @@ The backend's ports and container modules are not used here. Next.js has no comp
 
 - Pages and layouts are server components. They read the environment and the session, and pass plain props down.
 - A component is a client component (`'use client'`) only when it needs state, effects or event handlers. The forms are client components; the catalog is not.
-- Every form uses `useActionState`. Its action is a Server Action when it touches the session (`signIn`, `signOut`) and a local async function that calls `api/` otherwise. The action returns the next form state, including the field values to keep, because React resets an uncontrolled form after its action. A form with several fields or dropdowns uses `ActionForm` from `common/components` instead: it runs the action in a transition on submit, so the fields keep what was typed after a failure, and a `key` from the state clears them after a success.
+- Every form uses `useActionState`. Its action is a Server Action when it touches the session (`signIn`, `signOut`) and a local async function that calls `api/` otherwise. The action returns the next form state, including the field values to keep, because React resets an uncontrolled form after its action. A form with several fields or dropdowns uses `ActionForm` from `common/components` instead: it runs the action in a transition on submit, so the fields keep what was typed after a failure, and a `key` from the state clears them after a success. It is disabled until React has hydrated the page, because the browser would send such a form itself, as a `GET` that loses the fields.
+- A Server Action does not redirect from a page that changes its own address, such as the product page. Next.js drops the redirect of an action when the address changes while it runs. The action answers the path instead, and the component opens it with `router.push`.
+- `app/(shop)/error.tsx` shows what a page or an action throws, such as a lost connection. Its button reads the page again, so it shows a change that was saved without an answer. The account page and the administration have their own.
 - Form states are interfaces in `users/models` with a `failureCode`. Components turn a code into text with `describeUserFormFailure`. Problem codes come from the contract; `unreachable` and `password-mismatch` are the only codes the storefront adds.
 - Tokens from mail links are checked against the contract pattern before any call. A malformed link shows the form that requests a new one.
 
@@ -95,8 +98,8 @@ Each result links to the [page of the product](#product-page).
 
 `/stores/[storeId]/products/[productId]` shows a published product to anyone. The server reads the product, every page of its variants, and the countries of its store in parallel, with [public operations](../backend/http.md#published-products) that need no session. A draft, an unknown product and an address that is not valid show the not-found page. The path has identifiers, because a store has no handle and the one of a product can change.
 
-- **Choosing a variant**: each option is a group of radio buttons, and the page shows the variant that has every chosen value. A value that no variant has with the other chosen ones is crossed out, but it can still be chosen, so a shopper can move from one combination to another. A product with one variant shows it without a choice. When the options cannot tell the variants apart, the shopper chooses among the titles of the variants.
-- **The address** names the chosen variant as `?variant=`, so a link opens the same one. `ProductDetailsView` writes it with `window.history.replaceState`, which asks the server for nothing. An unknown variant counts as none.
+- **Choosing a variant**: each option is a group of radio buttons, and the page shows the variant that has every chosen value. A value that no variant has with the other chosen ones is crossed out, but it can still be chosen, so a shopper can move from one combination to another. A product with one variant shows it without a choice. When the options cannot tell the variants apart, the shopper chooses among the titles of the variants. The radio buttons are disabled until React has hydrated the page, or an early click would show one variant and keep another.
+- **The address** names the chosen variant as `?variant=`, so a link opens the same one. `ProductDetailsView` writes it with `window.history.replaceState`, which asks the server for nothing. An unknown variant counts as none. When the address changes while the page is open, such as by the redirect of a Server Action, the page chooses the variant of the new one.
 - **The price** is the one of the chosen variant in the currency of the country of the shopper, or `From` the lowest before a choice. Without a country the page shows none, and a variant without a price in the currency is not sold there. `ProductDetailsView` keeps the identifier of the chosen variant, never the variant itself, so a page that is rendered again shows its current price.
 
 ## Country of the shopper
@@ -104,6 +107,39 @@ Each result links to the [page of the product](#product-page).
 Prices need a country before there is a cart or an account. The cookie `pimiento_country` holds the code of the one the shopper chose, for a year. It is `HttpOnly`, `SameSite=Lax`, and `Secure` in production. No rule depends on it, because a cart checks its country itself, so it lives in the browser, unlike a [session](./sessions.md). `readCountryCookie` ignores a value that is not a country code.
 
 `resolveShopperCountry` picks the country of a page: the one of the cookie when the store serves it, or else the only country of the store, or else none, and then the page asks. When the store does not serve the country of the cookie, the page says so and offers the ones it serves. The Server Action `chooseCountry` sets the cookie, and Next.js renders the page again with it.
+
+## Cart
+
+A cart belongs to a shopper and a store, so a shopper has one open cart in each store they buy in. The storefront calculates no amount: after each change the page is rendered again from the API.
+
+### Adding an item
+
+`AddToCartForm` shows the quantity and the button while the product can be sent and has a price in the country of the page. It sends the variant, the quantity and that country to the Server Action `addToCart`. `addItemToCart` then finds the open cart of the store, or creates one for the country, and adds the item:
+
+- **The cart is for another country.** Nothing is added. The page says so and asks. When the shopper agrees, the country is changed first. `CartCountryAgreement` says what they agreed to, so a cart that got a shipping address after the question asks again.
+- **Another variant is chosen before the answer.** The result names the variant it is about, so the form keeps the variant and the country it sent in its state. It asks the question only while the page still shows both, and otherwise says that the item was not added. `ProductDetailsView` renders the form also for a variant without a price, with `isOnSale` as `false`, so that a result is not lost.
+- **The country changes in another tab.** The addition names the country of the page, and the API refuses it with `cart-country-changed`. The page asks, like above.
+- **Another tab creates the cart first.** `cart-already-open` reads the cart again, once.
+- **No answer.** Adding twice adds twice, so the page does not say that it failed: it asks the shopper to look at the cart first. That is also so when the browser loses its connection to the storefront.
+
+### Choose first, sign in later
+
+When nobody is signed in, `addToCart` adds the item to the ones in the cookie `pimiento_pending_cart_items` and answers `signed-out`, and the form opens the sign-in page. `signIn` adds them one after another with `settlePendingCartItems`, and shows the cart. The first item that needs the shopper stops it and keeps the others waiting. When the cart is for another country, the item stays in the cookie, and its product page asks with `PendingCartItemNotice`. `acceptPendingCartItem` answers the page to show after that. `PendingCartItemAcceptanceForm` is disabled until React has hydrated the page, because React would run every earlier press, and the answer of the last one would hide the others. The cart page offers what still waits with `WaitingCartItemsNotice`. An item whose variant the shopper adds with `AddToCartForm` instead stops waiting.
+
+- The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production, and lives one hour. It holds at most 10 items, each with a random identifier, the store, the product, the variant, the quantity and the country. Only a Server Action writes it, and `readPendingCartItemsCookie` parses every field with a schema, so nothing in it is trusted.
+- **Each item is added once.** `claimPendingCartItem` sets its identifier in Redis with `SET … NX` before the first change. A sign-in sent twice claims it once, and the other one goes on with the next item. When Redis is down nothing is added.
+- **A claimed item is not tried again.** A refusal shows the product page with its reason as `?addition=` and the variant it is about as `?variant=`, or the cart page when the product has no page any more. Only a country that changed after the claim and a session that ended keep the item, with a new identifier.
+- **A claim without an answer is released.** Its value is random, and a script deletes the key only while it has that value, so the next try can claim the item, unless another request did.
+- **An item that no longer waits is not taken for added.** Another request may have claimed it, or the cookie may have expired, so the cart page asks the shopper to check, with `?addition=item-no-longer-waiting`. An address can carry several codes, each in its own `addition`. The cart page returns to its whole address after a sign-in, and `settlePendingCartItems` takes this code along when it shows another page.
+- An item that waits never makes the sign-in fail, and signing out deletes all of them.
+
+### Cart page
+
+`/cart` shows a section for each open cart, newest first, 10 on a page. A cart whose store is gone has no name for it, and its section is left out. The issues of a cart and of its items are shown in words, except those that only an address or a shipping method fixes. When the carts cannot be read, the page asks to try again and shows no old price.
+
+The quantity of an item, its deletion, and the country of a cart are Server Actions that render the page again, also after a failure. The shipping address of a cart is always in its country, so changing the country of a cart that has one sends `{"countryCode": "FR", "shippingAddress": null}` in one request, after the shopper confirms that the address is removed.
+
+The header links to the cart without a count, because a count would need the prices of every cart on every page, and a header that fails while Redis is down.
 
 ## Administration
 
@@ -154,7 +190,7 @@ Configuration comes from the environment at request time, not at build time, so 
 | --- | --- |
 | `PIMIENTO_WEB_HTTP_API_URL` | The HTTP service, as the storefront server reaches it. |
 | `PIMIENTO_WEB_PUBLIC_HTTP_API_URL` | The HTTP service, as the browser reaches it. Pages pass it to client components. |
-| `PIMIENTO_WEB_REDIS_URL` | The Redis that stores sessions. |
+| `PIMIENTO_WEB_REDIS_URL` | The Redis that stores sessions and the claims of waiting cart items. |
 | `PIMIENTO_WEB_HTTP_API_FORWARDING_SECRET` | One of the HTTP service's `PIMIENTO_HTTP_FORWARDING_SECRETS`. Set it together with `PIMIENTO_WEB_TRUST_PROXY_HOPS`, or leave both empty. |
 | `PIMIENTO_WEB_TRUST_PROXY_HOPS` | The number of proxies in front of the storefront that append to `x-forwarded-for`, from 1 through 10. |
 | `PORT` | The port `next start` and `next dev` listen on. `.env.example` sets 5173, the origin the auth mail links and CORS settings expect. |

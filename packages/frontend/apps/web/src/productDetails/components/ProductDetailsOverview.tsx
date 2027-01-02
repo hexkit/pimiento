@@ -25,6 +25,7 @@ export function ProductDetailsOverview({
         shopperCountry.storeCountry === undefined
           ? undefined
           : {
+              code: shopperCountry.storeCountry.countryCode,
               currencyCode: shopperCountry.storeCountry.currency.code,
               name: findCountryName(shopperCountry.storeCountry.countryCode),
             }

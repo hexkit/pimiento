@@ -6,6 +6,7 @@ import { useActionState } from 'react';
 import { Alert } from '../../common/components/Alert.tsx';
 import { SubmitButton } from '../../common/components/SubmitButton.tsx';
 import { TextField } from '../../common/components/TextField.tsx';
+import { returnPathParameter } from '../../sessions/data/returnPathParameter.ts';
 import { signIn } from '../actions/signIn.ts';
 import { describeUserFormFailure } from '../calculations/describeUserFormFailure.ts';
 import { type SignInState } from '../models/SignInState.ts';
@@ -13,6 +14,7 @@ import { VerificationEmailRequest } from './VerificationEmailRequest.tsx';
 
 interface SignInFormProps {
   httpApiUrl: string;
+  returnPath?: string | undefined;
 }
 
 const INITIAL_SIGN_IN_STATE: SignInState = {
@@ -20,7 +22,10 @@ const INITIAL_SIGN_IN_STATE: SignInState = {
   failureCode: undefined,
 };
 
-export function SignInForm({ httpApiUrl }: SignInFormProps): React.JSX.Element {
+export function SignInForm({
+  httpApiUrl,
+  returnPath,
+}: SignInFormProps): React.JSX.Element {
   const [state, formAction, isPending] = useActionState(
     signIn,
     INITIAL_SIGN_IN_STATE,
@@ -37,6 +42,9 @@ export function SignInForm({ httpApiUrl }: SignInFormProps): React.JSX.Element {
         <VerificationEmailRequest email={state.email} httpApiUrl={httpApiUrl} />
       ) : null}
       <form action={formAction} className="space-y-5">
+        {returnPath === undefined ? null : (
+          <input name={returnPathParameter} type="hidden" value={returnPath} />
+        )}
         <TextField
           autoComplete="email"
           defaultValue={state.email}

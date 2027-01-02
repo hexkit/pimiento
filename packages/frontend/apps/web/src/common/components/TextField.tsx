@@ -10,6 +10,7 @@ interface TextFieldProps {
   inputMode?: 'decimal';
   isRequired?: boolean;
   label: string;
+  max?: number;
   maxLength?: number;
   minLength?: number;
   min?: number;
@@ -29,6 +30,7 @@ export function TextField({
   inputMode,
   isRequired = true,
   label,
+  max,
   maxLength,
   min,
   minLength,
@@ -65,6 +67,7 @@ export function TextField({
         defaultValue={defaultValue}
         id={inputId}
         inputMode={inputMode}
+        max={max}
         maxLength={maxLength}
         min={min}
         minLength={minLength}

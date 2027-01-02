@@ -86,6 +86,32 @@ describe(SignInForm, () => {
     });
   });
 
+  describe('when submitted with a path to return to', () => {
+    beforeAll(async () => {
+      (signIn as Mock<typeof signIn>).mockResolvedValueOnce({
+        email: UserFixtures.anyPasswordCredentials.email,
+        failureCode: 'authentication-failed',
+      });
+
+      render(
+        <SignInForm httpApiUrl={HTTP_API_URL_FIXTURE} returnPath="/cart" />,
+      );
+
+      await submitSignInForm();
+    });
+
+    afterAll(() => {
+      cleanup();
+      vitest.clearAllMocks();
+    });
+
+    it('should call signIn() with the path', () => {
+      expect(
+        (signIn as Mock<typeof signIn>).mock.calls[0]?.[1].get('next'),
+      ).toBe('/cart');
+    });
+  });
+
   describe('when submitted, and signIn() resolves an "email-not-verified" failure', () => {
     beforeAll(async () => {
       (signIn as Mock<typeof signIn>).mockResolvedValueOnce({

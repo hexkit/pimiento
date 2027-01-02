@@ -128,6 +128,9 @@ message AddCartItemsRequest {
   string user_id = 2;
   // 1 to 100. Those with the same product variant are added up.
   repeated AddCartItem items = 3;
+  // The country whose prices the user saw. CART_COUNTRY_CHANGED when the cart is
+  // for another one at the moment the items are stored. Not checked when unset.
+  optional string expected_country_code = 4;
 }
 
 message AddCartItem {
@@ -329,4 +332,7 @@ enum CartErrorReason {
   FULFILLMENT_SERVICE_UNAVAILABLE = 25;
   // UNAVAILABLE: the cart database cannot be reached. Retry later.
   CART_DATABASE_UNAVAILABLE = 26;
+  // FAILED_PRECONDITION: the cart is not for the expected country. Show the user
+  // its country and ask.
+  CART_COUNTRY_CHANGED = 27;
 }

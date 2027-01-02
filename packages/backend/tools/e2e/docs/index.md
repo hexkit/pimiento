@@ -54,8 +54,8 @@ Scenarios are [Cucumber](https://github.com/cucumber/cucumber-js) features writt
 | Create, change, delete, list, and search the taxes of a store and their relations; refuse cycles and the deletion of a tax another one depends on | `features/taxes/taxes.feature` |
 | Create, change, delete, and list the tax rules of a tax by rank, each rank once per tax | `features/taxes/tax-rules.feature` |
 | Create, change, delete, list, and search the tax requirements of a store and their steps; refuse the deletion of one in use | `features/taxes/tax-requirements.feature` |
-| Create a cart in a store for a country it serves, one open cart per store and user, list and move it, and lose it with its store; never read, change, or complete the cart of another user | `features/carts/carts.feature` |
-| Add product variants to a cart, change and remove them, follow their price, and see the issue of one that was deleted or is no longer published; refuse what the store does not sell, price, or ship | `features/carts/cart-items.feature` |
+| Create a cart in a store for a country it serves, one open cart per store and user, read it with the name of its store, list and move it, and lose it with its store; never read, change, or complete the cart of another user | `features/carts/carts.feature` |
+| Add product variants to a cart, at the prices of its country only, change and remove them, follow their price, and see the issue of one that was deleted or is no longer published; refuse what the store does not sell, price, or ship | `features/carts/cart-items.feature` |
 | Give a cart a shipping address in its country, list and choose the shipping options that reach it, and see the issue of one that no longer fits | `features/carts/cart-shipping.feature` |
 | Delete a store, with its managers, as an admin or a manager of that store; refuse it to other members and anonymous shoppers | `features/stores/delete-store.feature` |
 

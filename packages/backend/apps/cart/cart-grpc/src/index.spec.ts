@@ -82,6 +82,7 @@ describe('the cart error reasons', () => {
       [CartErrorReason.CART_ALREADY_OPEN, 'CART_ALREADY_OPEN'],
       [CartErrorReason.CART_AMOUNT_CHANGED, 'CART_AMOUNT_CHANGED'],
       [CartErrorReason.CART_CHANGED, 'CART_CHANGED'],
+      [CartErrorReason.CART_COUNTRY_CHANGED, 'CART_COUNTRY_CHANGED'],
       [CartErrorReason.CART_COUNTRY_MISMATCH, 'CART_COUNTRY_MISMATCH'],
       [CartErrorReason.CART_DATABASE_UNAVAILABLE, 'CART_DATABASE_UNAVAILABLE'],
       [CartErrorReason.CART_ITEM_NOT_FOUND, 'CART_ITEM_NOT_FOUND'],

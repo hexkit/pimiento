@@ -22,6 +22,10 @@ import {
 } from '@pimiento/backend-cart-grpc';
 import { type Problem } from '@pimiento/backend-http';
 import { meterProviderIdentifier } from '@pimiento/backend-metrics';
+import {
+  StoreServiceClient,
+  StoreServiceService,
+} from '@pimiento/backend-store-store-grpc';
 import { type Hono } from 'hono';
 import { Container } from 'inversify';
 
@@ -32,6 +36,8 @@ import { type HttpEnvironment } from '../env/application/models/HttpEnvironment.
 import { HttpEnvironmentService } from '../env/application/services/HttpEnvironmentService.js';
 import { loggerServiceIdentifier } from '../logger/application/ports/loggerServiceIdentifier.js';
 import { ProblemHttpContainerModule } from '../problems/adapter/inversify/modules/ProblemHttpContainerModule.js';
+import { StoreFixtures } from '../stores/adapter/http/fixtures/StoreFixtures.js';
+import { StoreHttpContainerModule } from '../stores/adapter/inversify/modules/StoreHttpContainerModule.js';
 import { AccessTokenFixtures } from '../users/adapter/http/fixtures/AccessTokenFixtures.js';
 import { UserFixtures } from '../users/adapter/http/fixtures/UserFixtures.js';
 import { AuthenticatedUserGuard } from '../users/adapter/http/guards/AuthenticatedUserGuard.js';
@@ -99,6 +105,7 @@ describe('cart HTTP API', () => {
   let cartFixtures: Cart[];
   let container: Container;
   let isCartFound: boolean;
+  let isStoreFound: boolean;
   let requestLog: RequestLog;
   let server: Server;
 
@@ -139,6 +146,7 @@ describe('cart HTTP API', () => {
   beforeAll(async () => {
     cartFixtures = [CartFixtures.any];
     isCartFound = true;
+    isStoreFound = true;
     requestLog = [];
     server = new Server();
 
@@ -165,12 +173,21 @@ describe('cart HTTP API', () => {
         cartShippingOptions: [],
       })),
     });
+    server.addService(StoreServiceService, {
+      findMany: answerWith(requestLog, 'findStores', () => ({
+        stores: [StoreFixtures.any],
+      })),
+      findOne: answerWith(requestLog, 'findStore', () =>
+        isStoreFound ? { store: StoreFixtures.any } : {},
+      ),
+    });
 
     const address: string = await startServer(server);
     const httpEnvironment: HttpEnvironment = {
       ...HttpEnvironmentFixtures.withAllowedOriginApp,
       authGrpcAddress: address,
       cartGrpcAddress: address,
+      storeGrpcAddress: address,
     };
     const loggerMock: Logger = {
       error: vitest.fn(),
@@ -191,6 +208,7 @@ describe('cart HTTP API', () => {
       new AuthGrpcClientContainerModule(),
       new CartHttpContainerModule(),
       new ProblemHttpContainerModule(),
+      new StoreHttpContainerModule(),
     );
 
     app = await buildHttpApp(container, httpEnvironment, loggerMock);
@@ -198,6 +216,7 @@ describe('cart HTTP API', () => {
 
   afterAll(() => {
     container.get(AccessTokenServiceClient).close();
+    container.get(StoreServiceClient).close();
     server.forceShutdown();
   });
 
@@ -211,8 +230,18 @@ describe('cart HTTP API', () => {
       });
     });
 
-    it('should send the user of the access token', () => {
+    it('should ask for the store, and then send the user of the access token', () => {
       expect(findCartRequests()).toStrictEqual([
+        [
+          'findStore',
+          {
+            filters: {
+              ids: [CartFixtures.any.storeId],
+              nameLike: undefined,
+            },
+            pagination: undefined,
+          },
+        ],
         [
           'create',
           {
@@ -228,6 +257,36 @@ describe('cart HTTP API', () => {
       expect(answer).toStrictEqual({
         body: CartFixtures.anyHttpCart,
         status: 201,
+        text: expect.any(String),
+      });
+    });
+  });
+
+  describe('when called, and a user creates a cart in an unknown store', () => {
+    let answer: HttpAnswer;
+
+    beforeAll(async () => {
+      isStoreFound = false;
+      answer = await handle('POST', '/v1/carts', {
+        countryCode: 'ES',
+        storeId: CartFixtures.any.storeId,
+      });
+    });
+
+    afterAll(() => {
+      isStoreFound = true;
+    });
+
+    it('should create nothing', () => {
+      expect(
+        findCartRequests().map(([method]: [string, unknown]): string => method),
+      ).toStrictEqual(['findStore']);
+    });
+
+    it('should answer 404 with store-not-found', () => {
+      expect(answer).toStrictEqual({
+        body: buildProblem('store-not-found', 404, 'Not Found'),
+        status: 404,
         text: expect.any(String),
       });
     });
@@ -311,6 +370,16 @@ describe('cart HTTP API', () => {
               userIds: [UserFixtures.any.id],
             },
             pagination: { page: 1, pageSize: 10 },
+          },
+        ],
+        [
+          'findStores',
+          {
+            filters: {
+              ids: [CartFixtures.any.storeId],
+              nameLike: undefined,
+            },
+            pagination: undefined,
           },
         ],
       ]);

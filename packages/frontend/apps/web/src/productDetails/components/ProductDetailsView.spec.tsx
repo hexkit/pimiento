@@ -8,6 +8,9 @@ import {
   vitest,
 } from 'vitest';
 
+vitest.mock(import('../../carts/components/AddToCartForm.tsx'), () => ({
+  AddToCartForm: vitest.fn<() => React.JSX.Element>(),
+}));
 vitest.mock(import('next/navigation'), () => ({
   useSearchParams: vitest.fn(),
 }));
@@ -25,11 +28,13 @@ import {
 import { userEvent } from '@testing-library/user-event';
 import { type ReadonlyURLSearchParams, useSearchParams } from 'next/navigation';
 
+import { AddToCartForm } from '../../carts/components/AddToCartForm.tsx';
 import { PublishedProductFixtures } from '../fixtures/PublishedProductFixtures.ts';
 import { type DeliveryCountry } from '../models/DeliveryCountry.ts';
 import { ProductDetailsView } from './ProductDetailsView.tsx';
 
 const PORTUGAL_FIXTURE: DeliveryCountry = {
+  code: 'PT',
   currencyCode: 'eur',
   name: 'Portugal',
 };
@@ -58,16 +63,29 @@ function buildView({
   );
 }
 
-function renderView(fixture: ViewFixture): RenderResult {
+function mockSearch(search: string): void {
   (useSearchParams as Mock<typeof useSearchParams>).mockReturnValue(
-    new URLSearchParams(fixture.search ?? '') as ReadonlyURLSearchParams,
+    new URLSearchParams(search) as ReadonlyURLSearchParams,
   );
+}
+
+function renderView(fixture: ViewFixture): RenderResult {
+  mockSearch(fixture.search ?? '');
 
   return render(buildView(fixture));
 }
 
 function readAddress(): string {
   return `${window.location.pathname}${window.location.search}`;
+}
+
+function readCheckedValues(): (string | null | undefined)[] {
+  return screen
+    .queryAllByRole('radio', { checked: true })
+    .map(
+      (radio: HTMLElement): string | null | undefined =>
+        radio.closest('label')?.textContent,
+    );
 }
 
 function readShownImageUrl(): string | null {
@@ -296,6 +314,170 @@ describe(ProductDetailsView, () => {
       });
     },
   );
+
+  describe('having the variant of the address', () => {
+    describe.each<[string, string, string[]]>([
+      [
+        'another variant',
+        `variant=${PublishedProductFixtures.blueLargeVariant.id}`,
+        ['L', 'Blue'],
+      ],
+      ['an unknown variant', 'variant=unknown', []],
+      ['no variant', '', []],
+    ])(
+      'when the address changes to %s',
+      (_: string, searchFixture: string, expectedValues: string[]) => {
+        beforeAll(() => {
+          const fixture: ViewFixture = {
+            deliveryCountry: PORTUGAL_FIXTURE,
+            search: `variant=${PublishedProductFixtures.redMediumVariant.id}`,
+          };
+          const { rerender }: RenderResult = renderView(fixture);
+
+          mockSearch(searchFixture);
+          rerender(buildView(fixture));
+        });
+
+        afterAll(() => {
+          cleanup();
+          vitest.clearAllMocks();
+        });
+
+        it('should choose the values of the new address', () => {
+          expect(readCheckedValues()).toStrictEqual(expectedValues);
+        });
+      },
+    );
+
+    describe('when a value is clicked that no variant has with the others, and the address follows', () => {
+      beforeAll(async () => {
+        const fixture: ViewFixture = {
+          deliveryCountry: PORTUGAL_FIXTURE,
+          search: `variant=${PublishedProductFixtures.redMediumVariant.id}`,
+        };
+        const { rerender }: RenderResult = renderView(fixture);
+
+        await userEvent.click(
+          screen.getByRole('radio', { name: 'L (unavailable)' }),
+        );
+
+        mockSearch(window.location.search);
+        rerender(buildView(fixture));
+      });
+
+      afterAll(() => {
+        cleanup();
+        vitest.clearAllMocks();
+      });
+
+      it('should keep the values of the shopper', () => {
+        expect(readAddress()).toBe(PRODUCT_PATH);
+        expect(
+          screen.getByRole('radio', { checked: true, name: /^L/ }),
+        ).toBeDefined();
+        expect(
+          screen.getByRole('radio', { checked: true, name: /^Red/ }),
+        ).toBeDefined();
+      });
+    });
+  });
+
+  describe.each<
+    [
+      string,
+      ViewFixture,
+      Pick<
+        Parameters<typeof AddToCartForm>[0],
+        'countryCode' | 'isOnSale' | 'productVariant'
+      >,
+    ]
+  >([
+    [
+      'no chosen variant',
+      { deliveryCountry: PORTUGAL_FIXTURE },
+      { countryCode: 'PT', isOnSale: true, productVariant: undefined },
+    ],
+    [
+      'a chosen variant with a price in the country',
+      {
+        deliveryCountry: PORTUGAL_FIXTURE,
+        search: `variant=${PublishedProductFixtures.redMediumVariant.id}`,
+      },
+      {
+        countryCode: 'PT',
+        isOnSale: true,
+        productVariant: PublishedProductFixtures.redMediumVariant,
+      },
+    ],
+    [
+      'a chosen variant without a price in the country',
+      {
+        deliveryCountry: { ...PORTUGAL_FIXTURE, currencyCode: 'usd' },
+        search: `variant=${PublishedProductFixtures.blueLargeVariant.id}`,
+      },
+      {
+        countryCode: 'PT',
+        isOnSale: false,
+        productVariant: PublishedProductFixtures.blueLargeVariant,
+      },
+    ],
+  ])(
+    'having a product that can be sent and %s',
+    (
+      _: string,
+      viewFixture: ViewFixture,
+      expectedProps: Pick<
+        Parameters<typeof AddToCartForm>[0],
+        'countryCode' | 'isOnSale' | 'productVariant'
+      >,
+    ) => {
+      describe('when called', () => {
+        beforeAll(() => {
+          renderView(viewFixture);
+        });
+
+        afterAll(() => {
+          cleanup();
+          vitest.clearAllMocks();
+        });
+
+        it('should render AddToCartForm with what is on sale', () => {
+          expect((AddToCartForm as Mock).mock.calls[0]?.[0]).toStrictEqual({
+            ...expectedProps,
+            productId: PublishedProductFixtures.any.id,
+            storeId: PublishedProductFixtures.any.store.id,
+          });
+        });
+      });
+    },
+  );
+
+  describe.each<[string, ViewFixture]>([
+    ['no country', {}],
+    [
+      'a product that cannot be sent',
+      {
+        deliveryCountry: PORTUGAL_FIXTURE,
+        product: { ...PublishedProductFixtures.any, isShippable: false },
+      },
+    ],
+    ['no variants', { deliveryCountry: PORTUGAL_FIXTURE, variants: [] }],
+  ])('having %s', (_: string, viewFixture: ViewFixture) => {
+    describe('when called, and nothing can be added', () => {
+      beforeAll(() => {
+        renderView(viewFixture);
+      });
+
+      afterAll(() => {
+        cleanup();
+        vitest.clearAllMocks();
+      });
+
+      it('should not offer the cart', () => {
+        expect(AddToCartForm).not.toHaveBeenCalled();
+      });
+    });
+  });
 
   describe('having no country', () => {
     describe('when called', () => {

@@ -7,6 +7,7 @@ import { type CartFindQuery } from '../models/CartFindQuery.js';
 import { type CartItemSnapshot } from '../models/CartItemSnapshot.js';
 import { type CartOwnership } from '../models/CartOwnership.js';
 import { type CartShippingMethodSnapshot } from '../models/CartShippingMethodSnapshot.js';
+import { type CartToFill } from '../models/CartToFill.js';
 import { type CreateCartCommand } from '../models/CreateCartCommand.js';
 import { type DeleteCartItemCommand } from '../models/DeleteCartItemCommand.js';
 import { type DeleteCartShippingMethodCommand } from '../models/DeleteCartShippingMethodCommand.js';
@@ -19,7 +20,7 @@ export const cartPersistenceOutputPortIdentifier: ServiceIdentifier<CartPersiste
 export interface CartPersistenceOutputPort {
   /** Adds to the quantity of the items the cart already has. */
   addItems(
-    cart: CartOwnership,
+    cart: CartToFill,
     items: readonly CartItemSnapshot[],
     deadline: Date,
   ): Promise<void>;

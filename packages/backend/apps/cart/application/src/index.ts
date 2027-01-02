@@ -11,6 +11,7 @@ export { CartAlreadyCompletedError } from './carts/application/models/CartAlread
 export { CartAlreadyOpenError } from './carts/application/models/CartAlreadyOpenError.js';
 export { CartAmountChangedError } from './carts/application/models/CartAmountChangedError.js';
 export { CartChangedError } from './carts/application/models/CartChangedError.js';
+export { CartCountryChangedError } from './carts/application/models/CartCountryChangedError.js';
 export { CartCountryMismatchError } from './carts/application/models/CartCountryMismatchError.js';
 export type { CartFindFilters } from './carts/application/models/CartFindFilters.js';
 export { CartFindQuery } from './carts/application/models/CartFindQuery.js';

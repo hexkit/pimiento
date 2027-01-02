@@ -15,7 +15,10 @@ export class CartFixtures {
       shippingAddress: null,
       shippingMethods: [],
       shippingSubtotal: null,
-      storeId: 'e0000001-0000-4000-8000-000000000001',
+      store: {
+        id: 'e0000001-0000-4000-8000-000000000001',
+        name: 'Corner shop',
+      },
       total: null,
     };
 

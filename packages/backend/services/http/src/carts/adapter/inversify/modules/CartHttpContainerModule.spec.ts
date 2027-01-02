@@ -8,6 +8,7 @@ import {
   CartServiceClient,
   CartShippingOptionServiceClient,
 } from '@pimiento/backend-cart-grpc';
+import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
 import { Container, type Newable } from 'inversify';
 
 import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
@@ -68,6 +69,9 @@ describe(CartHttpContainerModule, () => {
         container
           .bind(AccessTokenServiceClient)
           .toConstantValue({} as unknown as AccessTokenServiceClient);
+        container
+          .bind(StoreServiceClient)
+          .toConstantValue({} as unknown as StoreServiceClient);
         container.load(new CartHttpContainerModule());
 
         container.get(CartServiceClient);

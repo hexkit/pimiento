@@ -38,6 +38,10 @@ import {
   type CartPage,
   type CartUpdate,
 } from '@pimiento/backend-http';
+import {
+  type Store,
+  StoreServiceClient,
+} from '@pimiento/backend-store-store-grpc';
 import { inject } from 'inversify';
 
 import { readOneOrManyQueryValues } from '../../../../http/adapter/http/calculations/readOneOrManyQueryValues.js';
@@ -60,6 +64,8 @@ import {
   internalServerErrorResponseObject,
   unsupportedMediaTypeResponseObject,
 } from '../../../../problems/adapter/open-api/data/problemResponseObjects.js';
+import { findManyStores } from '../../../../stores/adapter/grpc/calculations/findManyStores.js';
+import { findStoreOrThrow } from '../../../../stores/adapter/grpc/calculations/findStoreOrThrow.js';
 import { findAuthenticatedUserId } from '../../../../users/adapter/grpc/calculations/findAuthenticatedUserId.js';
 import { AuthenticatedUserGuard } from '../../../../users/adapter/http/guards/AuthenticatedUserGuard.js';
 import { CART_GRPC_TIMEOUT_MILLISECONDS } from '../../grpc/data/cartGrpcTimeoutMilliseconds.js';
@@ -86,15 +92,19 @@ const CARTS_TAG: string = 'carts';
 export class CartHttpController {
   readonly #accessTokenServiceClient: AccessTokenServiceClient;
   readonly #cartServiceClient: CartServiceClient;
+  readonly #storeServiceClient: StoreServiceClient;
 
   constructor(
     @inject(AccessTokenServiceClient)
     accessTokenServiceClient: AccessTokenServiceClient,
     @inject(CartServiceClient)
     cartServiceClient: CartServiceClient,
+    @inject(StoreServiceClient)
+    storeServiceClient: StoreServiceClient,
   ) {
     this.#accessTokenServiceClient = accessTokenServiceClient;
     this.#cartServiceClient = cartServiceClient;
+    this.#storeServiceClient = storeServiceClient;
   }
 
   @OasOperationId('createCart')
@@ -137,17 +147,22 @@ export class CartHttpController {
       accessToken,
     );
 
+    const store: Store = await findStoreOrThrow(
+      this.#storeServiceClient,
+      cartCreation.storeId,
+    );
+
     const response: CreateCartResponse = await callGrpcUnary(
       this.#cartServiceClient.create.bind(this.#cartServiceClient),
       {
         countryCode: cartCreation.countryCode,
-        storeId: cartCreation.storeId,
+        storeId: store.id,
         userId,
       },
       CART_GRPC_TIMEOUT_MILLISECONDS,
     );
 
-    return buildHttpCart(response.cart);
+    return buildHttpCart(response.cart, store.name);
   }
 
   @OasOperationId('searchCarts')
@@ -204,9 +219,17 @@ export class CartHttpController {
       CART_GRPC_TIMEOUT_MILLISECONDS,
     );
 
+    const stores: Store[] = await findManyStores(
+      this.#storeServiceClient,
+      new Set(response.carts.map((cart: CartMessage): string => cart.storeId)),
+    );
+    const storeNameById: Map<string, string> = new Map(
+      stores.map(({ id, name }: Store) => [id, name]),
+    );
+
     return {
       items: response.carts.map((cart: CartMessage): Cart =>
-        buildHttpCart(cart),
+        buildHttpCart(cart, storeNameById.get(cart.storeId) ?? null),
       ),
       page,
       pageSize,

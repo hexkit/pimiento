@@ -1730,6 +1730,26 @@ describe('HTTP OpenAPI document', () => {
     ],
     [
       'CartItemCreation',
+      'the country whose prices the user saw',
+      {
+        countryCode: 'ES',
+        productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        quantity: 1,
+      },
+      true,
+    ],
+    [
+      'CartItemCreation',
+      'a country in lower case',
+      {
+        countryCode: 'es',
+        productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+        quantity: 1,
+      },
+      false,
+    ],
+    [
+      'CartItemCreation',
       '999 units',
       {
         productVariantId: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
