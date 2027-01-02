@@ -12,6 +12,8 @@ import {
   deleteProductTagOperation,
   deleteProductTypeOperation,
   deleteProductVariantOperation,
+  readPublishedProductsOperation,
+  readPublishedProductVariantsOperation,
   searchProductCategoriesOperation,
   searchProductOptionsOperation,
   searchProductTagsOperation,
@@ -54,5 +56,7 @@ export const productHttpOperationByName: Readonly<
   'product variant deletion': deleteProductVariantOperation,
   'product variant search': searchProductVariantsOperation,
   'product variant update': updateProductVariantOperation,
+  'published product read': readPublishedProductsOperation,
   'published product search': searchPublishedProductsOfStoreOperation,
+  'published product variant read': readPublishedProductVariantsOperation,
 };

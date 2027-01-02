@@ -11,7 +11,7 @@ The storefront owns no business rule. Sign-up, sign-in, email verification and p
 The storefront calls the API from two places, and the rule that picks one is:
 
 - **From the browser**, for every operation that needs no session: sign up, verify an email, request a verification mail, request a password reset, reset a password, and the suggestions of the product search. The HTTP service counts attempts per client address, so the call must come from the shopper's own address. The service allows the storefront origin through `PIMIENTO_HTTP_ALLOWED_ORIGINS`.
-- **From the storefront server**, for every operation that creates, reads or ends a session: sign in, sign out, and any page that needs the signed-in user. The browser cannot be trusted to say who signed in, so the server calls the API and then stores the session itself.
+- **From the storefront server**, for every operation that creates, reads or ends a session: sign in, sign out, and any page that needs the signed-in user. The browser cannot be trusted to say who signed in, so the server calls the API and then stores the session itself. The search results and the [page of a product](#product-page) come from the server too, because their operations count no attempts and the pages need no script to show.
 
 On sign-in the storefront server names the shopper's address in a [forwarded client address](../backend/http.md#forwarded-client-address), so the HTTP service still counts the attempt under the shopper, as [sessions](./sessions.md#shopper-address) describes.
 
@@ -38,12 +38,14 @@ The features today are:
 | `admin` | The `/admin` overview: one card per admin area the user can open, listed in `adminSectionsByRole`, and who can open the administration. |
 | `catalog` | The landing page: hero, categories, featured products. Static data for now. |
 | `common` | Site chrome and UI primitives: header, footer, logo, panels, buttons, fields, alerts. |
+| `countries` | The [country of the shopper](#country-of-the-shopper): the cookie that remembers it, the Server Action that sets it, and the choice among the countries of a store. |
 | `currencies` | Currency administration under `/admin/currencies`, for admins only: list, create, edit and delete currencies. Its list also feeds the prices of shipping options and product variants, and the currency of price regions. |
 | `environment` | Reads and validates the `PIMIENTO_WEB_*` variables at request time. |
 | `fulfillment` | Fulfillment administration. The stock locations of a store, under `/admin/stores/[storeId]/stock-locations`: list, search, create and delete them, and change one on its page, with country and region dropdowns. Its fulfillment sets, under `/admin/stores/[storeId]/fulfillment-sets`: list, search, create and delete them, each with a stock location; on a fulfillment set's page, change its stock location, and its service zones; on a service zone's page, the areas (geo zones) it covers, added with country and region dropdowns. Also the shipping profiles of a store, under `/admin/stores/[storeId]/shipping-profiles`: list, search, create and delete them, and on a profile's page, rename it and list, create, edit and delete its shipping options with their service zone and prices. |
 | `http` | `postToHttpApi`, the forwarded client address, and the mapping from a problem `code` to a message. |
 | `priceRegions` | Price region administration under `/admin/stores/[storeId]/price-regions`: list, create, edit and delete the price regions of a store, each with a name, a currency and the countries it covers. |
-| `prices` | What every priced resource shares: the price fields of a form, the list of prices, and the conversion between a typed amount and the `value` and `decimals` of the API. |
+| `prices` | What every priced resource shares: the price fields of a form, the list of prices, the text of a price for a shopper, and the conversion between a typed amount and the `value` and `decimals` of the API. |
+| `productDetails` | The [page of a product](#product-page) at `/stores/[storeId]/products/[productId]`: its images, options, variants and price. |
 | `productSearch` | The shoppers' product search: the search box of the header and the `/search` page. |
 | `products` | Product administration under `/admin/stores/[storeId]/products`: list, search, filter by status, create and delete the products of a store; on a product's page, edit its details, organization, images, attributes and options, and list, create, edit and delete its variants with their prices. Also the options, categories, tags and types the products of a store share, each on its own page. A category has a tax class, and the page of a product shows the one it gets from its categories. |
 | `redis` | The Redis client and the call timeout. |
@@ -86,6 +88,22 @@ Every shop page has the search box of `SiteHeader`, and `/search` shows the resu
 | `page` | The page |
 
 `readSearchCriteria` reads them and ignores what is not valid, `buildSearchQuery` writes only what differs from the default, and `buildProductSearch` turns them into the body of the API. The API lists the currencies to administrators only, so the currency field offers the ones the products on the page have. The next page link follows `hasNextPage` of the answer, never the number of products.
+
+Each result links to the [page of the product](#product-page).
+
+## Product page
+
+`/stores/[storeId]/products/[productId]` shows a published product to anyone. The server reads the product, every page of its variants, and the countries of its store in parallel, with [public operations](../backend/http.md#published-products) that need no session. A draft, an unknown product and an address that is not valid show the not-found page. The path has identifiers, because a store has no handle and the one of a product can change.
+
+- **Choosing a variant**: each option is a group of radio buttons, and the page shows the variant that has every chosen value. A value that no variant has with the other chosen ones is crossed out, but it can still be chosen, so a shopper can move from one combination to another. A product with one variant shows it without a choice. When the options cannot tell the variants apart, the shopper chooses among the titles of the variants.
+- **The address** names the chosen variant as `?variant=`, so a link opens the same one. `ProductDetailsView` writes it with `window.history.replaceState`, which asks the server for nothing. An unknown variant counts as none.
+- **The price** is the one of the chosen variant in the currency of the country of the shopper, or `From` the lowest before a choice. Without a country the page shows none, and a variant without a price in the currency is not sold there. `ProductDetailsView` keeps the identifier of the chosen variant, never the variant itself, so a page that is rendered again shows its current price.
+
+## Country of the shopper
+
+Prices need a country before there is a cart or an account. The cookie `pimiento_country` holds the code of the one the shopper chose, for a year. It is `HttpOnly`, `SameSite=Lax`, and `Secure` in production. No rule depends on it, because a cart checks its country itself, so it lives in the browser, unlike a [session](./sessions.md). `readCountryCookie` ignores a value that is not a country code.
+
+`resolveShopperCountry` picks the country of a page: the one of the cookie when the store serves it, or else the only country of the store, or else none, and then the page asks. When the store does not serve the country of the cookie, the page says so and offers the ones it serves. The Server Action `chooseCountry` sets the cookie, and Next.js renders the page again with it.
 
 ## Administration
 

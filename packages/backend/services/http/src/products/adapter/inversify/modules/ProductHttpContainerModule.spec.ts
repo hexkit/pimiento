@@ -12,6 +12,8 @@ import {
   ProductTagServiceClient,
   ProductTypeServiceClient,
   ProductVariantServiceClient,
+  PublishedProductServiceClient,
+  PublishedProductVariantServiceClient,
 } from '@pimiento/backend-product-grpc';
 import { StoreServiceClient } from '@pimiento/backend-store-store-grpc';
 import { Container, type Newable } from 'inversify';
@@ -19,6 +21,7 @@ import { Container, type Newable } from 'inversify';
 import { HttpEnvironmentFixtures } from '../../../../env/application/fixtures/HttpEnvironmentFixtures.js';
 import { type HttpEnvironment } from '../../../../env/application/models/HttpEnvironment.js';
 import { HttpEnvironmentService } from '../../../../env/application/services/HttpEnvironmentService.js';
+import { publishedProductGrpcClientOptions } from '../../grpc/data/publishedProductGrpcClientOptions.js';
 import { ProductCategoryHttpController } from '../../http/controllers/ProductCategoryHttpController.js';
 import { ProductHttpController } from '../../http/controllers/ProductHttpController.js';
 import { ProductOptionHttpController } from '../../http/controllers/ProductOptionHttpController.js';
@@ -26,6 +29,8 @@ import { ProductSearchHttpController } from '../../http/controllers/ProductSearc
 import { ProductTagHttpController } from '../../http/controllers/ProductTagHttpController.js';
 import { ProductTypeHttpController } from '../../http/controllers/ProductTypeHttpController.js';
 import { ProductVariantHttpController } from '../../http/controllers/ProductVariantHttpController.js';
+import { PublishedProductHttpController } from '../../http/controllers/PublishedProductHttpController.js';
+import { PublishedProductVariantHttpController } from '../../http/controllers/PublishedProductVariantHttpController.js';
 import { ProductHttpContainerModule } from './ProductHttpContainerModule.js';
 
 const {
@@ -38,6 +43,8 @@ const {
   productTagServiceClientMock,
   productTypeServiceClientMock,
   productVariantServiceClientMock,
+  publishedProductServiceClientMock,
+  publishedProductVariantServiceClientMock,
 } = vitest.hoisted(() => {
   const insecureCredentials: symbol = Symbol();
 
@@ -64,6 +71,12 @@ const {
     ),
     productVariantServiceClientMock: vitest.fn(
       function ProductVariantServiceClient(): void {},
+    ),
+    publishedProductServiceClientMock: vitest.fn(
+      function PublishedProductServiceClient(): void {},
+    ),
+    publishedProductVariantServiceClientMock: vitest.fn(
+      function PublishedProductVariantServiceClient(): void {},
     ),
   };
 });
@@ -93,6 +106,10 @@ vitest.mock(
       productTypeServiceClientMock as unknown as typeof ProductTypeServiceClient,
     ProductVariantServiceClient:
       productVariantServiceClientMock as unknown as typeof ProductVariantServiceClient,
+    PublishedProductServiceClient:
+      publishedProductServiceClientMock as unknown as typeof PublishedProductServiceClient,
+    PublishedProductVariantServiceClient:
+      publishedProductVariantServiceClientMock as unknown as typeof PublishedProductVariantServiceClient,
   }),
 );
 
@@ -126,6 +143,8 @@ describe(ProductHttpContainerModule, () => {
         container.get(ProductTagServiceClient);
         container.get(ProductTypeServiceClient);
         container.get(ProductVariantServiceClient);
+        container.get(PublishedProductServiceClient);
+        container.get(PublishedProductVariantServiceClient);
       });
 
       afterAll(() => {
@@ -184,6 +203,26 @@ describe(ProductHttpContainerModule, () => {
         );
       });
 
+      it('should build one published product client for the product gRPC address with a larger receive limit', () => {
+        expect(
+          publishedProductServiceClientMock,
+        ).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.productGrpcAddress,
+          insecureCredentialsFixture,
+          publishedProductGrpcClientOptions,
+        );
+      });
+
+      it('should build one published product variant client for the product gRPC address with a larger receive limit', () => {
+        expect(
+          publishedProductVariantServiceClientMock,
+        ).toHaveBeenCalledExactlyOnceWith(
+          HttpEnvironmentFixtures.any.productGrpcAddress,
+          insecureCredentialsFixture,
+          publishedProductGrpcClientOptions,
+        );
+      });
+
       it.each<[string, Newable<object>]>([
         ['IndexedProductServiceClient', IndexedProductServiceClient],
         ['ProductHttpController', ProductHttpController],
@@ -199,6 +238,16 @@ describe(ProductHttpContainerModule, () => {
         ['ProductTypeServiceClient', ProductTypeServiceClient],
         ['ProductVariantHttpController', ProductVariantHttpController],
         ['ProductVariantServiceClient', ProductVariantServiceClient],
+        ['PublishedProductHttpController', PublishedProductHttpController],
+        ['PublishedProductServiceClient', PublishedProductServiceClient],
+        [
+          'PublishedProductVariantHttpController',
+          PublishedProductVariantHttpController,
+        ],
+        [
+          'PublishedProductVariantServiceClient',
+          PublishedProductVariantServiceClient,
+        ],
       ])(
         'should bind %s as a singleton',
         (_: string, serviceIdentifier: Newable<object>) => {

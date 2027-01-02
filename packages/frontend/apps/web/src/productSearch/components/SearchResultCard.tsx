@@ -5,9 +5,10 @@ import {
 import { Store as StoreIcon } from 'lucide-react';
 import Link from 'next/link';
 
+import { formatMoney } from '../../prices/calculations/formatMoney.ts';
+import { buildProductDetailsHref } from '../../productDetails/calculations/buildProductDetailsHref.ts';
 import { buildSearchHref } from '../calculations/buildSearchHref.ts';
 import { findShownPrice } from '../calculations/findShownPrice.ts';
-import { formatMoney } from '../calculations/formatMoney.ts';
 import { ProductThumbnail } from './ProductThumbnail.tsx';
 
 interface SearchResultCardProps {
@@ -26,7 +27,7 @@ export function SearchResultCard({
   const summary: string | null = product.subtitle ?? product.description;
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200 transition-shadow hover:shadow-lg hover:shadow-stone-900/5">
+    <article className="relative flex h-full flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200 transition-shadow hover:shadow-lg hover:shadow-stone-900/5">
       <div className="relative flex aspect-[4/3] items-center justify-center bg-purple-100">
         <ProductThumbnail
           iconClassName="size-16"
@@ -37,7 +38,12 @@ export function SearchResultCard({
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="space-y-1">
           <h3 className="line-clamp-2 font-semibold wrap-anywhere">
-            {product.title}
+            <Link
+              className="after:absolute after:inset-0"
+              href={buildProductDetailsHref(product.store.id, product.id)}
+            >
+              {product.title}
+            </Link>
           </h3>
           {summary === null ? null : (
             <p className="line-clamp-2 text-sm wrap-anywhere text-stone-500">
@@ -61,7 +67,7 @@ export function SearchResultCard({
             )}
           </p>
           <Link
-            className="inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-purple-700 hover:text-purple-900"
+            className="relative z-10 inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-purple-700 hover:text-purple-900"
             href={buildSearchHref({ currencyCode, storeId: product.store.id })}
           >
             <StoreIcon aria-hidden className="size-4 shrink-0" />

@@ -2,12 +2,14 @@ import { ShoppingBasket } from 'lucide-react';
 import Image from 'next/image';
 
 interface ProductThumbnailProps {
+  alt?: string;
   iconClassName: string;
   sizes: string;
   url: string | null;
 }
 
 export function ProductThumbnail({
+  alt = '',
   iconClassName,
   sizes,
   url,
@@ -24,7 +26,7 @@ export function ProductThumbnail({
 
   return (
     <Image
-      alt=""
+      alt={alt}
       className="object-cover"
       fill
       referrerPolicy="no-referrer"

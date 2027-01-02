@@ -1,6 +1,6 @@
 import { type ProductVariantPrice } from '@pimiento/backend-http';
 
-import { formatPriceAmount } from '../../prices/calculations/formatPriceAmount.ts';
+import { formatPriceAmount } from './formatPriceAmount.ts';
 
 const ISO_4217_CODE_PATTERN: RegExp = /^[a-z]{3}$/;
 const MINIMUM_SHOWN_DECIMALS: number = 2;

@@ -31,6 +31,8 @@ import { ProductGrpcService } from '../../products/adapter/grpc/services/Product
 import { ProductTagGrpcService } from '../../productTags/adapter/grpc/services/ProductTagGrpcService.js';
 import { ProductTypeGrpcService } from '../../productTypes/adapter/grpc/services/ProductTypeGrpcService.js';
 import { ProductVariantGrpcService } from '../../productVariants/adapter/grpc/services/ProductVariantGrpcService.js';
+import { PublishedProductGrpcService } from '../../publishedProducts/adapter/grpc/services/PublishedProductGrpcService.js';
+import { PublishedProductVariantGrpcService } from '../../publishedProducts/adapter/grpc/services/PublishedProductVariantGrpcService.js';
 import { buildProductGrpcContainer } from './buildProductGrpcContainer.js';
 
 interface AmqpTransportDeclarationFields {
@@ -179,6 +181,11 @@ describe(buildProductGrpcContainer, () => {
       ['ProductTagGrpcService', ProductTagGrpcService],
       ['ProductTypeGrpcService', ProductTypeGrpcService],
       ['ProductVariantGrpcService', ProductVariantGrpcService],
+      ['PublishedProductGrpcService', PublishedProductGrpcService],
+      [
+        'PublishedProductVariantGrpcService',
+        PublishedProductVariantGrpcService,
+      ],
     ])(
       'should bind %s as a singleton',
       (_: string, serviceType: Newable<object>) => {

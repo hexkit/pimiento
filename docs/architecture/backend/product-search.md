@@ -22,6 +22,8 @@ flowchart LR
   amqp -- writes --> index
 ```
 
+The index only finds products. The page of a product reads [published products](./http.md#published-products) from PostgreSQL instead, because the index holds no variants, options, or images, and follows a change a moment later. Both use `findLowestPrices`, in the `prices` folder of the product application, so a search and the page never disagree about the lowest price.
+
 ## Events
 
 The product application publishes `product.products.created`, `product.products.updated`, and `product.products.deleted` to the topic exchange `products.events`, through `ProductEventOutputPort`, after the change is committed. The body is `{"ids":["<id>", ...]}`, and the contract package is `@pimiento/backend-product-events`, as [events across processes](./cqrs.md#events-across-processes) describes.

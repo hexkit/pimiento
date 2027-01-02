@@ -13,10 +13,10 @@ import {
   useLiveSearch,
 } from '../../common/components/useLiveSearch.ts';
 import { type HttpApiResult } from '../../http/models/HttpApiResult.ts';
+import { formatMoney } from '../../prices/calculations/formatMoney.ts';
 import { suggestProducts } from '../api/suggestProducts.ts';
 import { buildSearchHref } from '../calculations/buildSearchHref.ts';
 import { findShownPrice } from '../calculations/findShownPrice.ts';
-import { formatMoney } from '../calculations/formatMoney.ts';
 import { defaultSearchCriteria } from '../data/defaultSearchCriteria.ts';
 import { SEARCH_PATH } from '../data/searchPath.ts';
 import { MAXIMUM_SEARCH_TEXT_LENGTH } from '../models/searchLimits.ts';

@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cleanup, render, type RenderResult } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  type RenderResult,
+  screen,
+} from '@testing-library/react';
 
 import { ProductThumbnail } from './ProductThumbnail.tsx';
 
@@ -46,4 +51,27 @@ describe(ProductThumbnail, () => {
       });
     },
   );
+
+  describe('having an alternative text', () => {
+    describe('when called', () => {
+      beforeAll(() => {
+        render(
+          <ProductThumbnail
+            alt="Linen shirt"
+            iconClassName="size-6"
+            sizes="2rem"
+            url={URL_FIXTURE}
+          />,
+        );
+      });
+
+      afterAll(() => {
+        cleanup();
+      });
+
+      it('should name the image', () => {
+        expect(screen.getByRole('img', { name: 'Linen shirt' })).toBeDefined();
+      });
+    });
+  });
 });

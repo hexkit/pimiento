@@ -41,6 +41,7 @@ import { ProductHandleAlreadyUsedError } from '../../../application/models/Produ
 import { ProductInvalidError } from '../../../application/models/ProductInvalidError.js';
 import { type UpdateProductCommand } from '../../../application/models/UpdateProductCommand.js';
 import { type Product } from '../../../domain/models/Product.js';
+import { ProductStatus } from '../../../domain/models/ProductStatus.js';
 import { ProductPersistencePrismaAdapter } from './ProductPersistencePrismaAdapter.js';
 
 async function catchError(callback: () => Promise<unknown>): Promise<unknown> {
@@ -487,6 +488,51 @@ describe(ProductPersistencePrismaAdapter, () => {
 
       it('should throw a ProductVariantOptionsInvalidError', () => {
         expect(ProductVariantOptionsInvalidError.is(thrown)).toBe(true);
+      });
+    });
+  });
+
+  describe('having as many variants of drafts as of published products', () => {
+    describe('when a page of the variants of published products is found', () => {
+      let publishedVariantIds: string[];
+      let result: ProductVariant[];
+
+      beforeAll(async () => {
+        publishedVariantIds = [];
+
+        const productIds: string[] = [];
+
+        for (let index: number = 0; index < 3; index++) {
+          const draftId: string = await createProduct({
+            status: ProductStatus.draft,
+          });
+          const publishedId: string = await createProduct({
+            status: ProductStatus.published,
+          });
+
+          await createVariant(draftId, { rank: index });
+          publishedVariantIds.push(
+            await createVariant(publishedId, { rank: index }),
+          );
+          productIds.push(draftId, publishedId);
+        }
+
+        result = await variantAdapter.findMany(
+          new ProductVariantFindQuery({
+            filters: {
+              productIds,
+              productStatuses: [ProductStatus.published],
+              storeIds: [storeId],
+            },
+            pagination: { page: 1, pageSize: 3 },
+          }),
+        );
+      });
+
+      it('should fill the page with the variants of the published ones', () => {
+        expect(
+          result.map((variant: ProductVariant): string => variant.id),
+        ).toStrictEqual(publishedVariantIds);
       });
     });
   });

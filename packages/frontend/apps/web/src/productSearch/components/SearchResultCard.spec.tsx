@@ -74,6 +74,16 @@ describe(SearchResultCard, () => {
         cleanup();
       });
 
+      it('should link the title to the page of the product', () => {
+        expect(
+          screen
+            .getByRole('link', { name: SearchFixtures.anyProduct.title })
+            .getAttribute('href'),
+        ).toBe(
+          `/stores/${SearchFixtures.anyProduct.store.id}/products/${SearchFixtures.anyProduct.id}`,
+        );
+      });
+
       it('should link to the products of the store in the same currency', () => {
         expect(
           screen

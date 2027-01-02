@@ -1334,6 +1334,46 @@
           }
         }
       },
+      "StoreCountry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["countryCode", "currency"],
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code, such as `ES`."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        }
+      },
+      "StoreCountryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hasNextPage", "items", "page", "pageSize"],
+        "properties": {
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether to ask for the next page. Read this instead of counting `items`, which may be fewer than `pageSize` before the last page. The next page has no items when this one ends with the last country."
+          },
+          "items": {
+            "type": "array",
+            "description": "Ordered by country code. Countries of a price region deleted a moment ago are left out.",
+            "items": {
+              "$ref": "#/components/schemas/StoreCountry"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "ProductStatus": {
         "type": "string",
         "enum": ["draft", "proposed", "published", "rejected"],
@@ -2477,6 +2517,181 @@
             "description": "Ordered by rank, then by title, then by identifier.",
             "items": {
               "$ref": "#/components/schemas/ProductVariant"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PublishedProductOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "values"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "description": "The values that the product offers, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ProductOptionValue"
+            }
+          }
+        }
+      },
+      "PublishedProduct": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description",
+          "handle",
+          "id",
+          "images",
+          "isShippable",
+          "options",
+          "store",
+          "subtitle",
+          "thumbnail",
+          "title"
+        ],
+        "properties": {
+          "description": {
+            "type": ["string", "null"]
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "images": {
+            "type": "array",
+            "description": "In order.",
+            "items": {
+              "$ref": "#/components/schemas/ProductImage"
+            }
+          },
+          "isShippable": {
+            "type": "boolean",
+            "description": "Whether the store can send the product. A cart refuses one that it cannot."
+          },
+          "options": {
+            "type": "array",
+            "description": "In order.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedProductOption"
+            }
+          },
+          "store": {
+            "$ref": "#/components/schemas/Store"
+          },
+          "subtitle": {
+            "type": ["string", "null"]
+          },
+          "thumbnail": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PublishedProductPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Ordered by title, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedProduct"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "PublishedProductVariant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "imageIds",
+          "optionValueIds",
+          "prices",
+          "productId",
+          "thumbnail",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageIds": {
+            "type": "array",
+            "description": "Images of the product.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "optionValueIds": {
+            "type": "array",
+            "description": "The value of each option of the product. An option added to the product later has no value here until the variant is updated.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "prices": {
+            "type": "array",
+            "description": "The lowest price of the variant in each currency, ordered by currency. A cart charges the same one.",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariantPrice"
+            }
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thumbnail": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PublishedProductVariantPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "page", "pageSize"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "In the order of the store: by rank, then by title, then by identifier.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedProductVariant"
             }
           },
           "page": {

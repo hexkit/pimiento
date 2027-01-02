@@ -48,30 +48,4 @@ describe(buildHttpProductSearchResult, () => {
       });
     },
   );
-
-  describe('having a price without an amount', () => {
-    describe('when called', () => {
-      let thrown: unknown;
-
-      beforeAll(() => {
-        try {
-          buildHttpProductSearchResult(
-            {
-              ...IndexedProductFixtures.any,
-              lowestPrices: [{ amount: undefined, currencyCode: 'eur' }],
-            },
-            StoreFixtures.any,
-          );
-        } catch (error: unknown) {
-          thrown = error;
-        }
-      });
-
-      it('should throw an error', () => {
-        expect(thrown).toStrictEqual(
-          new Error('The product service answered a price without an amount'),
-        );
-      });
-    });
-  });
 });

@@ -1,13 +1,13 @@
-import { type IndexedProductPrice } from '../models/IndexedProductPrice.js';
+import { type LowestPrice } from '../models/LowestPrice.js';
 import { isLowerPriceAmount } from './isLowerPriceAmount.js';
 
 export function findLowestPrices(
-  prices: readonly IndexedProductPrice[],
-): IndexedProductPrice[] {
-  const lowestPriceByCurrencyCode: Map<string, IndexedProductPrice> = new Map();
+  prices: readonly LowestPrice[],
+): LowestPrice[] {
+  const lowestPriceByCurrencyCode: Map<string, LowestPrice> = new Map();
 
   for (const { currencyCode, decimals, value } of prices) {
-    const lowestPrice: IndexedProductPrice | undefined =
+    const lowestPrice: LowestPrice | undefined =
       lowestPriceByCurrencyCode.get(currencyCode);
 
     if (
@@ -23,7 +23,7 @@ export function findLowestPrices(
   }
 
   return [...lowestPriceByCurrencyCode.values()].sort(
-    (price: IndexedProductPrice, otherPrice: IndexedProductPrice): number =>
+    (price: LowestPrice, otherPrice: LowestPrice): number =>
       price.currencyCode.localeCompare(otherPrice.currencyCode),
   );
 }

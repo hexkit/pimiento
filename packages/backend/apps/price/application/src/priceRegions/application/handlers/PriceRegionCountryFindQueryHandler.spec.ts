@@ -13,6 +13,7 @@ import { PriceRegionCountryFixtures } from '../fixtures/PriceRegionCountryFixtur
 import { PriceRegionFixtures } from '../fixtures/PriceRegionFixtures.js';
 import { type PriceRegionCountryFindFilters } from '../models/PriceRegionCountryFindFilters.js';
 import { PriceRegionCountryFindQuery } from '../models/PriceRegionCountryFindQuery.js';
+import { PriceRegionFindQueryInvalidError } from '../models/PriceRegionFindQueryInvalidError.js';
 import { type PriceRegionCountryPersistenceOutputPort } from '../ports/PriceRegionCountryPersistenceOutputPort.js';
 import { PriceRegionCountryFindQueryHandler } from './PriceRegionCountryFindQueryHandler.js';
 
@@ -39,6 +40,17 @@ describe(PriceRegionCountryFindQueryHandler, () => {
         'no filters',
         new PriceRegionCountryFindQuery({ filters: {} }),
         new PriceRegionCountryFindQuery({ filters: {} }),
+      ],
+      [
+        'a pagination',
+        new PriceRegionCountryFindQuery({
+          filters: {},
+          pagination: { page: 2, pageSize: 5 },
+        }),
+        new PriceRegionCountryFindQuery({
+          filters: {},
+          pagination: { page: 2, pageSize: 5 },
+        }),
       ],
       [
         'regionIds, one of them not a UUID',
@@ -138,5 +150,38 @@ describe(PriceRegionCountryFindQueryHandler, () => {
         });
       },
     );
+
+    describe('having an invalid pagination', () => {
+      describe('when called', () => {
+        let thrown: unknown;
+
+        beforeAll(async () => {
+          try {
+            await priceRegionCountryFindQueryHandler.handle(
+              new PriceRegionCountryFindQuery({
+                filters: {},
+                pagination: { page: 0, pageSize: 5 },
+              }),
+            );
+          } catch (error: unknown) {
+            thrown = error;
+          }
+        });
+
+        afterAll(() => {
+          vitest.clearAllMocks();
+        });
+
+        it('should throw a PriceRegionFindQueryInvalidError', () => {
+          expect(PriceRegionFindQueryInvalidError.is(thrown)).toBe(true);
+        });
+
+        it('should not call priceRegionCountryPersistenceOutputPort.findMany()', () => {
+          expect(
+            priceRegionCountryPersistenceOutputPortMock.findMany,
+          ).not.toHaveBeenCalled();
+        });
+      });
+    });
   });
 });

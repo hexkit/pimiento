@@ -43,6 +43,10 @@ The page SHALL show the price of the chosen variant in the currency of the count
 - **WHEN** a shopper chose Portugal and the store serves it in `eur`
 - **THEN** the page shows the prices in `eur`
 
+#### Scenario: Price changed since the page was opened
+- **WHEN** a shopper chose a variant, the store changes its price, and the shopper chooses another country
+- **THEN** the page shows the new price of the variant
+
 #### Scenario: No price in the currency
 - **WHEN** a variant has no price in the currency of the country
 - **THEN** the page says that it is not sold there

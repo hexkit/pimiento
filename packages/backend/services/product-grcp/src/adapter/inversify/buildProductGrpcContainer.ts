@@ -31,6 +31,7 @@ import {
   EnvContainerModule,
   IndexedProductContainerModule,
   IndexedProductPersistenceContainerModule,
+  PriceDirectoryContainerModule,
   PriceSetContainerModule,
   ProductCategoryContainerModule,
   ProductContainerModule,
@@ -40,6 +41,7 @@ import {
   ProductTagContainerModule,
   ProductTypeContainerModule,
   ProductVariantContainerModule,
+  PublishedProductContainerModule,
   ShippingProfileDirectoryContainerModule,
   ShippingProfileEntityRefContainerModule,
   StoreDirectoryContainerModule,
@@ -61,6 +63,7 @@ import { ProductGrpcContainerModule } from '../../products/adapter/inversify/mod
 import { ProductTagGrpcContainerModule } from '../../productTags/adapter/inversify/modules/ProductTagGrpcContainerModule.js';
 import { ProductTypeGrpcContainerModule } from '../../productTypes/adapter/inversify/modules/ProductTypeGrpcContainerModule.js';
 import { ProductVariantGrpcContainerModule } from '../../productVariants/adapter/inversify/modules/ProductVariantGrpcContainerModule.js';
+import { PublishedProductGrpcContainerModule } from '../../publishedProducts/adapter/inversify/modules/PublishedProductGrpcContainerModule.js';
 
 const METRICS_SERVICE_NAME: string = 'product-grpc';
 
@@ -97,6 +100,7 @@ export async function buildProductGrpcContainer(
     new ProductPrismaContainerModule(),
     new UuidContainerModule(),
     new PriceSetContainerModule(),
+    new PriceDirectoryContainerModule(),
     new StoreDirectoryContainerModule(),
     new StoreEntityRefContainerModule(),
     new ShippingProfileDirectoryContainerModule(),
@@ -112,6 +116,7 @@ export async function buildProductGrpcContainer(
     new ProductTypeContainerModule(),
     new IndexedProductContainerModule(),
     new IndexedProductPersistenceContainerModule(),
+    new PublishedProductContainerModule(),
     new MetricsEnvContainerModule(),
     new MetricsPrometheusContainerModule({
       serviceName: METRICS_SERVICE_NAME,
@@ -148,6 +153,7 @@ export async function buildProductGrpcContainer(
     new ProductTagGrpcContainerModule(),
     new ProductTypeGrpcContainerModule(),
     new ProductVariantGrpcContainerModule(),
+    new PublishedProductGrpcContainerModule(),
   );
 
   return container;

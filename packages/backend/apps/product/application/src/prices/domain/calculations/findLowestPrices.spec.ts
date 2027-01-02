@@ -1,12 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { type IndexedProductPrice } from '../models/IndexedProductPrice.js';
+import { type LowestPrice } from '../models/LowestPrice.js';
 import { findLowestPrices } from './findLowestPrices.js';
 
 describe(findLowestPrices, () => {
-  describe.each<
-    [string, readonly IndexedProductPrice[], readonly IndexedProductPrice[]]
-  >([
+  describe.each<[string, readonly LowestPrice[], readonly LowestPrice[]]>([
     ['no prices', [], []],
     [
       'several prices in two currencies',
@@ -25,8 +23,8 @@ describe(findLowestPrices, () => {
     'having %s',
     (
       _: string,
-      pricesFixture: readonly IndexedProductPrice[],
-      expected: readonly IndexedProductPrice[],
+      pricesFixture: readonly LowestPrice[],
+      expected: readonly LowestPrice[],
     ) => {
       describe('when called', () => {
         let result: unknown;

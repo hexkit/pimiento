@@ -1,4 +1,4 @@
-import { type PriceAmount } from '../../domain/models/PriceAmount.js';
+import { type PriceAmount } from '../../../prices/domain/models/PriceAmount.js';
 
 export interface LowestPriceFilter {
   readonly currencyCode: string;

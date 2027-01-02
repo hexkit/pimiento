@@ -6,7 +6,9 @@ import { inject, injectable } from 'inversify';
 
 import { filterUuids } from '../../../uuid/domain/calculations/filterUuids.js';
 import { type PriceRegionCountry } from '../../domain/models/PriceRegionCountry.js';
+import { isValidPriceRegionCountryFindQuery } from '../calculations/isValidPriceRegionCountryFindQuery.js';
 import { PriceRegionCountryFindQuery } from '../models/PriceRegionCountryFindQuery.js';
+import { PriceRegionFindQueryInvalidError } from '../models/PriceRegionFindQueryInvalidError.js';
 import {
   type PriceRegionCountryPersistenceOutputPort,
   priceRegionCountryPersistenceOutputPortIdentifier,
@@ -33,6 +35,10 @@ export class PriceRegionCountryFindQueryHandler implements CqrsQueryHandler<
   public async handle(
     query: PriceRegionCountryFindQuery,
   ): Promise<PriceRegionCountry[]> {
+    if (!isValidPriceRegionCountryFindQuery(query)) {
+      throw new PriceRegionFindQueryInvalidError();
+    }
+
     const regionIds: string[] | undefined = filterUuids(
       query.filters.regionIds,
     );
@@ -50,6 +56,7 @@ export class PriceRegionCountryFindQueryHandler implements CqrsQueryHandler<
           regionIds,
           storeIds,
         },
+        pagination: query.pagination,
       }),
     );
   }

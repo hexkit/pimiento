@@ -630,6 +630,162 @@ describe('HTTP OpenAPI document', () => {
     });
   });
 
+  describe('PublishedProductPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('PublishedProductPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of published products',
+        {
+          items: [
+            {
+              description: null,
+              handle: 'linen-shirt',
+              id: '90000000-0000-4000-8000-000000000001',
+              images: [],
+              isShippable: true,
+              options: [
+                {
+                  id: '70000000-0000-4000-8000-000000000001',
+                  title: 'Size',
+                  values: [
+                    { id: '71000000-0000-4000-8000-000000000001', value: 'S' },
+                  ],
+                },
+              ],
+              store: {
+                id: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+                name: 'Acme Outlet North',
+              },
+              subtitle: null,
+              thumbnail: null,
+              title: 'Linen shirt',
+            },
+          ],
+          page: 1,
+          pageSize: 5,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 5 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 5 }, false],
+      [
+        'a product with its status',
+        {
+          items: [
+            {
+              description: null,
+              handle: 'linen-shirt',
+              id: '90000000-0000-4000-8000-000000000001',
+              images: [],
+              isShippable: true,
+              options: [
+                {
+                  id: '70000000-0000-4000-8000-000000000001',
+                  title: 'Size',
+                  values: [
+                    { id: '71000000-0000-4000-8000-000000000001', value: 'S' },
+                  ],
+                },
+              ],
+              status: 'published',
+              store: {
+                id: '2f1e4c3a-6b7d-4e8f-9a0b-1c2d3e4f5a6b',
+                name: 'Acme Outlet North',
+              },
+              subtitle: null,
+              thumbnail: null,
+              title: 'Linen shirt',
+            },
+          ],
+          page: 1,
+          pageSize: 5,
+        },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('PublishedProductVariantPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('PublishedProductVariantPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of variants',
+        {
+          items: [
+            {
+              id: 'a0000000-0000-4000-8000-000000000001',
+              imageIds: [],
+              optionValueIds: ['71000000-0000-4000-8000-000000000001'],
+              prices: [{ currencyCode: 'eur', decimals: 2, value: 1999 }],
+              productId: '90000000-0000-4000-8000-000000000001',
+              thumbnail: null,
+              title: 'Linen shirt S',
+            },
+          ],
+          page: 1,
+          pageSize: 5,
+        },
+        true,
+      ],
+      ['an empty page', { items: [], page: 3, pageSize: 5 }, true],
+      ['page 0', { items: [], page: 0, pageSize: 5 }, false],
+      [
+        'a variant with its stock code',
+        {
+          items: [
+            {
+              id: 'a0000000-0000-4000-8000-000000000001',
+              imageIds: [],
+              optionValueIds: ['71000000-0000-4000-8000-000000000001'],
+              prices: [{ currencyCode: 'eur', decimals: 2, value: 1999 }],
+              productId: '90000000-0000-4000-8000-000000000001',
+              sku: 'SHIRT-S',
+              thumbnail: null,
+              title: 'Linen shirt S',
+            },
+          ],
+          page: 1,
+          pageSize: 5,
+        },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
   describe('ShippingProfilePage schema', () => {
     let validate: ValidateFunction;
 
@@ -659,6 +815,83 @@ describe('HTTP OpenAPI document', () => {
       [
         'an unknown property',
         { items: [], page: 1, pageSize: 10, total: 0 },
+        false,
+      ],
+    ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {
+      describe('when validated', () => {
+        let result: unknown;
+
+        beforeAll(() => {
+          result = validate(bodyFixture);
+        });
+
+        it(`should return ${String(expected)}`, () => {
+          expect(result).toBe(expected);
+        });
+      });
+    });
+  });
+
+  describe('StoreCountryPage schema', () => {
+    let validate: ValidateFunction;
+
+    beforeAll(() => {
+      validate = compileComponentSchema('StoreCountryPage');
+    });
+
+    describe.each<[string, unknown, boolean]>([
+      [
+        'a page of countries',
+        {
+          hasNextPage: false,
+          items: [
+            {
+              countryCode: 'ES',
+              currency: {
+                code: 'eur',
+                decimalDigits: 2,
+                name: 'Euro',
+                nativeSymbol: '€',
+                symbol: '€',
+              },
+            },
+          ],
+          page: 1,
+          pageSize: 5,
+        },
+        true,
+      ],
+      [
+        'an empty page',
+        { hasNextPage: false, items: [], page: 3, pageSize: 5 },
+        true,
+      ],
+      ['no hasNextPage', { items: [], page: 3, pageSize: 5 }, false],
+      [
+        'page 0',
+        { hasNextPage: false, items: [], page: 0, pageSize: 5 },
+        false,
+      ],
+      [
+        'a country with its price region',
+        {
+          hasNextPage: false,
+          items: [
+            {
+              countryCode: 'ES',
+              currency: {
+                code: 'eur',
+                decimalDigits: 2,
+                name: 'Euro',
+                nativeSymbol: '€',
+                symbol: '€',
+              },
+              priceRegionId: '80000000-0000-4000-8000-000000000001',
+            },
+          ],
+          page: 1,
+          pageSize: 5,
+        },
         false,
       ],
     ])('having %s', (_: string, bodyFixture: unknown, expected: boolean) => {

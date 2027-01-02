@@ -1,6 +1,6 @@
 import { isValidPagination } from '@pimiento/backend-common';
 
-import { type PriceAmount } from '../../domain/models/PriceAmount.js';
+import { type PriceAmount } from '../../../prices/domain/models/PriceAmount.js';
 import { type IndexedProductFindQuery } from '../models/IndexedProductFindQuery.js';
 
 const MAXIMUM_DECIMALS: number = 8;

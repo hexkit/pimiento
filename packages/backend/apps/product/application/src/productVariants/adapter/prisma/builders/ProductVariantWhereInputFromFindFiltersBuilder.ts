@@ -24,6 +24,14 @@ export class ProductVariantWhereInputFromFindFiltersBuilder implements Builder<
       };
     }
 
+    if (filters.productStatuses !== undefined) {
+      where.product = {
+        status: {
+          in: [...filters.productStatuses],
+        },
+      };
+    }
+
     if (filters.storeIds !== undefined) {
       where.store_id = {
         in: [...filters.storeIds],
